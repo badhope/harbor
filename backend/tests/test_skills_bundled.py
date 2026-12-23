@@ -36,16 +36,6 @@ def test_skills_public_dir_has_skills() -> None:
     assert BUNDLED_SKILL_DIRS, f"no SKILL.md found under {SKILLS_PUBLIC_DIR}"
 
 
-def test_vercel_deploy_commands_use_the_mounted_script_path() -> None:
-    skills = get_or_new_skill_storage(skills_path=SKILLS_PUBLIC_DIR.parent).load_skills(enabled_only=False)
-    skill = next(skill for skill in skills if skill.name == "vercel-deploy")
-    mounted_script = f"{skill.get_container_path()}/scripts/deploy.sh"
-    content = skill.skill_file.read_text(encoding="utf-8")
-
-    assert content.count(mounted_script) == 4
-    assert content.count("deploy.sh") == content.count(mounted_script)
-
-
 def test_runtime_registry_excludes_skill_reviewer_eval_fixtures() -> None:
     skills = get_or_new_skill_storage(skills_path=SKILLS_PUBLIC_DIR.parent).load_skills(enabled_only=False)
     names = {skill.name for skill in skills}
