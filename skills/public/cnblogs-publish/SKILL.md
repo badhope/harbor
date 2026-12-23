@@ -118,5 +118,7 @@ python scripts/generate.py delete --post-id 12345678     # 仅清理测试内容
 ## 边界
 
 - 本技能只处理博客园内容发布与复检，不负责写稿/选题；每日 SOP 与账号密码只放在私有目录 `/home/user/Doubao/chats/38455664538429954/harbor-private/playbooks/cnblogs.md`，不提交到公开仓库。
+- `delete` 只用于清理测试内容或用户明确要求删除的内容，禁止定时任务或自动流程删除已发布正式文章。
+- 定时任务中运行时不会有人工交互，遇到登录失效、字段冲突或校验失败必须直接失败并报告，不能停下来等待确认；建议为定时任务配置自定义智能体、只勾选必要技能/工具，并设置最大运行次数、截止时间和失败通知。
 - `verify --browser` 和 `login` 需要 Playwright；普通发布/更新/复检只用 Python 标准库。
 - 图片上传接口为 `https://upload.cnblogs.com/v2/images/cors-upload`（multipart：`image`、`app=blog`、`uploadType=2`）。
