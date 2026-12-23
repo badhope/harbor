@@ -17,7 +17,9 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import math
 import os
+import random
 import threading
 import time
 from collections.abc import Callable, Coroutine
@@ -347,6 +349,10 @@ class BrowserSession:
         self._browser: Browser | None = None
         self._context: BrowserContext | None = None
         self._page: Page | None = None
+        # Last pointer position used by humanized input events. Seeded lazily near
+        # the viewport center so a Bezier path never teleports from (0, 0).
+        self._mouse_x: float | None = None
+        self._mouse_y: float | None = None
         # Tool calls and the Live WebSocket share this session and can observe a
         # closed page concurrently. Only one caller may rebuild the browser
         # hierarchy; the second check inside the lock reuses its result.
@@ -803,18 +809,77 @@ class BrowserSession:
         self._input_live_frame_generation += 1
         self._screencast_page = None
 
+    async def _human_move(self, page: Page, x: float, y: float, vw: float, vh: float) -> None:
+        """Move the pointer along a jittered Bezier path instead of teleporting.
+
+        Captcha/risk systems distinguish a single synthetic click from a pointer
+        that approaches, hesitates, and trembles near the target. This keeps the
+        motion inside the real browser input pipeline (Playwright/CDP) while
+        adding curved travel, decaying tremor, variable timing, and a final
+        settle around the exact target coordinates.
+        """
+        if self._mouse_x is None or self._mouse_y is None:
+            self._mouse_x = vw * random.uniform(0.35, 0.65)
+            self._mouse_y = vh * random.uniform(0.35, 0.65)
+            await page.mouse.move(self._mouse_x, self._mouse_y)
+            await asyncio.sleep(random.uniform(0.03, 0.08))
+        start_x = max(0.0, min(vw, self._mouse_x))
+        start_y = max(0.0, min(vh, self._mouse_y))
+        target_x = max(0.0, min(vw, x))
+        target_y = max(0.0, min(vh, y))
+        dx = target_x - start_x
+        dy = target_y - start_y
+        distance = math.hypot(dx, dy)
+        if distance >= 2.0:
+            perp_x = -dy / distance
+            perp_y = dx / distance
+            bend_a = random.uniform(-0.16, 0.16) * distance
+            bend_b = random.uniform(-0.10, 0.10) * distance
+            c1x, c1y = start_x + dx * 0.30 + perp_x * bend_a, start_y + dy * 0.30 + perp_y * bend_a
+            c2x, c2y = start_x + dx * 0.72 + perp_x * bend_b, start_y + dy * 0.72 + perp_y * bend_b
+            steps = max(22, min(58, int(distance / 8) + random.randint(10, 18)))
+            for i in range(1, steps + 1):
+                t = i / steps
+                eased = t * t * (3 - 2 * t)
+                inv = 1 - eased
+                bx = inv**3 * start_x + 3 * inv**2 * eased * c1x + 3 * inv * eased**2 * c2x + eased**3 * target_x
+                by = inv**3 * start_y + 3 * inv**2 * eased * c1y + 3 * inv * eased**2 * c2y + eased**3 * target_y
+                tremor = max(0.25, 1.7 * (1 - 0.7 * t))
+                bx += perp_x * random.uniform(-tremor, tremor)
+                by += perp_y * random.uniform(-tremor, tremor)
+                await page.mouse.move(bx, by)
+                await asyncio.sleep(random.uniform(0.006, 0.015))
+        # Brief hand tremor just before settling on the exact pixel.
+        for _ in range(2):
+            await page.mouse.move(
+                target_x + random.uniform(-1.0, 1.0),
+                target_y + random.uniform(-1.0, 1.0),
+            )
+            await asyncio.sleep(random.uniform(0.018, 0.045))
+        await page.mouse.move(target_x, target_y)
+        self._mouse_x = target_x
+        self._mouse_y = target_y
+
     async def _dispatch_input(self, event: dict) -> None:
         page = await self._ensure_page()
         vw = self._viewport.get("width", 1280)
         vh = self._viewport.get("height", 720)
         etype = event.get("type")
-        if etype in {"click", "move", "down", "up"}:
+        if etype in {"click", "move", "down", "up", "human_click", "human_move"}:
             x = float(event.get("nx", 0)) * vw
             y = float(event.get("ny", 0)) * vh
             if etype == "click":
                 await page.mouse.click(x, y)
             elif etype == "move":
                 await page.mouse.move(x, y)
+            elif etype == "human_move":
+                await self._human_move(page, x, y, vw, vh)
+            elif etype == "human_click":
+                await self._human_move(page, x, y, vw, vh)
+                await asyncio.sleep(random.uniform(0.06, 0.12))
+                await page.mouse.down()
+                await asyncio.sleep(random.uniform(0.06, 0.12))
+                await page.mouse.up()
             elif etype == "down":
                 await page.mouse.move(x, y)
                 await page.mouse.down()
@@ -861,7 +926,7 @@ class BrowserSession:
             index = event.get("index")
             if isinstance(index, int) and not isinstance(index, bool):
                 await self._activate_tab(index)
-        if etype != "move":
+        if etype not in {"move", "human_move"}:
             self._schedule_input_live_frame()
 
     # Public API — each marshals onto the private loop.

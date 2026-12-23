@@ -137,7 +137,7 @@ async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
     Server → client: binary JPEG frames when ``frame_format=binary`` is
     requested; legacy clients retain JSON base64 frames. Status and navigation
     metadata remain JSON. Client → server: input events (click, move, down, up,
-    wheel, key, text, navigate) that drive the live page.
+    human_click, human_move, wheel, key, text, navigate) that drive the live page.
     """
     user = await stream_auth.authorize_owned_thread_stream(websocket, thread_id, required_permission=Permissions.THREADS_WRITE)
     if user is None:

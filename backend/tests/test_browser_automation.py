@@ -442,6 +442,31 @@ async def test_input_dispatch_does_not_wait_for_live_frame():
 
 
 @pytest.mark.asyncio
+async def test_human_click_moves_along_curve_before_pressing(monkeypatch):
+    session = BrowserSession(
+        MagicMock(),
+        headless=True,
+        timeout_ms=1000,
+        viewport={"width": 1000, "height": 500},
+    )
+    page = MagicMock()
+    page.mouse.move = AsyncMock()
+    page.mouse.down = AsyncMock()
+    page.mouse.up = AsyncMock()
+    session._ensure_page = AsyncMock(return_value=page)
+    session._schedule_input_live_frame = MagicMock()
+    monkeypatch.setattr(session_mod.random, "uniform", lambda a, b: 0.0)
+
+    await session._dispatch_input({"type": "human_click", "nx": 0.25, "ny": 0.75})
+
+    assert page.mouse.move.await_count > 10
+    assert page.mouse.move.await_args_list[-1].args == (250.0, 375.0)
+    page.mouse.down.assert_awaited_once()
+    page.mouse.up.assert_awaited_once()
+    session._schedule_input_live_frame.assert_called_once()
+
+
+@pytest.mark.asyncio
 async def test_rapid_inputs_coalesce_live_frame_refresh(monkeypatch):
     monkeypatch.setattr(session_mod, "_LIVE_FRAME_INPUT_INTERVAL_S", 0.01)
     session = BrowserSession(
