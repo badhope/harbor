@@ -1,10 +1,9 @@
-"""Tests for the CNBlogs MetaWeblog publishing skill script."""
+"""Tests for the CNBlogs admin-API publishing skill script."""
 
 from __future__ import annotations
 
 import json
 import sys
-import xmlrpc.client
 from pathlib import Path
 
 import pytest
@@ -14,186 +13,409 @@ from skill_loader import load  # noqa: E402
 
 cnblogs = load("cnblogs-publish")
 
+COVER = "https://img2024.cnblogs.com/blog/3237984/202612/cover.png"
+IMG1 = "https://img2024.cnblogs.com/blog/3237984/202612/one.png"
+IMG2 = "https://img2024.cnblogs.com/blog/3237984/202612/two.png"
 
-def test_config_derives_endpoint_from_blog_name():
-    cfg = cnblogs.load_config(
-        {
-            "CNBLOGS_BLOG_NAME": "badhope",
-            "CNBLOGS_METAWEBLOG_USERNAME": "badhope",
-            "CNBLOGS_METAWEBLOG_TOKEN": "real-token-value",
-        }
+
+def _article(**overrides):
+    data = {
+        "title": "把发布流程收回自己手里",
+        "content_md": "正文第一段，没有重复标题。\n\n![图1](" + IMG1 + ")\n\n第二段。\n\n![图2](" + IMG2 + ")",
+        "summary": "一篇关于博客园发布自动化的实践记录。",
+        "slug": "cnblogs-publish-api",
+        "tags": ["博客园", "Python", "自动化", "Agent", "内容运营", "Harbor", "API", "工作流"],
+        "collections": [45581],
+        "featured_image": COVER,
+        "is_aigc": True,
+    }
+    data.update(overrides)
+    return data
+
+
+def _fake_verify_context(monkeypatch):
+    html = (
+        '<meta property="og:image" content="' + COVER + '">'
+        "<h1>把发布流程收回自己手里</h1>"
+        f'<div id="cnblogs_post_body"><img src="{IMG1}"><img src="{IMG2}"></div>'
     )
-    assert cfg["endpoint"] == "https://rpc.cnblogs.com/metaweblog/badhope"
-    assert cfg["blog_name"] == "badhope"
+    monkeypatch.setattr(cnblogs, "_public_get", lambda url: (200, html, url))
+    monkeypatch.setattr(cnblogs, "_image_http_ok", lambda url: (True, ""))
 
 
-def test_config_rejects_missing_and_placeholder_and_http():
-    with pytest.raises(cnblogs.CnblogsError, match="缺少博客园配置"):
-        cnblogs.load_config({})
-    with pytest.raises(cnblogs.CnblogsError, match="占位符"):
-        cnblogs.load_config(
-            {
-                "CNBLOGS_BLOG_NAME": "badhope",
-                "CNBLOGS_METAWEBLOG_USERNAME": "your-user",
-                "CNBLOGS_METAWEBLOG_TOKEN": "real-token-value",
-            }
-        )
-    with pytest.raises(cnblogs.CnblogsError, match="https"):
-        cnblogs.load_config(
-            {
-                "CNBLOGS_METAWEBLOG_ENDPOINT": "http://rpc.cnblogs.com/metaweblog/badhope",
-                "CNBLOGS_METAWEBLOG_USERNAME": "badhope",
-                "CNBLOGS_METAWEBLOG_TOKEN": "real-token-value",
-            }
-        )
-    with pytest.raises(cnblogs.CnblogsError, match="rpc.cnblogs.com"):
-        cnblogs.load_config(
-            {
-                "CNBLOGS_METAWEBLOG_ENDPOINT": "https://evil.example/metaweblog/x",
-                "CNBLOGS_METAWEBLOG_USERNAME": "badhope",
-                "CNBLOGS_METAWEBLOG_TOKEN": "real-token-value",
-            }
-        )
+class FakeSession:
+    def __init__(self, post=None):
+        self.post = post or {
+            "id": 9001,
+            "postType": 2,
+            "isPublished": True,
+            "isDraft": False,
+            "accessPermission": 0,
+            "title": "旧标题",
+            "postBody": "旧正文",
+            "description": "旧摘要",
+            "entryName": "old-slug",
+            "tags": ["a", "b"],
+            "collectionIds": [45581],
+            "categoryIds": [],
+            "featuredImage": COVER,
+            "isAigc": True,
+            "displayOnHomePage": True,
+            "isAllowComments": True,
+            "includeInMainSyndication": True,
+            "inSiteCandidate": False,
+            "inSiteHome": False,
+            "url": "https://www.cnblogs.com/badhope/articles/9001/old-slug",
+        }
+        self.saved: list[dict] = []
+        self.calls: list[str] = []
 
+    def get_template(self, post_type):
+        return cnblogs._new_template_for(post_type)
 
-def test_normalize_tags_handles_separators_and_deduplicates():
-    assert cnblogs.normalize_tags("Python， 自动化; Python\n#Harbor") == [
-        "Python",
-        "自动化",
-        "Harbor",
-    ]
-    assert cnblogs.normalize_tags(["a", "a", " b "]) == ["a", "b"]
+    def get_collections(self):
+        return [{"id": 45581, "title": "开源实战"}]
 
+    def get_site_categories(self):
+        return [{"id": 108781, "title": "Agentic", "path": "人工智能/Agentic"}]
 
-def test_build_post_struct_adds_markdown_and_uses_tags_as_categories():
-    post = cnblogs.build_post_struct({"title": "标题", "content_md": "# 正文", "tags": ["后端", "Agent"]})
-    assert post["title"] == "标题"
-    assert post["description"] == "# 正文"
-    assert post["categories"] == ["[Markdown]", "后端", "Agent"]
-    assert post["mt_keywords"] == "后端,Agent"
-    with pytest.raises(ValueError, match="title"):
-        cnblogs.build_post_struct({"content": "正文"})
-    with pytest.raises(ValueError, match="content_md"):
-        cnblogs.build_post_struct({"title": "标题", "content": "  "})
-
-
-class FakeMetaWeblog:
-    def __init__(self, *, fail: Exception | None = None):
-        self.calls: list[tuple[str, tuple]] = []
-        self.fail = fail
-
-    def newPost(self, *args):
-        self.calls.append(("newPost", args))
-        if self.fail:
-            raise self.fail
-        return "123456"
-
-    def editPost(self, *args):
-        self.calls.append(("editPost", args))
-        return True
-
-    def getPost(self, *args):
-        self.calls.append(("getPost", args))
-        return {"link": "https://www.cnblogs.com/badhope/p/123456.html"}
-
-    def getRecentPosts(self, *args):
-        self.calls.append(("getRecentPosts", args))
-        return [{"postid": "123456", "title": "标题", "link": "https://www.cnblogs.com/badhope/p/123456.html"}]
-
-    def getCategories(self, *args):
-        self.calls.append(("getCategories", args))
+    def get_personal_categories(self, post_type):
+        if post_type == 1:
+            return [{"id": 2526151, "title": "AI Agent", "path": "AI Agent"}]
         return []
 
-    def newMediaObject(self, *args):
-        self.calls.append(("newMediaObject", args))
-        return {"url": "https://img2024.cnblogs.com/blog/1/cover.png"}
+    def resolve_collections(self, values):
+        for value in values:
+            if value not in (45581, "开源实战"):
+                raise cnblogs.CnblogsError(f"找不到合集：{value}")
+        return [45581]
+
+    def resolve_categories(self, post_type, values):
+        return [int(v) for v in values]
+
+    def resolve_site_category(self, value):
+        return 108781 if value in (108781, "Agentic", "人工智能/Agentic") else None
+
+    def fetch_post(self, post_id, post_type=None):
+        return {"blogPost": dict(self.post)}
+
+    def save_post(self, payload):
+        self.calls.append("save_post")
+        self.saved.append(dict(payload))
+        result = {"id": post_id_for(payload)}
+        self.post.update(payload)
+        self.post["id"] = result["id"]
+        self.post["url"] = self.post.get("url") or f"https://www.cnblogs.com/badhope/articles/{result['id']}/test"
+        return result
+
+    def delete_post(self, post_id):
+        self.calls.append("delete_post")
+
+    def list_posts(self, post_type=2, *, page=1, limit=20):
+        return [
+            {
+                "id": 9001,
+                "title": "旧标题",
+                "url": self.post["url"],
+                "isPublished": True,
+                "isDraft": False,
+                "isInSiteCandidate": False,
+                "isAigc": True,
+                "entryName": "old-slug",
+            }
+        ]
 
 
-class FakeServer:
-    def __init__(self, meta):
-        self.metaWeblog = meta
+def post_id_for(payload):
+    return payload.get("id") or 9002
 
 
-def _client(meta=None):
-    meta = meta or FakeMetaWeblog()
-    return cnblogs.CnblogsClient(
-        "https://rpc.cnblogs.com/metaweblog/badhope",
-        "badhope",
-        "secret-token",
-        server_factory=lambda _endpoint: FakeServer(meta),
-    ), meta
+def _write_article(tmp_path: Path, **overrides) -> Path:
+    path = tmp_path / "article.json"
+    path.write_text(json.dumps(_article(**overrides), ensure_ascii=False), encoding="utf-8")
+    return path
 
 
-def test_new_post_sends_markdown_categories_and_publish_flag():
-    client, meta = _client()
-    post = cnblogs.build_post_struct({"title": "t", "content_md": "body", "tags": ["a"]})
-    assert client.new_post(post, publish=False) == "123456"
-    name, args = meta.calls[0]
-    assert name == "newPost"
-    assert args[:3] == ("", "badhope", "secret-token")
-    assert args[3]["categories"] == ["[Markdown]", "a"]
-    assert args[4] is False
+def test_cookie_header_matches_domain_and_uses_in_host_xsrf():
+    cookies = [
+        {"name": "XSRF-TOKEN", "value": "account-token", "domain": "account.cnblogs.com", "path": "/"},
+        {"name": "XSRF-TOKEN", "value": "i-token", "domain": "i.cnblogs.com", "path": "/"},
+        {"name": ".CNBlogsCookie", "value": "blog-cookie", "domain": ".cnblogs.com", "path": "/"},
+        {"name": "other", "value": "no", "domain": "example.com", "path": "/"},
+    ]
+    header = cnblogs.cookie_header(cookies, "i.cnblogs.com", "/api/user")
+    assert "XSRF-TOKEN=i-token" in header
+    assert "account-token" not in header
+    assert ".CNBlogsCookie=blog-cookie" in header
+    assert "other=" not in header
+    assert cnblogs.xsrf_token(cookies, "i.cnblogs.com") == "i-token"
 
 
-def test_edit_post_and_media_upload_use_expected_rpc_shapes():
-    client, meta = _client()
-    post = cnblogs.build_post_struct({"title": "t", "content_md": "body"})
-    assert client.edit_post("123456", post) is True
-    assert meta.calls[0][1][0] == "123456"
-    url = client.new_media_object("cover.png", "image/png", b"png-bytes")
-    assert url == "https://img2024.cnblogs.com/blog/1/cover.png"
-    payload = meta.calls[1][1][3]
-    assert isinstance(payload["bits"], xmlrpc.client.Binary)
-    assert payload["bits"].data == b"png-bytes"
+def test_parse_types_tags_and_repo_image_detection():
+    assert cnblogs.parse_post_type("文章") == 2
+    assert cnblogs.parse_post_type("post") == 1
+    assert cnblogs.parse_post_type(None) == 2
+    assert cnblogs.normalize_tags("Python，自动化; Python\n#Harbor") == ["Python", "自动化", "Harbor"]
+    assert cnblogs._forbidden_image_source("https://raw.githubusercontent.com/u/r/main/1.png")
+    assert cnblogs._forbidden_image_source("https://gitee.com/badhope/assets/raw/master/cover.png")
+    assert not cnblogs._forbidden_image_source("https://img2024.cnblogs.com/blog/1/a.png")
 
 
-def test_rpc_fault_is_actionable_and_never_echoes_token():
-    meta = FakeMetaWeblog(fail=xmlrpc.client.Fault(1, "密码错误"))
-    client, _ = _client(meta)
-    with pytest.raises(cnblogs.CnblogsError) as exc:
-        client.new_post({"title": "t", "description": "d"}, publish=True)
-    assert "密码错误" in str(exc.value)
-    assert "secret-token" not in str(exc.value)
-
-
-def test_dry_run_does_not_require_credentials(tmp_path, capsys):
-    article = tmp_path / "article.json"
-    article.write_text(
-        json.dumps({"title": "标题", "content_md": "正文", "tags": ["a"]}, ensure_ascii=False),
-        encoding="utf-8",
+def test_build_payload_defaults_to_article_and_puts_all_fields_in_one_call():
+    spec = cnblogs._new_spec()
+    cnblogs.apply_article_overrides(spec, _article(categories=[2526151]))
+    payload = cnblogs.build_post_payload(
+        cnblogs._new_template_for(2),
+        spec,
+        draft=False,
+        resolved={"collection_ids": [45581], "category_ids": [], "site_category_id": None},
+        warnings=[],
     )
-    assert cnblogs.main(["publish", "--file", str(article), "--dry-run"], environ={}) == 0
+    assert payload["postType"] == 2
+    assert payload["isPublished"] is True
+    assert payload["isDraft"] is False
+    assert payload["isMarkdown"] is True
+    assert payload["isAigc"] is True
+    assert payload["isAllowComments"] is True
+    assert payload["includeInMainSyndication"] is True
+    assert payload["displayOnHomePage"] is True
+    assert payload["description"] == "一篇关于博客园发布自动化的实践记录。"
+    assert payload["entryName"] == "cnblogs-publish-api"
+    assert payload["featuredImage"] == COVER
+    assert payload["collectionIds"] == [45581]
+    assert payload["inSiteCandidate"] is False
+    assert payload["siteCategoryId"] is None
+
+
+def test_post_type_supports_site_candidate_but_draft_clears_it():
+    spec = cnblogs._new_spec()
+    cnblogs.apply_article_overrides(spec, _article(featured_image=COVER))
+    spec["post_type"] = 1
+    spec["in_site_candidate"] = True
+    spec["site_category"] = 108781
+    payload = cnblogs.build_post_payload(
+        cnblogs._new_template_for(1),
+        spec,
+        draft=False,
+        resolved={"collection_ids": [45581], "category_ids": [2526151], "site_category_id": 108781},
+        warnings=[],
+    )
+    assert payload["postType"] == 1
+    assert payload["inSiteCandidate"] is True
+    assert payload["siteCategoryId"] == 108781
+    warnings = []
+    draft_payload = cnblogs.build_post_payload(
+        cnblogs._new_template_for(1),
+        spec,
+        draft=True,
+        resolved={"collection_ids": [45581], "category_ids": [2526151], "site_category_id": 108781},
+        warnings=warnings,
+    )
+    assert draft_payload["inSiteCandidate"] is False
+    assert draft_payload["siteCategoryId"] is None
+    assert any("草稿不会保存" in warning for warning in warnings)
+
+
+def test_article_cannot_request_home_candidate_or_site_category():
+    spec = cnblogs._new_spec()
+    cnblogs.apply_article_overrides(spec, _article(in_site_candidate=True))
+    with pytest.raises(cnblogs.CnblogsError, match="文章（postType=2）不能投稿"):
+        cnblogs._validate_spec(spec, strict=True)
+
+
+def test_validation_rejects_repo_image_links_and_duplicate_title():
+    spec = cnblogs._new_spec()
+    cnblogs.apply_article_overrides(spec, _article(featured_image="https://raw.githubusercontent.com/u/r/main/cover.png"))
+    with pytest.raises(cnblogs.CnblogsError, match="禁止使用代码仓库作为图床"):
+        cnblogs._validate_spec(spec, strict=False)
+    spec = cnblogs._new_spec()
+    cnblogs.apply_article_overrides(spec, _article(content_md="# 把发布流程收回自己手里\n\n正文"))
+    with pytest.raises(cnblogs.CnblogsError, match="重复了标题"):
+        cnblogs._validate_spec(spec, strict=False)
+
+
+def test_strict_validation_reports_all_missing_sop_fields():
+    spec = cnblogs._new_spec()
+    cnblogs.apply_article_overrides(spec, {"title": "只有标题和正文", "content_md": "正文"})
+    with pytest.raises(cnblogs.CnblogsError) as exc:
+        cnblogs._validate_spec(spec, strict=True)
+    message = str(exc.value)
+    for label in ("摘要", "slug", "标签", "合集", "题图", "正文至少 2 张图片"):
+        assert label in message
+
+
+def test_verify_post_checks_public_page_og_image_and_body_images(monkeypatch):
+    _fake_verify_context(monkeypatch)
+    spec = cnblogs._new_spec()
+    cnblogs.apply_article_overrides(spec, _article())
+    post = cnblogs.build_post_payload(
+        cnblogs._new_template_for(2),
+        spec,
+        draft=False,
+        resolved={"collection_ids": [45581], "category_ids": [], "site_category_id": None},
+        warnings=[],
+    )
+    post["id"] = 9001
+    post["url"] = "https://www.cnblogs.com/badhope/articles/9001/cnblogs-publish-api"
+    session = FakeSession(post={**post, "isPublished": True})
+    result = cnblogs.verify_post(session, 9001, post_type=2, strict=True)
+    assert result["ok"] is True
+    assert result["checks"]["og_image"]["ok"] is True
+    assert result["checks"]["public_url"]["ok"] is True
+    assert result["checks"]["images_http"]["ok"] is True
+
+
+def test_verify_post_fails_when_cover_mismatch_or_repo_link(monkeypatch):
+    monkeypatch.setattr(
+        cnblogs,
+        "_public_get",
+        lambda url: (200, '<meta property="og:image" content="https://img2024.cnblogs.com/blog/1/wrong.png">', url),
+    )
+    monkeypatch.setattr(cnblogs, "_image_http_ok", lambda url: (True, ""))
+    post = _article()
+    post.update({"id": 1, "postType": 2, "isPublished": True, "isDraft": False, "accessPermission": 0, "url": "https://www.cnblogs.com/badhope/articles/1/x", "collectionIds": [45581]})
+    post["postBody"] = post["content_md"] + "\n![bad](https://raw.githubusercontent.com/u/r/main/a.png)"
+    post["featuredImage"] = post["featured_image"]
+    session = FakeSession(post=post)
+    result = cnblogs.verify_post(session, 1, post_type=2, strict=True)
+    assert result["ok"] is False
+    assert result["checks"]["no_repo_image_links"]["ok"] is False
+    assert result["checks"]["og_image"]["ok"] is False
+
+
+def test_dry_run_defaults_to_article_without_credentials(tmp_path, capsys):
+    article = _write_article(tmp_path)
+    assert cnblogs.main(["publish", "--file", str(article), "--strict", "--dry-run"], environ={}) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["dry_run"] is True
-    assert out["post"]["categories"] == ["[Markdown]", "a"]
+    assert out["post_type"] == "article"
+    assert out["post"]["postType"] == 2
+    assert out["post"]["description"] == "一篇关于博客园发布自动化的实践记录。"
 
 
-def test_check_command_uses_configured_client(tmp_path, monkeypatch, capsys):
-    meta = FakeMetaWeblog()
-    real_client = cnblogs.CnblogsClient
-
-    def fake_client(endpoint, username, token, **kwargs):
-        return real_client(
-            endpoint,
-            username,
-            token,
-            server_factory=lambda _endpoint: FakeServer(meta),
-        )
-
-    monkeypatch.setattr(cnblogs, "CnblogsClient", fake_client)
-    env = {
-        "CNBLOGS_BLOG_NAME": "badhope",
-        "CNBLOGS_METAWEBLOG_USERNAME": "badhope",
-        "CNBLOGS_METAWEBLOG_TOKEN": "real-token-value",
-    }
-    assert cnblogs.main(["check"], environ=env) == 0
+def test_publish_via_fake_session_uses_single_admin_api_call(tmp_path, monkeypatch, capsys):
+    article = _write_article(tmp_path, categories=[])
+    session = FakeSession(post={"id": 9002, "postType": 2})
+    _fake_verify_context(monkeypatch)
+    monkeypatch.setattr(cnblogs.CnblogsSession, "from_file", classmethod(lambda cls, path, **kw: session))
+    env = {"CNBLOGS_SESSION_FILE": str(tmp_path / "session.json")}
+    assert cnblogs.main(["publish", "--file", str(article), "--strict"], environ=env) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["ok"] is True
-    assert out["recent_posts_returned"] == 1
+    assert out["post_type"] == "article"
+    assert out["published"] is True
+    assert len(session.saved) == 1
+    payload = session.saved[0]
+    assert payload["id"] is None
+    assert payload["collectionIds"] == [45581]
+    assert payload["description"] == "一篇关于博客园发布自动化的实践记录。"
+
+
+def test_update_preserves_unspecified_fields(tmp_path, monkeypatch, capsys):
+    session = FakeSession()
+    monkeypatch.setattr(cnblogs.CnblogsSession, "from_file", classmethod(lambda cls, path, **kw: session))
+    path = tmp_path / "patch.json"
+    path.write_text(json.dumps({"summary": "只改摘要"}, ensure_ascii=False), encoding="utf-8")
+    env = {"CNBLOGS_SESSION_FILE": str(tmp_path / "session.json")}
+    assert cnblogs.main(["update", "--post-id", "9001", "--file", str(path), "--no-verify"], environ=env) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["ok"] is True
+    payload = session.saved[0]
+    assert payload["id"] == 9001
+    assert payload["description"] == "只改摘要"
+    assert payload["entryName"] == "old-slug"
+    assert payload["postBody"] == "旧正文"
+
+
+def test_publish_falls_back_when_candidate_is_rejected(tmp_path, monkeypatch, capsys):
+    class FallbackSession(FakeSession):
+        def __init__(self):
+            super().__init__(post={"id": 9003, "postType": 1, "url": "", "isPublished": True, "isDraft": False})
+            self.attempts = 0
+
+        def save_post(self, payload):
+            self.attempts += 1
+            self.saved.append(dict(payload))
+            if payload.get("inSiteCandidate"):
+                raise cnblogs.CnblogsApiError(400, "博客园 API 拒绝请求（HTTP 400）：文字少的博文不允许投稿到首页候选区")
+            self.post.update(payload)
+            self.post["id"] = 9003
+            self.post["isPublished"] = True
+            self.post["isDraft"] = False
+            return {"id": 9003}
+
+    session = FallbackSession()
+    monkeypatch.setattr(cnblogs.CnblogsSession, "from_file", classmethod(lambda cls, path, **kw: session))
+    article = _write_article(
+        tmp_path,
+        type="post",
+        site_category=108781,
+        in_site_candidate=True,
+        content_md="正文" * 200 + f"\n\n![a]({IMG1})\n\n![b]({IMG2})",
+    )
+    env = {"CNBLOGS_SESSION_FILE": str(tmp_path / "session.json")}
+    assert cnblogs.main(["publish", "--file", str(article), "--no-verify"], environ=env) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert session.attempts == 2
+    assert session.saved[0]["inSiteCandidate"] is True
+    assert session.saved[1]["inSiteCandidate"] is False
+    assert any("已回退" in warning for warning in out["warnings"])
+
+
+def test_upload_image_multipart_and_headers(monkeypatch, tmp_path):
+    image = tmp_path / "cover.png"
+    image.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 32)
+    captured = {}
+
+    class FakeResponse:
+        headers = {"Content-Type": "application/json"}
+
+        def read(self):
+            return json.dumps({"imageUrl": COVER, "id": 1, "width": 10, "height": 10}).encode()
+
+        def geturl(self):
+            return "https://upload.cnblogs.com/v2/images/cors-upload"
+
+    def fake_urlopen(req, timeout=30.0):
+        captured["url"] = req.full_url
+        captured["headers"] = dict(req.header_items())
+        captured["body"] = req.data
+        return FakeResponse()
+
+    monkeypatch.setattr(cnblogs, "_urlopen", fake_urlopen)
+    session = cnblogs.CnblogsSession(
+        [
+            {"name": "XSRF-TOKEN", "value": "i-token", "domain": "i.cnblogs.com", "path": "/"},
+            {"name": ".CNBlogsCookie", "value": "c", "domain": ".cnblogs.com", "path": "/"},
+        ]
+    )
+    result = session.upload_image(image)
+    assert result["url"] == COVER
+    headers = {k.lower(): v for k, v in captured["headers"].items()}
+    assert headers["x-xsrf-token"] == "i-token"
+    assert "multipart/form-data" in headers["content-type"]
+    assert b'name="app"' in captured["body"] and b"blog" in captured["body"]
+    assert b'name="uploadType"' in captured["body"] and b"2" in captured["body"]
+    assert b'name="image"' in captured["body"] and image.name.encode() in captured["body"]
+
+
+def test_list_posts_reads_candidate_flag_from_either_key(tmp_path, monkeypatch, capsys):
+    session = FakeSession()
+    session.list_posts = lambda post_type=2, page=1, limit=10: [
+        {"id": 1, "title": "t", "isPublished": True, "isInSiteCandidate": False, "isAigc": True},
+        {"id": 2, "title": "t2", "isPublished": True, "inSiteCandidate": True, "isAigc": True},
+    ]
+    monkeypatch.setattr(cnblogs.CnblogsSession, "from_file", classmethod(lambda cls, path, **kw: session))
+    assert cnblogs.main(["list", "--type", "post"], environ={"CNBLOGS_SESSION_FILE": str(tmp_path / "s.json")}) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["posts"][0]["in_site_candidate"] is False
+    assert out["posts"][1]["in_site_candidate"] is True
 
 
 def test_upload_image_rejects_non_image(tmp_path, capsys):
     target = tmp_path / "note.txt"
     target.write_text("hello", encoding="utf-8")
-    assert cnblogs.main(["upload-image", "--file", str(target)], environ={}) == 1
+    session_path = tmp_path / "session.json"
+    cnblogs.save_session(session_path, [{"name": "x", "value": "y", "domain": ".cnblogs.com", "path": "/"}])
+    assert cnblogs.main(["upload-image", "--file", str(target), "--session-file", str(session_path)], environ={}) == 1
     assert "不是图片文件" in capsys.readouterr().err
