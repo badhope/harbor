@@ -5,9 +5,9 @@ from types import SimpleNamespace
 import pytest
 from langchain_core.messages import ToolMessage
 
-from deerflow.agents.middlewares.harness_guard_middleware import classify_tool_error
-from deerflow.agents.middlewares.tool_progress_middleware import ToolPhaseState, ToolProgressMiddleware
-from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY, ToolResultMeta, normalize_tool_message, stamp_exception_meta
+from harbor.agents.middlewares.harness_guard_middleware import classify_tool_error
+from harbor.agents.middlewares.tool_progress_middleware import ToolPhaseState, ToolProgressMiddleware
+from harbor.agents.middlewares.tool_result_meta import TOOL_META_KEY, ToolResultMeta, normalize_tool_message, stamp_exception_meta
 
 
 @pytest.mark.parametrize("text", ["missing required argument: query", "authentication succeeded; file not found", "internal error; retry after one second", "quoted: 401 unauthorized"])

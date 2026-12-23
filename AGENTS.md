@@ -1,6 +1,6 @@
-# DeerFlow
+# Harbor
 
-DeerFlow is an agent harness: a LangGraph-based backend with thread-isolated
+Harbor is an agent harness: a LangGraph-based backend with thread-isolated
 sandboxes, memory, subagents, skills and MCP tools, and a Next.js frontend. IM
 channels connect through the Gateway. `CLAUDE.md` imports this file; edit
 guidance here, not in the shim.
@@ -42,8 +42,8 @@ Before changing ingress, port bindings or provisioner mounts, read
 
 | Path | Content |
 | --- | --- |
-| `backend/packages/harness/` | `deerflow-harness`, import `deerflow.*`: the agent framework |
-| `backend/packages/extension-api/` | `deerflow-extension-api`: the public extension contract |
+| `backend/packages/harness/` | `harbor-harness`, import `harbor.*`: the agent framework |
+| `backend/packages/extension-api/` | `harbor-extension-api`: the public extension contract |
 | `backend/app/` | The Gateway and the IM channels, import `app.*` |
 | `frontend/` | The Next.js app (pnpm) |
 | `docker/`, `deploy/helm/` | Compose files, nginx config, provisioner, Helm chart |
@@ -79,9 +79,9 @@ make check-agent-guidance                          # size budget of these guides
   authentication. Add reusable hooks to the public extension contract when
   needed. Put extension-specific behavior in the independent package.
 - **Develop new extensions in independent repositories.** Open an
-  [Extension proposal](https://github.com/bytedance/deer-flow/issues/new?template=extension-proposal.yml)
+  [Extension proposal](https://github.com/badhope/harbor/issues/new?template=extension-proposal.yml)
   issue first. After discussion, implement and test the extension in a
-  `deer-flow` organization repository or a self-hosted repository.
+  `harbor` organization repository or a self-hosted repository.
   Keep new extension packages out of the main repository.
 - **Extensions are operator-controlled code.** They load from `plugins:` in
   `config.yaml`. The list stays out of the API-writable `extensions_config.json`,
@@ -96,7 +96,7 @@ make check-agent-guidance                          # size budget of these guides
   it only to add or re-point a link.
 - **Keep the version fields identical**: `backend/pyproject.toml`,
   `backend/packages/harness/pyproject.toml`, `frontend/package.json`, and
-  `version` and `appVersion` in `deploy/helm/deer-flow/Chart.yaml`.
+  `version` and `appVersion` in `deploy/helm/harbor/Chart.yaml`.
   `scripts/bump_version.sh <ver>` updates them and `backend/uv.lock`, and
   `scripts/verify_versions.sh <ver>` checks the result. Tag CI blocks publishing
   on drift. See [RELEASING.md](RELEASING.md).

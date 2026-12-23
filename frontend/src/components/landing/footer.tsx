@@ -34,30 +34,32 @@ type FooterColumn = {
 };
 
 const QUICK_START_COMMANDS =
-  "git clone https://github.com/bytedance/deer-flow.git && cd deer-flow && make config && make install && make dev";
+  "git clone https://github.com/badhope/harbor.git && cd harbor && make config && make install && make dev";
 
-function DeerFlowFooterMark() {
+function HarborFooterMark() {
   return (
     <svg
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden="true"
-      className="size-6 shrink-0 text-[var(--df-ink)]"
+      className="size-6 shrink-0 text-[var(--harbor-ink)]"
     >
       <path
-        d="M4.5 18.5C7.2 16.5 9.6 16.5 12 18C14.4 19.5 16.8 19.5 19.5 17.5"
-        stroke="var(--df-accent)"
+        d="M12 3.25 8.9 7.45h6.2L12 3.25Z"
+        fill="var(--harbor-accent)"
+      />
+      <path
+        d="M9.45 8.35h5.1l1.15 7.9H8.3l1.15-7.9Z"
+        stroke="currentColor"
+        strokeWidth="1.65"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M2.8 19.2c2.3-1.7 4.6-1.7 6.9 0s4.6 1.7 6.9 0c1.1-.8 2-1.2 2.8-1.3"
+        stroke="var(--harbor-accent)"
         strokeWidth="1.75"
         strokeLinecap="round"
       />
-      <path
-        d="M12 15.25V10.5M12 10.5L7.5 6.5M12 10.5L16.5 6.5M9.5 8.25L8 4.5M14.5 8.25L16 4.5"
-        stroke="currentColor"
-        strokeWidth="1.65"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="12" cy="5.25" r="1.35" fill="var(--df-accent)" />
     </svg>
   );
 }
@@ -128,22 +130,22 @@ function getFooterCopy(locale: LandingLocale, docsLang: LandingDocsLang) {
       links: [
         {
           label: "GitHub",
-          href: "https://github.com/bytedance/deer-flow",
+          href: "https://github.com/badhope/harbor",
           external: true,
         },
         {
           label: isZh ? "社区讨论" : "Discussions",
-          href: "https://github.com/bytedance/deer-flow/discussions",
+          href: "https://github.com/badhope/harbor/discussions",
           external: true,
         },
         {
           label: isZh ? "问题反馈" : "Issues",
-          href: "https://github.com/bytedance/deer-flow/issues",
+          href: "https://github.com/badhope/harbor/issues",
           external: true,
         },
         {
           label: isZh ? "参与贡献" : "Contributing",
-          href: "https://github.com/bytedance/deer-flow/blob/main/CONTRIBUTING.md",
+          href: "https://github.com/badhope/harbor/blob/main/CONTRIBUTING.md",
           external: true,
         },
         {
@@ -156,8 +158,8 @@ function getFooterCopy(locale: LandingLocale, docsLang: LandingDocsLang) {
 
   return {
     mission: isZh
-      ? "面向长周期任务的开源超级智能体 Harness——将隔离沙箱、长期记忆、渐进式技能与子智能体编排融为一体。"
-      : "An open-source super agent harness for long-horizon work — uniting isolated sandboxes, persistent memory, progressive skills, and subagent orchestration.",
+      ? "面向内容运营的开源智能体平台——把定时任务、技能、沙箱与浏览器自动发布连成一条可持续执行的工作流。"
+      : "An open-source content operations agent — scheduled tasks, skills, sandboxes and browser publishing in one durable workflow.",
     quickStartEyebrow: isZh ? "本地快速运行" : "RUN LOCALLY",
     docsLinkLabel: isZh ? "阅读文档" : "Docs",
     githubLinkLabel: "GitHub",
@@ -229,32 +231,32 @@ export function Footer({ className, locale }: FooterProps) {
     <footer
       lang={activeLocale}
       className={cn(
-        "border-t border-[var(--df-border)] bg-[var(--df-bg-soft)] pt-14 pb-10 text-[var(--df-ink)] sm:pt-16",
+        "border-t border-[var(--harbor-border)] bg-[var(--harbor-bg-soft)] pt-14 pb-10 text-[var(--harbor-ink)] sm:pt-16",
         className,
       )}
     >
       <div className={LANDING_CONTAINER}>
         {/* Tier 1: Brand mission + inline quick-start card */}
-        <div className="grid grid-cols-1 gap-8 border-b border-[var(--df-border)] pb-12 lg:grid-cols-12 lg:items-center lg:gap-10">
+        <div className="grid grid-cols-1 gap-8 border-b border-[var(--harbor-border)] pb-12 lg:grid-cols-12 lg:items-center lg:gap-10">
           <div className="flex flex-col gap-4 lg:col-span-6">
             <Link
               href="/"
               className="focus-visible:ring-ring/50 inline-flex w-fit items-center gap-2.5 rounded-sm transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none"
             >
-              <DeerFlowFooterMark />
-              <span className="font-landing-serif text-2xl font-medium tracking-[-0.02em] text-[var(--df-ink)]">
-                DeerFlow
+              <HarborFooterMark />
+              <span className="font-landing-serif text-2xl font-medium tracking-[-0.02em] text-[var(--harbor-ink)]">
+                Harbor
               </span>
             </Link>
-            <p className="max-w-md text-sm leading-6 text-[var(--df-muted-fg)] sm:text-[15px]">
+            <p className="max-w-md text-sm leading-6 text-[var(--harbor-muted-fg)] sm:text-[15px]">
               {copy.mission}
             </p>
           </div>
 
           <div className="lg:col-span-6">
-            <div className="rounded-xl border border-[var(--df-border)] bg-[var(--df-panel)] p-5 shadow-[0_2px_12px_var(--df-shadow)]">
+            <div className="rounded-xl border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-5 shadow-[0_2px_12px_var(--harbor-shadow)]">
               <div className="mb-3 flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium tracking-[0.14em] text-[var(--df-accent)] uppercase">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium tracking-[0.14em] text-[var(--harbor-accent)] uppercase">
                   <Terminal className="size-3.5" aria-hidden="true" />
                   <span>{copy.quickStartEyebrow}</span>
                 </span>
@@ -262,12 +264,12 @@ export function Footer({ className, locale }: FooterProps) {
                   type="button"
                   onClick={handleCopyCommand}
                   aria-label={copy.copyCommandAria}
-                  className="focus-visible:ring-ring/50 inline-flex h-7 items-center gap-1 rounded-md border border-[var(--df-border-soft)] bg-[var(--df-surface)] px-2 font-mono text-[11px] text-[var(--df-muted-fg)] transition-colors duration-150 hover:border-[var(--df-border-strong)] hover:text-[var(--df-ink)] focus-visible:ring-2 focus-visible:outline-none"
+                  className="focus-visible:ring-ring/50 inline-flex h-7 items-center gap-1 rounded-md border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)] px-2 font-mono text-[11px] text-[var(--harbor-muted-fg)] transition-colors duration-150 hover:border-[var(--harbor-border-strong)] hover:text-[var(--harbor-ink)] focus-visible:ring-2 focus-visible:outline-none"
                 >
                   {copyStatus === "copied" ? (
                     <>
                       <Check
-                        className="size-3 text-[var(--df-accent)]"
+                        className="size-3 text-[var(--harbor-accent)]"
                         aria-hidden="true"
                       />
                       <span>{copy.copiedLabel}</span>
@@ -278,24 +280,24 @@ export function Footer({ className, locale }: FooterProps) {
                 </button>
               </div>
 
-              <pre className="overflow-x-auto rounded-lg border border-[var(--df-border-soft)] bg-[var(--df-surface)] px-3.5 py-2.5 font-mono text-xs leading-5 text-[var(--df-ink)]">
+              <pre className="overflow-x-auto rounded-lg border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)] px-3.5 py-2.5 font-mono text-xs leading-5 text-[var(--harbor-ink)]">
                 <code>
-                  <span className="text-[var(--df-muted-fg)] select-none">
+                  <span className="text-[var(--harbor-muted-fg)] select-none">
                     ${" "}
                   </span>
-                  git clone https://github.com/bytedance/deer-flow.git
+                  git clone https://github.com/badhope/harbor.git
                   {"\n"}
-                  <span className="text-[var(--df-muted-fg)] select-none">
+                  <span className="text-[var(--harbor-muted-fg)] select-none">
                     ${" "}
                   </span>
-                  cd deer-flow &amp;&amp; make config &amp;&amp; make install
+                  cd harbor &amp;&amp; make config &amp;&amp; make install
                   &amp;&amp; make dev
                 </code>
               </pre>
 
               <div role="status" aria-live="polite" aria-atomic="true">
                 {copyStatus === "failed" ? (
-                  <p className="mt-2 text-xs text-[var(--df-text-soft)]">
+                  <p className="mt-2 text-xs text-[var(--harbor-text-soft)]">
                     {copy.copyFailedHint}
                   </p>
                 ) : copyStatus === "copied" ? (
@@ -306,24 +308,24 @@ export function Footer({ className, locale }: FooterProps) {
               <div className="mt-3.5 flex flex-wrap items-center gap-2">
                 <Link
                   href={`/${docsLang}/docs`}
-                  className="focus-visible:ring-ring/50 inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--df-border)] bg-[var(--df-surface)] px-3 text-xs font-medium text-[var(--df-ink)] transition-colors duration-150 hover:border-[var(--df-border-strong)] hover:bg-[var(--df-muted)] focus-visible:ring-2 focus-visible:outline-none"
+                  className="focus-visible:ring-ring/50 inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--harbor-border)] bg-[var(--harbor-surface)] px-3 text-xs font-medium text-[var(--harbor-ink)] transition-colors duration-150 hover:border-[var(--harbor-border-strong)] hover:bg-[var(--harbor-muted)] focus-visible:ring-2 focus-visible:outline-none"
                 >
                   <BookOpen
-                    className="size-3.5 text-[var(--df-accent)]"
+                    className="size-3.5 text-[var(--harbor-accent)]"
                     aria-hidden="true"
                   />
                   <span>{copy.docsLinkLabel}</span>
                 </Link>
                 <a
-                  href="https://github.com/bytedance/deer-flow"
+                  href="https://github.com/badhope/harbor"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="focus-visible:ring-ring/50 inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--df-border)] bg-[var(--df-surface)] px-3 text-xs font-medium text-[var(--df-ink)] transition-colors duration-150 hover:border-[var(--df-border-strong)] hover:bg-[var(--df-muted)] focus-visible:ring-2 focus-visible:outline-none"
+                  className="focus-visible:ring-ring/50 inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--harbor-border)] bg-[var(--harbor-surface)] px-3 text-xs font-medium text-[var(--harbor-ink)] transition-colors duration-150 hover:border-[var(--harbor-border-strong)] hover:bg-[var(--harbor-muted)] focus-visible:ring-2 focus-visible:outline-none"
                 >
                   <GitHubLogoIcon className="size-3.5" aria-hidden="true" />
                   <span>{copy.githubLinkLabel}</span>
                   <ArrowUpRight
-                    className="size-3 text-[var(--df-muted-fg)]"
+                    className="size-3 text-[var(--harbor-muted-fg)]"
                     aria-hidden="true"
                   />
                 </a>
@@ -336,7 +338,7 @@ export function Footer({ className, locale }: FooterProps) {
         <div className="grid grid-cols-2 gap-8 pt-12 sm:grid-cols-4">
           {copy.columns.map((column) => (
             <div key={column.heading} className="flex flex-col gap-3">
-              <h3 className="font-mono text-[11px] font-semibold tracking-[0.14em] text-[var(--df-ink)] uppercase">
+              <h3 className="font-mono text-[11px] font-semibold tracking-[0.14em] text-[var(--harbor-ink)] uppercase">
                 {column.heading}
               </h3>
               <ul className="flex flex-col gap-2.5">
@@ -347,14 +349,14 @@ export function Footer({ className, locale }: FooterProps) {
                         href={link.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="focus-visible:ring-ring/50 rounded-sm text-sm text-[var(--df-muted-fg)] transition-colors duration-150 hover:text-[var(--df-ink)] focus-visible:ring-2 focus-visible:outline-none"
+                        className="focus-visible:ring-ring/50 rounded-sm text-sm text-[var(--harbor-muted-fg)] transition-colors duration-150 hover:text-[var(--harbor-ink)] focus-visible:ring-2 focus-visible:outline-none"
                       >
                         {link.label}
                       </a>
                     ) : (
                       <Link
                         href={link.href}
-                        className="focus-visible:ring-ring/50 rounded-sm text-sm text-[var(--df-muted-fg)] transition-colors duration-150 hover:text-[var(--df-ink)] focus-visible:ring-2 focus-visible:outline-none"
+                        className="focus-visible:ring-ring/50 rounded-sm text-sm text-[var(--harbor-muted-fg)] transition-colors duration-150 hover:text-[var(--harbor-ink)] focus-visible:ring-2 focus-visible:outline-none"
                       >
                         {link.label}
                       </Link>
@@ -367,11 +369,11 @@ export function Footer({ className, locale }: FooterProps) {
         </div>
 
         {/* Bottom bar: MIT license + ByteDance open-source attribution */}
-        <div className="mt-12 flex flex-col items-center justify-between gap-2 border-t border-[var(--df-border)] pt-6 text-center text-xs text-[var(--df-muted-fg)] sm:flex-row sm:text-left">
-          <p className="text-[var(--df-text-soft)]">
+        <div className="mt-12 flex flex-col items-center justify-between gap-2 border-t border-[var(--harbor-border)] pt-6 text-center text-xs text-[var(--harbor-muted-fg)] sm:flex-row sm:text-left">
+          <p className="text-[var(--harbor-text-soft)]">
             {copy.license} &middot; {copy.attribution}
           </p>
-          <p>&copy; {year} DeerFlow Contributors</p>
+          <p>&copy; {year} Harbor Contributors</p>
         </div>
       </div>
     </footer>

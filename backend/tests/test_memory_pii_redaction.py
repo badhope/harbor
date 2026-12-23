@@ -5,13 +5,13 @@ from unittest.mock import MagicMock
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.runtime import Runtime
 
-from deerflow.agents.human_input import HUMAN_INPUT_RESPONSE_KEY
-from deerflow.agents.middlewares import memory_middleware as memory_middleware_module
-from deerflow.agents.middlewares.memory_middleware import MemoryMiddleware
-from deerflow.agents.middlewares.pii_redaction_middleware import redact_text
-from deerflow.config.memory_config import MemoryConfig
-from deerflow.config.pii_redaction_config import PiiRedactionConfig
-from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY
+from harbor.agents.human_input import HUMAN_INPUT_RESPONSE_KEY
+from harbor.agents.middlewares import memory_middleware as memory_middleware_module
+from harbor.agents.middlewares.memory_middleware import MemoryMiddleware
+from harbor.agents.middlewares.pii_redaction_middleware import redact_text
+from harbor.config.memory_config import MemoryConfig
+from harbor.config.pii_redaction_config import PiiRedactionConfig
+from harbor.utils.messages import ORIGINAL_USER_CONTENT_KEY
 
 _TOKEN_SECRET = "unit-test-deployment-secret-0123456789"
 
@@ -101,8 +101,8 @@ def test_existing_placeholder_in_later_message_keeps_identity_stable(monkeypatch
 
 
 def _flush_hook_call(monkeypatch, pii_config, messages):
-    import deerflow.agents.memory.summarization_hook as hook_module
-    from deerflow.agents.middlewares.summarization_middleware import SummarizationEvent
+    import harbor.agents.memory.summarization_hook as hook_module
+    from harbor.agents.middlewares.summarization_middleware import SummarizationEvent
 
     manager = MagicMock()
     monkeypatch.setattr(hook_module, "get_memory_config", lambda: MemoryConfig(enabled=True))
@@ -143,8 +143,8 @@ def test_compaction_flush_hook_untouched_when_disabled(monkeypatch):
 
 
 def test_compaction_flush_hook_does_not_capture_when_memory_is_disabled(monkeypatch):
-    import deerflow.agents.memory.summarization_hook as hook_module
-    from deerflow.agents.middlewares.summarization_middleware import SummarizationEvent
+    import harbor.agents.memory.summarization_hook as hook_module
+    from harbor.agents.middlewares.summarization_middleware import SummarizationEvent
 
     manager_factory = MagicMock()
     monkeypatch.setattr(hook_module, "get_memory_config", lambda: MemoryConfig(enabled=False))
@@ -184,7 +184,7 @@ def test_tool_call_args_redacted(monkeypatch):
 
 
 def test_non_text_block_text_field_redacted(monkeypatch):
-    # DeerMem's format_conversation_for_update reads the "text" value of any
+    # HarborMem's format_conversation_for_update reads the "text" value of any
     # dict block, not only type=="text" — the helper must follow.
     mw, manager = _middleware(PiiRedactionConfig(enabled=True, token_secret=_TOKEN_SECRET))
     call = _run(mw, manager, monkeypatch, [HumanMessage([{"type": "custom_card", "text": "alice@example.com"}])])
@@ -261,7 +261,7 @@ def _human_input_response(value: str) -> dict:
 
 def test_human_input_response_value_redacted(monkeypatch):
     # Review round 13 on #5577: clarification replies keep the raw user answer
-    # in additional_kwargs.human_input_response.value (DeerMem reads that
+    # in additional_kwargs.human_input_response.value (HarborMem reads that
     # mapping), so the queued copy must redact the value while preserving the
     # protocol fields. The same message also carries original_user_content —
     # both rewrites must survive in one merged additional_kwargs update.

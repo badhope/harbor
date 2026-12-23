@@ -1,6 +1,6 @@
 import { expect, rs, test } from "@rstest/core";
 
-import bookmarks from "../../../../../examples/deerflow-extension-bookmarks/deerflow_extension_bookmarks/static/dist/index.mjs";
+import bookmarks from "../../../../../examples/harbor-extension-bookmarks/harbor_extension_bookmarks/static/dist/index.mjs";
 
 const prefix = "a".repeat(77);
 

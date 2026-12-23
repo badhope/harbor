@@ -1,55 +1,21 @@
-# 🦌 [About DeerFlow 2.0](https://github.com/bytedance/deer-flow)
+# Harbor 内容港
 
-> **From Open Source, Back to Open Source**
+Harbor 是一个面向内容运营与自动发布的智能体平台：选题、写作、配图、审核、发布和互动都可以编排成定时或事件触发的任务，由带技能、记忆和沙箱的 Agent 持续执行。
 
-**DeerFlow** (**D**eep **E**xploration and **E**fficient **R**esearch **Flow**) is a community-driven SuperAgent harness that researches, codes, and creates.
-With the help of sandboxes, memories, tools and skills, it handles
-different levels of tasks that could take minutes to hours.
+## 核心能力
 
----
+* **Agent 运行时**：LangGraph 驱动的多 Agent 编排，支持子 Agent、上下文压缩和长期记忆。
+* **定时任务**：once / cron / interval，任务与运行记录持久化，重启后可恢复。
+* **技能系统**：深度研究、数据分析、图表、图片/PPT/视频生成、前端设计等可扩展技能。
+* **沙箱与 MCP**：隔离执行代码，支持 stdio / SSE / HTTP 方式的 MCP 工具。
+* **浏览器控制**：可选的 Playwright 浏览器工具与 Workspace Browser Live，适合需要登录态的发布和互动。
+* **国内 IM 渠道**：飞书、企业微信、钉钉、QQ、微信。
 
-## 🌟 GitHub Repository
+## 仓库与反馈
 
-Explore DeerFlow on GitHub: [github.com/bytedance/deer-flow](https://github.com/bytedance/deer-flow)
+- GitHub：[github.com/badhope/harbor](https://github.com/badhope/harbor)
+- 问题反馈：[github.com/badhope/harbor/issues](https://github.com/badhope/harbor/issues)
 
-## 🌐 Official Website
+## 来源与许可证
 
-Visit the official website of DeerFlow: [deerflow.tech](https://deerflow.tech/)
-
-## 📧 Support
-
-If you have any questions or need help, please contact us at [support@deerflow.tech](mailto:support@deerflow.tech).
-
----
-
-## 📜 License
-
-DeerFlow is proudly open source and distributed under the **MIT License**.
-
----
-
-## 🙌 Acknowledgments
-
-We extend our heartfelt gratitude to the open source projects and contributors who have made DeerFlow a reality. We truly stand on the shoulders of giants.
-
-### Core Frameworks
-
-- **[LangChain](https://github.com/langchain-ai/langchain)**: A phenomenal framework that powers our LLM interactions and chains.
-- **[LangGraph](https://github.com/langchain-ai/langgraph)**: Enabling sophisticated multi-agent orchestration.
-- **[Next.js](https://nextjs.org/)**: A cutting-edge framework for building web applications.
-
-### UI Libraries
-
-- **[Shadcn](https://ui.shadcn.com/)**: Minimalistic components that power our UI.
-- **[SToneX](https://github.com/stonexer)**: For his invaluable contribution to token-by-token visual effects.
-
-These outstanding projects form the backbone of DeerFlow and exemplify the transformative power of open source collaboration.
-
-### Special Thanks
-
-Finally, we want to express our heartfelt gratitude to the core authors of DeerFlow 1.0 and 2.0:
-
-- **[Daniel Walnut](https://github.com/hetaoBackend/)**
-- **[Henry Li](https://github.com/magiccube/)**
-
-Without their vision, passion and dedication, `DeerFlow` would not be what it is today.
+Harbor 基于 ByteDance 开源的 DeerFlow 2.0 重构，采用 MIT 许可证。原始版权声明保留在仓库的 LICENSE 文件中。

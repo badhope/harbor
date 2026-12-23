@@ -1,7 +1,7 @@
 """Explicit ``reload_app_config(config_path)`` must pin that file for later reads.
 
 Mirrors the ``_extensions_config_source`` contract: once an explicit path is
-reloaded, ``get_app_config()`` (and therefore ``DeerFlowClient(config_path=...)``)
+reloaded, ``get_app_config()`` (and therefore ``HarborClient(config_path=...)``)
 must keep following that file instead of ambient default resolution.
 """
 
@@ -19,29 +19,29 @@ import yaml
 from langchain.agents import create_agent
 from langgraph.checkpoint.memory import InMemorySaver
 
-import deerflow.config.app_config as app_config_module
-from deerflow.client import DeerFlowClient
-from deerflow.config.agents_api_config import load_agents_api_config_from_dict
-from deerflow.config.app_config import (
+import harbor.config.app_config as app_config_module
+from harbor.client import HarborClient
+from harbor.config.agents_api_config import load_agents_api_config_from_dict
+from harbor.config.app_config import (
     AppConfig,
     get_app_config,
     reload_app_config,
     reset_app_config,
     set_app_config,
 )
-from deerflow.config.checkpointer_config import load_checkpointer_config_from_dict
-from deerflow.config.extensions_config import reset_extensions_config
-from deerflow.config.guardrails_config import load_guardrails_config_from_dict
-from deerflow.config.memory_config import load_memory_config_from_dict
-from deerflow.config.paths import Paths
-from deerflow.config.stream_bridge_config import load_stream_bridge_config_from_dict
-from deerflow.config.subagents_config import load_subagents_config_from_dict
-from deerflow.config.summarization_config import load_summarization_config_from_dict
-from deerflow.config.title_config import load_title_config_from_dict
-from deerflow.config.tool_search_config import load_tool_search_config_from_dict
-from deerflow.runtime.checkpointer import reset_checkpointer
-from deerflow.runtime.store import reset_store
-from deerflow.storage import reset_blob_store
+from harbor.config.checkpointer_config import load_checkpointer_config_from_dict
+from harbor.config.extensions_config import reset_extensions_config
+from harbor.config.guardrails_config import load_guardrails_config_from_dict
+from harbor.config.memory_config import load_memory_config_from_dict
+from harbor.config.paths import Paths
+from harbor.config.stream_bridge_config import load_stream_bridge_config_from_dict
+from harbor.config.subagents_config import load_subagents_config_from_dict
+from harbor.config.summarization_config import load_summarization_config_from_dict
+from harbor.config.title_config import load_title_config_from_dict
+from harbor.config.tool_search_config import load_tool_search_config_from_dict
+from harbor.runtime.checkpointer import reset_checkpointer
+from harbor.runtime.store import reset_store
+from harbor.storage import reset_blob_store
 
 
 def _reset_singletons() -> None:
@@ -65,7 +65,7 @@ def _write_config(path: Path, *, model_name: str, model: str = "gpt-test", suppo
     path.write_text(
         yaml.safe_dump(
             {
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
                 "models": [
                     {
                         "name": model_name,
@@ -88,8 +88,8 @@ def _model_names(config: AppConfig) -> list[str]:
 @pytest.fixture
 def isolated_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Point ambient resolution at an empty tmp project root (no config.yaml)."""
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(tmp_path))
     # Avoid legacy monorepo candidates finding the checkout's config.yaml.
     monkeypatch.setattr(
         app_config_module,
@@ -116,7 +116,7 @@ def test_client_config_path_overrides_sibling_default(isolated_project: Path) ->
     custom = isolated_project / "custom.yaml"
     _write_config(custom, model_name="custom-model")
 
-    client = DeerFlowClient(config_path=str(custom))
+    client = HarborClient(config_path=str(custom))
     assert _model_names(client._app_config) == ["custom-model"]
     assert _model_names(get_app_config()) == ["custom-model"]
 
@@ -125,19 +125,19 @@ def test_client_config_path_works_with_no_default_config(isolated_project: Path)
     custom = isolated_project / "only-custom.yaml"
     _write_config(custom, model_name="custom-model")
 
-    client = DeerFlowClient(config_path=str(custom))
+    client = HarborClient(config_path=str(custom))
     assert _model_names(client._app_config) == ["custom-model"]
     assert _model_names(get_app_config()) == ["custom-model"]
 
 
 @pytest.fixture
 def client_config_path(isolated_project: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setattr("deerflow.config.paths._paths", Paths(isolated_project))
-    monkeypatch.setenv("DEER_FLOW_SKILLS_PATH", str(isolated_project / "skills"))
+    monkeypatch.setattr("harbor.config.paths._paths", Paths(isolated_project))
+    monkeypatch.setenv("HARBOR_SKILLS_PATH", str(isolated_project / "skills"))
     monkeypatch.setenv("OPENAI_API_KEY", "offline")
     extensions = isolated_project / "extensions_config.json"
     extensions.write_text("{}", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions))
     return isolated_project / "config.yaml"
 
 
@@ -152,7 +152,7 @@ def test_client_keeps_model_and_vision_tool_together_after_reload(client_config_
     monkeypatch.setattr(httpx.HTTPTransport, "handle_request", respond)
     settings = {"memory": {"enabled": False}, "title": {"enabled": False}}
     _write_config(client_config_path, model_name="offline", model="vision", supports_vision=True, **settings)
-    client = DeerFlowClient(config_path=str(client_config_path), checkpointer=InMemorySaver())
+    client = HarborClient(config_path=str(client_config_path), checkpointer=InMemorySaver())
     _write_config(client_config_path, model_name="offline", model="text-only", **settings)
     assert get_app_config().models[0].model == "text-only"
 
@@ -171,11 +171,11 @@ def test_client_acp_tool_and_prompt_use_the_same_snapshot(client_config_path: Pa
         _write_config(client_config_path, model_name="offline", acp_agents=agents)
 
     write_agents(initial)
-    client = DeerFlowClient(config_path=str(client_config_path), checkpointer=InMemorySaver())
+    client = HarborClient(config_path=str(client_config_path), checkpointer=InMemorySaver())
     # Force a real reload before the client builds its graph for the first time.
     write_agents(replacement)
     assert list(get_app_config().acp_agents) == ([replacement] if replacement else [])
-    with patch("deerflow.client.create_agent", wraps=create_agent) as assemble:
+    with patch("harbor.client.create_agent", wraps=create_agent) as assemble:
         client._ensure_agent(client._get_runnable_config("acp"))
 
     args = assemble.call_args.kwargs
@@ -243,7 +243,7 @@ def test_relative_explicit_pin_survives_working_directory_changes(isolated_proje
         _write_config(decoy, model_name="decoy-model")
     monkeypatch.chdir(isolated_project)
     if entrypoint == "client":
-        DeerFlowClient(config_path="custom/config.yaml")
+        HarborClient(config_path="custom/config.yaml")
     else:
         reload_app_config("custom/config.yaml")
 

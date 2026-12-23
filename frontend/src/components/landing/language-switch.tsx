@@ -101,7 +101,7 @@ export function LanguageSwitch({ className, locale }: LanguageSwitchProps) {
           type="button"
           aria-label={triggerAriaLabel}
           className={cn(
-            "focus-visible:ring-ring/50 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-[var(--df-muted-fg)] transition-colors duration-150 hover:bg-[var(--df-muted)] hover:text-[var(--df-ink)] focus-visible:ring-2 focus-visible:outline-none data-[state=open]:bg-[var(--df-muted)] data-[state=open]:text-[var(--df-ink)]",
+            "focus-visible:ring-ring/50 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-[var(--harbor-muted-fg)] transition-colors duration-150 hover:bg-[var(--harbor-muted)] hover:text-[var(--harbor-ink)] focus-visible:ring-2 focus-visible:outline-none data-[state=open]:bg-[var(--harbor-muted)] data-[state=open]:text-[var(--harbor-ink)]",
             className,
           )}
         >
@@ -114,7 +114,7 @@ export function LanguageSwitch({ className, locale }: LanguageSwitchProps) {
         align="end"
         sideOffset={8}
         lang={activeLocale}
-        className="w-44 rounded-xl border border-[var(--df-border)] bg-[var(--df-panel)] p-1.5 text-[var(--df-ink)] shadow-[0_14px_38px_var(--df-shadow)]"
+        className="w-44 rounded-xl border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-1.5 text-[var(--harbor-ink)] shadow-[0_14px_38px_var(--harbor-shadow)]"
       >
         {LANGUAGE_OPTIONS.map((option) => {
           const isActive = option.locale === activeLocale;
@@ -123,19 +123,19 @@ export function LanguageSwitch({ className, locale }: LanguageSwitchProps) {
               key={option.locale}
               onSelect={() => handleSelect(option.locale)}
               className={cn(
-                "flex items-center justify-between rounded-lg px-2.5 py-2 text-sm text-[var(--df-ink)] transition-colors focus:bg-[var(--df-muted)] focus:text-[var(--df-ink)]",
-                isActive && "bg-[var(--df-accent-soft)] font-medium",
+                "flex items-center justify-between rounded-lg px-2.5 py-2 text-sm text-[var(--harbor-ink)] transition-colors focus:bg-[var(--harbor-muted)] focus:text-[var(--harbor-ink)]",
+                isActive && "bg-[var(--harbor-accent-soft)] font-medium",
               )}
             >
               <span className="flex items-center gap-2">
                 <span lang={option.locale}>{option.label}</span>
-                <span className="font-mono text-[10px] text-[var(--df-muted-fg)]">
+                <span className="font-mono text-[10px] text-[var(--harbor-muted-fg)]">
                   {option.shortLabel}
                 </span>
               </span>
               {isActive && (
                 <Check
-                  className="size-3.5 text-[var(--df-accent)]"
+                  className="size-3.5 text-[var(--harbor-accent)]"
                   aria-hidden="true"
                 />
               )}

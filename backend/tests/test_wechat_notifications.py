@@ -15,7 +15,7 @@ import pytest_asyncio
 from app.channels.base import ChannelUnavailable
 from app.channels.message_bus import MessageBus
 from app.channels.wechat import WechatChannel
-from deerflow.persistence.channel_connections.sql import BindingConfirmation
+from harbor.persistence.channel_connections.sql import BindingConfirmation
 
 
 def _binding(**overrides):

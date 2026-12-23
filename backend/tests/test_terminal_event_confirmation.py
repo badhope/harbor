@@ -15,22 +15,22 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from support.postgres import asyncpg_test_url
 
-import deerflow.runtime.events.terminal as terminal_module
-from deerflow.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
-from deerflow.persistence.run.model import CompletedRunSnapshotRow, RunChangeClockRow, RunRow
-from deerflow.runtime.events.store.base import RunEventLifecycleRejected
-from deerflow.runtime.events.store.db import DbRunEventStore
-from deerflow.runtime.events.store.jsonl import JsonlRunEventStore
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.events.terminal import (
+import harbor.runtime.events.terminal as terminal_module
+from harbor.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
+from harbor.persistence.run.model import CompletedRunSnapshotRow, RunChangeClockRow, RunRow
+from harbor.runtime.events.store.base import RunEventLifecycleRejected
+from harbor.runtime.events.store.db import DbRunEventStore
+from harbor.runtime.events.store.jsonl import JsonlRunEventStore
+from harbor.runtime.events.store.memory import MemoryRunEventStore
+from harbor.runtime.events.terminal import (
     RecoveryTerminalPublisher,
     RecoveryTerminalTargetConsumed,
     TerminalEventConfirmation,
     confirm_terminal_event,
     publish_run_end,
 )
-from deerflow.runtime.runs.store.memory import MemoryRunStore
-from deerflow.runtime.user_context import AUTO
+from harbor.runtime.runs.store.memory import MemoryRunStore
+from harbor.runtime.user_context import AUTO
 
 
 @pytest_asyncio.fixture(params=["memory", "jsonl", "sqlite", "postgresql"])

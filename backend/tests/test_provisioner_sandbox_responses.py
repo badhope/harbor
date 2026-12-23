@@ -310,7 +310,7 @@ def test_api_error_reason_passes_through_other_errors(provisioner_module):
 
 def test_list_sandboxes_raises_for_a_service_without_sandbox_id(monkeypatch, provisioner_module):
     core = MagicMock()
-    core.list_namespaced_service.return_value = SimpleNamespace(items=[SimpleNamespace(metadata=SimpleNamespace(name="bad-svc", labels={"app": "deer-flow-sandbox"}), spec=SimpleNamespace(ports=[]))])
+    core.list_namespaced_service.return_value = SimpleNamespace(items=[SimpleNamespace(metadata=SimpleNamespace(name="bad-svc", labels={"app": "harbor-sandbox"}), spec=SimpleNamespace(ports=[]))])
     monkeypatch.setattr(provisioner_module, "core_v1", core)
 
     with pytest.raises(provisioner_module.HTTPException) as exc_info:
@@ -366,7 +366,7 @@ async def test_list_sandboxes_error_fields_reach_the_http_body(monkeypatch, prov
 
 def test_listing_error_codes_are_known_to_the_gateway(provisioner_module):
     """The provisioner image cannot import the harness, so the known-code sets are duplicated."""
-    from deerflow.community.aio_sandbox.remote_backend import _PROVISIONER_LISTING_ERROR_CODES
+    from harbor.community.aio_sandbox.remote_backend import _PROVISIONER_LISTING_ERROR_CODES
 
     assert provisioner_module.LISTING_ERROR_CODES == _PROVISIONER_LISTING_ERROR_CODES
 

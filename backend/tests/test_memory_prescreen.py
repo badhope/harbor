@@ -16,19 +16,19 @@ import httpx
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
-from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-from deerflow.agents.memory.backends.deermem.deermem.core.prompt import format_conversation_for_update
-from deerflow.agents.memory.backends.deermem.deermem.core.storage import MemoryStorage
-from deerflow.agents.memory.backends.deermem.deermem.core.updater import MemoryUpdater
-from deerflow.agents.memory.prescreen.contract import (
+from harbor.agents.memory.backends.harbormem.harbormem.config import HarborMemConfig
+from harbor.agents.memory.backends.harbormem.harbormem.core.prompt import format_conversation_for_update
+from harbor.agents.memory.backends.harbormem.harbormem.core.storage import MemoryStorage
+from harbor.agents.memory.backends.harbormem.harbormem.core.updater import MemoryUpdater
+from harbor.agents.memory.prescreen.contract import (
     MODE_ENFORCE,
     MODE_OFF,
     MODE_SHADOW,
     MemoryPrescreenRequest,
     resolve_memory_prescreen,
 )
-from deerflow.agents.memory.prescreen.typesafe import TypeSafeMemoryPrescreen
-from deerflow.agents.memory.signals.contract import (
+from harbor.agents.memory.prescreen.typesafe import TypeSafeMemoryPrescreen
+from harbor.agents.memory.signals.contract import (
     COMBINE_ALWAYS,
     COMBINE_NEVER,
     LABEL_CORRECTION,
@@ -37,9 +37,9 @@ from deerflow.agents.memory.signals.contract import (
     MemorySignalRequest,
     resolve_memory_signal_classifier,
 )
-from deerflow.agents.memory.signals.coordinator import MemoryBatchContext, MemorySignalCoordinator
-from deerflow.agents.memory.signals.typesafe import QUESTION_AFFIRMATION, QUESTION_NEGATION, TypeSafeSignalClassifier
-from deerflow.typesafe.errors import TypeSafeError
+from harbor.agents.memory.signals.coordinator import MemoryBatchContext, MemorySignalCoordinator
+from harbor.agents.memory.signals.typesafe import QUESTION_AFFIRMATION, QUESTION_NEGATION, TypeSafeSignalClassifier
+from harbor.typesafe.errors import TypeSafeError
 
 _API_KEY = "memory-judge-test-key"
 _PRESCREEN_Q = "memory_worth_keeping"
@@ -50,8 +50,8 @@ _JUDGE_HOOK = "judge"
 _KEEPING_TEXT = "We reviewed the release candidate on Tuesday afternoon and the notes are in /tmp/notes.md"
 _CHATTER_TEXT = "ok, thanks"
 
-_PRESCREEN = "deerflow.agents.memory.prescreen.typesafe:TypeSafeMemoryPrescreen"
-_CLASSIFIER = "deerflow.agents.memory.signals.typesafe:TypeSafeSignalClassifier"
+_PRESCREEN = "harbor.agents.memory.prescreen.typesafe:TypeSafeMemoryPrescreen"
+_CLASSIFIER = "harbor.agents.memory.signals.typesafe:TypeSafeSignalClassifier"
 
 
 class _Server:
@@ -178,8 +178,8 @@ class _Storage(MemoryStorage):
 
 
 def _updater(*, judge=None, llm=None, recorded: list | None = None, **config_overrides) -> MemoryUpdater:
-    config = DeerMemConfig()
-    # DeerMem defaults staleness_review_enabled=True, and L8 then removes the
+    config = HarborMemConfig()
+    # HarborMem defaults staleness_review_enabled=True, and L8 then removes the
     # pre-screen's eligibility entirely (a skip would also skip that batch's
     # maintenance review). Tests that need judging mirror a deployment which
     # allows skipping; the L8 cases flip it back on explicitly.
@@ -972,7 +972,7 @@ class TestMutationsAccepted:
         ]
         storage = _Storage()
         storage.memory = memory
-        config = DeerMemConfig()
+        config = HarborMemConfig()
         config.fact_eviction_policy = "hybrid-v1"
         llm = _FakeLLM('{"user":{},"history":{},"newFacts":[],"factsToReinforce":[{"id":"fact_a","scope":"user","reason":"explicit confirmation"}],"factsToRemove":[{"id":"fact_b","scope":"user","reason":"explicit retraction"}]}')
         metrics: dict = {}
@@ -1202,40 +1202,40 @@ def _patterns_dir(tmp_path, **patterns: str) -> pathlib.Path:
     return directory
 
 
-# --- the production wiring: memory config -> host hooks -> DeerMem ---------
+# --- the production wiring: memory config -> host hooks -> HarborMem ---------
 
 
 class TestHostWiring:
     """The path the app actually takes: config -> factory hooks -> backend slot.
 
-    The other tests inject the judge straight into ``DeerMemConfig``; this one
-    exercises ``_collect_host_hooks`` + ``DeerMem.from_config``, where a wiring
+    The other tests inject the judge straight into ``HarborMemConfig``; this one
+    exercises ``_collect_host_hooks`` + ``HarborMem.from_config``, where a wiring
     mistake would silently disable the feature.
     """
 
     def _hooks_with(self, memory: dict) -> dict:
-        from deerflow.config.memory_config import get_memory_config, load_memory_config_from_dict, set_memory_config
+        from harbor.config.memory_config import get_memory_config, load_memory_config_from_dict, set_memory_config
 
         previous = get_memory_config()
         load_memory_config_from_dict(memory)
         try:
-            from deerflow.agents.memory.manager import _collect_host_hooks
+            from harbor.agents.memory.manager import _collect_host_hooks
 
             return _collect_host_hooks()
         finally:
             set_memory_config(previous)
 
     def test_both_sides_off_injects_no_judge(self, tmp_path):
-        from deerflow.agents.memory.backends.deermem.deer_mem import DeerMem
+        from harbor.agents.memory.backends.harbormem.harbor_mem import HarborMem
 
         hooks = self._hooks_with({"enabled": True})
 
         assert hooks["judge"] is None, "L1: an unconfigured deployment gets no judge at all"
-        dm = DeerMem.from_config({"storage_path": str(tmp_path)}, **hooks)
+        dm = HarborMem.from_config({"storage_path": str(tmp_path)}, **hooks)
         assert dm._config.judge is None
 
     def test_a_configured_pre_screen_reaches_the_backend_slot(self, tmp_path):
-        from deerflow.agents.memory.backends.deermem.deer_mem import DeerMem
+        from harbor.agents.memory.backends.harbormem.harbor_mem import HarborMem
 
         hooks = self._hooks_with(
             {
@@ -1249,7 +1249,7 @@ class TestHostWiring:
         )
 
         assert isinstance(hooks["judge"], MemorySignalCoordinator)
-        dm = DeerMem.from_config({"storage_path": str(tmp_path)}, **hooks)
+        dm = HarborMem.from_config({"storage_path": str(tmp_path)}, **hooks)
         assert dm._config.judge is hooks["judge"], "the hook the factory built is the one the updater calls"
         assert dm.backend_config == {"storage_path": str(tmp_path)}, "the judge stays out of the serializable backend_config"
         declared = json.dumps(hooks["judge"].release_policy_parameters())
@@ -1257,7 +1257,7 @@ class TestHostWiring:
         assert "SECRET-MEMORY-KEY" not in declared and "api_key_env" not in declared
 
     def test_an_enabled_mode_without_use_fails_at_config_load(self):
-        from deerflow.config.memory_config import MemoryConfig
+        from harbor.config.memory_config import MemoryConfig
 
         with pytest.raises(ValueError, match="memory.prescreen.use is required"):
             MemoryConfig(prescreen={"mode": MODE_SHADOW})
@@ -1275,10 +1275,10 @@ class TestJudgeHotReload:
 
     @pytest.fixture(autouse=True)
     def _isolate(self, monkeypatch, tmp_path):
-        import deerflow.config.runtime_paths as runtime_paths
-        from deerflow.agents.memory.manager import reset_memory_manager
-        from deerflow.config.memory_config import get_memory_config, set_memory_config
-        from deerflow.config.typesafe_config import reset_typesafe_config
+        import harbor.config.runtime_paths as runtime_paths
+        from harbor.agents.memory.manager import reset_memory_manager
+        from harbor.config.memory_config import get_memory_config, set_memory_config
+        from harbor.config.typesafe_config import reset_typesafe_config
 
         monkeypatch.setattr(runtime_paths, "runtime_home", lambda: tmp_path)
         previous = get_memory_config()
@@ -1290,28 +1290,28 @@ class TestJudgeHotReload:
         reset_typesafe_config()
 
     def test_a_mode_toggle_rebuilds_the_injected_judge(self):
-        from deerflow.agents.memory.manager import get_memory_manager
-        from deerflow.config.memory_config import MemoryConfig, set_memory_config
+        from harbor.agents.memory.manager import get_memory_manager
+        from harbor.config.memory_config import MemoryConfig, set_memory_config
 
-        set_memory_config(MemoryConfig(manager_class="deermem"))
+        set_memory_config(MemoryConfig(manager_class="harbormem"))
         manager = get_memory_manager()
         assert manager._config.judge is None, "both sides default off"
 
-        set_memory_config(MemoryConfig(manager_class="deermem", prescreen={"mode": MODE_SHADOW, "use": _PRESCREEN, "config": {"api_key": "SECRET-HOT-RELOAD-KEY"}}))
+        set_memory_config(MemoryConfig(manager_class="harbormem", prescreen={"mode": MODE_SHADOW, "use": _PRESCREEN, "config": {"api_key": "SECRET-HOT-RELOAD-KEY"}}))
         reloaded = get_memory_manager()
         assert reloaded is manager, "the stateful manager singleton is reused, not rebuilt"
         assert isinstance(reloaded._config.judge, MemorySignalCoordinator), "off -> shadow takes effect"
         assert reloaded._config.judge._prescreen_mode == MODE_SHADOW
         assert "SECRET-HOT-RELOAD-KEY" not in json.dumps(reloaded._config.judge.release_policy_parameters())
 
-        set_memory_config(MemoryConfig(manager_class="deermem"))
+        set_memory_config(MemoryConfig(manager_class="harbormem"))
         assert get_memory_manager()._config.judge is None, "shadow -> off stops judging (and any external call)"
 
     def test_an_unchanged_judging_config_keeps_the_same_judge(self):
-        from deerflow.agents.memory.manager import get_memory_manager
-        from deerflow.config.memory_config import MemoryConfig, set_memory_config
+        from harbor.agents.memory.manager import get_memory_manager
+        from harbor.config.memory_config import MemoryConfig, set_memory_config
 
-        set_memory_config(MemoryConfig(manager_class="deermem", prescreen={"mode": MODE_ENFORCE, "use": _PRESCREEN, "config": {"api_key": _API_KEY}}))
+        set_memory_config(MemoryConfig(manager_class="harbormem", prescreen={"mode": MODE_ENFORCE, "use": _PRESCREEN, "config": {"api_key": _API_KEY}}))
         first = get_memory_manager()._config.judge
         assert get_memory_manager()._config.judge is first, "no config change, no rebuild"
 
@@ -1319,12 +1319,12 @@ class TestJudgeHotReload:
         """A judge inheriting its connection from the top-level ``typesafe`` block
         must pick up an endpoint/model/credential/deadline edit there, and a
         credential rotation, not just a memory-slot edit."""
-        from deerflow.agents.memory.manager import get_memory_manager
-        from deerflow.config.memory_config import MemoryConfig, set_memory_config
-        from deerflow.config.typesafe_config import load_typesafe_config_from_dict
+        from harbor.agents.memory.manager import get_memory_manager
+        from harbor.config.memory_config import MemoryConfig, set_memory_config
+        from harbor.config.typesafe_config import load_typesafe_config_from_dict
 
         monkeypatch.setenv("TYPESAFE_API_KEY", "first-key")
-        set_memory_config(MemoryConfig(manager_class="deermem", prescreen={"mode": MODE_SHADOW, "use": _PRESCREEN}))
+        set_memory_config(MemoryConfig(manager_class="harbormem", prescreen={"mode": MODE_SHADOW, "use": _PRESCREEN}))
         load_typesafe_config_from_dict({"base_url": "https://first.example"})
         first = get_memory_manager()._config.judge
         assert first is not None
@@ -1355,15 +1355,15 @@ class TestJudgeHotReload:
         """
         import threading
 
-        from deerflow.agents.memory import manager as manager_module
-        from deerflow.agents.memory.manager import get_memory_manager
-        from deerflow.config.memory_config import MemoryConfig, set_memory_config
+        from harbor.agents.memory import manager as manager_module
+        from harbor.agents.memory.manager import get_memory_manager
+        from harbor.config.memory_config import MemoryConfig, set_memory_config
 
-        set_memory_config(MemoryConfig(manager_class="deermem"))
+        set_memory_config(MemoryConfig(manager_class="harbormem"))
         manager = get_memory_manager()
         assert manager._config.judge is None
 
-        set_memory_config(MemoryConfig(manager_class="deermem", prescreen={"mode": MODE_ENFORCE, "use": _PRESCREEN, "config": {"api_key": _API_KEY}}))
+        set_memory_config(MemoryConfig(manager_class="harbormem", prescreen={"mode": MODE_ENFORCE, "use": _PRESCREEN, "config": {"api_key": _API_KEY}}))
 
         started = threading.Event()
         released = threading.Event()
@@ -1379,7 +1379,7 @@ class TestJudgeHotReload:
         refresher = threading.Thread(target=manager_module._refresh_judge_for_reloaded_config, args=(manager,))
         refresher.start()
         assert started.wait(timeout=5), "the enabled build started"
-        set_memory_config(MemoryConfig(manager_class="deermem"))  # roll back to off mid-build
+        set_memory_config(MemoryConfig(manager_class="harbormem"))  # roll back to off mid-build
         released.set()
         refresher.join(timeout=5)
 
@@ -1401,7 +1401,7 @@ class TestConfirmationInvariant:
         storage.memory["facts"] = [
             {"id": "fact_a", "content": "User prefers concise answers", "category": "preference", "confidence": 0.8, "createdAt": "2026-01-01T00:00:00Z", "source": "t"},
         ]
-        config = DeerMemConfig()
+        config = HarborMemConfig()
         config.fact_eviction_policy = "hybrid-v1"
         config.staleness_review_enabled = False
         if patterns_dir is not None:
@@ -1439,45 +1439,45 @@ class TestThroughTheQueue:
     """End to end through the real backend: add -> debounce queue -> updater -> judge."""
 
     def test_a_queued_chatter_batch_is_skipped_without_an_extraction_call(self, tmp_path):
-        from deerflow.agents.memory.backends.deermem.deer_mem import DeerMem
+        from harbor.agents.memory.backends.harbormem.harbor_mem import HarborMem
 
         server = _Server(lambda request: httpx.Response(200, json=_answer(0.01)))
         recorded: list = []
-        deer_mem = DeerMem.from_config(
+        harbor_mem = HarborMem.from_config(
             {"storage_path": str(tmp_path), "staleness_review_enabled": False},
             judge=_combined_judge(server),
             extraction_callback=recorded.append,
         )
         llm = _FakeLLM()
-        deer_mem._llm = llm
-        deer_mem._updater._llm = llm
+        harbor_mem._llm = llm
+        harbor_mem._updater._llm = llm
 
-        deer_mem.add(thread_id="t1", messages=_conversation(_CHATTER_TEXT), user_id="u1")
-        deer_mem._queue.flush()
+        harbor_mem.add(thread_id="t1", messages=_conversation(_CHATTER_TEXT), user_id="u1")
+        harbor_mem._queue.flush()
 
         assert llm.calls == 0, "enforce + skip saved the extraction call"
         assert recorded and recorded[0]["prescreen"]["verdict"] == "skip"
         assert "mutations_accepted" not in recorded[0], "no apply ran, so there is nothing to count"
-        # DeerMem resolves a default agent bucket, so match the thread/user scope.
-        assert [key for key in deer_mem._updater._watermarks if key[:2] == ("t1", "u1")], "the skipped batch is consumed, not re-judged every turn"
+        # HarborMem resolves a default agent bucket, so match the thread/user scope.
+        assert [key for key in harbor_mem._updater._watermarks if key[:2] == ("t1", "u1")], "the skipped batch is consumed, not re-judged every turn"
 
     def test_a_queued_batch_with_a_signal_still_extracts(self, tmp_path):
-        from deerflow.agents.memory.backends.deermem.deer_mem import DeerMem
+        from harbor.agents.memory.backends.harbormem.harbor_mem import HarborMem
 
         server = _Server(lambda request: httpx.Response(200, json=_answer(0.01)))
         recorded: list = []
-        deer_mem = DeerMem.from_config(
+        harbor_mem = HarborMem.from_config(
             {"storage_path": str(tmp_path), "staleness_review_enabled": False},
             judge=_combined_judge(server),
             extraction_callback=recorded.append,
         )
         llm = _FakeLLM()
-        deer_mem._llm = llm
-        deer_mem._updater._llm = llm
+        harbor_mem._llm = llm
+        harbor_mem._updater._llm = llm
 
         # A correction phrase trips detect_signals, which answers for the pre-screen.
-        deer_mem.add(thread_id="t2", messages=[HumanMessage(content="No, that's wrong - use tabs not spaces"), AIMessage(content="Understood.")], user_id="u1")
-        deer_mem._queue.flush()
+        harbor_mem.add(thread_id="t2", messages=[HumanMessage(content="No, that's wrong - use tabs not spaces"), AIMessage(content="Understood.")], user_id="u1")
+        harbor_mem._queue.flush()
 
         assert llm.calls == 1, "L3: a deterministic signal forces extraction"
         # L3 removes only the *pre-screen's* eligibility: the classifier has no such

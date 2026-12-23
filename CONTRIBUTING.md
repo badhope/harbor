@@ -1,28 +1,28 @@
-# Contributing to DeerFlow
+# Contributing to Harbor
 
-Thank you for your interest in contributing to DeerFlow! This guide will help you set up your development environment and understand our development workflow.
+Thank you for your interest in contributing to Harbor! This guide will help you set up your development environment and understand our development workflow.
 
 ## Propose a new extension
 
-1. Open an [Extension proposal](https://github.com/bytedance/deer-flow/issues/new?template=extension-proposal.yml) issue with the use case, proposed design, DeerFlow integration and maintenance plan.
+1. Open an [Extension proposal](https://github.com/badhope/harbor/issues/new?template=extension-proposal.yml) issue with the use case, proposed design, Harbor integration and maintenance plan.
 2. Discuss scope and compatibility with the community. If the extension needs a
    reusable host hook, discuss that change as part of the proposal.
 3. Develop the package and its tests in an independent repository after the
-   discussion. You can request hosting under the [deer-flow organization](https://github.com/deer-flow)
+   discussion. You can request hosting under the [harbor organization](https://github.com/harbor)
    or host the repository yourself. For organization-hosted extensions, the
    community can help create the repository and set up and maintain its
    integration CI and release workflows through
-   [deer-flow-devops](https://github.com/deer-flow/deer-flow-devops).
+   [harbor-devops](https://github.com/harbor/harbor-devops).
 
 See the [Extension guide](examples/README.md) for the package contract, validation
 commands and links to published extensions.
 
 New third-party sandbox providers follow the same default: develop and ship them
-as independent packages rather than new `deerflow/community/` directories. You
+as independent packages rather than new `harbor/community/` directories. You
 can configure an external provider today with `sandbox: {use: "pkg.mod:Class"}`
 in `config.yaml`. External packages are planned to integrate with the extension
-registry and `deer-flow-registry` after the sandbox control plane and
-[#9188](https://github.com/bytedance/deer-flow/issues/9188) settle.
+registry and `harbor-registry` after the sandbox control plane and
+[#9188](https://github.com/badhope/harbor/issues/9188) settle.
 
 ## Development Environment Setup
 
@@ -70,26 +70,26 @@ Docker provides a consistent, isolated environment with all dependencies pre-con
    `make docker-start` reads `config.yaml` and starts `provisioner` only for provisioner/Kubernetes sandbox mode.
 
    Prefer this wrapper over invoking Compose yourself: it checks your Compose
-   version, creates the missing `.env` files, and exports `DEER_FLOW_ROOT`.
+   version, creates the missing `.env` files, and exports `HARBOR_ROOT`.
 
    If you do run Compose directly, run it **from the repository root** and set
-   `DEER_FLOW_ROOT` to the absolute path of your checkout. The default command
+   `HARBOR_ROOT` to the absolute path of your checkout. The default command
    starts the local/AIO development stack without Kubernetes; add
    `--profile provisioner` only when you need provisioner/Kubernetes sandbox
-   mode. Compose interpolates `DEER_FLOW_ROOT` into host-side paths
-   (`DEER_FLOW_HOST_BASE_DIR`, `THREADS_HOST_PATH`) that the AIO and provisioner
+   mode. Compose interpolates `HARBOR_ROOT` into host-side paths
+   (`HARBOR_HOST_BASE_DIR`, `THREADS_HOST_PATH`) that the AIO and provisioner
    sandbox modes bind-mount; leaving it unset renders them as
-   `/backend/.deer-flow`, so those mounts silently miss your checkout instead of
+   `/backend/.harbor`, so those mounts silently miss your checkout instead of
    failing:
 
    ```bash
    # macOS / Linux
-   DEER_FLOW_ROOT="$PWD" docker compose -f docker/docker-compose-dev.yaml up --build
+   HARBOR_ROOT="$PWD" docker compose -f docker/docker-compose-dev.yaml up --build
    ```
 
    ```powershell
    # Windows PowerShell
-   $env:DEER_FLOW_ROOT = (Get-Location).Path
+   $env:HARBOR_ROOT = (Get-Location).Path
    docker compose -f docker/docker-compose-dev.yaml up --build
    ```
 
@@ -138,18 +138,18 @@ Use these as practical starting points for development and review environments:
 
 | Scenario | Starting point | Recommended | Notes |
 |---------|-----------|------------|-------|
-| `make dev` on one machine | 4 vCPU, 8 GB RAM | 8 vCPU, 16 GB RAM | Best when DeerFlow uses hosted model APIs. |
+| `make dev` on one machine | 4 vCPU, 8 GB RAM | 8 vCPU, 16 GB RAM | Best when Harbor uses hosted model APIs. |
 | `make docker-start` review environment | 4 vCPU, 8 GB RAM | 8 vCPU, 16 GB RAM | Docker image builds and sandbox containers need extra headroom. |
 | Shared Linux test server | 8 vCPU, 16 GB RAM | 16 vCPU, 32 GB RAM | Prefer this for heavier multi-agent runs or multiple reviewers. |
 
-`2 vCPU / 4 GB` environments often fail to start reliably or become unresponsive under normal DeerFlow workloads.
+`2 vCPU / 4 GB` environments often fail to start reliably or become unresponsive under normal Harbor workloads.
 
 #### Linux: Docker daemon permission denied
 
 If `make docker-init`, `make docker-start`, or `make docker-stop` fails on Linux with an error like below, your current user likely does not have permission to access the Docker daemon socket:
 
 ```text
-unable to get image 'deer-flow-gateway': permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock
+unable to get image 'harbor-gateway': permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock
 ```
 
 Recommended fix: add your current user to the `docker` group so Docker commands work without `sudo`.
@@ -170,7 +170,7 @@ Recommended fix: add your current user to the `docker` group so Docker commands 
    ```bash
    docker ps
    ```
-5. Retry the DeerFlow command:
+5. Retry the Harbor command:
    ```bash
    make docker-stop
    make docker-start
@@ -183,7 +183,7 @@ If `docker ps` still reports a permission error after `usermod`, fully log out a
 ```
 Host Machine
   ↓
-Docker Compose (deer-flow-dev)
+Docker Compose (harbor-dev)
   ├→ nginx (port 2026) ← Reverse proxy
   ├→ web (port 3000) ← Frontend with hot-reload
   ├→ gateway (port 8001) ← Gateway API + LangGraph-compatible runtime with hot-reload
@@ -273,7 +273,7 @@ The nginx configuration provides:
 ## Project Structure
 
 ```
-deer-flow/
+harbor/
 ├── config.example.yaml      # Configuration template
 ├── extensions_config.example.json  # MCP and Skills configuration template
 ├── Makefile                 # Build and development commands
@@ -285,8 +285,8 @@ deer-flow/
 │       ├── nginx.conf      # Nginx config for Docker
 │       └── nginx.local.conf # Nginx config for local dev
 ├── backend/                 # Backend application
-│   ├── packages/harness/   # deerflow-harness package (import: deerflow.*)
-│   │   └── deerflow/       # Agents, tools, sandbox, MCP, skills, config
+│   ├── packages/harness/   # harbor-harness package (import: harbor.*)
+│   │   └── harbor/       # Agents, tools, sandbox, MCP, skills, config
 │   ├── app/                # FastAPI Gateway + IM channels (import: app.*)
 │   │   ├── gateway/        # Gateway API and LangGraph-compatible runtime (port 8001)
 │   │   └── channels/       # IM channel integrations
@@ -352,7 +352,7 @@ rest of the PR is unaffected.
 
 ## AI assistance disclosure
 
-DeerFlow is an AI project and we welcome AI-assisted contributions. To help
+Harbor is an AI project and we welcome AI-assisted contributions. To help
 reviewers calibrate how closely to read a change, **every pull request must
 complete the "AI assistance" section of the
 [PR template](.github/pull_request_template.md)**:
@@ -388,7 +388,7 @@ make test-bundled-extensions
 # Offline tests for benchmark scripts
 make test-benchmark
 
-# Live DeerFlowClient integration tests (explicit opt-in)
+# Live HarborClient integration tests (explicit opt-in)
 # Requires a valid root config.yaml and API credentials.
 make test-live
 
@@ -409,7 +409,7 @@ changing the host's uv settings or the normal config upgrade command.
 `make test-live` calls real external APIs and may incur API costs or create
 local sandboxes, artifacts, and files. It is never run by the default backend
 test command or CI. Direct pytest invocations of `tests/test_client_live.py`
-must also set `DEER_FLOW_RUN_LIVE_TESTS=1`.
+must also set `HARBOR_RUN_LIVE_TESTS=1`.
 
 ### Auditing backend tests
 
@@ -448,7 +448,7 @@ breaking the handler alone would leave the helper test green.
    remaining gaps. Have a reviewer verify the mapping before merging.
 
 For the focused comparison in step 1, set `--source` to the module or package
-under review. The example below covers message serialization in `deerflow.client`.
+under review. The example below covers message serialization in `harbor.client`.
 Run it from `backend/` on both revisions with the same source and test paths.
 Keep both JSON reports outside the checkout.
 
@@ -456,7 +456,7 @@ Keep both JSON reports outside the checkout.
 report_dir=$(mktemp -d)
 PYTHONPATH=. uv run --with coverage python -m coverage run --branch \
   --data-file="$report_dir/.coverage" \
-  --source=deerflow.client \
+  --source=harbor.client \
   -m pytest -q tests/test_serialize_message_content.py
 uv run --with coverage python -m coverage json --data-file="$report_dir/.coverage" -o "$report_dir/coverage.json"
 ```
@@ -464,7 +464,7 @@ uv run --with coverage python -m coverage json --data-file="$report_dir/.coverag
 Compare `executed_lines` and `executed_branches` for each file in the reports.
 If the behavior crosses package boundaries, repeat the comparison on both
 revisions with a broader scope such as
-`--source=app,packages/harness/deerflow,packages/extension-api/deerflow_extension_api`.
+`--source=app,packages/harness/harbor,packages/extension-api/harbor_extension_api`.
 Run the full suites in step 3 without tracing so instrumentation does not
 affect timing assertions.
 
@@ -537,10 +537,10 @@ the measured commit. If PR creation is disabled, use `durations.json` as
 `backend/.test_durations` in a PR against that revision.
 
 Run `cd backend && make test-blocking-io` for strict blocking-I/O checks.
-Maintainers can run the real `DeerFlowClient` suite with `cd backend && make test-live`.
+Maintainers can run the real `HarborClient` suite with `cd backend && make test-live`.
 This command requires a valid root `config.yaml` and API credentials.
 It can incur API costs and create local sandboxes, artifacts, or files.
-Direct pytest runs additionally require `DEER_FLOW_RUN_LIVE_TESTS=1`.
+Direct pytest runs additionally require `HARBOR_RUN_LIVE_TESTS=1`.
 
 The reference example runs its package tests in [Extension Package Check](.github/workflows/extension-package-check.yml).
 Bookmarks keeps its behavior tests in `backend/tests/` under
@@ -559,7 +559,7 @@ Regression coverage includes Docker sandbox mode detection and provisioner kubec
 Backend blocking-IO diagnostics are available from the repository root with
 `make detect-blocking-io`: it statically scans backend business code for
 blocking IO that may run on the backend event loop, prints a concise summary,
-and writes complete JSON findings to `.deer-flow/blocking-io-findings.json`.
+and writes complete JSON findings to `.harbor/blocking-io-findings.json`.
 The JSON includes compact review records with `priority`, `location`,
 `blocking_call`, `event_loop_exposure`, `reason`, and `code`.
 Gateway artifact serving now forces active web content types (`text/html` and XML documents such as `.xml`, `.xhtml`, and `.svg`) to download as attachments instead of inline rendering, reducing XSS risk for generated artifacts.
@@ -594,7 +594,7 @@ make support-bundle
 The command prints reporter next steps, writes a `*-issue-summary.md` file that
 you can paste into the issue, writes a `*-issue-draft.md` file for AI-assisted
 issue filing, and writes an optional evidence zip under
-`.deer-flow/support-bundles/`. The zip includes toolchain versions, sanitized
+`.harbor/support-bundles/`. The zip includes toolchain versions, sanitized
 `config.yaml` and `extensions_config.json` summaries, enabled tool/skill/MCP
 structure, git metadata, and redacted `make doctor` output.
 
@@ -616,10 +616,10 @@ the generated zip before attaching it to a public issue.
 
 ## Need Help?
 
-- Check existing [Issues](https://github.com/bytedance/deer-flow/issues)
+- Check existing [Issues](https://github.com/badhope/harbor/issues)
 - Read the [Documentation](backend/docs/)
-- Ask questions in [Discussions](https://github.com/bytedance/deer-flow/discussions)
+- Ask questions in [Discussions](https://github.com/badhope/harbor/discussions)
 
 ## License
 
-By contributing to DeerFlow, you agree that your contributions will be licensed under the [MIT License](./LICENSE).
+By contributing to Harbor, you agree that your contributions will be licensed under the [MIT License](./LICENSE).

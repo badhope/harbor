@@ -19,10 +19,10 @@ _INVENTORY = """
         WHERE thread_id = :thread AND checkpoint_ns GLOB :pattern
     )
     SELECT checkpoint_ns,
-           CASE WHEN json_type(meta, '$.deerflow_subagent_execution_id') = 'text'
-                THEN CAST(json_extract(meta, '$.deerflow_subagent_execution_id') AS BLOB) END AS execution_id,
-           CASE WHEN json_type(meta, '$.deerflow_parent_run_id') = 'text'
-                THEN CAST(json_extract(meta, '$.deerflow_parent_run_id') AS BLOB) END AS parent_run_id,
+           CASE WHEN json_type(meta, '$.harbor_subagent_execution_id') = 'text'
+                THEN CAST(json_extract(meta, '$.harbor_subagent_execution_id') AS BLOB) END AS execution_id,
+           CASE WHEN json_type(meta, '$.harbor_parent_run_id') = 'text'
+                THEN CAST(json_extract(meta, '$.harbor_parent_run_id') AS BLOB) END AS parent_run_id,
            count(*) AS checkpoint_rows, 0 AS write_rows
     FROM scoped
     GROUP BY checkpoint_ns, execution_id, parent_run_id
@@ -34,7 +34,7 @@ _INVENTORY = """
     ORDER BY checkpoint_ns
 """
 
-_CHILD_PREFIX = "deerflow_subagent:"
+_CHILD_PREFIX = "harbor_subagent:"
 
 
 def _decode_id(value: bytes | None) -> str | None:

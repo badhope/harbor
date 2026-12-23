@@ -1,4 +1,4 @@
-"""DeerFlow Sandbox Provisioner Service.
+"""Harbor Sandbox Provisioner Service.
 
 Dynamically creates and manages per-sandbox Pods in Kubernetes.
 Each ``sandbox_id`` gets its own Pod + Service.  The backend accesses sandboxes
@@ -69,7 +69,7 @@ logging.basicConfig(
 
 # ── Configuration (all tuneable via environment variables) ───────────────
 
-K8S_NAMESPACE = os.environ.get("K8S_NAMESPACE", "deer-flow")
+K8S_NAMESPACE = os.environ.get("K8S_NAMESPACE", "harbor")
 SANDBOX_IMAGE = os.environ.get(
     "SANDBOX_IMAGE",
     "enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest",
@@ -92,22 +92,22 @@ LARK_CLI_BROKER_IMAGE = os.environ.get("LARK_CLI_BROKER_IMAGE", "")
 # Sandbox Pod environment the Gateway forwards from ``sandbox.environment``.
 # Entries whose names the provisioner already sets from dedicated request fields
 # are dropped so one Pod never carries two sources for the same setting.
-RESERVED_SANDBOX_ENVIRONMENT_KEYS = frozenset({"AIO_BASH_MAX_SESSIONS", "MAX_SHELL_SESSIONS", "DEERFLOW_LARK_BROKER_URL"})
+RESERVED_SANDBOX_ENVIRONMENT_KEYS = frozenset({"AIO_BASH_MAX_SESSIONS", "MAX_SHELL_SESSIONS", "HARBOR_LARK_BROKER_URL"})
 MAX_SANDBOX_ENVIRONMENT_ENTRIES = 32
 MAX_SANDBOX_ENVIRONMENT_VALUE_CHARS = 1024
 SANDBOX_ENVIRONMENT_KEY_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
 # Machine-readable marker attached to lark provisioning-config conflict
 # responses (409/503) telling the Gateway to drop its cached broker
 # capability observation for this endpoint. Keep in sync with
-# deerflow.integrations.lark_cli.PROVISIONER_CAPABILITY_REFRESH_HEADER.
-CAPABILITY_REFRESH_HEADER = "X-DeerFlow-Capability-Refresh"
+# harbor.integrations.lark_cli.PROVISIONER_CAPABILITY_REFRESH_HEADER.
+CAPABILITY_REFRESH_HEADER = "X-Harbor-Capability-Refresh"
 # Marker value for lark broker capability changes. Keep in sync with
-# deerflow.integrations.lark_cli.PROVISIONER_CAPABILITY_REFRESH_LARK_BROKER.
+# harbor.integrations.lark_cli.PROVISIONER_CAPABILITY_REFRESH_LARK_BROKER.
 CAPABILITY_REFRESH_LARK_BROKER = "lark-broker"
 # Optional comma-separated lark-cli subcommand denylist forwarded to the broker
 # sidecar (issue #4338 hardening). Empty ⇒ no subcommand is blocked. See the
 # broker README's "subcommand denylist" section.
-LARK_CLI_BROKER_DENY_SUBCOMMANDS = os.environ.get("DEERFLOW_LARK_BROKER_DENY_SUBCOMMANDS", "")
+LARK_CLI_BROKER_DENY_SUBCOMMANDS = os.environ.get("HARBOR_LARK_BROKER_DENY_SUBCOMMANDS", "")
 LARK_CLI_CONFIG_CONTAINER_PATH = "/mnt/integrations/lark-cli/config"
 LARK_CLI_LOCKS_CONTAINER_PATH = f"{LARK_CLI_CONFIG_CONTAINER_PATH}/locks"
 LARK_CLI_DATA_CONTAINER_PATH = "/mnt/integrations/lark-cli/data"
@@ -119,8 +119,8 @@ LARK_BROKER_CONFIG_VOLUME_NAME = "lark-cli-config"
 LARK_BROKER_LOCKS_VOLUME_NAME = "lark-cli-locks"
 LARK_BROKER_DATA_VOLUME_NAME = "lark-cli-data"
 LARK_BROKER_URL = "http://127.0.0.1:8788"
-THREADS_HOST_PATH = os.environ.get("THREADS_HOST_PATH", "/.deer-flow/threads")
-DEER_FLOW_HOST_BASE_DIR = os.environ.get("DEER_FLOW_HOST_BASE_DIR", "/.deer-flow")
+THREADS_HOST_PATH = os.environ.get("THREADS_HOST_PATH", "/.harbor/threads")
+HARBOR_HOST_BASE_DIR = os.environ.get("HARBOR_HOST_BASE_DIR", "/.harbor")
 SKILLS_PVC_NAME = os.environ.get("SKILLS_PVC_NAME", "")
 USERDATA_PVC_NAME = os.environ.get("USERDATA_PVC_NAME", "")
 USERDATA_VOLUME_NAME = "user-data"
@@ -310,14 +310,14 @@ def _is_abs_host_path(path: str) -> bool:
 
 
 def _thread_directory_name(thread_id: str) -> str:
-    """Mirror deerflow.config.paths for this standalone image."""
+    """Mirror harbor.config.paths for this standalone image."""
     return thread_id if thread_id == thread_id.lower() else "~" + thread_id.encode("ascii").hex()
 
 
 def _host_base_dir_for_extra_mounts() -> str:
-    """Return the host-visible DeerFlow state root used for controlled mounts."""
-    if DEER_FLOW_HOST_BASE_DIR:
-        return _norm_host_path(DEER_FLOW_HOST_BASE_DIR)
+    """Return the host-visible Harbor state root used for controlled mounts."""
+    if HARBOR_HOST_BASE_DIR:
+        return _norm_host_path(HARBOR_HOST_BASE_DIR)
 
     normalized_threads = _norm_host_path(THREADS_HOST_PATH)
     segments = ntpath if _is_windows_host_path(normalized_threads) else posixpath
@@ -402,7 +402,7 @@ def _validated_extra_mounts(
         if not _is_abs_host_path(host_path):
             raise HTTPException(status_code=400, detail=f"Extra mount host path must be absolute: {mount.host_path}")
         if not _is_path_under_base(host_path, host_base_dir):
-            raise HTTPException(status_code=400, detail=f"Extra mount host path is outside DeerFlow state: {mount.host_path}")
+            raise HTTPException(status_code=400, detail=f"Extra mount host path is outside Harbor state: {mount.host_path}")
 
         container_path = _normalize_extra_mount_container_path(
             mount.container_path,
@@ -516,7 +516,7 @@ def _lark_broker_credential_mounts(
 def _extra_mount_pvc_sub_path(host_path: str) -> str:
     host_base_dir = _host_base_dir_for_extra_mounts()
     if not _is_path_under_base(host_path, host_base_dir):
-        raise HTTPException(status_code=400, detail=f"Extra mount host path is outside DeerFlow state: {host_path}")
+        raise HTTPException(status_code=400, detail=f"Extra mount host path is outside Harbor state: {host_path}")
 
     if _is_windows_host_path(host_path):
         rel_path = ntpath.relpath(ntpath.normpath(host_path), host_base_dir)
@@ -525,7 +525,7 @@ def _extra_mount_pvc_sub_path(host_path: str) -> str:
     rel_parts = [part for part in rel_path.replace(os.sep, "/").split("/") if part and part != "."]
     if not rel_parts or any(part == ".." for part in rel_parts):
         raise HTTPException(status_code=400, detail=f"Invalid extra mount host path: {host_path}")
-    return posixpath.join("deer-flow", *rel_parts)
+    return posixpath.join("harbor", *rel_parts)
 
 
 # ── K8s client setup ────────────────────────────────────────────────────
@@ -827,7 +827,7 @@ def _ensure_namespace() -> None:
                 metadata=k8s_client.V1ObjectMeta(
                     name=K8S_NAMESPACE,
                     labels={
-                        "app.kubernetes.io/name": "deer-flow",
+                        "app.kubernetes.io/name": "harbor",
                         "app.kubernetes.io/component": "sandbox",
                     },
                 )
@@ -864,7 +864,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="DeerFlow Sandbox Provisioner", lifespan=lifespan)
+app = FastAPI(title="Harbor Sandbox Provisioner", lifespan=lifespan)
 
 # Known ``error_code`` values for a failed GET /api/sandboxes. The Gateway
 # copies only a code from this set and a validated sandbox id; see
@@ -1113,7 +1113,7 @@ def _build_volumes(
         )
     elif not SKILLS_PVC_NAME:
         # hostPath mode: three-way layout
-        public_path = join_host_path(DEER_FLOW_HOST_BASE_DIR, "skills_view", "public")
+        public_path = join_host_path(HARBOR_HOST_BASE_DIR, "skills_view", "public")
         if posixpath.join(skills_root, "public") not in skill_overrides:
             volumes.append(
                 k8s_client.V1Volume(
@@ -1126,7 +1126,7 @@ def _build_volumes(
             )
 
         user_custom_path = join_host_path(
-            DEER_FLOW_HOST_BASE_DIR,
+            HARBOR_HOST_BASE_DIR,
             "users",
             user_id,
             "skills_view",
@@ -1144,7 +1144,7 @@ def _build_volumes(
             )
 
         legacy_path = join_host_path(
-            DEER_FLOW_HOST_BASE_DIR, "users", user_id, "skills_view", "legacy"
+            HARBOR_HOST_BASE_DIR, "users", user_id, "skills_view", "legacy"
         )
         if posixpath.join(skills_root, "legacy") not in skill_overrides:
             volumes.append(
@@ -1294,7 +1294,7 @@ def _build_volume_mounts(
         read_only=False,
     )
     if USERDATA_PVC_NAME:
-        userdata_mount.sub_path = f"deer-flow/users/{user_id}/threads/{_thread_directory_name(thread_id)}/user-data"
+        userdata_mount.sub_path = f"harbor/users/{user_id}/threads/{_thread_directory_name(thread_id)}/user-data"
     mounts.append(userdata_mount)
     mounts.extend(
         _build_extra_volume_mounts(
@@ -1412,7 +1412,7 @@ def _build_lark_cli_broker_sidecars(
     if LARK_CLI_BROKER_DENY_SUBCOMMANDS:
         broker_env.append(
             k8s_client.V1EnvVar(
-                name="DEERFLOW_LARK_BROKER_DENY_SUBCOMMANDS",
+                name="HARBOR_LARK_BROKER_DENY_SUBCOMMANDS",
                 value=LARK_CLI_BROKER_DENY_SUBCOMMANDS,
             )
         )
@@ -1495,7 +1495,7 @@ def _build_pod(
     if _lark_cli_broker_enabled(provision_lark_cli_broker):
         sandbox_env.append(
             k8s_client.V1EnvVar(
-                name="DEERFLOW_LARK_BROKER_URL",
+                name="HARBOR_LARK_BROKER_URL",
                 value=_pod_environment_value(LARK_BROKER_URL),
             )
         )
@@ -1508,9 +1508,9 @@ def _build_pod(
             name=_pod_name(sandbox_id),
             namespace=K8S_NAMESPACE,
             labels={
-                "app": "deer-flow-sandbox",
+                "app": "harbor-sandbox",
                 "sandbox-id": sandbox_id,
-                "app.kubernetes.io/name": "deer-flow",
+                "app.kubernetes.io/name": "harbor",
                 "app.kubernetes.io/component": "sandbox",
             },
         ),
@@ -1571,7 +1571,7 @@ def _build_pod(
                     # needs (create the runtime user, su to it, write nginx
                     # logs, chmod /run/user/1000), and block setuid/sudo from
                     # gaining new privileges.
-                    # See backend/packages/harness/deerflow/community/aio_sandbox/local_backend.py.
+                    # See backend/packages/harness/harbor/community/aio_sandbox/local_backend.py.
                     security_context=k8s_client.V1SecurityContext(
                         privileged=False,
                         allow_privilege_escalation=False,
@@ -1601,7 +1601,7 @@ def _build_pod(
     )
 
 
-_SERVICE_POD_UID = "deer-flow/pod-uid"
+_SERVICE_POD_UID = "harbor/pod-uid"
 
 
 def _build_service(sandbox_id: str, *, pod_uid: str | None = None) -> k8s_client.V1Service:
@@ -1612,9 +1612,9 @@ def _build_service(sandbox_id: str, *, pod_uid: str | None = None) -> k8s_client
             namespace=K8S_NAMESPACE,
             annotations={_SERVICE_POD_UID: pod_uid} if pod_uid else None,
             labels={
-                "app": "deer-flow-sandbox",
+                "app": "harbor-sandbox",
                 "sandbox-id": sandbox_id,
-                "app.kubernetes.io/name": "deer-flow",
+                "app.kubernetes.io/name": "harbor",
                 "app.kubernetes.io/component": "sandbox",
             },
         ),
@@ -1725,7 +1725,7 @@ def _mark_pod_adopted(sandbox_id: str, *, expected_uid: str) -> k8s_client.V1Pod
         return core_v1.patch_namespaced_pod(
             target,
             K8S_NAMESPACE,
-            {"metadata": {"uid": expected_uid, "annotations": {"deer-flow/adopted": expected_uid}}},
+            {"metadata": {"uid": expected_uid, "annotations": {"harbor/adopted": expected_uid}}},
         )
     except ApiException as exc:
         if exc.status in {409, 422}:
@@ -1785,7 +1785,7 @@ def _delete_pod_unless_adopted(sandbox_id: str, *, expected_uid: str | None = No
     """Delete a Pod unless a create adopted it or it is not the expected Pod.
 
     The read and the delete share one snapshot. An adoption mark
-    (``deer-flow/adopted``) carrying this Pod's UID, or the legacy ``true``
+    (``harbor/adopted``) carrying this Pod's UID, or the legacy ``true``
     value written by a create that could not attest the UID, means a peer
     already serves the Pod. A mark carrying another UID belongs to a Pod that
     has since been replaced and is ignored. The conditional delete is fenced
@@ -1805,7 +1805,7 @@ def _delete_pod_unless_adopted(sandbox_id: str, *, expected_uid: str | None = No
     except urllib3.exceptions.HTTPError as exc:
         logger.warning("Could not read Pod %s before deletion: %s", target, exc)
         return False
-    adopted = (pod.metadata.annotations or {}).get("deer-flow/adopted")
+    adopted = (pod.metadata.annotations or {}).get("harbor/adopted")
     if adopted == "true" or (adopted is not None and adopted == pod.metadata.uid):
         logger.info("Kept Pod %s: a concurrent create adopted it", target)
         return False
@@ -1848,8 +1848,8 @@ def _sweep_orphaned_pods(*, exclude_sandbox_id: str) -> None:
     created or restored after it was taken.
     """
     try:
-        services = core_v1.list_namespaced_service(K8S_NAMESPACE, label_selector="app=deer-flow-sandbox").items or []
-        pods = core_v1.list_namespaced_pod(K8S_NAMESPACE, label_selector="app=deer-flow-sandbox").items or []
+        services = core_v1.list_namespaced_service(K8S_NAMESPACE, label_selector="app=harbor-sandbox").items or []
+        pods = core_v1.list_namespaced_pod(K8S_NAMESPACE, label_selector="app=harbor-sandbox").items or []
     except (ApiException, urllib3.exceptions.HTTPError) as exc:
         logger.warning("Could not list sandbox objects for orphan sweep: %s", _api_error_reason(exc))
         return
@@ -2239,7 +2239,7 @@ def list_sandboxes():
     try:
         services = core_v1.list_namespaced_service(
             K8S_NAMESPACE,
-            label_selector="app=deer-flow-sandbox",
+            label_selector="app=harbor-sandbox",
         )
     except ApiException as exc:
         logger.warning("Failed to list services: %s", _api_error_reason(exc))

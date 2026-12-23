@@ -6,7 +6,7 @@ on the LangGraph event loop. The whole check is offloaded with
 ``asyncio.to_thread`` in ``task_tool``; this anchor locks that offload.
 
 Under the strict Blockbuster context (this directory's conftest), any blocking
-IO reached from ``deerflow.*`` while on the event loop raises
+IO reached from ``harbor.*`` while on the event loop raises
 ``BlockingError``.
 
 The content reader is injected here as a **blocking probe**: it does real
@@ -28,11 +28,11 @@ from types import SimpleNamespace
 import pytest
 from langchain_core.messages import ToolMessage
 
-from deerflow.subagents.config import SubagentConfig
+from harbor.subagents.config import SubagentConfig
 
 # importlib.import_module binds the real module: the package attribute
-# ``deerflow.tools.builtins.task_tool`` is shadowed by the StructuredTool.
-task_tool_module = importlib.import_module("deerflow.tools.builtins.task_tool")
+# ``harbor.tools.builtins.task_tool`` is shadowed by the StructuredTool.
+task_tool_module = importlib.import_module("harbor.tools.builtins.task_tool")
 
 pytestmark = pytest.mark.asyncio
 
@@ -90,7 +90,7 @@ def _completed_result() -> SimpleNamespace:
 def _patch_task_tool_boundary(monkeypatch, tmp_path: Path) -> None:
     """Mock only the external boundaries; the offload under guard stays real."""
     monkeypatch.setattr(
-        "deerflow.sandbox.tools.read_current_file_content",
+        "harbor.sandbox.tools.read_current_file_content",
         _blocking_probe_reader(tmp_path / "probe.txt"),
     )
 
@@ -125,7 +125,7 @@ def _patch_task_tool_boundary(monkeypatch, tmp_path: Path) -> None:
         return None
 
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
 
 async def test_acceptance_checklist_file_leaf_is_offloaded(monkeypatch, tmp_path):
@@ -170,20 +170,20 @@ async def test_acceptance_checklist_file_leaf_is_offloaded(monkeypatch, tmp_path
 )
 async def test_bounded_acceptance_check_is_offloaded(monkeypatch, tmp_path, permitted, exists, filename, content, suffix, family):
     """Ordinary delegation reads on a worker thread only after authorization."""
-    from deerflow.authz.rbac import RbacAuthorizationProvider
-    from deerflow.config.authorization_config import AuthorizationConfig
+    from harbor.authz.rbac import RbacAuthorizationProvider
+    from harbor.config.authorization_config import AuthorizationConfig
 
     runtime = _runtime(tmp_path)
     provider = RbacAuthorizationProvider(roles={"user": {"sandbox": {"allow": "*" if permitted else []}}})
     config = SimpleNamespace(authorization=AuthorizationConfig(enabled=True))
-    monkeypatch.setattr("deerflow.authz.sandbox_authz.resolve_authorization_provider", lambda config: provider)
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.authz.sandbox_authz.resolve_authorization_provider", lambda config: provider)
+    monkeypatch.setattr("harbor.config.get_app_config", lambda: config)
     runtime.context.update(user_id="user-1", user_role="user")
     if exists:
         (tmp_path / "user-data" / "outputs" / filename).write_bytes(content)
     _patch_task_tool_boundary(monkeypatch, tmp_path)
 
-    from deerflow.subagents import acceptance_checks
+    from harbor.subagents import acceptance_checks
 
     loop_thread = get_ident()
     read_threads = []
@@ -215,15 +215,15 @@ async def test_bounded_acceptance_check_is_offloaded(monkeypatch, tmp_path, perm
 @pytest.mark.parametrize("exists", [True, False])
 async def test_file_existence_acceptance_check_is_offloaded(monkeypatch, tmp_path, permitted, exists):
     """Ordinary delegation authorizes metadata probes in a worker thread and reports an unverified verdict on denial."""
-    from deerflow.authz.rbac import RbacAuthorizationProvider
-    from deerflow.config.authorization_config import AuthorizationConfig
+    from harbor.authz.rbac import RbacAuthorizationProvider
+    from harbor.config.authorization_config import AuthorizationConfig
 
     runtime = _runtime(tmp_path)
     (tmp_path / "probe.txt").write_text("probe body", encoding="utf-8")
     provider = RbacAuthorizationProvider(roles={"user": {"sandbox": {"allow": "*" if permitted else []}}})
     config = SimpleNamespace(authorization=AuthorizationConfig(enabled=True))
-    monkeypatch.setattr("deerflow.authz.sandbox_authz.resolve_authorization_provider", lambda config: provider)
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.authz.sandbox_authz.resolve_authorization_provider", lambda config: provider)
+    monkeypatch.setattr("harbor.config.get_app_config", lambda: config)
     runtime.context.update(user_id="user-1", user_role="user")
     if exists:
         (tmp_path / "user-data" / "outputs" / "report.md").write_text("real body", encoding="utf-8")
@@ -249,7 +249,7 @@ async def test_blocking_probe_reader_actually_trips_the_gate(monkeypatch, tmp_pa
     since Blockbuster intercepts the syscall before it can block.)"""
     from blockbuster import BlockingError
 
-    from deerflow.subagents.acceptance_checks import check_acceptance_criteria
+    from harbor.subagents.acceptance_checks import check_acceptance_criteria
 
     (tmp_path / "probe.txt").write_text("probe body", encoding="utf-8")
     thread_data = {

@@ -10,14 +10,14 @@ import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 from pydantic import ValidationError
 
-from deerflow.agents.middlewares.tool_transform_meta import tool_content_fingerprint, tool_result_source_digest
-from deerflow.knowledge import KnowledgeSource, RetrievalHit, RetrievalResult, format_result, sources_from_messages
+from harbor.agents.middlewares.tool_transform_meta import tool_content_fingerprint, tool_result_source_digest
+from harbor.knowledge import KnowledgeSource, RetrievalHit, RetrievalResult, format_result, sources_from_messages
 
 
 @pytest.mark.parametrize("length", [256, 257])
 def test_catalog_and_scope_share_opaque_id_length_limit(length):
-    from deerflow.knowledge import RetrievalCatalogItem
-    from deerflow.knowledge_scope import canonicalize_knowledge_scope
+    from harbor.knowledge import RetrievalCatalogItem
+    from harbor.knowledge_scope import canonicalize_knowledge_scope
 
     dataset_id = "界" * length
     document_id = "😀" * length
@@ -39,7 +39,7 @@ def test_catalog_and_scope_share_opaque_id_length_limit(length):
 def test_source_schema_matches_cross_component_contract():
     from jsonschema import Draft202012Validator
 
-    from deerflow.knowledge.sources import ARTIFACT_VERSION
+    from harbor.knowledge.sources import ARTIFACT_VERSION
 
     schema = json.loads((Path(__file__).parents[2] / "contracts/knowledge_sources.v1.json").read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
@@ -229,8 +229,8 @@ def test_large_results_match_the_bounded_source_readers() -> None:
 
 
 def test_provider_adapters_share_contract_without_inventing_pages() -> None:
-    from deerflow.community.lightrag.formatting import normalize_retrieval_result as light
-    from deerflow.community.ragflow.formatting import normalize_retrieval_result as rag
+    from harbor.community.lightrag.formatting import normalize_retrieval_result as light
+    from harbor.community.ragflow.formatting import normalize_retrieval_result as rag
 
     a = rag({"chunks": [{"content": "Leave policy", "document_keyword": "handbook.pdf", "dataset_id": "kb"}]}, dataset_names_by_id={"kb": "HR"})
     b = light({"chunks": [{"content": "Leave policy", "reference_id": "7"}], "references": [{"reference_id": "7", "file_path": "docs/handbook.pdf"}]})
@@ -248,7 +248,7 @@ def test_provider_adapters_share_contract_without_inventing_pages() -> None:
 async def test_real_tool_message_carries_redacted_evidence(monkeypatch, provider) -> None:
     from importlib import import_module
 
-    tools = import_module(f"deerflow.community.{provider}.tools")
+    tools = import_module(f"harbor.community.{provider}.tools")
     config = import_module(f"test_{provider}_tools")
     result = {"chunks": [{"content": f"Evidence with {provider}-secret", "document_keyword": "guide.pdf", "file_path": "docs/guide.md", "dataset_id": config.DATASET_ID_1 if provider == "ragflow" else "unused"}]}
     if provider == "ragflow":
@@ -273,7 +273,7 @@ async def test_real_tool_message_carries_redacted_evidence(monkeypatch, provider
 
 
 def test_forwarding_only_includes_reported_sources() -> None:
-    from deerflow.tools.builtins.task_tool import _task_result_command
+    from harbor.tools.builtins.task_tool import _task_result_command
 
     source = KnowledgeSource(provider="demo", title="Guide", excerpt="real evidence")
     content, artifact = format_result(RetrievalResult(hits=[RetrievalHit(content=source.excerpt, source=source)]))
@@ -296,9 +296,9 @@ def test_gateway_drops_caller_forged_source_artifacts() -> None:
 
 
 def test_global_budget_preserves_dependencies_when_rebudgeting_a_saved_result():
-    from deerflow.agents.middlewares.tool_output_budget_middleware import _patch_model_messages
-    from deerflow.config.tool_output_config import ToolOutputConfig
-    from deerflow.knowledge.sources import strip_source_artifact
+    from harbor.agents.middlewares.tool_output_budget_middleware import _patch_model_messages
+    from harbor.config.tool_output_config import ToolOutputConfig
+    from harbor.knowledge.sources import strip_source_artifact
 
     source = KnowledgeSource(provider="test", title="Original", excerpt="Document evidence. " + "x" * 200)
     content, artifact = format_result(
@@ -334,9 +334,9 @@ def test_global_budget_preserves_dependencies_when_rebudgeting_a_saved_result():
 
 @pytest.mark.parametrize(("initial_limit", "legacy_preview"), [(0, False), (0, True), (50, False)])
 def test_global_budget_preserves_file_backed_retrieval_within_budget(tmp_path, monkeypatch, initial_limit, legacy_preview):
-    from deerflow.agents.middlewares import tool_output_budget_middleware as budget
-    from deerflow.config.tool_output_config import ToolOutputConfig
-    from deerflow.storage.backends.local_fs import LocalFsBlobStore
+    from harbor.agents.middlewares import tool_output_budget_middleware as budget
+    from harbor.config.tool_output_config import ToolOutputConfig
+    from harbor.storage.backends.local_fs import LocalFsBlobStore
 
     store = LocalFsBlobStore.from_config({"root": str(tmp_path / "blobs")})
     monkeypatch.setattr(budget, "get_blob_store_if_enabled", lambda: store)
@@ -390,9 +390,9 @@ def test_global_budget_preserves_file_backed_retrieval_within_budget(tmp_path, m
 
 @pytest.mark.parametrize("file_backed", [False, True])
 def test_dependent_budget_reconciles_inline_citations_on_replay(tmp_path, file_backed):
-    from deerflow.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
-    from deerflow.config.tool_output_config import ToolOutputConfig
-    from deerflow.knowledge.sources import citation
+    from harbor.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
+    from harbor.config.tool_output_config import ToolOutputConfig
+    from harbor.knowledge.sources import citation
 
     omitted = KnowledgeSource(provider="test", title="Original evidence", excerpt="Long evidence. " + "x" * 600)
     report = KnowledgeSource(provider="test", title="Saved report", excerpt="Report cites " + citation(omitted))
@@ -429,9 +429,9 @@ def test_dependent_budget_reconciles_inline_citations_on_replay(tmp_path, file_b
 
 @pytest.mark.parametrize("empty_report", [False, True])
 def test_dependent_budget_cleans_cascading_citations_and_empty_evidence(empty_report):
-    from deerflow.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
-    from deerflow.config.tool_output_config import ToolOutputConfig
-    from deerflow.knowledge.sources import citation
+    from harbor.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
+    from harbor.config.tool_output_config import ToolOutputConfig
+    from harbor.knowledge.sources import citation
 
     omitted = KnowledgeSource(provider="test", title="Omitted", excerpt="x" * 1600)
     kept = KnowledgeSource(provider="test", title="Kept", excerpt="Independent evidence")
@@ -470,7 +470,7 @@ def test_dependent_budget_cleans_cascading_citations_and_empty_evidence(empty_re
 
 def _assert_budgeted_knowledge_consistent(message, limit):
     """Check the displayed evidence contract independently of packing choices."""
-    from deerflow.knowledge.sources import citation
+    from harbor.knowledge.sources import citation
 
     assert len(message.content) <= limit
     sources = sources_from_messages([message])
@@ -508,10 +508,10 @@ def _assert_budgeted_knowledge_consistent(message, limit):
 @pytest.mark.parametrize("file_backed", [False, True])
 @pytest.mark.parametrize("cleanup", ["label", "empty", "oversized"])
 def test_dependent_budget_refills_cleaned_space(tmp_path, monkeypatch, file_backed, cleanup):
-    from deerflow.agents.middlewares import tool_output_budget_middleware as budget
-    from deerflow.config.tool_output_config import ToolOutputConfig
-    from deerflow.knowledge.sources import citation
-    from deerflow.storage.backends.local_fs import LocalFsBlobStore
+    from harbor.agents.middlewares import tool_output_budget_middleware as budget
+    from harbor.config.tool_output_config import ToolOutputConfig
+    from harbor.knowledge.sources import citation
+    from harbor.storage.backends.local_fs import LocalFsBlobStore
 
     hidden = KnowledgeSource(provider="test", title="Hidden", excerpt="x" * 600)
     body = f"[citation:](#knowledge-source-{hidden.id})" if cleanup == "empty" else "Report: " + citation(hidden) * (6 if cleanup == "oversized" else 1)
@@ -572,9 +572,9 @@ def test_dependent_budget_refills_cleaned_space(tmp_path, monkeypatch, file_back
 @pytest.mark.parametrize("depth", [1, 2])
 @pytest.mark.parametrize("delta", [-1, 0])
 def test_dependent_budget_accounts_for_restored_citation_cost(depth, delta):
-    from deerflow.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
-    from deerflow.config.tool_output_config import ToolOutputConfig
-    from deerflow.knowledge.sources import citation
+    from harbor.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
+    from harbor.config.tool_output_config import ToolOutputConfig
+    from harbor.knowledge.sources import citation
 
     sources = [KnowledgeSource(provider="test", title="Leaf", excerpt="Leaf fact.")]
     for index in range(depth):
@@ -602,8 +602,8 @@ def test_dependent_budget_accounts_for_restored_citation_cost(depth, delta):
 
 @pytest.mark.parametrize("dependency", ["independent", "direct", "transitive"])
 def test_dependent_budget_revisits_empty_evidence_and_its_dependents(dependency):
-    from deerflow.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
-    from deerflow.config.tool_output_config import ToolOutputConfig
+    from harbor.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
+    from harbor.config.tool_output_config import ToolOutputConfig
 
     later = KnowledgeSource(provider="test", title="Later", excerpt="Later evidence.")
     report = KnowledgeSource(provider="test", title="Report", excerpt=f"[citation:](#knowledge-source-{later.id})")
@@ -627,9 +627,9 @@ def test_dependent_budget_revisits_empty_evidence_and_its_dependents(dependency)
 
 
 def test_dependent_budget_preserves_layout_after_last_relation_is_omitted():
-    from deerflow.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
-    from deerflow.config.tool_output_config import ToolOutputConfig
-    from deerflow.knowledge.sources import TRUNCATION_MARKER
+    from harbor.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
+    from harbor.config.tool_output_config import ToolOutputConfig
+    from harbor.knowledge.sources import TRUNCATION_MARKER
 
     sources = [KnowledgeSource(provider="test", title=f"Source {index}", excerpt=f"Evidence {index}.") for index in range(2)]
     content, artifact = format_result(
@@ -658,9 +658,9 @@ def test_dependent_budget_preserves_layout_after_last_relation_is_omitted():
 async def test_dependent_replay_preserves_partial_omission_notice(legacy_layout):
     from langchain.agents.middleware.types import ModelRequest
 
-    from deerflow.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
-    from deerflow.config.tool_output_config import ToolOutputConfig
-    from deerflow.knowledge.sources import TRUNCATION_MARKER
+    from harbor.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
+    from harbor.config.tool_output_config import ToolOutputConfig
+    from harbor.knowledge.sources import TRUNCATION_MARKER
 
     source = KnowledgeSource(provider="test", title="Original evidence", excerpt="Evidence that fits.")
     content, artifact = format_result(
@@ -701,8 +701,8 @@ async def test_dependent_replay_preserves_partial_omission_notice(legacy_layout)
 
 @pytest.mark.parametrize("attributed", [False, True])
 def test_dependent_budget_cleans_nested_citations_until_text_is_stable(attributed):
-    from deerflow.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
-    from deerflow.config.tool_output_config import ToolOutputConfig
+    from harbor.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
+    from harbor.config.tool_output_config import ToolOutputConfig
 
     source = KnowledgeSource(provider="test", title="Evidence", excerpt="Fact.")
     body = f"[citation:[citation:label](#knowledge-source-{'a' * 32})](#knowledge-source-{'b' * 32})"
@@ -728,9 +728,9 @@ def test_dependent_budget_cleans_nested_citations_until_text_is_stable(attribute
 
 @pytest.mark.parametrize("selected_root", [False, True])
 def test_dependent_budget_admits_joint_inline_and_explicit_dependencies(selected_root):
-    from deerflow.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
-    from deerflow.config.tool_output_config import ToolOutputConfig
-    from deerflow.knowledge.sources import citation
+    from harbor.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
+    from harbor.config.tool_output_config import ToolOutputConfig
+    from harbor.knowledge.sources import citation
 
     leaf = KnowledgeSource(provider="test", title="Leaf", excerpt="Leaf evidence.")
     first = KnowledgeSource(provider="test", title="First", excerpt="See " + citation(leaf) if selected_root else f"[citation:](#knowledge-source-{leaf.id})")
@@ -757,9 +757,9 @@ def test_dependent_budget_admits_joint_inline_and_explicit_dependencies(selected
 
 @pytest.mark.parametrize("seed", range(8))
 def test_dependent_budget_keeps_all_valid_evidence_when_it_fits(seed):
-    from deerflow.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
-    from deerflow.config.tool_output_config import ToolOutputConfig
-    from deerflow.knowledge.sources import citation
+    from harbor.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
+    from harbor.config.tool_output_config import ToolOutputConfig
+    from harbor.knowledge.sources import citation
 
     rng = random.Random(seed)
     sources = [KnowledgeSource(provider="test", title="Leaf", excerpt="Leaf fact.")]
@@ -781,9 +781,9 @@ def test_dependent_budget_keeps_all_valid_evidence_when_it_fits(seed):
 
 @pytest.mark.parametrize("seed", range(16))
 def test_dependent_budget_random_budgets_dependencies_and_replay(seed):
-    from deerflow.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
-    from deerflow.config.tool_output_config import ToolOutputConfig
-    from deerflow.knowledge.sources import citation
+    from harbor.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
+    from harbor.config.tool_output_config import ToolOutputConfig
+    from harbor.knowledge.sources import citation
 
     rng = random.Random(seed)
     orphan = KnowledgeSource(provider="test", title="Missing", excerpt="Never returned")
@@ -831,8 +831,8 @@ def test_dependent_budget_random_budgets_dependencies_and_replay(seed):
 
 @pytest.mark.parametrize("corruption", ["digest", "span", "source", "dependency"])
 def test_dependent_budget_rejects_invalid_evidence_before_refilling(corruption):
-    from deerflow.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
-    from deerflow.config.tool_output_config import ToolOutputConfig
+    from harbor.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
+    from harbor.config.tool_output_config import ToolOutputConfig
 
     source = KnowledgeSource(provider="test", title="Evidence", excerpt="Support.")
     other = KnowledgeSource(provider="test", title="Independent", excerpt="Still valid.")
@@ -863,9 +863,9 @@ def test_dependent_budget_rejects_invalid_evidence_before_refilling(corruption):
 
 
 def test_dependent_budget_bounds_long_citation_chains():
-    from deerflow.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
-    from deerflow.config.tool_output_config import ToolOutputConfig
-    from deerflow.knowledge.sources import citation
+    from harbor.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
+    from harbor.config.tool_output_config import ToolOutputConfig
+    from harbor.knowledge.sources import citation
 
     sources = [KnowledgeSource(provider="test", title="Leaf", excerpt="Leaf evidence")]
     for index in range(98):
@@ -888,8 +888,8 @@ def test_dependent_budget_bounds_long_citation_chains():
 
 
 def test_ordinary_retrieval_keeps_its_artifact_shape():
-    from deerflow.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
-    from deerflow.config.tool_output_config import ToolOutputConfig
+    from harbor.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
+    from harbor.config.tool_output_config import ToolOutputConfig
 
     source = KnowledgeSource(provider="test", title="Ordinary", excerpt="Ordinary evidence.")
     content, artifact = format_result(RetrievalResult(hits=[RetrievalHit(content=source.excerpt, source=source)]))
@@ -904,8 +904,8 @@ def test_ordinary_retrieval_keeps_its_artifact_shape():
 
 
 def test_global_budget_prunes_hidden_evidence_and_orphan_citations() -> None:
-    from deerflow.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
-    from deerflow.config.tool_output_config import ToolOutputConfig
+    from harbor.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
+    from harbor.config.tool_output_config import ToolOutputConfig
 
     source = KnowledgeSource(provider="demo", title="Guide", excerpt="x" * 500)
     content, artifact = format_result(RetrievalResult(hits=[RetrievalHit(content=source.excerpt, source=source)]))
@@ -917,8 +917,8 @@ def test_global_budget_prunes_hidden_evidence_and_orphan_citations() -> None:
 
 
 def test_mixed_delegation_preserves_both_source_contracts() -> None:
-    from deerflow.knowledge.sources import prune_sources, strip_source_artifact
-    from deerflow.tools.builtins.task_tool import _task_result_command
+    from harbor.knowledge.sources import prune_sources, strip_source_artifact
+    from harbor.tools.builtins.task_tool import _task_result_command
 
     unified = KnowledgeSource(provider="lightrag", title="Guide", excerpt="LightRAG evidence")
     unified_text, unified_artifact = format_result(RetrievalResult(hits=[RetrievalHit(content=unified.excerpt, source=unified)]))
@@ -944,8 +944,8 @@ def test_mixed_delegation_preserves_both_source_contracts() -> None:
 async def test_ragflow_fallback_honors_disabled_runtime_scope(monkeypatch) -> None:
     from types import SimpleNamespace
 
-    from deerflow.community.ragflow import tools
-    from deerflow.knowledge_scope import KNOWLEDGE_SCOPE_RUNTIME_KEY
+    from harbor.community.ragflow import tools
+    from harbor.knowledge_scope import KNOWLEDGE_SCOPE_RUNTIME_KEY
 
     def forbidden():
         pytest.fail("disabled knowledge scope must not resolve settings or access the provider")

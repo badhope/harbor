@@ -13,22 +13,22 @@ from langgraph.store.memory import InMemoryStore
 from app.gateway import services
 from app.gateway.auth.models import User
 from app.gateway.routers import threads
-from deerflow.config.app_config import reset_app_config
-from deerflow.config.extensions_config import reset_extensions_config
-from deerflow.persistence.thread_meta.memory import MemoryThreadMetaStore
-from deerflow.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.runs.manager import RunManager
-from deerflow.runtime.runs.store.memory import MemoryRunStore
+from harbor.config.app_config import reset_app_config
+from harbor.config.extensions_config import reset_extensions_config
+from harbor.persistence.thread_meta.memory import MemoryThreadMetaStore
+from harbor.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph
+from harbor.runtime.events.store.memory import MemoryRunEventStore
+from harbor.runtime.runs.manager import RunManager
+from harbor.runtime.runs.store.memory import MemoryRunStore
 
 
 @pytest.fixture
 def file_config(tmp_path, monkeypatch):
     config_path = tmp_path / "config.yaml"
     extensions_path = tmp_path / "extensions_config.json"
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
     extensions_path.write_text("{}", encoding="utf-8")
     reset_app_config()
     reset_extensions_config()
@@ -41,7 +41,7 @@ def file_config(tmp_path, monkeypatch):
 @pytest.mark.parametrize("allowed", [True, False])
 async def test_goal_from_chat_uses_file_config_and_model_policy(file_config, monkeypatch, allowed):
     config = {
-        "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+        "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
         "models": [
             {
                 "name": "synthesis",
@@ -53,7 +53,7 @@ async def test_goal_from_chat_uses_file_config_and_model_policy(file_config, mon
         "authorization": {
             "enabled": True,
             "provider": {
-                "use": "deerflow.authz.rbac:RbacAuthorizationProvider",
+                "use": "harbor.authz.rbac:RbacAuthorizationProvider",
                 "config": {"roles": {"user": {"models": {"allow": ["synthesis"] if allowed else []}}}},
             },
         },

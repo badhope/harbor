@@ -6,7 +6,7 @@ import { describe, expect, it } from "@rstest/core";
 import { SUPPORTED_LOCALES } from "@/core/i18n/locale";
 
 describe("UI locale contract", () => {
-  it("supports the same locales as the Gateway and DeerMem", () => {
+  it("supports the same locales as the Gateway and HarborMem", () => {
     const contract = JSON.parse(
       readFileSync(
         resolve(__dirname, "../../../../../contracts/ui_locales.v1.json"),

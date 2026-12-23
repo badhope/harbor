@@ -12,8 +12,8 @@ from langgraph.runtime import Runtime
 from langgraph.types import RetryPolicy
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
-from deerflow.agents.middlewares.pii_redaction_middleware import redact_message_content
-from deerflow.models.factory import create_chat_model
+from harbor.agents.middlewares.pii_redaction_middleware import redact_message_content
+from harbor.models.factory import create_chat_model
 
 TaskKey = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
 TaskObjective = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=16384)]

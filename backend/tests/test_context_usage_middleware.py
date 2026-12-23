@@ -5,7 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from deerflow_extension_api import ContentKind, provenance_kwargs
+from harbor_extension_api import ContentKind, provenance_kwargs
 from langchain.agents import create_agent
 from langchain.agents.middleware import AgentMiddleware
 from langchain.agents.middleware.types import ModelRequest, ModelResponse
@@ -13,12 +13,12 @@ from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
 
-from deerflow.agents.middlewares.context_usage_middleware import (
+from harbor.agents.middlewares.context_usage_middleware import (
     CONTEXT_USAGE_KEY,
     ContextUsageMiddleware,
     ContextUsageSnapshot,
 )
-from deerflow.tools.mcp_metadata import tag_mcp_tool
+from harbor.tools.mcp_metadata import tag_mcp_tool
 
 
 class _CountingCounter:
@@ -252,7 +252,7 @@ def test_the_stamp_adds_no_stream_step() -> None:
 
 def test_snapshot_runs_before_system_message_coalescing() -> None:
     """The injected SystemMessage keeps its own bucket instead of the prompt's."""
-    from deerflow.agents.middlewares.system_message_coalescing_middleware import SystemMessageCoalescingMiddleware
+    from harbor.agents.middlewares.system_message_coalescing_middleware import SystemMessageCoalescingMiddleware
 
     injected = "INJECTED"
 
@@ -288,7 +288,7 @@ def test_snapshot_survives_token_usage_attribution_in_the_same_step() -> None:
     existing kwargs the snapshot would be silently dropped in every real
     lead-agent run.
     """
-    from deerflow.agents.middlewares.token_usage_middleware import TOKEN_USAGE_ATTRIBUTION_KEY, TokenUsageMiddleware
+    from harbor.agents.middlewares.token_usage_middleware import TOKEN_USAGE_ATTRIBUTION_KEY, TokenUsageMiddleware
 
     middleware = _middleware(_CountingCounter())
     graph = create_agent(

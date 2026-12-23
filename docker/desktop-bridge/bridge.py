@@ -1,14 +1,14 @@
-"""DeerFlow desktop bridge: the ``remote_cua`` call surface on top of MIT ``cua-driver``.
+"""Harbor desktop bridge: the ``remote_cua`` call surface on top of MIT ``cua-driver``.
 
 ``cua-driver serve`` speaks MCP over HTTP on loopback only, ties a session's
-snapshots to one TCP connection, and exposes far more tools than DeerFlow
+snapshots to one TCP connection, and exposes far more tools than Harbor
 uses. This bridge is the only listener on the container network and closes
 those gaps:
 
 * ``GET /health`` and ``DELETE /mcp``, which the driver answers with 405.
 * One persistent upstream connection per ``x-cua-agent-session`` label, so an
   element token survives the pause between an observation and the action.
-* Only the eight tools DeerFlow calls, with only the arguments it sends.
+* Only the eight tools Harbor calls, with only the arguments it sends.
 * ``delivery_mode: "foreground"`` on every action; a dedicated desktop has no
   user whose focus must be preserved, and background delivery refuses most
   keyboard and pixel input under Xvfb.
@@ -16,7 +16,7 @@ those gaps:
   real key events, because the accessibility text route reports success in
   browsers without changing the field.
 
-The module is written from DeerFlow's own client (``CuaRemoteBackend``). It
+The module is written from Harbor's own client (``CuaRemoteBackend``). It
 never logs tool arguments or results: they carry typed text and secrets.
 """
 
@@ -53,7 +53,7 @@ DEFAULT_LABEL = "default"
 _LABEL_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 _SNAPSHOT_TEXT_RE = re.compile(r"\bsnapshot_id=([A-Za-z0-9_-]+)")
 
-# Tool name -> the argument keys DeerFlow's driver calls send. Anything else is
+# Tool name -> the argument keys Harbor's driver calls send. Anything else is
 # refused, which keeps driver features such as ``screenshot_out_file`` (a file
 # write) and ``session`` (another caller's snapshots) out of reach.
 ALLOWED_ARGUMENTS: Mapping[str, frozenset[str]] = {
@@ -257,7 +257,7 @@ class Bridge:
         payload = await self._post(
             session,
             "initialize",
-            {"protocolVersion": PROTOCOL_VERSION, "capabilities": {}, "clientInfo": {"name": "deerflow-desktop-bridge", "version": "1"}},
+            {"protocolVersion": PROTOCOL_VERSION, "capabilities": {}, "clientInfo": {"name": "harbor-desktop-bridge", "version": "1"}},
         )
         result = payload.get("result") if payload else None
         if not isinstance(result, dict):
@@ -267,7 +267,7 @@ class Bridge:
         session.initialize_result = {
             "protocolVersion": result.get("protocolVersion", PROTOCOL_VERSION),
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "deerflow-desktop-bridge", "version": "1"},
+            "serverInfo": {"name": "harbor-desktop-bridge", "version": "1"},
         }
         return session.initialize_result
 

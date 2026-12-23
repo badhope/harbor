@@ -7,8 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.sandbox.local.local_sandbox import LocalSandbox, PathMapping
-from deerflow.sandbox.tools import replace_virtual_paths_in_command
+from harbor.sandbox.local.local_sandbox import LocalSandbox, PathMapping
+from harbor.sandbox.tools import replace_virtual_paths_in_command
 
 
 @pytest.fixture
@@ -224,7 +224,7 @@ def test_local_cmd_honors_an_explicit_working_directory(tmp_path, monkeypatch):
 
 
 def test_local_cmd_passes_explicit_working_directory_to_process_launch(tmp_path, monkeypatch):
-    from deerflow.sandbox.local import local_sandbox
+    from harbor.sandbox.local import local_sandbox
 
     workspace = tmp_path / "workspace with spaces"
     monkeypatch.setattr(local_sandbox, "os", SimpleNamespace(**{**vars(os), "name": "nt"}))

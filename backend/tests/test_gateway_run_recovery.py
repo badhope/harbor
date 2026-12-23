@@ -11,15 +11,15 @@ import anyio
 import pytest
 from fastapi import FastAPI
 
-import deerflow.runtime as runtime_module
+import harbor.runtime as runtime_module
 from app.gateway import deps as gateway_deps
-from deerflow.config.run_ownership_config import RunOwnershipConfig
-from deerflow.persistence import engine as engine_module
-from deerflow.persistence import thread_meta as thread_meta_module
-from deerflow.runtime import END_SENTINEL, MemoryStreamBridge, RunManager
-from deerflow.runtime.checkpointer import async_provider as checkpointer_module
-from deerflow.runtime.events import store as event_store_module
-from deerflow.runtime.runs.store.memory import MemoryRunStore
+from harbor.config.run_ownership_config import RunOwnershipConfig
+from harbor.persistence import engine as engine_module
+from harbor.persistence import thread_meta as thread_meta_module
+from harbor.runtime import END_SENTINEL, MemoryStreamBridge, RunManager
+from harbor.runtime.checkpointer import async_provider as checkpointer_module
+from harbor.runtime.events import store as event_store_module
+from harbor.runtime.runs.store.memory import MemoryRunStore
 
 
 @asynccontextmanager
@@ -348,9 +348,9 @@ async def test_sql_runtime_shares_run_repository_with_scheduler(monkeypatch):
 
     # This test asserts repository identity, not SQL startup/recovery. Its
     # session factory is intentionally an opaque sentinel, not a usable DB.
-    monkeypatch.setattr("deerflow.extensions.host_capabilities.HostCapabilities.start", noop)
-    monkeypatch.setattr("deerflow.persistence.run.producer.validate_producer_fencing", noop)
-    monkeypatch.setattr("deerflow.persistence.thread_meta.directory_upgrade.upgrade_user_thread_directories", noop)
+    monkeypatch.setattr("harbor.extensions.host_capabilities.HostCapabilities.start", noop)
+    monkeypatch.setattr("harbor.persistence.run.producer.validate_producer_fencing", noop)
+    monkeypatch.setattr("harbor.persistence.thread_meta.directory_upgrade.upgrade_user_thread_directories", noop)
     monkeypatch.setattr(engine_module, "init_engine_from_config", noop)
     monkeypatch.setattr(engine_module, "get_session_factory", lambda: session_factory)
     monkeypatch.setattr(engine_module, "close_engine", noop)
@@ -449,7 +449,7 @@ def _patch_startup_to_event_store(monkeypatch):
 
 
 def _startup_config(backend: str):
-    from deerflow.config.run_events_config import RunEventsConfig
+    from harbor.config.run_events_config import RunEventsConfig
 
     return SimpleNamespace(
         database=SimpleNamespace(backend="memory", checkpoint_channel_mode="full", checkpoint_delta=SimpleNamespace(snapshot_frequency=10)),
@@ -460,7 +460,7 @@ def _startup_config(backend: str):
 
 @pytest.mark.anyio
 async def test_startup_fails_for_unknown_backend(monkeypatch):
-    from deerflow.extensions import EMPTY_EXTENSIONS
+    from harbor.extensions import EMPTY_EXTENSIONS
 
     _patch_startup_to_event_store(monkeypatch)
     app = FastAPI()
@@ -477,7 +477,7 @@ async def test_startup_fails_for_unknown_backend(monkeypatch):
 
 @pytest.mark.anyio
 async def test_startup_names_the_extension_whose_store_factory_raised(monkeypatch):
-    from deerflow.extensions.registry import ExtensionRegistry
+    from harbor.extensions.registry import ExtensionRegistry
 
     def factory(_config):
         raise ConnectionError("node unreachable")
@@ -498,8 +498,8 @@ async def test_startup_names_the_extension_whose_store_factory_raised(monkeypatc
 
 @pytest.mark.anyio
 async def test_startup_fails_when_optional_provider_plugin_failed(monkeypatch):
-    from deerflow.extensions import load_extensions
-    from deerflow.extensions.loader import ExtensionSpec
+    from harbor.extensions import load_extensions
+    from harbor.extensions.loader import ExtensionSpec
 
     _patch_startup_to_event_store(monkeypatch)
     # An optional (required: false) plugin that fails to load is skipped with a

@@ -6,10 +6,10 @@ import asyncio
 
 import pytest
 
-from deerflow.computer.backend import Frame
-from deerflow.computer.errors import ComputerError, ComputerErrorCode
-from deerflow.computer.fake import FakeComputerBackend
-from deerflow.computer.session import (
+from harbor.computer.backend import Frame
+from harbor.computer.errors import ComputerError, ComputerErrorCode
+from harbor.computer.fake import FakeComputerBackend
+from harbor.computer.session import (
     ComputerScope,
     ComputerSessionKey,
     ComputerSessionManager,

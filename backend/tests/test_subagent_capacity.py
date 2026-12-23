@@ -5,8 +5,8 @@ from collections import deque
 
 import pytest
 
-from deerflow.config.subagent_runtime_config import SubagentRuntimeConfig
-from deerflow.subagents.capacity import SubagentExecutionCapacity
+from harbor.config.subagent_runtime_config import SubagentRuntimeConfig
+from harbor.subagents.capacity import SubagentExecutionCapacity
 
 
 class _NoIterationDeque(deque):
@@ -68,7 +68,7 @@ def test_capacity_exposes_the_queue_bound_it_applies():
 
 def test_configured_queue_timeout_reads_startup_snapshot(monkeypatch):
     """The poller derives its budget without binding the controller to a loop."""
-    from deerflow.subagents import capacity as capacity_module
+    from harbor.subagents import capacity as capacity_module
 
     monkeypatch.setattr(capacity_module, "_config", SubagentRuntimeConfig(queue_timeout_seconds=42))
     assert capacity_module.configured_subagent_queue_timeout_seconds() == 42

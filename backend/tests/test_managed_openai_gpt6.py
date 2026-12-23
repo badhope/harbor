@@ -8,9 +8,9 @@ import pytest
 from langchain_core.messages import HumanMessage, ToolMessage
 
 from app.gateway.routers import managed_models as router
-from deerflow.config.app_config import AppConfig
-from deerflow.config.managed_models import ManagedModel, ManagedModelStore, merge_managed_models
-from deerflow.models.factory import create_chat_model
+from harbor.config.app_config import AppConfig
+from harbor.config.managed_models import ManagedModel, ManagedModelStore, merge_managed_models
+from harbor.models.factory import create_chat_model
 
 MODELS = ("gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-sol", "gpt-6-luna")
 REQUIRED = {"gpt-6-astra", "gpt-6.1-sol"}
@@ -20,7 +20,7 @@ TOOL = {"type": "function", "function": {"name": "connection_check", "descriptio
 
 @pytest.fixture
 def wire(monkeypatch, tmp_path):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
     requests = []
 
     async def send(client, request, **kwargs):

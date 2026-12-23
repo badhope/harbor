@@ -13,7 +13,7 @@ import pytest
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, HumanMessage
 
-from deerflow.agents.memory.backends.openviking.openviking_manager import (
+from harbor.agents.memory.backends.openviking.openviking_manager import (
     OpenVikingMemoryManager,
 )
 
@@ -91,7 +91,7 @@ def _manager(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> OpenVikingMemoryManager:
-    import deerflow.agents.memory.backends.openviking.openviking_manager as module
+    import harbor.agents.memory.backends.openviking.openviking_manager as module
 
     monkeypatch.setenv("OPENVIKING_API_KEY", "user-key")
     monkeypatch.setattr(
@@ -155,7 +155,7 @@ async def test_multi_user_async_openviking_operations_and_eviction_do_not_block_
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import deerflow.agents.memory.backends.openviking.openviking_manager as module
+    import harbor.agents.memory.backends.openviking.openviking_manager as module
 
     probe_dir = tmp_path / "probes"
     probe_dir.mkdir()

@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from deerflow.scheduler.schedules import (
+from harbor.scheduler.schedules import (
     UNSCHEDULABLE_ERROR_PREFIX,
     next_run_at,
     normalize_cron_expression,

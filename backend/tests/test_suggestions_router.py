@@ -7,18 +7,18 @@ import httpx
 import pytest
 
 from app.gateway.routers import suggestions
-from deerflow.config.app_config import AppConfig
-from deerflow.config.model_config import ModelConfig
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.trace_context import request_trace_context
-from deerflow.utils import oneshot_llm
+from harbor.config.app_config import AppConfig
+from harbor.config.model_config import ModelConfig
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.trace_context import request_trace_context
+from harbor.utils import oneshot_llm
 
 
 @pytest.fixture(autouse=True)
 def _clear_langfuse_env(monkeypatch):
-    from deerflow.config.tracing_config import reset_tracing_config
+    from harbor.config.tracing_config import reset_tracing_config
 
-    for name in ("LANGFUSE_TRACING", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL", "DEER_FLOW_ENV", "ENVIRONMENT"):
+    for name in ("LANGFUSE_TRACING", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL", "HARBOR_ENV", "ENVIRONMENT"):
         monkeypatch.delenv(name, raising=False)
     reset_tracing_config()
     # These tests bypass route auth to exercise parsing and tracing. Model
@@ -159,7 +159,7 @@ def _suggest_over_http(messages):
                         use_responses_api=False,
                     )
                 ],
-                sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+                sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
             )
             req = suggestions.SuggestionsRequest(messages=messages, n=3, model_name=None)
             return await suggestions.generate_suggestions.__wrapped__("t1", req, request=None, config=config)
@@ -256,11 +256,11 @@ def test_generate_suggestions_respects_configured_max(monkeypatch):
     assert result.suggestions == ["Q1", "Q2"]
 
 
-def test_generate_suggestions_injects_deerflow_trace_metadata_when_langfuse_enabled(monkeypatch):
+def test_generate_suggestions_injects_harbor_trace_metadata_when_langfuse_enabled(monkeypatch):
     monkeypatch.setenv("LANGFUSE_TRACING", "true")
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
-    from deerflow.config.tracing_config import reset_tracing_config
+    from harbor.config.tracing_config import reset_tracing_config
 
     reset_tracing_config()
     req = suggestions.SuggestionsRequest(
@@ -283,7 +283,7 @@ def test_generate_suggestions_injects_deerflow_trace_metadata_when_langfuse_enab
 
     assert result.suggestions == ["Q1"]
     metadata = fake_model.ainvoke.await_args.kwargs["config"]["metadata"]
-    assert metadata["deerflow_trace_id"] == "suggest-trace-1"
+    assert metadata["harbor_trace_id"] == "suggest-trace-1"
     assert metadata["langfuse_session_id"] == "thread-suggest"
     assert metadata["langfuse_trace_name"] == "suggest_agent"
 

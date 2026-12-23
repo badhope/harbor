@@ -14,14 +14,14 @@ from jwt.algorithms import RSAAlgorithm
 from app.gateway.auth.models import User
 from app.gateway.auth.oidc import OIDCError, OIDCIdentity, OIDCMetadata, OIDCService, OIDCUserInfoMismatch, OIDCValidationError
 from app.gateway.auth.user_provisioning import get_or_provision_oidc_user
-from deerflow.config.auth_config import OIDCProviderConfig
+from harbor.config.auth_config import OIDCProviderConfig
 
 
 def _provider_config(**overrides):
     return OIDCProviderConfig(
         display_name="Test SSO",
         issuer="https://issuer.example.com",
-        client_id="deer-flow",
+        client_id="harbor",
         **overrides,
     )
 
@@ -62,7 +62,7 @@ async def test_oidc_authorization_url_preserves_endpoint_query(endpoint_query, w
     try:
         url = service.build_authorization_url(
             metadata=metadata,
-            client_id="deer-flow",
+            client_id="harbor",
             redirect_uri="https://app.example.com/api/auth/callback/test",
             scopes=["openid", "email"],
             state="state+with&reserved=characters",
@@ -76,7 +76,7 @@ async def test_oidc_authorization_url_preserves_endpoint_query(endpoint_query, w
     expected = parse_qs(endpoint_query.lstrip("?"), keep_blank_values=True)
     expected.update(
         response_type=["code"],
-        client_id=["deer-flow"],
+        client_id=["harbor"],
         redirect_uri=["https://app.example.com/api/auth/callback/test"],
         scope=["openid email"],
         state=["state+with&reserved=characters"],
@@ -95,7 +95,7 @@ async def _start_oidc_login(monkeypatch, provider, path="/api/v1/auth/oauth/keyc
     import httpx
     from fastapi import FastAPI
 
-    import deerflow.config.app_config as app_config_module
+    import harbor.config.app_config as app_config_module
     from app.gateway.auth import oidc_state
     from app.gateway.auth.config import AuthConfig
     from app.gateway.routers import auth as auth_router
@@ -142,7 +142,7 @@ async def test_oidc_login_redirect_preserves_configured_endpoint_query(monkeypat
     assert query["response_type"] == ["code"]
     assert query["client_id"] == [provider.client_id]
     assert query["code_challenge_method"] == ["S256"]
-    state = oidc_state._verify_state_signed(response.cookies["df_oidc_state_keycloak"])
+    state = oidc_state._verify_state_signed(response.cookies["harbor_oidc_state_keycloak"])
     assert state is not None
     assert query["state"] == [state.state]
     assert query["nonce"] == [state.nonce]
@@ -167,7 +167,7 @@ async def test_oidc_login_stores_only_a_safe_next_path(monkeypatch, next_query, 
     response = await _start_oidc_login(monkeypatch, _provider_config(), path=f"/api/v1/auth/oauth/keycloak?next={next_query}")
 
     assert response.status_code == 302
-    state = oidc_state._verify_state_signed(response.cookies["df_oidc_state_keycloak"])
+    state = oidc_state._verify_state_signed(response.cookies["harbor_oidc_state_keycloak"])
     assert state is not None
     assert state.next_path == expected
 
@@ -269,10 +269,10 @@ async def test_oidc_validate_id_token_refreshes_jwks_once_on_kid_miss(monkeypatc
     monkeypatch.setattr("app.gateway.auth.oidc.jwt.get_unverified_header", lambda token: {"kid": "new-kid", "alg": "RS256"})
     monkeypatch.setattr(
         "app.gateway.auth.oidc.jwt.decode",
-        lambda *args, **kwargs: {"iss": metadata.issuer, "sub": "subject", "aud": "deer-flow", "exp": 9999999999},
+        lambda *args, **kwargs: {"iss": metadata.issuer, "sub": "subject", "aud": "harbor", "exp": 9999999999},
     )
 
-    claims = await service.validate_id_token(metadata, "deer-flow", "id-token")
+    claims = await service.validate_id_token(metadata, "harbor", "id-token")
 
     assert claims["sub"] == "subject"
     assert load_calls == [False, True]
@@ -306,7 +306,7 @@ async def test_oidc_validate_id_token_rejects_hmac_algorithms(monkeypatch):
     monkeypatch.setattr("app.gateway.auth.oidc.jwt.decode", decode)
 
     with pytest.raises(OIDCValidationError, match="unsupported algorithm"):
-        await service.validate_id_token(metadata, "deer-flow", "id-token")
+        await service.validate_id_token(metadata, "harbor", "id-token")
 
     await service.close()
 
@@ -395,7 +395,7 @@ async def test_oidc_authenticate_callback_treats_string_false_email_verified_as_
     identity = await service.authenticate_callback(
         provider_id="keycloak",
         metadata=metadata,
-        client_id="deer-flow",
+        client_id="harbor",
         client_secret=None,
         code="code",
         redirect_uri="https://app.example.com/callback",
@@ -555,7 +555,7 @@ def test_oidc_callback_rejects_non_ascii_state_as_mismatch(monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    import deerflow.config.app_config as app_config_module
+    import harbor.config.app_config as app_config_module
     from app.gateway.auth.config import AuthConfig, get_auth_config, set_auth_config
     from app.gateway.auth.oidc_state import OIDCStatePayload, _sign_state_payload
     from app.gateway.routers import auth as auth_router
@@ -568,7 +568,7 @@ def test_oidc_callback_rejects_non_ascii_state_as_mismatch(monkeypatch):
         app = FastAPI()
         app.include_router(auth_router.router)
         client = TestClient(app)
-        client.cookies.set("df_oidc_state_keycloak", _sign_state_payload(OIDCStatePayload(provider="keycloak", state="expected-state")))
+        client.cookies.set("harbor_oidc_state_keycloak", _sign_state_payload(OIDCStatePayload(provider="keycloak", state="expected-state")))
 
         response = client.get("/api/v1/auth/callback/keycloak", params={"code": "code", "state": "expected-st\xe4te"})
     finally:
@@ -599,7 +599,7 @@ def _service_with_signing_key() -> tuple[OIDCService, object]:
 def _id_token(private_key, nonce: str) -> str:
     now = int(time.time())
     return jwt.encode(
-        {"iss": "https://issuer.example.com", "aud": "deer-flow", "sub": "s1", "exp": now + 300, "iat": now, "nonce": nonce},
+        {"iss": "https://issuer.example.com", "aud": "harbor", "sub": "s1", "exp": now + 300, "iat": now, "nonce": nonce},
         private_key,
         algorithm="RS256",
         headers={"kid": "k1"},
@@ -615,7 +615,7 @@ async def test_id_token_nonce_mismatch_with_non_ascii_is_rejected_not_a_type_err
     service, private_key = _service_with_signing_key()
 
     with pytest.raises(OIDCValidationError, match="nonce does not match"):
-        await service.validate_id_token(metadata=_metadata(), client_id="deer-flow", id_token=_id_token(private_key, "nònce-é"), nonce="expected")
+        await service.validate_id_token(metadata=_metadata(), client_id="harbor", id_token=_id_token(private_key, "nònce-é"), nonce="expected")
 
 
 @pytest.mark.asyncio
@@ -623,7 +623,7 @@ async def test_id_token_nonce_match_with_non_ascii_is_accepted():
     """A matching non-ASCII nonce keeps its bytes: equality survives the comparison."""
     service, private_key = _service_with_signing_key()
 
-    claims = await service.validate_id_token(metadata=_metadata(), client_id="deer-flow", id_token=_id_token(private_key, "nònce-é"), nonce="nònce-é")
+    claims = await service.validate_id_token(metadata=_metadata(), client_id="harbor", id_token=_id_token(private_key, "nònce-é"), nonce="nònce-é")
 
     assert claims["nonce"] == "nònce-é"
 
@@ -637,7 +637,7 @@ async def test_id_token_nonce_claim_of_non_string_type_is_rejected_not_an_attrib
     service, private_key = _service_with_signing_key()
 
     with pytest.raises(OIDCValidationError, match="nonce claim is not a string"):
-        await service.validate_id_token(metadata=_metadata(), client_id="deer-flow", id_token=_id_token(private_key, 12345), nonce="expected")
+        await service.validate_id_token(metadata=_metadata(), client_id="harbor", id_token=_id_token(private_key, 12345), nonce="expected")
 
 
 # ── Malformed provider bodies ─────────────────────────────────────────────
@@ -681,7 +681,7 @@ def _signed_provider(**claims) -> tuple[str, dict]:
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     now = int(time.time())
     id_token = jwt.encode(
-        {"iss": _ISSUER, "aud": "deer-flow", "sub": "s1", "exp": now + 300, "iat": now, "email": "user@example.com", "email_verified": True, **claims},
+        {"iss": _ISSUER, "aud": "harbor", "sub": "s1", "exp": now + 300, "iat": now, "email": "user@example.com", "email_verified": True, **claims},
         private_key,
         algorithm="RS256",
         headers={"kid": "k1"},
@@ -754,7 +754,7 @@ async def test_oidc_exchange_code_wraps_malformed_token_response(body):
     service = _service_answering({"/token": body})
     try:
         with pytest.raises(OIDCError, match="^Token response is not"):
-            await service.exchange_code(_metadata(), "deer-flow", "secret", "code", "https://app.example.com/callback")
+            await service.exchange_code(_metadata(), "harbor", "secret", "code", "https://app.example.com/callback")
     finally:
         await service.close()
 
@@ -776,7 +776,7 @@ async def test_oidc_signing_key_lookup_skips_non_object_jwks_entries():
     id_token, jwks = _signed_provider()
     service = _service_answering({"/jwks": {"keys": ["junk", 42, *jwks["keys"]]}})
     try:
-        claims = await service.validate_id_token(_metadata(), "deer-flow", id_token)
+        claims = await service.validate_id_token(_metadata(), "harbor", id_token)
     finally:
         await service.close()
 
@@ -790,7 +790,7 @@ async def test_oidc_validate_id_token_rejects_malformed_token_header(id_token):
     service = _service_answering({"/jwks": jwks})
     try:
         with pytest.raises(OIDCValidationError, match="^ID token is malformed"):
-            await service.validate_id_token(_metadata(), "deer-flow", id_token)
+            await service.validate_id_token(_metadata(), "harbor", id_token)
     finally:
         await service.close()
 
@@ -803,7 +803,7 @@ async def test_oidc_callback_falls_back_to_id_token_when_userinfo_body_is_malfor
     service = _service_answering({"/token": {"id_token": id_token, "access_token": "access"}, "/jwks": jwks, "/userinfo": body})
     metadata = OIDCMetadata(**_DISCOVERY)
     try:
-        identity = await service.authenticate_callback("keycloak", metadata, "deer-flow", "secret", "code", "https://app.example.com/callback")
+        identity = await service.authenticate_callback("keycloak", metadata, "harbor", "secret", "code", "https://app.example.com/callback")
     finally:
         await service.close()
 
@@ -865,7 +865,7 @@ async def test_oidc_callback_keeps_id_token_claims_when_userinfo_has_no_usable_s
     service = _service_answering({"/token": {"id_token": id_token, "access_token": "access"}, "/jwks": jwks, "/userinfo": userinfo})
     try:
         with caplog.at_level("WARNING", logger="app.gateway.auth.oidc"):
-            identity = await service.authenticate_callback("keycloak", OIDCMetadata(**_DISCOVERY), "deer-flow", "secret", "code", "https://app.example.com/callback")
+            identity = await service.authenticate_callback("keycloak", OIDCMetadata(**_DISCOVERY), "harbor", "secret", "code", "https://app.example.com/callback")
     finally:
         await service.close()
 
@@ -880,7 +880,7 @@ async def test_oidc_callback_uses_userinfo_claims_for_the_same_subject():
     userinfo = {"sub": "s1", "email": "user@corp.example", "email_verified": True, "name": "UserInfo User"}
     service = _service_answering({"/token": {"id_token": id_token, "access_token": "access"}, "/jwks": jwks, "/userinfo": userinfo})
     try:
-        identity = await service.authenticate_callback("keycloak", OIDCMetadata(**_DISCOVERY), "deer-flow", "secret", "code", "https://app.example.com/callback")
+        identity = await service.authenticate_callback("keycloak", OIDCMetadata(**_DISCOVERY), "harbor", "secret", "code", "https://app.example.com/callback")
     finally:
         await service.close()
 
@@ -893,7 +893,7 @@ async def test_oidc_userinfo_without_sub_cannot_make_a_first_login_an_admin():
     id_token, jwks = _signed_provider(email="user@example.com", email_verified=True)
     service = _service_answering({"/token": {"id_token": id_token, "access_token": "access"}, "/jwks": jwks, "/userinfo": {"email": "admin@example.com", "email_verified": True}})
     try:
-        identity = await service.authenticate_callback("keycloak", OIDCMetadata(**_DISCOVERY), "deer-flow", "secret", "code", "https://app.example.com/callback")
+        identity = await service.authenticate_callback("keycloak", OIDCMetadata(**_DISCOVERY), "harbor", "secret", "code", "https://app.example.com/callback")
     finally:
         await service.close()
 
@@ -916,7 +916,7 @@ def _oidc_router_client(monkeypatch, service: OIDCService, *, enabled: bool = Tr
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    import deerflow.config.app_config as app_config_module
+    import harbor.config.app_config as app_config_module
     from app.gateway.auth import oidc_state
     from app.gateway.auth.config import AuthConfig
     from app.gateway.routers import auth as auth_router
@@ -947,7 +947,7 @@ def test_oidc_callback_redirects_sso_failed_when_token_response_is_an_html_page(
 
     service = _service_answering({"/.well-known/openid-configuration": _DISCOVERY, "/token": _HTML_PAGE})
     client = _oidc_router_client(monkeypatch, service)
-    client.cookies.set("df_oidc_state_keycloak", _sign_state_payload(OIDCStatePayload(provider="keycloak", state="expected-state")))
+    client.cookies.set("harbor_oidc_state_keycloak", _sign_state_payload(OIDCStatePayload(provider="keycloak", state="expected-state")))
 
     try:
         response = client.get("/api/v1/auth/callback/keycloak", params={"code": "code", "state": "expected-state"})

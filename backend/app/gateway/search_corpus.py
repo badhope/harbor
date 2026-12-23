@@ -6,15 +6,15 @@ import hashlib
 import json
 import re
 
-from deerflow_extension_api.search import SearchMessage, SearchMessagePage, SearchThread
+from harbor_extension_api.search import SearchMessage, SearchMessagePage, SearchThread
 
 from app.gateway.conversation_access import _visible_text
 from app.gateway.conversation_reader import default_history_hidden_run_ids, read_visible_message_page
-from deerflow.runtime.events.message_identity import message_identity
-from deerflow.runtime.run_origin import is_coordination_worker_thread
-from deerflow.runtime.user_context import DEFAULT_USER_ID
-from deerflow.utils.messages import SUMMARY_MESSAGE_NAME, SYNTHETIC_HINT_MESSAGE_NAMES
-from deerflow.utils.time import coerce_iso
+from harbor.runtime.events.message_identity import message_identity
+from harbor.runtime.run_origin import is_coordination_worker_thread
+from harbor.runtime.user_context import DEFAULT_USER_ID
+from harbor.utils.messages import SUMMARY_MESSAGE_NAME, SYNTHETIC_HINT_MESSAGE_NAMES
+from harbor.utils.time import coerce_iso
 
 _HIDDEN_BLOCK_OPENING = re.compile(r"<(current_uploads|uploaded_files|slash_skill_activation)>")
 # Transcript rows that are framework control/plumbing, not chat content.
@@ -81,7 +81,7 @@ class GatewaySearchCorpus:
     @staticmethod
     def _hidden(row):
         metadata = row.get("metadata") or {}
-        return metadata.get("deerflow_sidecar") is True or is_coordination_worker_thread(row["thread_id"], metadata)
+        return metadata.get("harbor_sidecar") is True or is_coordination_worker_thread(row["thread_id"], metadata)
 
     @staticmethod
     def project_thread(row) -> SearchThread:
@@ -102,13 +102,13 @@ class GatewaySearchCorpus:
             title=row.get("display_name") or "",
             updated_at=coerce_iso(row.get("updated_at", "")),
             agent_name=agent_name,
-            project_id=metadata.get("deerflow_project_id"),
-            archived=metadata.get("deerflow_archived") is True,
+            project_id=metadata.get("harbor_project_id"),
+            archived=metadata.get("harbor_archived") is True,
         )
 
     async def thread(self, thread_id: str) -> SearchThread | None:
         row = await self.thread_store.get(thread_id, user_id=self.user_id)
-        if row is None or (row.get("metadata") or {}).get("deerflow_sidecar") is True:
+        if row is None or (row.get("metadata") or {}).get("harbor_sidecar") is True:
             return None
         return self.project_thread(row)
 
@@ -165,7 +165,7 @@ class GatewaySearchCorpus:
 
     async def around(self, thread_id: str, message_id: str, *, limit: int = 20, seq: int | None = None) -> dict | None:
         row = await self.thread_store.get(thread_id, user_id=self.user_id)
-        if row is None or (row.get("metadata") or {}).get("deerflow_sidecar") is True:
+        if row is None or (row.get("metadata") or {}).get("harbor_sidecar") is True:
             return None
         await self.seed_legacy_history(self.project_thread(row))
         # Walk backward from the head so later versions win even when they

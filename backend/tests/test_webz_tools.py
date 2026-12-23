@@ -10,12 +10,12 @@ import pytest
 import yaml
 from langchain_core.messages import ToolCall, ToolMessage
 
-from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY, normalize_tool_message
+from harbor.agents.middlewares.tool_result_meta import TOOL_META_KEY, normalize_tool_message
 
 
 @pytest.fixture
 def webz(monkeypatch):
-    import deerflow.community.webz.tools as module
+    import harbor.community.webz.tools as module
 
     options = {"api_key": "synthetic-key"}
     monkeypatch.setattr(module, "get_app_config", lambda: SimpleNamespace(get_tool_config=lambda _: SimpleNamespace(model_extra=options)))
@@ -169,7 +169,7 @@ async def test_http_errors_report_only_provider_status(webz, status_code, catego
     message = await _invoke_tool_call(module, query="news")
     meta = message.additional_kwargs[TOOL_META_KEY]
     assert (meta["status"], meta["error_type"]) == ("error", category)
-    assert message.artifact == {"deerflow_http_response": {"status_code": status_code}}
+    assert message.artifact == {"harbor_http_response": {"status_code": status_code}}
     assert message.content == json.dumps({"error": f"Webz request failed (HTTP {status_code})"})
     assert len(requests) == 1
 
@@ -218,7 +218,7 @@ def test_setup_wizard_offers_webz_with_env_key():
     provider = next(p for p in SEARCH_PROVIDERS if p.name == "webz")
     assert provider.env_var == "WEBZ_API_KEY"
     config = build_minimal_config(provider_use="langchain_openai:ChatOpenAI", model_name="dummy", display_name="Dummy", api_key_field="api_key", env_var="OPENAI_API_KEY", search_use=provider.use, search_extra_config=provider.extra_config)
-    assert next(t for t in yaml.safe_load(config)["tools"] if t["name"] == "web_search")["use"] == "deerflow.community.webz.tools:web_search_tool"
+    assert next(t for t in yaml.safe_load(config)["tools"] if t["name"] == "web_search")["use"] == "harbor.community.webz.tools:web_search_tool"
 
 
 @pytest.mark.asyncio
@@ -274,7 +274,7 @@ def test_doctor_recognizes_webz_credentials(tmp_path, monkeypatch):
     import doctor
 
     config = tmp_path / "config.yaml"
-    config.write_text("tools:\n  - name: web_search\n    use: deerflow.community.webz.tools:web_search_tool\n", encoding="utf-8")
+    config.write_text("tools:\n  - name: web_search\n    use: harbor.community.webz.tools:web_search_tool\n", encoding="utf-8")
     monkeypatch.delenv("WEBZ_API_KEY", raising=False)
     missing = doctor.check_web_search(config)
     assert missing.status == "warn"

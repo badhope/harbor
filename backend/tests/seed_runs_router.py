@@ -72,7 +72,7 @@ async def seed_runs(body: SeedRunsBody, request: Request) -> dict:
     """
     from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 
-    from deerflow.subagents.step_events import subagent_run_event
+    from harbor.subagents.step_events import subagent_run_event
 
     run_store = request.app.state.run_store
     event_store = request.app.state.run_event_store

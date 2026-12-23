@@ -4,14 +4,14 @@ import json
 import logging
 from types import SimpleNamespace
 
-from deerflow.tools.tools import get_available_tools
+from harbor.tools.tools import get_available_tools
 
 
 def test_stdio_assembly_uses_explicit_owner_and_keeps_the_deployment_cache_private(monkeypatch):
     from langchain_core.tools import StructuredTool
 
-    from deerflow.config.extensions_config import ExtensionsConfig
-    from deerflow.tools.mcp_metadata import get_mcp_source, tag_mcp_tool
+    from harbor.config.extensions_config import ExtensionsConfig
+    from harbor.tools.mcp_metadata import get_mcp_source, tag_mcp_tool
 
     config = ExtensionsConfig.model_validate({"mcpServers": {"shared": {"type": "stdio", "command": "python", "user_auth": {"env_var": "SERVICE_TOKEN", "users": {"alice": "alice-secret", "bob": "bob-secret"}}}}})
     shared_tool = StructuredTool.from_function(lambda: "shared", name="shared_tool", description="Shared tool")
@@ -25,11 +25,11 @@ def test_stdio_assembly_uses_explicit_owner_and_keeps_the_deployment_cache_priva
         return [tool]
 
     monkeypatch.setattr(ExtensionsConfig, "from_file", classmethod(lambda cls, config_path=None: config))
-    monkeypatch.setattr("deerflow.mcp.cache.get_cached_mcp_tools", lambda: cache)
-    monkeypatch.setattr("deerflow.mcp.user_tools.get_user_mcp_tools", lambda: ([], ExtensionsConfig()))
-    monkeypatch.setattr("deerflow.mcp.tools.get_user_scoped_stdio_mcp_tools", discover)
-    monkeypatch.setattr("deerflow.tools.tools.resolve_variable", lambda use, _: SimpleNamespace(name="bash" if "bash" in use else "ls"))
-    monkeypatch.setattr("deerflow.tools.tools.get_app_config", _make_config)
+    monkeypatch.setattr("harbor.mcp.cache.get_cached_mcp_tools", lambda: cache)
+    monkeypatch.setattr("harbor.mcp.user_tools.get_user_mcp_tools", lambda: ([], ExtensionsConfig()))
+    monkeypatch.setattr("harbor.mcp.tools.get_user_scoped_stdio_mcp_tools", discover)
+    monkeypatch.setattr("harbor.tools.tools.resolve_variable", lambda use, _: SimpleNamespace(name="bash" if "bash" in use else "ls"))
+    monkeypatch.setattr("harbor.tools.tools.get_app_config", _make_config)
 
     for owner in ("alice", "bob", "alice"):
         tools = get_available_tools(mcp_user_id=owner)
@@ -42,22 +42,22 @@ def test_stdio_assembly_uses_explicit_owner_and_keeps_the_deployment_cache_priva
 def _make_config():
     return SimpleNamespace(
         tools=[
-            SimpleNamespace(name="bash", group="bash", use="deerflow.sandbox.tools:bash_tool"),
+            SimpleNamespace(name="bash", group="bash", use="harbor.sandbox.tools:bash_tool"),
             SimpleNamespace(name="ls", group="file:read", use="tests:ls_tool"),
         ],
         models=[],
-        sandbox=SimpleNamespace(use="deerflow.sandbox.local:LocalSandboxProvider", allow_host_bash=False),
+        sandbox=SimpleNamespace(use="harbor.sandbox.local:LocalSandboxProvider", allow_host_bash=False),
         tool_search=SimpleNamespace(enabled=False),
         get_model_config=lambda name: None,
     )
 
 
 def test_tool_assembly_refreshes_cache_when_no_server_is_enabled(monkeypatch):
-    from deerflow.config.extensions_config import ExtensionsConfig
+    from harbor.config.extensions_config import ExtensionsConfig
 
-    monkeypatch.setattr("deerflow.tools.tools.get_app_config", lambda: _make_config())
+    monkeypatch.setattr("harbor.tools.tools.get_app_config", lambda: _make_config())
     monkeypatch.setattr(
-        "deerflow.tools.tools.resolve_variable",
+        "harbor.tools.tools.resolve_variable",
         lambda use, _: SimpleNamespace(name="bash" if "bash" in use else "ls"),
     )
     monkeypatch.setattr(
@@ -68,7 +68,7 @@ def test_tool_assembly_refreshes_cache_when_no_server_is_enabled(monkeypatch):
 
     calls: list[str] = []
     monkeypatch.setattr(
-        "deerflow.mcp.cache.refresh_mcp_cache_if_active",
+        "harbor.mcp.cache.refresh_mcp_cache_if_active",
         lambda: calls.append("refresh") or False,
     )
 
@@ -80,7 +80,7 @@ def test_tool_assembly_refreshes_cache_when_no_server_is_enabled(monkeypatch):
 def test_tool_assembly_does_not_leak_credentials_on_malformed_config(monkeypatch, tmp_path, caplog):
     """A malformed config must not echo resolved $VAR secrets into the log."""
     cfg = tmp_path / "extensions_config.json"
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
     monkeypatch.setenv("MCP_SECRET", "TOPSECRET123")
     cfg.write_text(
         json.dumps(
@@ -94,9 +94,9 @@ def test_tool_assembly_does_not_leak_credentials_on_malformed_config(monkeypatch
         encoding="utf-8",
     )
 
-    monkeypatch.setattr("deerflow.tools.tools.get_app_config", lambda: _make_config())
+    monkeypatch.setattr("harbor.tools.tools.get_app_config", lambda: _make_config())
     monkeypatch.setattr(
-        "deerflow.tools.tools.resolve_variable",
+        "harbor.tools.tools.resolve_variable",
         lambda use, _: SimpleNamespace(name="bash" if "bash" in use else "ls"),
     )
 
@@ -111,11 +111,11 @@ def test_tool_assembly_does_not_leak_credentials_on_malformed_config(monkeypatch
 
 def test_tool_assembly_logs_diagnostics_for_non_config_failures(monkeypatch, caplog):
     """Only config-load failures are sanitized; other MCP errors keep diagnostics."""
-    from deerflow.config.extensions_config import ExtensionsConfig
+    from harbor.config.extensions_config import ExtensionsConfig
 
-    monkeypatch.setattr("deerflow.tools.tools.get_app_config", lambda: _make_config())
+    monkeypatch.setattr("harbor.tools.tools.get_app_config", lambda: _make_config())
     monkeypatch.setattr(
-        "deerflow.tools.tools.resolve_variable",
+        "harbor.tools.tools.resolve_variable",
         lambda use, _: SimpleNamespace(name="bash" if "bash" in use else "ls"),
     )
     monkeypatch.setattr(
@@ -134,7 +134,7 @@ def test_tool_assembly_logs_diagnostics_for_non_config_failures(monkeypatch, cap
     def _boom():
         raise RuntimeError("retired pool close failed: pipe still open")
 
-    monkeypatch.setattr("deerflow.mcp.cache.get_cached_mcp_tools", _boom)
+    monkeypatch.setattr("harbor.mcp.cache.get_cached_mcp_tools", _boom)
 
     with caplog.at_level(logging.ERROR):
         get_available_tools(include_mcp=True, subagent_enabled=False)

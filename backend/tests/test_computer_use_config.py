@@ -9,8 +9,8 @@ from unittest.mock import MagicMock
 import pytest
 from pydantic import SecretStr, ValidationError
 
-from deerflow.config.app_config import AppConfig
-from deerflow.config.computer_use_config import (
+from harbor.config.app_config import AppConfig
+from harbor.config.computer_use_config import (
     ComputerLeaseConfig,
     ComputerLocalAppGrant,
     ComputerObservationConfig,
@@ -165,7 +165,7 @@ def test_secrets_written_as_dollar_reference_fail_to_load_without_leaking_value(
     monkeypatch.setenv("CRM_DESKTOP_PASSWORD", "pa55word-with/symbols!")
     config_path = tmp_path / "config.yaml"
     config_path.write_text(
-        "sandbox:\n  use: deerflow.sandbox.local:LocalSandboxProvider\ncomputer_use:\n  secrets:\n    crm: $CRM_DESKTOP_PASSWORD\n",
+        "sandbox:\n  use: harbor.sandbox.local:LocalSandboxProvider\ncomputer_use:\n  secrets:\n    crm: $CRM_DESKTOP_PASSWORD\n",
         encoding="utf-8",
         newline="\n",
     )

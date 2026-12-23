@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock
 import pytest
 from test_terminal_store_contract import store as store
 
-from deerflow.config.run_ownership_config import RunOwnershipConfig
-from deerflow.runtime import RunManager, RunStatus
+from harbor.config.run_ownership_config import RunOwnershipConfig
+from harbor.runtime import RunManager, RunStatus
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ async def test_same_owner_atomic_replacement_does_not_fence_its_old_run(store, s
 
 @pytest.mark.anyio
 async def test_fast_renewal_exception_retains_deadline_fencing(run_lease_clock, monkeypatch):
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
+    from harbor.runtime.runs.store.memory import MemoryRunStore
 
     store = MemoryRunStore()
     manager = manager_for(store)
@@ -78,7 +78,7 @@ async def test_fast_renewal_exception_retains_deadline_fencing(run_lease_clock, 
 
 @pytest.mark.anyio
 async def test_shutdown_does_not_join_uncooperative_orphan_io_past_budget():
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
+    from harbor.runtime.runs.store.memory import MemoryRunStore
 
     store = MemoryRunStore()
     manager = manager_for(store)
@@ -126,7 +126,7 @@ async def test_cancelled_admission_compensation_cannot_write_after_expiry(store)
 
 @pytest.mark.anyio
 async def test_atomic_attempt_is_registered_until_its_actual_claim_ack():
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
+    from harbor.runtime.runs.store.memory import MemoryRunStore
 
     store = MemoryRunStore()
     manager = manager_for(store)
@@ -162,7 +162,7 @@ async def test_atomic_attempt_is_registered_until_its_actual_claim_ack():
 
 @pytest.mark.anyio
 async def test_unclaimed_local_row_cannot_borrow_atomic_admission_ack():
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
+    from harbor.runtime.runs.store.memory import MemoryRunStore
 
     store = MemoryRunStore()
     manager = manager_for(store)
@@ -184,7 +184,7 @@ async def test_unclaimed_local_row_cannot_borrow_atomic_admission_ack():
 
 @pytest.mark.anyio
 async def test_atomic_exception_settles_attempt_without_cancelling_old_worker():
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
+    from harbor.runtime.runs.store.memory import MemoryRunStore
 
     store = MemoryRunStore()
     manager = manager_for(store)
@@ -206,7 +206,7 @@ async def test_atomic_exception_settles_attempt_without_cancelling_old_worker():
 
 @pytest.mark.anyio
 async def test_successful_renewal_invalidates_the_earlier_deadline_guard(run_lease_clock):
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
+    from harbor.runtime.runs.store.memory import MemoryRunStore
 
     store = MemoryRunStore()
     manager = manager_for(store)
@@ -230,7 +230,7 @@ async def test_successful_renewal_invalidates_the_earlier_deadline_guard(run_lea
 
 @pytest.mark.anyio
 async def test_expiry_fences_even_while_atomic_ack_holds_the_manager_lock(run_lease_clock):
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
+    from harbor.runtime.runs.store.memory import MemoryRunStore
 
     run_lease_clock.track_loop()
     store = MemoryRunStore()
@@ -376,7 +376,7 @@ async def test_atomic_claim_keeps_an_already_accepted_cancel_action(store):
 async def test_atomic_replacement_owner_and_peer_agree_on_the_winning_action(store, accepted, strategy):
     """Whichever action was accepted first, the owner's retry verdict and the
     peer's retry verdict must agree, in both orderings."""
-    from deerflow.runtime.runs.manager import CancelOutcome
+    from harbor.runtime.runs.manager import CancelOutcome
 
     manager = manager_for(store)
     peer = RunManager(store=store, worker_id="peer", run_ownership_config=RunOwnershipConfig(heartbeat_enabled=True, lease_seconds=5, grace_seconds=0))
@@ -405,7 +405,7 @@ async def test_foreign_expired_claim_does_not_advertise_rollback(store):
     """A dead worker's expired run has no task and no rollback point on any
     worker; a rollback-strategy claim must not advertise a rollback acceptance
     nobody can execute."""
-    from deerflow.runtime.runs.manager import CancelOutcome
+    from harbor.runtime.runs.manager import CancelOutcome
 
     expiry = (datetime.now(UTC) + timedelta(seconds=-1)).isoformat()
     await store.put("dead-run", thread_id="thread", status="running", owner_worker_id="dead-worker", lease_expires_at=expiry)
@@ -438,7 +438,7 @@ async def test_foreign_expired_claim_keeps_an_already_accepted_rollback(store):
 async def test_peer_rollback_retry_after_atomic_rollback_claim_stays_accepted(store):
     """While the claimed run is still finalizing its rollback, a peer retry
     of that rollback keeps the idempotent acceptance instead of 409."""
-    from deerflow.runtime.runs.manager import CancelOutcome
+    from harbor.runtime.runs.manager import CancelOutcome
 
     manager = manager_for(store)
     old = await manager.create_or_reject("thread")
@@ -451,7 +451,7 @@ async def test_peer_rollback_retry_after_atomic_rollback_claim_stays_accepted(st
 
 @pytest.mark.anyio
 async def test_atomic_replacement_rejects_live_peer_without_ack(store):
-    from deerflow.runtime.runs.manager import ConflictError
+    from harbor.runtime.runs.manager import ConflictError
 
     manager = manager_for(store)
     old = await manager.create_or_reject("thread", user_id="review")
@@ -466,7 +466,7 @@ async def test_atomic_replacement_rejects_live_peer_without_ack(store):
 
 @pytest.mark.anyio
 async def test_pending_caller_cancellation_closes_admitted_replacement():
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
+    from harbor.runtime.runs.store.memory import MemoryRunStore
 
     store = MemoryRunStore()
     manager = RunManager(store=store)
@@ -488,8 +488,8 @@ async def test_pending_caller_cancellation_closes_admitted_replacement():
 
 @pytest.mark.anyio
 async def test_delayed_atomic_interrupted_ack_cannot_restart_acknowledged_error():
-    from deerflow.runtime.runs.manager import TerminalCommitProof
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
+    from harbor.runtime.runs.manager import TerminalCommitProof
+    from harbor.runtime.runs.store.memory import MemoryRunStore
 
     store = MemoryRunStore()
     manager = manager_for(store)
@@ -529,7 +529,7 @@ async def test_delayed_atomic_interrupted_ack_cannot_restart_acknowledged_error(
 @pytest.mark.anyio
 @pytest.mark.parametrize("action", ["interrupt", "rollback"])
 async def test_direct_cancel_keeps_terminal_confirmation_behind_rollback(store, action):
-    from deerflow.runtime.runs.manager import CancelOutcome
+    from harbor.runtime.runs.manager import CancelOutcome
 
     manager = manager_for(store)
     record = await manager.create_or_reject("thread", user_id="review")
@@ -584,7 +584,7 @@ async def test_grace_window_foreign_claim_raises_before_any_mutation(store):
     """A foreign lease expired less than grace_seconds ago is still treated as
     live by the claim scan: it raises ConflictError untouched rather than
     downgrading, matching the manager's grace-window takeover deferral."""
-    from deerflow.runtime.runs.manager import ConflictError
+    from harbor.runtime.runs.manager import ConflictError
 
     expiry = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
     await store.put("foreign-grace", thread_id="thread", status="running", owner_worker_id="stalled-worker", lease_expires_at=expiry)
@@ -600,7 +600,7 @@ async def test_grace_window_foreign_claim_raises_before_any_mutation(store):
 async def test_live_foreign_lease_claim_raises_before_any_mutation(store):
     """The claim's downgrade only sees unreachable foreign rows: a live
     foreign lease must raise ConflictError with the row untouched."""
-    from deerflow.runtime.runs.manager import ConflictError
+    from harbor.runtime.runs.manager import ConflictError
 
     expiry = (datetime.now(UTC) + timedelta(seconds=60)).isoformat()
     await store.put("foreign-live", thread_id="thread", status="running", owner_worker_id="other-worker", lease_expires_at=expiry)
@@ -617,7 +617,7 @@ async def test_try_start_failure_adopts_the_durable_cancel_winner(store):
     """When start_run loses to a durable cancellation, the local record must
     adopt the recorded winner instead of keeping the default interrupt, so
     the owner's retry verdict matches what peers read from the row."""
-    from deerflow.runtime.runs.manager import RunStartOutcome
+    from harbor.runtime.runs.manager import RunStartOutcome
 
     manager = manager_for(store)
     record = await manager.create_or_reject("thread")

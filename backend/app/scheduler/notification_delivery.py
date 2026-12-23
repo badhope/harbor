@@ -23,9 +23,9 @@ from app.channels.capabilities import supports_proactive_group_notifications, su
 from app.channels.connection_identity import feishu_private_binding
 from app.channels.notification_groups import is_notification_group
 from app.scheduler.notification_text import DEFAULT_NOTIFICATION_LOCALE, redact_egress_text, render_notification_text, wants_result_summary
-from deerflow.persistence.coordination.model import TASK_NOTIFICATION_SOURCE
-from deerflow.persistence.coordination.sql import TaskNotFound
-from deerflow.persistence.user.im_notifications import (
+from harbor.persistence.coordination.model import TASK_NOTIFICATION_SOURCE
+from harbor.persistence.coordination.sql import TaskNotFound
+from harbor.persistence.user.im_notifications import (
     DISABLED_BY_OWNER,
     IM_RUNTIME_NOTIFICATION_EVENTS,
     RUNTIME_NOTIFICATION_SOURCE_KINDS,

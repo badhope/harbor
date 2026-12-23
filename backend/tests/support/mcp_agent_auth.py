@@ -10,8 +10,8 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
-from deerflow.config.agents_config import AgentConfig
-from deerflow.config.app_config import AppConfig, reset_app_config, set_app_config
+from harbor.config.agents_config import AgentConfig
+from harbor.config.app_config import AppConfig, reset_app_config, set_app_config
 
 
 class AgentAuthModel(BaseChatModel):
@@ -33,11 +33,11 @@ class AgentAuthModel(BaseChatModel):
 
 @pytest.fixture
 def agent_auth_env(tmp_path, monkeypatch):
-    from deerflow.mcp import agent_auth
-    from deerflow.mcp.agent_auth import agent_definition_digest
+    from harbor.mcp import agent_auth
+    from harbor.mcp.agent_auth import agent_definition_digest
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    monkeypatch.setattr("harbor.config.paths._paths", None)
     monkeypatch.setattr(agent_auth, "_token_managers", OrderedDict())
     agent = AgentConfig(name="research-bot", tool_groups=["mcp"], skills=[])
     soul = "Research only."
@@ -47,7 +47,7 @@ def agent_auth_env(tmp_path, monkeypatch):
     (directory / "SOUL.md").write_text(soul, encoding="utf-8")
     config = AppConfig.model_validate(
         {
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
             "extensions": {
                 "mcpServers": {
                     "tickets": {

@@ -12,18 +12,18 @@ from langchain_core.messages import HumanMessage
 from pydantic import SecretStr, ValidationError
 
 from app.gateway.routers import managed_models as router
-from deerflow.config.app_config import AppConfig, get_app_config, reset_app_config, set_app_config
-from deerflow.config.managed_model_providers import PROVIDERS
-from deerflow.config.managed_models import ManagedModel, ManagedModelInputError, ManagedModelStore, merge_managed_models
-from deerflow.models.claude_provider import ClaudeChatModel
-from deerflow.models.factory import create_chat_model
+from harbor.config.app_config import AppConfig, get_app_config, reset_app_config, set_app_config
+from harbor.config.managed_model_providers import PROVIDERS
+from harbor.config.managed_models import ManagedModel, ManagedModelInputError, ManagedModelStore, merge_managed_models
+from harbor.models.claude_provider import ClaudeChatModel
+from harbor.models.factory import create_chat_model
 
-_CLAUDE_CHAT_MODEL = "deerflow.models.claude_provider:ClaudeChatModel"
+_CLAUDE_CHAT_MODEL = "harbor.models.claude_provider:ClaudeChatModel"
 
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
     return ManagedModelStore()
 
 
@@ -32,16 +32,16 @@ def store(tmp_path, monkeypatch):
     [
         ("openai", "https://api.openai.com/v1", "langchain_openai:ChatOpenAI"),
         ("anthropic", "https://api.anthropic.com", _CLAUDE_CHAT_MODEL),
-        ("deepseek", "https://api.deepseek.com", "deerflow.models.patched_deepseek:PatchedChatDeepSeek"),
-        ("qwen-cn", "https://dashscope.aliyuncs.com/compatible-mode/v1", "deerflow.models.patched_deepseek:PatchedChatDeepSeek"),
-        ("doubao", "https://ark.cn-beijing.volces.com/api/v3", "deerflow.models.patched_deepseek:PatchedChatDeepSeek"),
-        ("byteplus-agent-plan", "https://ark.ap-southeast.bytepluses.com/api/plan/v3", "deerflow.models.patched_deepseek:PatchedChatDeepSeek"),
-        ("moonshot-cn", "https://api.moonshot.cn/v1", "deerflow.models.patched_deepseek:PatchedChatDeepSeek"),
-        ("zai", "https://api.z.ai/api/paas/v4", "deerflow.models.patched_deepseek:PatchedChatDeepSeek"),
-        ("minimax", "https://api.minimax.io/v1", "deerflow.models.patched_minimax:PatchedChatMiniMax"),
-        ("minimax-token-plan", "https://api.minimax.io/v1", "deerflow.models.patched_minimax:PatchedChatMiniMax"),
-        ("minimax-cn-token-plan", "https://api.minimax.cn/v1", "deerflow.models.patched_minimax:PatchedChatMiniMax"),
-        ("stepfun", "https://api.stepfun.com/v1", "deerflow.models.patched_stepfun:PatchedChatStepFun"),
+        ("deepseek", "https://api.deepseek.com", "harbor.models.patched_deepseek:PatchedChatDeepSeek"),
+        ("qwen-cn", "https://dashscope.aliyuncs.com/compatible-mode/v1", "harbor.models.patched_deepseek:PatchedChatDeepSeek"),
+        ("doubao", "https://ark.cn-beijing.volces.com/api/v3", "harbor.models.patched_deepseek:PatchedChatDeepSeek"),
+        ("byteplus-agent-plan", "https://ark.ap-southeast.bytepluses.com/api/plan/v3", "harbor.models.patched_deepseek:PatchedChatDeepSeek"),
+        ("moonshot-cn", "https://api.moonshot.cn/v1", "harbor.models.patched_deepseek:PatchedChatDeepSeek"),
+        ("zai", "https://api.z.ai/api/paas/v4", "harbor.models.patched_deepseek:PatchedChatDeepSeek"),
+        ("minimax", "https://api.minimax.io/v1", "harbor.models.patched_minimax:PatchedChatMiniMax"),
+        ("minimax-token-plan", "https://api.minimax.io/v1", "harbor.models.patched_minimax:PatchedChatMiniMax"),
+        ("minimax-cn-token-plan", "https://api.minimax.cn/v1", "harbor.models.patched_minimax:PatchedChatMiniMax"),
+        ("stepfun", "https://api.stepfun.com/v1", "harbor.models.patched_stepfun:PatchedChatStepFun"),
     ],
 )
 def test_preset_routing_and_conservative_unknown_capabilities(provider, endpoint, adapter):
@@ -299,9 +299,9 @@ def test_anthropic_preset_keeps_one_attempt_layer_and_its_own_key():
 def test_anthropic_managed_model_rejects_an_unusable_key_instead_of_cli_credentials(key, monkeypatch):
     from unittest import mock
 
-    from deerflow.models.claude_provider import ClaudeChatModel
+    from harbor.models.claude_provider import ClaudeChatModel
 
-    with mock.patch("deerflow.models.credential_loader.load_claude_code_credential") as load:
+    with mock.patch("harbor.models.credential_loader.load_claude_code_credential") as load:
         with pytest.raises(ValueError, match="API key is required"):
             ClaudeChatModel(model="claude-sonnet-4-5-20250929", anthropic_api_key=key, allow_cli_credentials=False)
     load.assert_not_called()
@@ -442,7 +442,7 @@ async def test_probe_limits_response_size(store, wire):
 
 
 def test_generated_name_collision_with_yaml_is_retried(store, monkeypatch):
-    from deerflow.config import managed_models
+    from harbor.config import managed_models
 
     tokens = iter(["a" * 32, "b" * 32, "c" * 32])
     monkeypatch.setattr(managed_models, "uuid4", lambda: SimpleNamespace(hex=next(tokens)))
@@ -462,8 +462,8 @@ async def test_preset_api_save_refresh_yaml_conflict_and_disable(store, tmp_path
     original = "sandbox:\n  use: test\nmodels:\n  - name: operator\n    model: yaml-model\n    use: langchain_openai:ChatOpenAI\n    api_key: $MANAGED_TEST_YAML_KEY\n"
     path.write_text(original, encoding="utf-8")
     monkeypatch.setenv("MANAGED_TEST_YAML_KEY", "yaml-test-key")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(path))
-    monkeypatch.delenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", raising=False)
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(path))
+    monkeypatch.delenv("HARBOR_EXTENSIONS_CONFIG_PATH", raising=False)
     reset_app_config()
     app = FastAPI()
     app.include_router(router.router)

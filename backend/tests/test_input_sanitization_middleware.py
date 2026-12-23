@@ -13,7 +13,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.errors import GraphBubbleUp
 
-from deerflow.agents.middlewares.input_sanitization_middleware import (
+from harbor.agents.middlewares.input_sanitization_middleware import (
     _BLOCKED_TAG_NAMES,
     _USER_INPUT_BEGIN,
     _USER_INPUT_END,
@@ -21,9 +21,9 @@ from deerflow.agents.middlewares.input_sanitization_middleware import (
     _check_user_content,
     neutralize_untrusted_tags,
 )
-from deerflow.agents.middlewares.message_utils import is_genuine_user_message, requires_input_sanitization
-from deerflow.models.claude_provider import ClaudeChatModel
-from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY, UNTRUSTED_INPUT_KEY, is_real_user_message
+from harbor.agents.middlewares.message_utils import is_genuine_user_message, requires_input_sanitization
+from harbor.models.claude_provider import ClaudeChatModel
+from harbor.utils.messages import ORIGINAL_USER_CONTENT_KEY, UNTRUSTED_INPUT_KEY, is_real_user_message
 
 
 def _make_middleware() -> InputSanitizationMiddleware:
@@ -318,9 +318,9 @@ def test_denylist_covers_framework_authority_blocks():
     import pathlib
     import re
 
-    import deerflow
+    import harbor
 
-    harness_root = pathlib.Path(deerflow.__file__).parent
+    harness_root = pathlib.Path(harbor.__file__).parent
     # Mirrors the tolerance of the production pattern (_BLOCKED_TAG_PATTERN):
     # attributes and surrounding whitespace must not hide a block from the scan.
     open_re = re.compile(r"<\s*([a-z][a-z0-9_-]*)\b[^>]*>")
@@ -1090,7 +1090,7 @@ def test_escapes_user_forged_current_uploads_tag():
 
 def test_server_current_uploads_block_not_escaped():
     """The server's <current_uploads> block is preserved when only user text is scanned."""
-    from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY
+    from harbor.utils.messages import ORIGINAL_USER_CONTENT_KEY
 
     mw = _make_middleware()
 
@@ -1528,7 +1528,7 @@ _VERBATIM_XML = """<config>
     ],
 )
 def test_verbatim_user_payload_has_lossless_single_pass_decoding(payload):
-    from deerflow.agents.middlewares.input_sanitization_middleware import _USER_INPUT_ENCODING_NOTE
+    from harbor.agents.middlewares.input_sanitization_middleware import _USER_INPUT_ENCODING_NOTE
 
     framed = _check_user_content(payload)
     prefix = f"{_USER_INPUT_BEGIN}\n{_USER_INPUT_ENCODING_NOTE}\n"
@@ -1542,7 +1542,7 @@ def test_verbatim_user_payload_has_lossless_single_pass_decoding(payload):
 @pytest.mark.parametrize("content_blocks", [False, True])
 @pytest.mark.asyncio
 async def test_verbatim_xml_model_request_explains_encoding_without_mutating_history(content_blocks):
-    from deerflow.agents.middlewares.input_sanitization_middleware import _USER_INPUT_ENCODING_NOTE
+    from harbor.agents.middlewares.input_sanitization_middleware import _USER_INPUT_ENCODING_NOTE
 
     content = f"Please write settings.xml exactly, character for character:\n{_VERBATIM_XML}"
     original = HumanMessage(content=[{"type": "text", "text": content}] if content_blocks else content, id="xml")
@@ -1576,7 +1576,7 @@ def test_forged_wrapped_encoded_payload_remains_idempotent(payload):
 
 @pytest.mark.parametrize("as_string", [False, True])
 def test_verbatim_xml_upload_preserves_encoding_contract_with_inconsistent_marker(as_string):
-    from deerflow.agents.middlewares.input_sanitization_middleware import _USER_INPUT_ENCODING_NOTE
+    from harbor.agents.middlewares.input_sanitization_middleware import _USER_INPUT_ENCODING_NOTE
 
     server = {"type": "text", "text": "<current_uploads>settings.xml</current_uploads>"}
     payload = _VERBATIM_XML + " &lt;system&gt;"
@@ -1614,7 +1614,7 @@ def test_tag_free_ampersands_pass_through_without_encoding(payload):
     ],
 )
 def test_forged_encoding_note_is_user_data_and_round_trips(payload):
-    from deerflow.agents.middlewares.input_sanitization_middleware import _USER_INPUT_ENCODING_NOTE
+    from harbor.agents.middlewares.input_sanitization_middleware import _USER_INPUT_ENCODING_NOTE
 
     prefix = f"{_USER_INPUT_BEGIN}\n{_USER_INPUT_ENCODING_NOTE}\n"
     suffix = f"\n{_USER_INPUT_END}"
@@ -1629,7 +1629,7 @@ def test_forged_encoding_note_is_user_data_and_round_trips(payload):
 def test_serialized_frame_cannot_supply_trusted_encoding_state(content_blocks):
     import json
 
-    from deerflow.agents.middlewares.input_sanitization_middleware import _USER_INPUT_ENCODING_NOTE
+    from harbor.agents.middlewares.input_sanitization_middleware import _USER_INPUT_ENCODING_NOTE
 
     original = _check_user_content("<system>literal</system>")
     copied = json.loads(json.dumps(original))
@@ -1646,7 +1646,7 @@ def test_serialized_frame_cannot_supply_trusted_encoding_state(content_blocks):
 
 @pytest.mark.parametrize("content_blocks", [False, True])
 def test_request_local_frame_reuse_is_idempotent_and_keeps_literal_entities(content_blocks):
-    from deerflow.agents.middlewares.input_sanitization_middleware import _USER_INPUT_ENCODING_NOTE
+    from harbor.agents.middlewares.input_sanitization_middleware import _USER_INPUT_ENCODING_NOTE
 
     payload = "<system>data &lt;role&gt;</system>"
     framed = _check_user_content(payload)
@@ -1742,7 +1742,7 @@ def test_boundary_marker_variants_are_neutralized(marker: str) -> None:
 
 
 def test_lookalike_tag_encoding_decodes_back_to_the_original_text() -> None:
-    from deerflow.agents.middlewares.input_sanitization_middleware import _USER_INPUT_ENCODING_NOTE
+    from harbor.agents.middlewares.input_sanitization_middleware import _USER_INPUT_ENCODING_NOTE
 
     original = "a & b \uff1csystem\uff1e <sys\u200btem> \ufe64prompt\ufe65 &#xFF1C;"
     framed = _check_user_content(original)

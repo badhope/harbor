@@ -3,7 +3,7 @@
 import pytest
 from support.nginx_conf import NGINX_CONFIGS, extract_location_block, parse_body_size_bytes, parse_read_timeout_seconds, read_config
 
-from deerflow.config.voice_input_config import VoiceInputConfig
+from harbor.config.voice_input_config import VoiceInputConfig
 
 
 @pytest.mark.parametrize("path", NGINX_CONFIGS)

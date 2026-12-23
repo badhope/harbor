@@ -25,30 +25,30 @@ import pytest
 import pytest_asyncio
 from blockbuster import BlockingError
 
-from deerflow.config.app_config import reset_app_config
-from deerflow.config.extensions_config import reset_extensions_config
-from deerflow.extensions import ExtensionRegistry, reset_loaded_extensions, set_loaded_extensions
-from deerflow.knowledge import KnowledgeCapabilities, RetrievalResult, tools
-from deerflow.knowledge.providers import GENERIC_KNOWLEDGE_TOOLS
+from harbor.config.app_config import reset_app_config
+from harbor.config.extensions_config import reset_extensions_config
+from harbor.extensions import ExtensionRegistry, reset_loaded_extensions, set_loaded_extensions
+from harbor.knowledge import KnowledgeCapabilities, RetrievalResult, tools
+from harbor.knowledge.providers import GENERIC_KNOWLEDGE_TOOLS
 
 pytestmark = pytest.mark.asyncio
 
 _CONFIG_YAML = """\
 config_version: 70
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: harbor.sandbox.local:LocalSandboxProvider
 tools:
   - name: knowledge_search
     group: knowledge
-    use: deerflow.knowledge.tools:knowledge_search_tool
+    use: harbor.knowledge.tools:knowledge_search_tool
     provider: test
   - name: knowledge_entries_search
     group: knowledge
-    use: deerflow.knowledge.tools:knowledge_entries_search_tool
+    use: harbor.knowledge.tools:knowledge_entries_search_tool
     provider: test
   - name: entity_relations_search
     group: knowledge
-    use: deerflow.knowledge.tools:entity_relations_search_tool
+    use: harbor.knowledge.tools:entity_relations_search_tool
     provider: test
 """
 
@@ -66,9 +66,9 @@ async def _isolated_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     extensions_path = tmp_path / "extensions_config.json"
     await asyncio.to_thread(config_path.write_text, _CONFIG_YAML, encoding="utf-8")
     await asyncio.to_thread(extensions_path.write_text, json.dumps({"mcpServers": {}, "skills": {}}), encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
     reset_app_config()
     reset_extensions_config()
     reset_loaded_extensions()

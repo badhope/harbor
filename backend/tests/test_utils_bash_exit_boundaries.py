@@ -1,4 +1,4 @@
-"""Boundary coverage for ``deerflow.utils.bash_exit``.
+"""Boundary coverage for ``harbor.utils.bash_exit``.
 
 ``backend/tests/test_tool_result_meta.py`` already drives the same markers
 through ``normalize_tool_message``. This file pins the direct return contract
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import sys
 
-from deerflow.utils.bash_exit import bash_exit_status
+from harbor.utils.bash_exit import bash_exit_status
 
 
 def test_exit_code_tail_is_recognised_only_at_the_end() -> None:

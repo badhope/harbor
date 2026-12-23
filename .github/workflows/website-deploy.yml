@@ -1,6 +1,6 @@
 name: Website Deploy
 
-# Builds the static website (deerflow.tech) and releases it to BytePlus veFaaS:
+# Builds the static website (harbor.tech) and releases it to BytePlus veFaaS:
 # the staging function first, then production. The build job holds no secrets.
 # The deploy job belongs to the `website-production` environment, which only
 # `main` may use and which waits for a required reviewer before GitHub gives the
@@ -20,8 +20,8 @@ on:
       - "contracts/**"
       - "examples/**"
       - "skills/public/**"
-      - "backend/packages/harness/deerflow/capabilities/builtin.json"
-      - "backend/packages/harness/deerflow/extensions/documentation.py"
+      - "backend/packages/harness/harbor/capabilities/builtin.json"
+      - "backend/packages/harness/harbor/extensions/documentation.py"
       - "scripts/deploy_website.py"
       - ".github/workflows/website-deploy.yml"
   workflow_dispatch:
@@ -39,7 +39,7 @@ permissions:
 
 jobs:
   build:
-    if: github.repository == 'bytedance/deer-flow'
+    if: github.repository == 'badhope/harbor'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

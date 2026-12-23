@@ -6,15 +6,15 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.gateway.auth.models import User
 from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
 from app.subagent_batches.identity import resolve_batch_principal
-from deerflow.config.subagent_batches_config import SubagentBatchesConfig
-from deerflow.config.subagent_runtime_config import SubagentRuntimeConfig
-from deerflow.persistence.user.model import UserRow
-from deerflow.subagents.batch_service import SubagentBatchService
+from harbor.config.subagent_batches_config import SubagentBatchesConfig
+from harbor.config.subagent_runtime_config import SubagentRuntimeConfig
+from harbor.persistence.user.model import UserRow
+from harbor.subagents.batch_service import SubagentBatchService
 
 
 @pytest.mark.asyncio
 async def test_batch_owner_lookup_does_not_block_the_host_loop(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "0")
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "0")
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path}/users.db")
     try:
         async with engine.begin() as connection:

@@ -1,5 +1,5 @@
 name: Extension proposal
-description: Propose a new independently maintained DeerFlow extension.
+description: Propose a new independently maintained Harbor extension.
 title: "[extension] "
 body:
   - type: markdown
@@ -8,7 +8,7 @@ body:
         Open this issue before submitting a new extension for community discussion.
         Develop and maintain the extension in an independent repository after the
         discussion. You can request hosting under the
-        [deer-flow organization](https://github.com/deer-flow) or host it yourself.
+        [harbor organization](https://github.com/harbor) or host it yourself.
         The community can help set up a new organization repository and set up
         and maintain its CI and release workflows.
 
@@ -25,7 +25,7 @@ body:
     attributes:
       label: Repository description
       description: Write a concise, single-line plain-text description (1–350 characters) for the GitHub repository. This is used directly by the automated provisioning workflow; keep detailed use cases in the next field.
-      placeholder: "Briefly describe what your extension adds to DeerFlow"
+      placeholder: "Briefly describe what your extension adds to Harbor"
     validations:
       required: true
 
@@ -48,8 +48,8 @@ body:
   - type: textarea
     id: integration
     attributes:
-      label: DeerFlow integration
-      description: Describe how users install, configure and use it. List the public extension API hooks, supported DeerFlow versions and any host changes needed, if known.
+      label: Harbor integration
+      description: Describe how users install, configure and use it. List the public extension API hooks, supported Harbor versions and any host changes needed, if known.
     validations:
       required: true
 
@@ -57,9 +57,9 @@ body:
     id: hosting
     attributes:
       label: Repository hosting
-      description: Are you willing to create an independent repository under the deer-flow organization?
+      description: Are you willing to create an independent repository under the harbor organization?
       options:
-        - Yes, I would like a repository under deer-flow
+        - Yes, I would like a repository under harbor
         - I will host it independently
         - I would like to discuss hosting first
     validations:

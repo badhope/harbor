@@ -1,7 +1,7 @@
 """Pluggable memory manager: the factory resolves the configured backend.
 
 Covers the drop-in contract end-to-end:
-- short name -> registered backend (deermem / noop);
+- short name -> registered backend (harbormem / noop);
 - dotted path (``module.Attr`` and ``module:Attr``) -> the same class;
 - unknown value -> raise (fail-fast: a wrong store is a silent data-integrity footgun).
 
@@ -19,14 +19,14 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from deerflow.agents.memory import (
+from harbor.agents.memory import (
     MemoryManager,
     get_memory_manager,
     reset_memory_manager,
 )
-from deerflow.agents.memory.backends.deermem.deer_mem import DeerMem
-from deerflow.agents.memory.backends.noop.noop_manager import NoopMemoryManager
-from deerflow.config.memory_config import MemoryConfig, get_memory_config, set_memory_config
+from harbor.agents.memory.backends.harbormem.harbor_mem import HarborMem
+from harbor.agents.memory.backends.noop.noop_manager import NoopMemoryManager
+from harbor.config.memory_config import MemoryConfig, get_memory_config, set_memory_config
 
 
 @pytest.fixture(autouse=True)
@@ -42,12 +42,12 @@ def _isolate_memory_manager():
 @pytest.mark.parametrize(
     "manager_class, expected",
     [
-        ("deermem", DeerMem),
+        ("harbormem", HarborMem),
         ("noop", NoopMemoryManager),
-        ("deerflow.agents.memory.backends.deermem.deer_mem.DeerMem", DeerMem),
-        ("deerflow.agents.memory.backends.deermem.deer_mem:DeerMem", DeerMem),
-        ("deerflow.agents.memory.backends.noop.noop_manager.NoopMemoryManager", NoopMemoryManager),
-        ("deerflow.agents.memory.backends.noop.noop_manager:NoopMemoryManager", NoopMemoryManager),
+        ("harbor.agents.memory.backends.harbormem.harbor_mem.HarborMem", HarborMem),
+        ("harbor.agents.memory.backends.harbormem.harbor_mem:HarborMem", HarborMem),
+        ("harbor.agents.memory.backends.noop.noop_manager.NoopMemoryManager", NoopMemoryManager),
+        ("harbor.agents.memory.backends.noop.noop_manager:NoopMemoryManager", NoopMemoryManager),
     ],
 )
 def test_resolves_configured_backend(manager_class: str, expected: type[MemoryManager]) -> None:
@@ -60,7 +60,7 @@ def test_resolves_configured_backend(manager_class: str, expected: type[MemoryMa
 
 def test_unknown_backend_raises_instead_of_falling_back() -> None:
     """An unknown manager_class is a config error: raise, don't silently fall
-    back to DeerMem (memory is persistent state -- a wrong store is a silent
+    back to HarborMem (memory is persistent state -- a wrong store is a silent
     data-integrity footgun)."""
     set_memory_config(MemoryConfig(manager_class="bogus-backend"))
     with pytest.raises(ValueError, match="bogus-backend"):
@@ -82,7 +82,7 @@ def test_noop_runs_with_empty_memory() -> None:
 def test_tier3_hooks_have_defaults_noop_inherits() -> None:
     """warm/reload/fact CRUD are tier-3 hooks ON the ABC with defaults (no more
     ``hasattr`` probing): noop inherits ``warm``=None (nothing to warm) and
-    fact-CRUD/reload raise ``NotImplementedError``. DeerMem overrides the ones
+    fact-CRUD/reload raise ``NotImplementedError``. HarborMem overrides the ones
     it supports (covered elsewhere)."""
     set_memory_config(MemoryConfig(manager_class="noop"))
     noop = get_memory_manager()
@@ -98,39 +98,39 @@ def test_tier3_hooks_have_defaults_noop_inherits() -> None:
     reset_memory_manager()
 
 
-def test_deermem_search_works_delete_export_are_stubs() -> None:
-    set_memory_config(MemoryConfig(manager_class="deermem"))
-    deermem = get_memory_manager()
+def test_harbormem_search_works_delete_export_are_stubs() -> None:
+    set_memory_config(MemoryConfig(manager_class="harbormem"))
+    harbormem = get_memory_manager()
     # search is implemented (substring match) -- returns a list, does not raise.
-    assert isinstance(deermem.search("q", user_id="u"), list)
+    assert isinstance(harbormem.search("q", user_id="u"), list)
     # delete_memory / export_memory remain unimplemented stubs this phase.
     with pytest.raises(NotImplementedError):
-        deermem.delete_memory(user_id="u")
+        harbormem.delete_memory(user_id="u")
     with pytest.raises(NotImplementedError):
-        deermem.export_memory(user_id="u")
+        harbormem.export_memory(user_id="u")
 
 
 def test_factory_raises_when_storage_path_is_existing_file(tmp_path) -> None:
-    """A storage_path that resolves to an existing FILE is a config error: DeerMem
+    """A storage_path that resolves to an existing FILE is a config error: HarborMem
     treats storage_path as a root directory, so a file would make save's mkdir
     raise NotADirectoryError (silent write failure). Fail loud at startup (#1)."""
     file_path = tmp_path / "mem.json"
     file_path.write_text("{}", encoding="utf-8")
-    set_memory_config(MemoryConfig(manager_class="deermem", backend_config={"storage_path": str(file_path)}))
+    set_memory_config(MemoryConfig(manager_class="harbormem", backend_config={"storage_path": str(file_path)}))
     with pytest.raises(ValueError, match="existing file"):
         get_memory_manager()
 
 
 def test_migration_drops_file_style_legacy_storage_path(caplog) -> None:
     """A legacy top-level storage_path that looks like a file (ends in .json) is
-    dropped, not carried verbatim -- DeerMem now treats storage_path as a root
+    dropped, not carried verbatim -- HarborMem now treats storage_path as a root
     directory, so carrying 'memory.json' would orphan per-user memory / hit
     NotADirectoryError. Dropping lets the factory inject runtime_home (per-user
     location unchanged). Non-file legacy fields still migrate; empty values are
     skipped silently (#1, #6)."""
-    from deerflow.config.memory_config import load_memory_config_from_dict
+    from harbor.config.memory_config import load_memory_config_from_dict
 
-    with caplog.at_level("WARNING", logger="deerflow.config.memory_config"):
+    with caplog.at_level("WARNING", logger="harbor.config.memory_config"):
         load_memory_config_from_dict({"storage_path": "memory.json", "max_facts": 50})
     cfg = get_memory_config()
     assert "storage_path" not in cfg.backend_config  # file-style dropped
@@ -142,10 +142,10 @@ def test_empty_storage_path_factory_injects_runtime_home(tmp_path, monkeypatch) 
     """Empty/absent storage_path -> factory injects runtime_home() as the root, so
     per-user memory lands at {runtime_home}/users/{uid}/memory.json (matches
     pre-abstraction per-user location). Pins the zero-config default (reviewer #1)."""
-    import deerflow.config.runtime_paths as rp
+    import harbor.config.runtime_paths as rp
 
     monkeypatch.setattr(rp, "runtime_home", lambda: tmp_path)
-    set_memory_config(MemoryConfig(manager_class="deermem"))  # no storage_path
+    set_memory_config(MemoryConfig(manager_class="harbormem"))  # no storage_path
     manager = get_memory_manager()
     assert Path(manager._config.storage_path) == tmp_path
     manager.create_fact("hello", user_id="u1", agent_name="test-agent")
@@ -168,33 +168,33 @@ def test_shutdown_flush_has_default_and_noop_is_noop_success() -> None:
     reset_memory_manager()
 
 
-def test_deermem_shutdown_flush_delegates_to_queue_flush_sync() -> None:
-    """DeerMem.shutdown_flush delegates to its queue's bounded flush_sync,
+def test_harbormem_shutdown_flush_delegates_to_queue_flush_sync() -> None:
+    """HarborMem.shutdown_flush delegates to its queue's bounded flush_sync,
     forwarding the host-owned timeout budget unchanged."""
     reset_memory_manager()
-    set_memory_config(MemoryConfig(manager_class="deermem"))
-    deermem = get_memory_manager()
-    with patch.object(deermem._queue, "flush_sync", return_value=True) as spy:
-        assert deermem.shutdown_flush(7.0) is True
+    set_memory_config(MemoryConfig(manager_class="harbormem"))
+    harbormem = get_memory_manager()
+    with patch.object(harbormem._queue, "flush_sync", return_value=True) as spy:
+        assert harbormem.shutdown_flush(7.0) is True
         spy.assert_called_once_with(7.0)
     reset_memory_manager()
 
 
-def test_deermem_shutdown_flush_drains_a_pending_update() -> None:
-    """End-to-end: a pending update sitting in DeerMem's queue is drained
+def test_harbormem_shutdown_flush_drains_a_pending_update() -> None:
+    """End-to-end: a pending update sitting in HarborMem's queue is drained
     within the timeout on shutdown_flush (the loss-on-exit bug the ABC method
     fixes). The drain skips inter-item sleep so the budget goes to LLM calls."""
-    from deerflow.agents.memory.backends.deermem.deermem.core.queue import ConversationContext
+    from harbor.agents.memory.backends.harbormem.harbormem.core.queue import ConversationContext
 
     reset_memory_manager()
-    set_memory_config(MemoryConfig(manager_class="deermem"))
-    deermem = get_memory_manager()
+    set_memory_config(MemoryConfig(manager_class="harbormem"))
+    harbormem = get_memory_manager()
     # Inject a mock updater so no real LLM call is made; both items "succeed".
     mock_updater = MagicMock()
     mock_updater.update_memory.return_value = True
-    deermem._queue._updater = mock_updater
-    deermem._queue._items = [ConversationContext(thread_id=f"t{i}", messages=["m"], agent_name="lead_agent") for i in range(3)]
-    assert deermem.shutdown_flush(5.0) is True
-    assert deermem._queue.pending_count == 0
+    harbormem._queue._updater = mock_updater
+    harbormem._queue._items = [ConversationContext(thread_id=f"t{i}", messages=["m"], agent_name="lead_agent") for i in range(3)]
+    assert harbormem.shutdown_flush(5.0) is True
+    assert harbormem._queue.pending_count == 0
     assert mock_updater.update_memory.call_count == 3
     reset_memory_manager()

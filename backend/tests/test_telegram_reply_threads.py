@@ -24,8 +24,8 @@ async def routing(request, tmp_path):
     connection = None
     session_factory = None
     if request.param != "json":
-        from deerflow.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialCipher
-        from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
+        from harbor.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialCipher
+        from harbor.persistence.engine import close_engine, get_session_factory, init_engine
 
         await init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path / 'channel.db'}", sqlite_dir=str(tmp_path))
         session_factory = get_session_factory()

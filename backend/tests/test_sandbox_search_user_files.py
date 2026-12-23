@@ -14,15 +14,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.sandbox.local.list_dir import list_dir
-from deerflow.sandbox.local.local_sandbox import LocalSandbox, PathMapping
-from deerflow.sandbox.search import (
+from harbor.sandbox.local.list_dir import list_dir
+from harbor.sandbox.local.local_sandbox import LocalSandbox, PathMapping
+from harbor.sandbox.search import (
     DEFAULT_MAX_FILE_SIZE_BYTES,
     find_glob_matches,
     find_grep_matches,
     ignore_rules_for,
 )
-from deerflow.sandbox.tools import glob_tool, grep_tool, ls_tool
+from harbor.sandbox.tools import glob_tool, grep_tool, ls_tool
 
 
 def _uploads(tmp_path: Path) -> Path:
@@ -178,7 +178,7 @@ def test_public_tools_keep_uploaded_logs_when_the_host_tree_is_a_checkout(tmp_pa
         (tmp_path / name).mkdir()
     (tmp_path / "uploads" / "app.log").write_text("FATAL out of memory\n", encoding="utf-8")
     sandbox = LocalSandbox("local", [PathMapping(f"/mnt/user-data/{name}", str(tmp_path / name)) for name in ("workspace", "uploads", "outputs")])
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
     runtime = SimpleNamespace(
         state={
             "sandbox": {"sandbox_id": "local"},

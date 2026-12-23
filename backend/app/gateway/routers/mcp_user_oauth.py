@@ -14,9 +14,9 @@ from app.gateway.auth.session_cookie import ACCESS_TOKEN_COOKIE_NAME
 from app.gateway.csrf_middleware import is_secure_request
 from app.gateway.deps import get_current_user_from_request
 from app.gateway.routers.auth import require_session_source
-from deerflow.config.extensions_config import MCP_USER_OAUTH_CALLBACK_PATH
-from deerflow.mcp import browser_oauth as oauth
-from deerflow.mcp.oauth_store import McpOAuthTokenKey, McpOAuthTokenStoreUnavailable, get_mcp_oauth_token_store
+from harbor.config.extensions_config import MCP_USER_OAUTH_CALLBACK_PATH
+from harbor.mcp import browser_oauth as oauth
+from harbor.mcp.oauth_store import McpOAuthTokenKey, McpOAuthTokenStoreUnavailable, get_mcp_oauth_token_store
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/mcp/user-oauth", tags=["mcp"])
@@ -106,7 +106,7 @@ async def connect(server_key: str, request: Request, owner: str = Depends(_owner
     except Exception:
         raise HTTPException(502, "Could not start MCP authorization. Check the server configuration.") from None
     response = JSONResponse({"authorization_url": destination}, headers={"Cache-Control": "no-store"})
-    response.set_cookie("df_mcp_" + state, binding, max_age=300, path=MCP_USER_OAUTH_CALLBACK_PATH, httponly=True, samesite="lax", secure=is_secure_request(request))
+    response.set_cookie("harbor_mcp_" + state, binding, max_age=300, path=MCP_USER_OAUTH_CALLBACK_PATH, httponly=True, samesite="lax", secure=is_secure_request(request))
     return response
 
 
@@ -114,7 +114,7 @@ async def connect(server_key: str, request: Request, owner: str = Depends(_owner
 async def callback(request: Request, owner: str = Depends(_owner)):
     state = request.query_params.get("state", "")
     valid_state = bool(_STATE.fullmatch(state))
-    cookie = "df_mcp_" + state if valid_state else ""
+    cookie = "harbor_mcp_" + state if valid_state else ""
     binding = request.cookies.get(cookie) if cookie else None
     ok = False
     if binding:

@@ -7,9 +7,9 @@ import pytest
 from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 
-from deerflow.agents.middlewares.tool_promotion_audit_middleware import DeferredToolPromotionAuditMiddleware
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.journal import RunJournal
+from harbor.agents.middlewares.tool_promotion_audit_middleware import DeferredToolPromotionAuditMiddleware
+from harbor.runtime.events.store.memory import MemoryRunEventStore
+from harbor.runtime.journal import RunJournal
 
 
 class _Recorder:

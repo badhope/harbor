@@ -39,8 +39,8 @@ export function Section({
     <section
       id={id}
       className={cn(
-        "w-full min-w-0 scroll-mt-[var(--df-header-height)] border-t border-[var(--df-border)] py-20 text-[var(--df-ink)] sm:py-24 lg:py-28",
-        variant === "soft" ? "bg-[var(--df-bg-soft)]" : "bg-[var(--df-bg)]",
+        "w-full min-w-0 scroll-mt-[var(--harbor-header-height)] border-t border-[var(--harbor-border)] py-20 text-[var(--harbor-ink)] sm:py-24 lg:py-28",
+        variant === "soft" ? "bg-[var(--harbor-bg-soft)]" : "bg-[var(--harbor-bg)]",
         className,
       )}
     >
@@ -52,7 +52,7 @@ export function Section({
                 ? "flex flex-col items-center text-center"
                 : "grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-end lg:gap-8",
               hasHeaderBorder &&
-                "mb-10 border-b border-[var(--df-border)] pb-8 sm:pb-10",
+                "mb-10 border-b border-[var(--harbor-border)] pb-8 sm:pb-10",
             )}
           >
             <div
@@ -66,11 +66,11 @@ export function Section({
               )}
             >
               {hasKicker && (
-                <p className="inline-flex flex-wrap items-center gap-2 font-mono text-xs font-medium tracking-[0.2em] text-[var(--df-accent)] uppercase">
+                <p className="inline-flex flex-wrap items-center gap-2 font-mono text-xs font-medium tracking-[0.2em] text-[var(--harbor-accent)] uppercase">
                   {index && <span className="tabular-nums">{index}</span>}
                   {index && eyebrow && (
                     <span
-                      className="text-[var(--df-border-strong)]"
+                      className="text-[var(--harbor-border-strong)]"
                       aria-hidden="true"
                     >
                       /
@@ -82,7 +82,7 @@ export function Section({
               {title && (
                 <h2
                   className={cn(
-                    "font-landing-serif max-w-full text-3xl leading-[1.15] font-medium tracking-[-0.02em] break-words text-[var(--df-ink)] sm:text-4xl",
+                    "font-landing-serif max-w-full text-3xl leading-[1.15] font-medium tracking-[-0.02em] break-words text-[var(--harbor-ink)] sm:text-4xl",
                     hasKicker && "mt-3",
                   )}
                 >
@@ -94,7 +94,7 @@ export function Section({
             {subtitle && (
               <div
                 className={cn(
-                  "min-w-0 text-sm leading-7 break-words text-[var(--df-muted-fg)] sm:text-base",
+                  "min-w-0 text-sm leading-7 break-words text-[var(--harbor-muted-fg)] sm:text-base",
                   isCentered
                     ? "mx-auto mt-3 max-w-2xl"
                     : "max-w-xl lg:col-span-5 lg:max-w-none lg:pb-0.5",

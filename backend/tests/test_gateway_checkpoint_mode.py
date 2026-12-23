@@ -29,20 +29,20 @@ from langgraph.store.memory import InMemoryStore
 from app.gateway import checkpoint_retention, context_usage
 from app.gateway import services as gateway_services
 from app.gateway.routers import thread_runs, threads
-from deerflow.agents.thread_state import get_thread_state_schema
-from deerflow.config.app_config import AppConfig, reset_app_config, set_app_config
-from deerflow.persistence.thread_meta.memory import MemoryThreadMetaStore
-from deerflow.runtime import RunManager
-from deerflow.runtime.checkpoint_mode import checkpoint_metadata_uses_delta, inject_checkpoint_mode
-from deerflow.runtime.runs.store.memory import MemoryRunStore
-from deerflow.runtime.runs.worker import persist_run_history_metadata
+from harbor.agents.thread_state import get_thread_state_schema
+from harbor.config.app_config import AppConfig, reset_app_config, set_app_config
+from harbor.persistence.thread_meta.memory import MemoryThreadMetaStore
+from harbor.runtime import RunManager
+from harbor.runtime.checkpoint_mode import checkpoint_metadata_uses_delta, inject_checkpoint_mode
+from harbor.runtime.runs.store.memory import MemoryRunStore
+from harbor.runtime.runs.worker import persist_run_history_metadata
 
 _THREAD_ID = "thread-gateway-parity"
 
 
 @pytest.fixture
 def _stub_app_config():
-    set_app_config(AppConfig.model_validate({"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}}))
+    set_app_config(AppConfig.model_validate({"sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"}}))
     yield
     reset_app_config()
 

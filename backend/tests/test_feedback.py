@@ -7,12 +7,12 @@ import pytest
 from _repository_race_helpers import miss_select_factory
 from sqlalchemy.exc import IntegrityError
 
-from deerflow.persistence.feedback import FeedbackAlreadyExistsError, FeedbackRepository
-from deerflow.persistence.feedback.sql import _UPSERT_MAX_ATTEMPTS
+from harbor.persistence.feedback import FeedbackAlreadyExistsError, FeedbackRepository
+from harbor.persistence.feedback.sql import _UPSERT_MAX_ATTEMPTS
 
 
 async def _make_feedback_repo(tmp_path):
-    from deerflow.persistence.engine import get_session_factory, init_engine
+    from harbor.persistence.engine import get_session_factory, init_engine
 
     url = f"sqlite+aiosqlite:///{tmp_path / 'test.db'}"
     await init_engine("sqlite", url=url, sqlite_dir=str(tmp_path))
@@ -20,7 +20,7 @@ async def _make_feedback_repo(tmp_path):
 
 
 async def _cleanup():
-    from deerflow.persistence.engine import close_engine
+    from harbor.persistence.engine import close_engine
 
     await close_engine()
 
@@ -90,7 +90,7 @@ class TestFeedbackRepository:
         import uuid
         from types import SimpleNamespace
 
-        from deerflow.persistence.feedback import sql as feedback_sql
+        from harbor.persistence.feedback import sql as feedback_sql
 
         fixed_id = uuid.UUID("00000000-0000-4000-8000-000000000001")
         monkeypatch.setattr(feedback_sql, "uuid", SimpleNamespace(uuid4=lambda: fixed_id))
@@ -363,7 +363,7 @@ class TestFollowUpAssociation:
     @pytest.mark.anyio
     async def test_run_records_follow_up_via_memory_store(self):
         """MemoryRunStore stores follow_up_to_run_id in kwargs."""
-        from deerflow.runtime.runs.store.memory import MemoryRunStore
+        from harbor.runtime.runs.store.memory import MemoryRunStore
 
         store = MemoryRunStore()
         await store.put("r1", thread_id="t1", status="success")
@@ -376,7 +376,7 @@ class TestFollowUpAssociation:
     @pytest.mark.anyio
     async def test_human_message_has_follow_up_metadata(self):
         """human_message event metadata includes follow_up_to_run_id."""
-        from deerflow.runtime.events.store.memory import MemoryRunEventStore
+        from harbor.runtime.events.store.memory import MemoryRunEventStore
 
         event_store = MemoryRunEventStore()
         await event_store.put(
@@ -393,7 +393,7 @@ class TestFollowUpAssociation:
     @pytest.mark.anyio
     async def test_follow_up_auto_detection_logic(self):
         """Simulate the auto-detection: latest successful run becomes follow_up_to."""
-        from deerflow.runtime.runs.store.memory import MemoryRunStore
+        from harbor.runtime.runs.store.memory import MemoryRunStore
 
         store = MemoryRunStore()
         await store.put("r1", thread_id="t1", status="success")

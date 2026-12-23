@@ -6,7 +6,7 @@ import threading
 import httpx
 import pytest
 
-from deerflow.capabilities.business import BusinessClient
+from harbor.capabilities.business import BusinessClient
 
 DINGTALK = {"access_token": "token", "sign_secret": "secret"}
 HUBSPOT = {"access_token": "token"}

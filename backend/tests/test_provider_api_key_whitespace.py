@@ -107,7 +107,7 @@ async def _outcome(call: Callable[[], Awaitable[object]]) -> str:
 
 
 async def _groundroute(source: str, backend, monkeypatch) -> str:
-    from deerflow.community.groundroute import tools
+    from harbor.community.groundroute import tools
 
     monkeypatch.setattr(tools, "_GROUNDROUTE_ENDPOINT", f"{backend.url}/v1/search")
     monkeypatch.setattr(tools, "get_app_config", lambda: _app_config({"api_key": RAW_KEY} if source == "config" else {}))
@@ -117,14 +117,14 @@ async def _groundroute(source: str, backend, monkeypatch) -> str:
 
 
 async def _infoquest(source: str, backend, monkeypatch) -> str:
-    from deerflow.community.infoquest.infoquest_client import InfoQuestClient
+    from harbor.community.infoquest.infoquest_client import InfoQuestClient
 
     monkeypatch.setenv("INFOQUEST_API_KEY", RAW_KEY)
     return await _outcome(lambda: InfoQuestClient().web_search("q"))
 
 
 async def _tavily(source: str, backend, monkeypatch) -> str:
-    from deerflow.community.tavily import tools
+    from harbor.community.tavily import tools
 
     monkeypatch.setattr(tools, "get_app_config", lambda: _app_config({"api_key": RAW_KEY} if source == "config" else {}))
     if source == "env":
@@ -133,7 +133,7 @@ async def _tavily(source: str, backend, monkeypatch) -> str:
 
 
 async def _exa(source: str, backend, monkeypatch) -> str:
-    from deerflow.community.exa import tools
+    from harbor.community.exa import tools
 
     monkeypatch.setattr(tools, "get_app_config", lambda: _app_config({"base_url": backend.url, **({"api_key": RAW_KEY} if source == "config" else {})}))
     if source == "env":
@@ -142,14 +142,14 @@ async def _exa(source: str, backend, monkeypatch) -> str:
 
 
 async def _jina(source: str, backend, monkeypatch) -> str:
-    from deerflow.community.jina_ai.jina_client import JinaClient
+    from harbor.community.jina_ai.jina_client import JinaClient
 
     monkeypatch.setenv("JINA_API_KEY", RAW_KEY)
     return await _outcome(lambda: JinaClient().crawl("https://example.com"))
 
 
 async def _firecrawl(source: str, backend, monkeypatch) -> str:
-    from deerflow.community.firecrawl import tools
+    from harbor.community.firecrawl import tools
 
     extra = {"base_url": backend.url, "network_isolation_confirmed": True, **({"api_key": RAW_KEY} if source == "config" else {})}
     monkeypatch.setattr(tools, "get_app_config", lambda: _app_config(extra))
@@ -159,7 +159,7 @@ async def _firecrawl(source: str, backend, monkeypatch) -> str:
 
 
 async def _fastcrw(source: str, backend, monkeypatch) -> str:
-    from deerflow.community.fastcrw import tools
+    from harbor.community.fastcrw import tools
 
     monkeypatch.setattr(tools, "get_app_config", lambda: _app_config({"base_url": backend.url, **({"api_key": RAW_KEY} if source == "config" else {})}))
     if source == "env":
@@ -168,7 +168,7 @@ async def _fastcrw(source: str, backend, monkeypatch) -> str:
 
 
 async def _crawl4ai(source: str, backend, monkeypatch) -> str:
-    from deerflow.community.crawl4ai import tools
+    from harbor.community.crawl4ai import tools
 
     monkeypatch.setattr(tools, "get_app_config", lambda: _app_config({"base_url": backend.url, "network_isolation_confirmed": True, "token": RAW_KEY}))
     # The fetch target is screened by DNS; it never leaves the loopback server here.
@@ -219,7 +219,7 @@ async def test_fastcrw_without_its_own_key_never_sends_the_firecrawl_key(configu
     Only the SDK's v2 client honours the ``""`` sentinel; running both tools pins
     that search and scrape still reach it rather than the v1 client.
     """
-    from deerflow.community.fastcrw import tools
+    from harbor.community.fastcrw import tools
 
     firecrawl_key = "fc-other-provider-key-93b1"
     monkeypatch.delenv("CRW_API_KEY", raising=False)

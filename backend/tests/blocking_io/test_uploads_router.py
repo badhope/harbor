@@ -15,8 +15,8 @@ from _router_auth_helpers import call_unwrapped
 from fastapi import HTTPException, UploadFile
 
 from app.gateway.routers import uploads
-from deerflow.runtime.user_context import get_effective_user_id
-from deerflow.uploads.manager import ensure_uploads_dir, get_uploads_dir
+from harbor.runtime.user_context import get_effective_user_id
+from harbor.uploads.manager import ensure_uploads_dir, get_uploads_dir
 
 pytestmark = pytest.mark.asyncio
 
@@ -63,9 +63,9 @@ class _RemoteProvider:
 
 
 def _reset_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
 
-    import deerflow.config.paths as paths_mod
+    import harbor.config.paths as paths_mod
 
     monkeypatch.setattr(paths_mod, "_paths", None)
 
@@ -97,7 +97,7 @@ async def test_upload_endpoint_mounted_provider_does_not_block_event_loop(tmp_pa
 
 async def test_queued_upload_storage_does_not_block_event_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from app.gateway.run_input_files import discard_input_files, publish_input_files, stage_input_files
-    from deerflow.config.paths import get_paths
+    from harbor.config.paths import get_paths
 
     _reset_paths(tmp_path, monkeypatch)
     monkeypatch.setattr(uploads, "get_sandbox_provider", lambda: _MountedProvider())
@@ -121,8 +121,8 @@ async def test_startup_queued_upload_sweep_does_not_block_event_loop(tmp_path: P
     from app.gateway import run_input_cleanup
     from app.gateway.app import _run_startup_queued_upload_sweep
     from app.gateway.run_input_files import QUEUED_UPLOADS_DIR, stage_input_files
-    from deerflow.config.paths import get_paths
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
+    from harbor.config.paths import get_paths
+    from harbor.runtime.runs.store.memory import MemoryRunStore
 
     _reset_paths(tmp_path, monkeypatch)
     file = UploadFile(filename="notes.txt", file=BytesIO(b"abandoned attachment"))

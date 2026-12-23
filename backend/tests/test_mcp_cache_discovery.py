@@ -31,17 +31,17 @@ import threading
 import pytest
 from langchain_core.tools import StructuredTool
 
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.mcp import cache as cache_module
-from deerflow.mcp import session_pool as session_pool_module
-from deerflow.mcp.cache import (
+from harbor.config.extensions_config import ExtensionsConfig
+from harbor.mcp import cache as cache_module
+from harbor.mcp import session_pool as session_pool_module
+from harbor.mcp.cache import (
     _AppliedMcpRevision,
     _binding_matches,
     _ServerToolCacheEntry,
 )
-from deerflow.mcp.client import build_servers_config
-from deerflow.mcp.session_pool import MCPSessionPool, normalized_connection_fingerprint
-from deerflow.mcp.tools import ServerDiscoveryResult
+from harbor.mcp.client import build_servers_config
+from harbor.mcp.session_pool import MCPSessionPool, normalized_connection_fingerprint
+from harbor.mcp.tools import ServerDiscoveryResult
 
 
 def _config(servers: dict[str, dict]) -> ExtensionsConfig:
@@ -279,7 +279,7 @@ def discovery_cache(tmp_path, monkeypatch):
     cache_module._cache_generation = 0
     session_pool_module.reset_session_pool()
     cfg = tmp_path / "extensions_config.json"
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
     try:
         yield cfg
     finally:
@@ -346,7 +346,7 @@ class _Discovery:
 
 
 def _install(monkeypatch, discovery: _Discovery) -> _Discovery:
-    monkeypatch.setattr("deerflow.mcp.tools.get_mcp_tools_by_server", discovery)
+    monkeypatch.setattr("harbor.mcp.tools.get_mcp_tools_by_server", discovery)
     return discovery
 
 
@@ -389,7 +389,7 @@ async def test_browser_oauth_server_is_excluded_from_global_discovery_after_togg
         **standard,
         "user_oauth": {
             "issuer": "https://auth.example.com",
-            "client_id": "deerflow",
+            "client_id": "harbor",
             "redirect_uri": "https://app.example.com/api/mcp/user-oauth/callback",
         },
     }
@@ -498,10 +498,10 @@ async def test_selected_user_stdio_recovery_preserves_shared_session(discovery_c
     from mcp.shared.memory import create_client_server_memory_streams
     from mcp.shared.message import SessionMessage
 
-    from deerflow.capabilities.runtime import installation_id
-    from deerflow.config.paths import Paths
-    from deerflow.tools.mcp_metadata import is_mcp_tool
-    from deerflow.tools.tools import get_available_tools
+    from harbor.capabilities.runtime import installation_id
+    from harbor.config.paths import Paths
+    from harbor.tools.mcp_metadata import is_mcp_tool
+    from harbor.tools.tools import get_available_tools
 
     auth = {"env_var": "SERVICE_TOKEN", "users": {"alice": "fixture"}}
     servers = {"shared": _stdio("shared"), "selected": _stdio("selected", user_auth=auth), "other": _stdio("other", user_auth=auth)}
@@ -560,8 +560,8 @@ async def test_selected_user_stdio_recovery_preserves_shared_session(discovery_c
                 group.cancel_scope.cancel()
 
     monkeypatch.setattr("langchain_mcp_adapters.sessions.stdio_client", stdio_client)
-    monkeypatch.setattr("deerflow.mcp.tools.get_paths", lambda: Paths(discovery_cache.parent))
-    monkeypatch.setattr("deerflow.mcp.user_tools.load_user_mcp_config", lambda owner: ExtensionsConfig())
+    monkeypatch.setattr("harbor.mcp.tools.get_paths", lambda: Paths(discovery_cache.parent))
+    monkeypatch.setattr("harbor.mcp.user_tools.load_user_mcp_config", lambda owner: ExtensionsConfig())
 
     def assemble(*names):
         selected = [installation_id(name, servers[name]) for name in names]
@@ -573,7 +573,7 @@ async def test_selected_user_stdio_recovery_preserves_shared_session(discovery_c
 
     async def call_shared(tool):
         before = len(calls["shared"])
-        await tool.coroutine(deerflow_runtime=runtime)
+        await tool.coroutine(harbor_runtime=runtime)
         assert len(calls["shared"]) == before + 1
         assert calls["shared"][-1] is calls["shared"][0]
         assert not calls["selected"]
@@ -613,7 +613,7 @@ async def test_selected_user_stdio_recovery_preserves_shared_session(discovery_c
 
         assert _names(tools) == ["shared_read", "selected_read"] and complete is True
         await call_shared(tools[0])
-        await tools[1].coroutine(deerflow_runtime=runtime)
+        await tools[1].coroutine(harbor_runtime=runtime)
         assert len(calls["shared"]) == selected_failures + 2
         assert len(calls["selected"]) == 1
         assert not calls["other"]
@@ -775,8 +775,8 @@ async def test_unchanged_server_oauth_is_not_refetched(discovery_cache, monkeypa
         oauth_requests.append(set(server_names or ()))
         return {}
 
-    monkeypatch.setattr("deerflow.mcp.tools.get_initial_oauth_headers", fake_headers)
-    monkeypatch.setattr("deerflow.mcp.tools.build_mcp_tool_interceptors", lambda *args, **kwargs: [])
+    monkeypatch.setattr("harbor.mcp.tools.get_initial_oauth_headers", fake_headers)
+    monkeypatch.setattr("harbor.mcp.tools.build_mcp_tool_interceptors", lambda *args, **kwargs: [])
 
     class FakeClient:
         def __init__(self, connections, **kwargs) -> None:
@@ -859,7 +859,7 @@ async def test_claim_time_interceptor_change_rewraps_unchanged_servers(discovery
         return lambda: interceptor
 
     monkeypatch.setattr("langchain_mcp_adapters.client.MultiServerMCPClient", OfflineClient)
-    monkeypatch.setattr("deerflow.mcp.tools.resolve_variable", resolve_builder)
+    monkeypatch.setattr("harbor.mcp.tools.resolve_variable", resolve_builder)
     initial_tools = await cache_module.initialize_mcp_tools()
     initial_b = next(tool for tool in initial_tools if tool.name == "B_probe")
 
@@ -960,7 +960,7 @@ async def test_import_failure_after_claim_releases_generation(discovery_cache, m
     real_import = builtins.__import__
 
     def failing_import(name, *args, **kwargs):
-        if name == "deerflow.mcp.tools":
+        if name == "harbor.mcp.tools":
             raise ImportError("simulated missing adapter module")
         return real_import(name, *args, **kwargs)
 
@@ -981,7 +981,7 @@ def test_lazy_init_failure_does_not_log_resolved_credentials(discovery_cache, mo
     async def boom(*args, **kwargs):
         raise RuntimeError(f"discovery failed for url 'https://alice:{secret}@remote.test/mcp'")
 
-    monkeypatch.setattr("deerflow.mcp.tools.get_mcp_tools_by_server", boom)
+    monkeypatch.setattr("harbor.mcp.tools.get_mcp_tools_by_server", boom)
 
     with caplog.at_level(logging.DEBUG):
         assert cache_module.get_cached_mcp_tools() == []

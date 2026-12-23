@@ -1,13 +1,13 @@
 # Sandbox benchmarks
 
-Run from `backend/` with a readable, isolated DeerFlow config and runtime home.
+Run from `backend/` with a readable, isolated Harbor config and runtime home.
 These commands create real sandbox resources; the ordinary unit suite is offline.
 Pin the sandbox image and record the Git revision, Docker/VM capacity and config.
 Use a disposable home and never point a benchmark at a production provider.
 
 ```sh
-DEER_FLOW_CONFIG_PATH=/absolute/path/benchmark.yaml \
-DEER_FLOW_HOME=/absolute/path/disposable-home \
+HARBOR_CONFIG_PATH=/absolute/path/benchmark.yaml \
+HARBOR_HOME=/absolute/path/disposable-home \
 uv run python scripts/benchmark/sandbox/bench_provider.py \
   --provider aio-docker --image <pinned-image> \
   --scenario cold_unique_thread --no-warmpool --iterations 10 \
@@ -51,14 +51,14 @@ the summary's default grouping does so. Percentiles use inclusive interpolation.
 
 ## Comparing AIO Docker service profiles
 
-For `bench_provider.py --provider aio-docker`, select a disposable DeerFlow YAML
-with `DEER_FLOW_CONFIG_PATH`. You can export it in the shell or set it in the
-default `.env` or the file selected by `DEER_FLOW_ENV_FILE`. Set the service
+For `bench_provider.py --provider aio-docker`, select a disposable Harbor YAML
+with `HARBOR_CONFIG_PATH`. You can export it in the shell or set it in the
+default `.env` or the file selected by `HARBOR_ENV_FILE`. Set the service
 switches under `sandbox.environment`:
 
 ```yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: harbor.community.aio_sandbox:AioSandboxProvider
   environment:
     DISABLE_CODE_SERVER: "true"
     DISABLE_JUPYTER: "true"
@@ -66,30 +66,30 @@ sandbox:
 
 The benchmark forwards these two switches and any of `DISABLE_BROWSER`,
 `DISABLE_MCP_BROWSER`, `DISABLE_NODEJS_REPL`, and `DISABLE_VNC` that are present.
-Use the strings `"true"` and `"false"`, or a DeerFlow `$VAR` reference that
+Use the strings `"true"` and `"false"`, or a Harbor `$VAR` reference that
 resolves to one of them. Other sandbox environment entries stay out of the
 benchmark container and result rows.
 
 Run the same command and pinned image once per config, using a fresh run ID and
 output file each time. For the baseline, omit the switches. Each JSONL row
 records the requested overrides in `aio_service_profile`. A run with no
-overrides (including an unset `DEER_FLOW_CONFIG_PATH`) records `image-defaults`.
+overrides (including an unset `HARBOR_CONFIG_PATH`) records `image-defaults`.
 The default summary groups by profile and shows `?` for older rows without it.
 Verify that the pinned image honors each switch before interpreting timings.
 
 ## OpenSandbox
 
 `--provider opensandbox` uses the production OpenSandbox provider and reads its
-connection, timeouts and environment from the selected DeerFlow configuration.
-Point `DEER_FLOW_CONFIG_PATH` at a disposable benchmark configuration with the
-[OpenSandbox settings](../../../packages/harness/deerflow/community/opensandbox/README.md)
-and set `DEER_FLOW_HOME` to a disposable local directory. Use a test OpenSandbox
+connection, timeouts and environment from the selected Harbor configuration.
+Point `HARBOR_CONFIG_PATH` at a disposable benchmark configuration with the
+[OpenSandbox settings](../../../packages/harness/harbor/community/opensandbox/README.md)
+and set `HARBOR_HOME` to a disposable local directory. Use a test OpenSandbox
 service; these commands create and destroy real remote resources. Install the
-optional `deerflow-harness[opensandbox]` dependency before running.
+optional `harbor-harness[opensandbox]` dependency before running.
 
 ```sh
-DEER_FLOW_CONFIG_PATH=/absolute/path/opensandbox-benchmark.yaml \
-DEER_FLOW_HOME=/absolute/path/disposable-home \
+HARBOR_CONFIG_PATH=/absolute/path/opensandbox-benchmark.yaml \
+HARBOR_HOME=/absolute/path/disposable-home \
 uv run --no-sync python scripts/benchmark/sandbox/bench_provider.py \
   --provider opensandbox --image <pinned-image> \
   --scenario warm_same_thread --workload state_reuse --iterations 10 \
@@ -149,7 +149,7 @@ Run the sampler beside an explicit benchmark run ID:
 
 ```sh
 uv run python -m scripts.benchmark.sandbox.resources \
-  --prefix deerflow-bench-my-run- --output resources.jsonl --duration 60
+  --prefix harbor-bench-my-run- --output resources.jsonl --duration 60
 # In another terminal, use --run-id my-run in the provider benchmark.
 ```
 

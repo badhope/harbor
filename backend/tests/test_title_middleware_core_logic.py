@@ -11,12 +11,12 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import tool
 from langgraph.constants import TAG_NOSTREAM
 
-from deerflow.agents.middlewares import title_middleware as title_middleware_module
-from deerflow.agents.middlewares.dynamic_context_middleware import _DYNAMIC_CONTEXT_REMINDER_KEY
-from deerflow.agents.middlewares.title_middleware import TitleMiddleware
-from deerflow.agents.middlewares.todo_middleware import TodoMiddleware
-from deerflow.config.title_config import TitleConfig, get_title_config, set_title_config
-from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY
+from harbor.agents.middlewares import title_middleware as title_middleware_module
+from harbor.agents.middlewares.dynamic_context_middleware import _DYNAMIC_CONTEXT_REMINDER_KEY
+from harbor.agents.middlewares.title_middleware import TitleMiddleware
+from harbor.agents.middlewares.todo_middleware import TodoMiddleware
+from harbor.config.title_config import TitleConfig, get_title_config, set_title_config
+from harbor.utils.messages import ORIGINAL_USER_CONTENT_KEY
 
 
 @pytest.mark.asyncio

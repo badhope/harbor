@@ -1,12 +1,12 @@
 """Keep tool output readable in the UI when messages carry structured blocks.
 
-Regression for https://github.com/bytedance/deer-flow/issues/1149
+Regression for https://github.com/badhope/harbor/issues/1149
 """
 
 import pytest
 from langchain_core.messages import ToolMessage
 
-from deerflow.client import DeerFlowClient
+from harbor.client import HarborClient
 
 
 @pytest.mark.parametrize(
@@ -40,7 +40,7 @@ from deerflow.client import DeerFlowClient
 )
 def test_serialize_tool_content(content, name, expected):
     msg = ToolMessage(content=content, tool_call_id="tc1", name=name)
-    result = DeerFlowClient._serialize_message(msg)
+    result = HarborClient._serialize_message(msg)
     assert result["type"] == "tool"
     assert result["content"] == expected
 
@@ -63,4 +63,4 @@ def test_serialize_tool_content(content, name, expected):
     ],
 )
 def test_extract_text(content, expected):
-    assert DeerFlowClient._extract_text(content) == expected
+    assert HarborClient._extract_text(content) == expected

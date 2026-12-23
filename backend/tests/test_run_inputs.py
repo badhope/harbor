@@ -12,17 +12,17 @@ import sqlalchemy as sa
 from alembic import command
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from deerflow.persistence.base import Base
-from deerflow.persistence.run.sql import RunRepository
-from deerflow.runtime.runs.inputs import InputCancelled, InputConflict, RunInputs
-from deerflow.runtime.runs.store.memory import MemoryRunStore
+from harbor.persistence.base import Base
+from harbor.persistence.run.sql import RunRepository
+from harbor.runtime.runs.inputs import InputCancelled, InputConflict, RunInputs
+from harbor.runtime.runs.store.memory import MemoryRunStore
 
 USER_ID = "00000000-0000-0000-0000-000000000001"
 
 
 @pytest.mark.asyncio
 async def test_active_input_run_orders_legacy_rows_without_the_active_run_index(tmp_path):
-    from deerflow.persistence.run.model import RunRow
+    from harbor.persistence.run.model import RunRow
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'legacy-inputs.db'}")
     try:
@@ -41,8 +41,8 @@ async def test_active_input_run_orders_legacy_rows_without_the_active_run_index(
 
 @pytest.mark.asyncio
 async def test_input_migration_preserves_existing_runs_on_upgrade_and_rollback(tmp_path):
-    from deerflow.persistence import bootstrap
-    from deerflow.persistence.run.model import RunRow
+    from harbor.persistence import bootstrap
+    from harbor.persistence.run.model import RunRow
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'upgrade.db'}")
     config = bootstrap._get_alembic_config(engine)
@@ -94,8 +94,8 @@ async def test_startup_sweep_keeps_inflight_and_retryable_queued_uploads(input_s
     from app.gateway import app as gateway_app
     from app.gateway import run_input_files
     from app.gateway.run_inputs import _cancel_input
-    from deerflow.config import paths as paths_module
-    from deerflow.config.paths import Paths
+    from harbor.config import paths as paths_module
+    from harbor.config.paths import Paths
 
     paths = Paths(tmp_path)
     monkeypatch.setattr(paths_module, "_paths", paths)
@@ -159,7 +159,7 @@ async def test_startup_sweep_keeps_inflight_and_retryable_queued_uploads(input_s
 @pytest.mark.asyncio
 async def test_startup_sweep_keeps_replacement_at_a_discovered_stage_path(tmp_path, monkeypatch):
     from app.gateway.run_input_cleanup import cleanup_abandoned_queued_uploads
-    from deerflow.config.paths import Paths
+    from harbor.config.paths import Paths
 
     paths = Paths(tmp_path)
     stage = paths.thread_dir("thread", user_id=USER_ID) / ".queued-uploads" / ("a" * 32)
@@ -266,7 +266,7 @@ async def test_input_append_does_not_take_the_run_change_clock(tmp_path):
     onto the run row makes every queued or steering message contend for a row
     that no changed-run cursor can observe afterwards.
     """
-    from deerflow.persistence.run.model import RunChangeClockRow
+    from harbor.persistence.run.model import RunChangeClockRow
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'clock.db'}")
     try:
@@ -374,11 +374,11 @@ async def test_live_rejected_queued_inputs_can_be_removed_after_approval():
 
     import httpx
 
-    url = os.getenv("DEER_FLOW_LIVE_GATEWAY_URL")
-    if os.getenv("CI") or os.getenv("DEER_FLOW_RUN_LIVE_TESTS") != "1" or not url:
+    url = os.getenv("HARBOR_LIVE_GATEWAY_URL")
+    if os.getenv("CI") or os.getenv("HARBOR_RUN_LIVE_TESTS") != "1" or not url:
         pytest.skip("Requires an opt-in live Gateway with tool approval enabled")
-    csrf = os.environ["DEER_FLOW_LIVE_CSRF_TOKEN"]
-    cookies = {"access_token": os.environ["DEER_FLOW_LIVE_SESSION_COOKIE"], "csrf_token": csrf}
+    csrf = os.environ["HARBOR_LIVE_CSRF_TOKEN"]
+    cookies = {"access_token": os.environ["HARBOR_LIVE_SESSION_COOKIE"], "csrf_token": csrf}
     async with httpx.AsyncClient(base_url=url, cookies=cookies, headers={"X-CSRF-Token": csrf}, timeout=90) as client:
         tid = (await client.post("/api/threads", json={})).raise_for_status().json()["thread_id"]
         thread = f"/api/threads/{tid}"
@@ -504,7 +504,7 @@ async def test_queue_dispatch_skips_cancelled_input_and_runs_its_successor(input
 @pytest.mark.asyncio
 @pytest.mark.parametrize("failure", ["checkpoint_read", "conflict", "permission", "uncertain_admission", "wait", "cancelled_wait"])
 async def test_queue_dispatch_stops_on_errors_other_than_confirmed_input_cancellation(input_store, failure):
-    from deerflow_extension_api.agent_runs import AgentRunError
+    from harbor_extension_api.agent_runs import AgentRunError
 
     from app.gateway.run_inputs import dispatch_queued_inputs
 
@@ -583,7 +583,7 @@ async def test_http_input_admission_and_status_are_owner_scoped(input_store, mon
 
     from app.gateway.auth.models import User
     from app.gateway.routers.thread_runs import router
-    from deerflow.runtime.runs.manager import RunManager
+    from harbor.runtime.runs.manager import RunManager
 
     user = User(id=UUID(USER_ID), email="input-test@example.com", password_hash="unused")
     app = make_authed_test_app(user_factory=lambda: user)

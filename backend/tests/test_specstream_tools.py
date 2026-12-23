@@ -8,13 +8,13 @@ from unittest.mock import MagicMock, patch
 import httpx
 import pytest
 
-_MODULE = "deerflow.community.specstream.tools"
+_MODULE = "harbor.community.specstream.tools"
 
 
 @pytest.fixture(autouse=True)
 def reset_api_key_warned():
     """Reset the module-level warning flag before each test."""
-    import deerflow.community.specstream.tools as specstream_mod
+    import harbor.community.specstream.tools as specstream_mod
 
     specstream_mod._api_key_warned = set()
     yield
@@ -57,7 +57,7 @@ class TestGetApiKey:
             tool_config.model_extra = {"api_key": "from-config"}
             mock.return_value.get_tool_config.return_value = tool_config
 
-            from deerflow.community.specstream.tools import _get_api_key
+            from harbor.community.specstream.tools import _get_api_key
 
             assert _get_api_key("web_search") == "from-config"
 
@@ -67,7 +67,7 @@ class TestGetApiKey:
             tool_config.model_extra = {"api_key": "   "}
             mock.return_value.get_tool_config.return_value = tool_config
             with patch.dict("os.environ", {"SPECSTREAM_API_KEY": "env-key"}):
-                from deerflow.community.specstream.tools import _get_api_key
+                from harbor.community.specstream.tools import _get_api_key
 
                 assert _get_api_key("web_search") == "env-key"
 
@@ -75,7 +75,7 @@ class TestGetApiKey:
         with patch(f"{_MODULE}.get_app_config") as mock:
             mock.return_value.get_tool_config.return_value = None
             with patch.dict("os.environ", {"SPECSTREAM_API_KEY": "env-only"}):
-                from deerflow.community.specstream.tools import _get_api_key
+                from harbor.community.specstream.tools import _get_api_key
 
                 assert _get_api_key("web_fetch") == "env-only"
 
@@ -83,14 +83,14 @@ class TestGetApiKey:
         with patch(f"{_MODULE}.get_app_config") as mock:
             mock.return_value.get_tool_config.return_value = None
             with patch.dict("os.environ", {}, clear=True):
-                from deerflow.community.specstream.tools import _get_api_key
+                from harbor.community.specstream.tools import _get_api_key
 
                 assert _get_api_key("web_search") is None
 
 
 class TestMissingKeyMessage:
     def test_warns_once_per_tool_name(self, caplog):
-        from deerflow.community.specstream.tools import _missing_key_message
+        from harbor.community.specstream.tools import _missing_key_message
 
         with caplog.at_level(logging.WARNING, logger=_MODULE):
             assert _missing_key_message("web_search") == "SPECSTREAM_API_KEY is not configured"
@@ -106,7 +106,7 @@ class TestWebSearchTool:
             mock_request = mock_client_cls.return_value.__enter__.return_value.request
             mock_request.return_value = _make_response(data)
 
-            from deerflow.community.specstream.tools import web_search_tool
+            from harbor.community.specstream.tools import web_search_tool
 
             parsed = json.loads(web_search_tool.invoke({"query": "python tutorial"}))
 
@@ -124,7 +124,7 @@ class TestWebSearchTool:
         with patch(f"{_MODULE}.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.request.return_value = _make_response(data)
 
-            from deerflow.community.specstream.tools import web_search_tool
+            from harbor.community.specstream.tools import web_search_tool
 
             parsed = json.loads(web_search_tool.invoke({"query": "when was it built"}))
 
@@ -136,7 +136,7 @@ class TestWebSearchTool:
         with patch(f"{_MODULE}.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.request.return_value = _make_response(data)
 
-            from deerflow.community.specstream.tools import web_search_tool
+            from harbor.community.specstream.tools import web_search_tool
 
             parsed = json.loads(web_search_tool.invoke({"query": "q"}))
 
@@ -147,7 +147,7 @@ class TestWebSearchTool:
             mock_request = mock_client_cls.return_value.__enter__.return_value.request
             mock_request.return_value = _make_response({"sources": [_source(1)]})
 
-            from deerflow.community.specstream.tools import web_search_tool
+            from harbor.community.specstream.tools import web_search_tool
 
             web_search_tool.invoke({"query": "a" * 2500})
 
@@ -159,7 +159,7 @@ class TestWebSearchTool:
         with patch(f"{_MODULE}.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.request.return_value = _make_response({"sources": [_source(n) for n in range(5)]})
 
-            from deerflow.community.specstream.tools import web_search_tool
+            from harbor.community.specstream.tools import web_search_tool
 
             parsed = json.loads(web_search_tool.invoke({"query": "test"}))
 
@@ -169,7 +169,7 @@ class TestWebSearchTool:
         with patch(f"{_MODULE}.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.request.return_value = _make_response({"sources": [_source(n) for n in range(8)]})
 
-            from deerflow.community.specstream.tools import web_search_tool
+            from harbor.community.specstream.tools import web_search_tool
 
             parsed = json.loads(web_search_tool.invoke({"query": "test", "max_results": 3}))
 
@@ -179,7 +179,7 @@ class TestWebSearchTool:
         with patch(f"{_MODULE}.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.request.return_value = _make_response({"sources": []})
 
-            from deerflow.community.specstream.tools import web_search_tool
+            from harbor.community.specstream.tools import web_search_tool
 
             parsed = json.loads(web_search_tool.invoke({"query": "test"}))
 
@@ -191,7 +191,7 @@ class TestWebSearchTool:
         with patch(f"{_MODULE}.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.request.return_value = _make_response(data)
 
-            from deerflow.community.specstream.tools import web_search_tool
+            from harbor.community.specstream.tools import web_search_tool
 
             parsed = json.loads(web_search_tool.invoke({"query": "when was it built"}))
 
@@ -205,7 +205,7 @@ class TestWebSearchTool:
         with patch(f"{_MODULE}.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.request.return_value = _make_response({"sources": sources})
 
-            from deerflow.community.specstream.tools import web_search_tool
+            from harbor.community.specstream.tools import web_search_tool
 
             with caplog.at_level(logging.ERROR, logger=_MODULE):
                 parsed = json.loads(web_search_tool.invoke({"query": "test"}))
@@ -219,7 +219,7 @@ class TestWebSearchTool:
         with patch(f"{_MODULE}.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.request.return_value = mock_resp
 
-            from deerflow.community.specstream.tools import web_search_tool
+            from harbor.community.specstream.tools import web_search_tool
 
             parsed = json.loads(web_search_tool.invoke({"query": "test"}))
 
@@ -234,7 +234,7 @@ class TestWebSearchTool:
         with patch(f"{_MODULE}.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.request.return_value = mock_resp
 
-            from deerflow.community.specstream.tools import web_search_tool
+            from harbor.community.specstream.tools import web_search_tool
 
             parsed = json.loads(web_search_tool.invoke({"query": "test"}))
 
@@ -244,7 +244,7 @@ class TestWebSearchTool:
         with patch(f"{_MODULE}.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.request.side_effect = httpx.ConnectError("boom")
 
-            from deerflow.community.specstream.tools import web_search_tool
+            from harbor.community.specstream.tools import web_search_tool
 
             parsed = json.loads(web_search_tool.invoke({"query": "test"}))
 
@@ -252,7 +252,7 @@ class TestWebSearchTool:
 
     def test_missing_key_returns_error_json(self, mock_config_no_key):
         with patch.dict("os.environ", {}, clear=True):
-            from deerflow.community.specstream.tools import web_search_tool
+            from harbor.community.specstream.tools import web_search_tool
 
             parsed = json.loads(web_search_tool.invoke({"query": "test"}))
 
@@ -262,7 +262,7 @@ class TestWebSearchTool:
 
 class TestWebFetchTool:
     def _fetch(self, data, *, url="https://example.com/post"):
-        from deerflow.community.specstream.tools import web_fetch_tool
+        from harbor.community.specstream.tools import web_fetch_tool
 
         requests = []
 
@@ -335,7 +335,7 @@ class TestWebFetchTool:
         with patch(f"{_MODULE}.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.request.return_value = mock_resp
 
-            from deerflow.community.specstream.tools import web_fetch_tool
+            from harbor.community.specstream.tools import web_fetch_tool
 
             result = web_fetch_tool.invoke({"url": "https://example.com"})
 
@@ -343,7 +343,7 @@ class TestWebFetchTool:
 
     def test_missing_key_returns_error_string(self, mock_config_no_key):
         with patch.dict("os.environ", {}, clear=True):
-            from deerflow.community.specstream.tools import web_fetch_tool
+            from harbor.community.specstream.tools import web_fetch_tool
 
             result = web_fetch_tool.invoke({"url": "https://example.com"})
 

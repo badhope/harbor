@@ -1,4 +1,4 @@
-# DeerFlow - Unified Development Environment
+# Harbor - Unified Development Environment
 
 .PHONY: help config config-upgrade test-config-version check check-agent-guidance install extension-install extension-upgrade extension-list extension-enable extension-disable extension-remove setup doctor support-bundle detect-thread-boundaries detect-blocking-io dev dev-daemon dev-multi dev-multi-check dev-multi-down start start-daemon nginx stop up down prod-logs clean docker-init docker-start docker-start-nightly docker-stop-nightly docker-stop docker-logs docker-logs-frontend docker-logs-gateway docker-logs-redis setup-sandbox
 
@@ -24,7 +24,7 @@ FRONTEND_PNPM = $(PYTHON) ../scripts/pnpm.py
 RUNTIME_DATA_CONTENTS = database, users, threads, uploads, memory, secrets
 
 help:
-	@echo "DeerFlow Development Commands:"
+	@echo "Harbor Development Commands:"
 	@echo "  make setup           - Interactive setup wizard (recommended for new users)"
 	@echo "  make doctor          - Check configuration and system requirements"
 	@echo "  make support-bundle  - Create a redacted issue summary, AI draft, and evidence bundle"
@@ -52,7 +52,7 @@ help:
 	@echo "  make dev-multi       - Start two Gateways as a local multi-instance cluster (Postgres + Redis in Docker)"
 	@echo "  make dev-multi-check - Run the cross-instance checks against that pair"
 	@echo "  make dev-multi-down  - Stop the pair and delete its containers and data"
-	@echo "  make clean           - Stop local services and DELETE local runtime data (backend/.deer-flow: $(RUNTIME_DATA_CONTENTS)) and logs"
+	@echo "  make clean           - Stop local services and DELETE local runtime data (backend/.harbor: $(RUNTIME_DATA_CONTENTS)) and logs"
 	@echo ""
 	@echo "Docker Production Commands:"
 	@echo "  make up              - Build and start production Docker services (localhost:2026)"
@@ -81,7 +81,7 @@ support-bundle:
 	@$(BACKEND_UV_RUN) python ../scripts/support_bundle.py --include-doctor
 
 detect-thread-boundaries:
-	@$(BACKEND_UV_RUN) python ../scripts/detect_thread_boundaries.py --json-output ../.deer-flow/thread-boundary-inventory.json
+	@$(BACKEND_UV_RUN) python ../scripts/detect_thread_boundaries.py --json-output ../.harbor/thread-boundary-inventory.json
 
 detect-blocking-io:
 	@$(MAKE) -C backend detect-blocking-io
@@ -121,33 +121,33 @@ install:
 	@echo "  make setup-sandbox"
 	@echo ""
 
-extension-install: export DEER_FLOW_EXTENSION_SOURCE := $(value SOURCE)
+extension-install: export HARBOR_EXTENSION_SOURCE := $(value SOURCE)
 extension-install:
 	$(if $(and $(filter command line,$(origin SOURCE)),$(strip $(value SOURCE))),,$(error usage: make extension-install SOURCE=<package|git-url|dir>))
-	@cd backend && uv run --frozen --no-group extensions deerflow extensions install --source-env __deerflow_extension_source__
+	@cd backend && uv run --frozen --no-group extensions harbor extensions install --source-env __harbor_extension_source__
 
-extension-upgrade: export DEER_FLOW_EXTENSION_SOURCE := $(value SOURCE)
+extension-upgrade: export HARBOR_EXTENSION_SOURCE := $(value SOURCE)
 extension-upgrade:
 	$(if $(and $(filter command line,$(origin SOURCE)),$(strip $(value SOURCE))),,$(error usage: make extension-upgrade SOURCE=<package|git-url|dir>))
-	@cd backend && uv run --frozen --no-group extensions deerflow extensions upgrade --source-env __deerflow_extension_source__
+	@cd backend && uv run --frozen --no-group extensions harbor extensions upgrade --source-env __harbor_extension_source__
 
 extension-list:
-	@cd backend && uv run --frozen --no-group extensions deerflow extensions list
+	@cd backend && uv run --frozen --no-group extensions harbor extensions list
 
-extension-enable: export DEER_FLOW_EXTENSION_NAME := $(value NAME)
+extension-enable: export HARBOR_EXTENSION_NAME := $(value NAME)
 extension-enable:
 	$(if $(and $(filter command line,$(origin NAME)),$(strip $(value NAME))),,$(error usage: make extension-enable NAME=<extension>))
-	@cd backend && uv run --frozen --no-group extensions deerflow extensions enable --name-env __deerflow_extension_name__
+	@cd backend && uv run --frozen --no-group extensions harbor extensions enable --name-env __harbor_extension_name__
 
-extension-disable: export DEER_FLOW_EXTENSION_NAME := $(value NAME)
+extension-disable: export HARBOR_EXTENSION_NAME := $(value NAME)
 extension-disable:
 	$(if $(and $(filter command line,$(origin NAME)),$(strip $(value NAME))),,$(error usage: make extension-disable NAME=<extension>))
-	@cd backend && uv run --frozen --no-group extensions deerflow extensions disable --name-env __deerflow_extension_name__
+	@cd backend && uv run --frozen --no-group extensions harbor extensions disable --name-env __harbor_extension_name__
 
-extension-remove: export DEER_FLOW_EXTENSION_NAME := $(value NAME)
+extension-remove: export HARBOR_EXTENSION_NAME := $(value NAME)
 extension-remove:
 	$(if $(and $(filter command line,$(origin NAME)),$(strip $(value NAME))),,$(error usage: make extension-remove NAME=<extension>))
-	@cd backend && uv run --frozen --no-group extensions deerflow extensions remove --name-env __deerflow_extension_name__
+	@cd backend && uv run --frozen --no-group extensions harbor extensions remove --name-env __harbor_extension_name__
 
 # Pre-pull sandbox Docker image (optional but recommended)
 setup-sandbox:
@@ -183,7 +183,7 @@ nginx:
 stop:
 	@$(RUN_SHELL_SCRIPT) ./scripts/serve.sh --stop
 
-# Two Gateways on shared Postgres, Redis and DEER_FLOW_HOME (scripts/dev_multi_instance.sh --help)
+# Two Gateways on shared Postgres, Redis and HARBOR_HOME (scripts/dev_multi_instance.sh --help)
 dev-multi:
 	@$(RUN_SHELL_SCRIPT) ./scripts/dev_multi_instance.sh up
 
@@ -198,8 +198,8 @@ dev-multi-down:
 clean:
 	@$(RUN_SHELL_SCRIPT) ./scripts/check-data-not-in-use.sh
 	@$(MAKE) --no-print-directory stop
-	@echo "Deleting local runtime data in backend/.deer-flow ($(RUNTIME_DATA_CONTENTS)) and logs/*.log..."
-	@-rm -rf backend/.deer-flow 2>/dev/null || true
+	@echo "Deleting local runtime data in backend/.harbor ($(RUNTIME_DATA_CONTENTS)) and logs/*.log..."
+	@-rm -rf backend/.harbor 2>/dev/null || true
 	@-rm -rf logs/*.log 2>/dev/null || true
 	@echo "✓ Cleanup complete"
 

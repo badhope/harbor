@@ -23,6 +23,6 @@ text and media readers retain precedence. The standalone page always owns auth/q
 providers, including public Showcase targets; public access is unknown auth, not a
 confirmed logout. Office preview works on HTTP LAN origins without Web Crypto.
 
-The [Office Preview repository](https://github.com/deer-flow/deerflow-extension-office-preview)
+The [Office Preview repository](https://github.com/harbor/harbor-extension-office-preview)
 owns its readers, workers, dependencies, browser fixtures and integration tests.
 Run those tests there when changing the host preview contract.

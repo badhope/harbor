@@ -34,8 +34,8 @@ from app.channels.manager import ALREADY_ADMITTED_MESSAGE, THREAD_BUSY_MESSAGE, 
 from app.channels.message_bus import InboundMessage, MessageBus, OutboundMessage
 from app.channels.store import JsonChannelStore, SqlChannelStore
 from app.gateway.internal_auth import INTERNAL_OWNER_USER_ID_HEADER_NAME
-from deerflow.persistence.base import Base
-from deerflow.persistence.channel_thread_bindings import ChannelThreadBindingRow
+from harbor.persistence.base import Base
+from harbor.persistence.channel_thread_bindings import ChannelThreadBindingRow
 
 pytestmark = pytest.mark.asyncio
 
@@ -499,8 +499,8 @@ async def test_new_command_still_rebinds_the_conversation(tmp_path):
 
 @pytest_asyncio.fixture
 async def connection_repo(tmp_path):
-    from deerflow.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialCipher
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
+    from harbor.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialCipher
+    from harbor.persistence.engine import close_engine, get_session_factory, init_engine
 
     await init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path / 'connections.db'}", sqlite_dir=str(tmp_path))
     try:
@@ -529,11 +529,11 @@ async def test_matching_external_accounts_keep_their_own_threads_and_files(conne
     from app.channels.dingtalk import DingTalkChannel
     from app.channels.message_bus import INBOUND_FILE_CONTENT_KEY
     from app.channels.slack import SlackChannel
-    from deerflow.config.paths import Paths
+    from harbor.config.paths import Paths
 
     paths = Paths(tmp_path)
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "0")
-    monkeypatch.setattr("deerflow.config.paths._paths", paths)
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "0")
+    monkeypatch.setattr("harbor.config.paths._paths", paths)
     manager = ChannelManager(bus=MessageBus(), store=JsonChannelStore(tmp_path / "threads.json"), connection_repo=connection_repo, require_bound_identity=True)
     adapter_config = {"connection_repo": connection_repo}
     deliveries = [

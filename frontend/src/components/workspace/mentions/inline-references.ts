@@ -130,7 +130,7 @@ function polishReferenceParts(text: string) {
       }
     }
   }
-  let prefix = "DEERFLOW_REF_";
+  let prefix = "HARBOR_REF_";
   while (readable.includes(prefix)) prefix += "_";
   let index = 0;
   return parts.map(({ reference }) => ({

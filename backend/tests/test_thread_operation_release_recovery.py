@@ -10,12 +10,12 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from starlette.requests import Request
 
 from app.gateway.services import reserve_checkpoint_write
-from deerflow.config.run_ownership_config import RunOwnershipConfig
-from deerflow.persistence.run.model import CompletedRunSnapshotRow, RunChangeClockRow, RunRow
-from deerflow.persistence.run.sql import RunRepository
-from deerflow.runtime import RunManager, RunStatus, ThreadOperationKind
-from deerflow.runtime.runs.manager import ConflictError, PersistenceRetryPolicy
-from deerflow.runtime.user_context import reset_current_user, set_current_user
+from harbor.config.run_ownership_config import RunOwnershipConfig
+from harbor.persistence.run.model import CompletedRunSnapshotRow, RunChangeClockRow, RunRow
+from harbor.persistence.run.sql import RunRepository
+from harbor.runtime import RunManager, RunStatus, ThreadOperationKind
+from harbor.runtime.runs.manager import ConflictError, PersistenceRetryPolicy
+from harbor.runtime.user_context import reset_current_user, set_current_user
 
 
 @asynccontextmanager
@@ -200,7 +200,7 @@ async def test_shutdown_is_bounded_with_failed_release_and_startup_can_reconcile
 async def test_new_lease_starts_after_slow_release_retry(tmp_path, monkeypatch):
     from datetime import UTC, datetime, timedelta
 
-    from deerflow.runtime.runs import manager as manager_module
+    from harbor.runtime.runs import manager as manager_module
 
     async with database(tmp_path) as (manager, repository, blocker):
         # Use heartbeat admission semantics; the background timer is unnecessary
@@ -272,7 +272,7 @@ async def test_completed_key_replays_while_later_reservation_awaits_release(tmp_
 @pytest.mark.asyncio
 @pytest.mark.parametrize("strategy", ["reject", "interrupt", "rollback"])
 async def test_evicted_completed_key_replays_while_later_release_fails(monkeypatch, strategy):
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
+    from harbor.runtime.runs.store.memory import MemoryRunStore
 
     store = MemoryRunStore()
     manager = RunManager(store=store)

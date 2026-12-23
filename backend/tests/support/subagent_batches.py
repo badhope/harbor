@@ -9,10 +9,10 @@ import pytest_asyncio
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-from deerflow.persistence.subagent_batches import SubagentBatchRepository
-from deerflow.persistence.subagent_batches.model import SubagentBatchItemRow
+from harbor.config.database_config import DatabaseConfig
+from harbor.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+from harbor.persistence.subagent_batches import SubagentBatchRepository
+from harbor.persistence.subagent_batches.model import SubagentBatchItemRow
 from support.postgres import asyncpg_test_url
 
 

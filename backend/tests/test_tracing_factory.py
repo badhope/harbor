@@ -1,4 +1,4 @@
-"""Tests for deerflow.tracing.factory."""
+"""Tests for harbor.tracing.factory."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from deerflow.tracing import factory as tracing_factory
-from deerflow.tracing.sanitization import (
+from harbor.tracing import factory as tracing_factory
+from harbor.tracing.sanitization import (
     is_computer_observation_message,
     make_sanitizing_callback_class,
     strip_computer_observation_batches,
@@ -18,7 +18,7 @@ from deerflow.tracing.sanitization import (
 
 @pytest.fixture(autouse=True)
 def clear_tracing_env(monkeypatch):
-    from deerflow.config.tracing_config import reset_tracing_config
+    from harbor.config.tracing_config import reset_tracing_config
 
     for name in (
         "LANGSMITH_TRACING",
@@ -123,7 +123,7 @@ def test_build_tracing_callbacks_raises_when_enabled_provider_fails(monkeypatch)
 
 
 def test_build_tracing_callbacks_raises_for_explicitly_enabled_misconfigured_provider(monkeypatch):
-    from deerflow.config.tracing_config import reset_tracing_config
+    from harbor.config.tracing_config import reset_tracing_config
 
     monkeypatch.setenv("LANGFUSE_TRACING", "true")
     monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
@@ -186,7 +186,7 @@ def test_is_computer_observation_message_and_strip_batches():
     from langchain_core.load import dumpd
     from langchain_core.messages import AIMessage, HumanMessage
 
-    from deerflow.computer.middleware import COMPUTER_OBSERVATION_MARKER_KEY
+    from harbor.computer.middleware import COMPUTER_OBSERVATION_MARKER_KEY
 
     normal_human = HumanMessage(content="hello")
     normal_ai = AIMessage(content="hi")
@@ -226,7 +226,7 @@ async def test_make_sanitizing_callback_class_preserves_sync_and_async_and_cache
 
     from langchain_core.messages import HumanMessage
 
-    from deerflow.computer.middleware import COMPUTER_OBSERVATION_MARKER_KEY
+    from harbor.computer.middleware import COMPUTER_OBSERVATION_MARKER_KEY
 
     class SyncHandler:
         def __init__(self) -> None:
@@ -282,17 +282,17 @@ async def test_tracing_callbacks_strip_computer_observations_while_model_receive
     from opentelemetry import trace as otel_trace
     from pydantic import Field
 
-    from deerflow.computer.backend import Frame
-    from deerflow.computer.fake import FakeComputerBackend
-    from deerflow.computer.middleware import ComputerObservationMiddleware
-    from deerflow.computer.session import (
+    from harbor.computer.backend import Frame
+    from harbor.computer.fake import FakeComputerBackend
+    from harbor.computer.middleware import ComputerObservationMiddleware
+    from harbor.computer.session import (
         ComputerScope,
         ComputerSessionKey,
         StoredObservation,
         get_computer_session_manager,
         reset_computer_session_manager,
     )
-    from deerflow.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
+    from harbor.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
 
     screen_text = "SYNTHETIC_SECRET_SCREEN_TEXT_9911"
     png_bytes = b"\x89PNG\r\n\x1a\nSYNTHETIC_PNG_PAYLOAD"

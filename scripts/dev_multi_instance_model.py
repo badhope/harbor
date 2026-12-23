@@ -11,9 +11,9 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from scripts.dev_multi_instance import ARTIFACT_PROMPT_PREFIX, CANCEL_PROMPT_PREFIX, IDENTITY_PROMPT_PREFIX, smoke_artifact
 
-from deerflow.agents.middlewares.message_utils import is_genuine_user_message
-from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY
-from deerflow.utils.messages import get_original_user_content_text
+from harbor.agents.middlewares.message_utils import is_genuine_user_message
+from harbor.agents.middlewares.tool_result_meta import TOOL_META_KEY
+from harbor.utils.messages import get_original_user_content_text
 
 _WORKER_ID = uuid4().hex
 _ARTIFACT_PROMPT = re.compile(rf"{re.escape(ARTIFACT_PROMPT_PREFIX)}([0-9a-f]{{32}})")
@@ -42,7 +42,7 @@ class SmokeChatModel(BaseChatModel):
 
     @property
     def _llm_type(self) -> str:
-        return "deerflow-dev-multi-smoke"
+        return "harbor-dev-multi-smoke"
 
     def bind_tools(self, tools, **kwargs):
         return self

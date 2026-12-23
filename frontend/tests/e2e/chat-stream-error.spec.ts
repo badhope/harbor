@@ -250,7 +250,7 @@ async function checkReplayGap(page: Page, paginated: boolean) {
       content: "Hidden context",
       additional_kwargs: {
         hide_from_ui: true,
-        ...(paginated ? { deerflow_seq: 3 } : {}),
+        ...(paginated ? { harbor_seq: 3 } : {}),
       },
     };
     return route.fulfill({

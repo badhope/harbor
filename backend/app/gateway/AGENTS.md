@@ -35,7 +35,7 @@ replay, archive), [run event stream](../../docs/RUN_EVENT_STREAM.md),
   closed when there is no user context. Pass `user_id=None` only in migration or
   admin code that needs an unscoped read, and say why at the call site.
 - **Thread IDs become paths.** Validate every caller-provided thread ID with
-  `deerflow.utils.thread_id` before it reaches persistence or the filesystem.
+  `harbor.utils.thread_id` before it reaches persistence or the filesystem.
   Legacy IDs stay readable and deletable, but they are never interpolated into a
   host path.
 - **Shared decisions.** Route permissions, model use and skill visibility are each
@@ -78,7 +78,7 @@ replay, archive), [run event stream](../../docs/RUN_EVENT_STREAM.md),
   events older than the buffer receives a `gap` event and the run continues.
 - **`Content-Location` must stay CORS-exposed.** Run-creating routes return the run
   ID in that header and the LangGraph SDK reads it from there only.
-- **Run event contract.** Producer code, `deerflow/constants.py`, the event
+- **Run event contract.** Producer code, `harbor/constants.py`, the event
   catalog, `contracts/run_event_stream_contract.json` and
   `docs/RUN_EVENT_STREAM.md` change together.
 - **Thread membership in a project** is written by thread creation, branching and

@@ -149,7 +149,7 @@ it("omits the files of a present_files call the backend rejected", () => {
       tool_call_id: "present-rejected",
       content:
         "Error: Only files in /mnt/user-data/outputs can be presented: /mnt/user-data/uploads/secret.md",
-      additional_kwargs: { deerflow_tool_meta: { status: "error" } },
+      additional_kwargs: { harbor_tool_meta: { status: "error" } },
     },
     {
       type: "tool",

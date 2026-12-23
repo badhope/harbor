@@ -16,7 +16,7 @@ import httpx
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
-from deerflow.models.claude_provider import ClaudeChatModel
+from harbor.models.claude_provider import ClaudeChatModel
 
 
 def _make_model(prompt_cache_size: int = 3) -> ClaudeChatModel:
@@ -472,8 +472,8 @@ def test_wizard_anthropic_preset_marks_cache_without_adding_a_thinking_budget(mo
     from langchain_core.messages import HumanMessage, SystemMessage
     from wizard.providers import LLM_PROVIDERS
 
-    from deerflow.config.app_config import AppConfig
-    from deerflow.models.factory import create_chat_model
+    from harbor.config.app_config import AppConfig
+    from harbor.models.factory import create_chat_model
 
     provider = next(item for item in LLM_PROVIDERS if item.name == "anthropic")
     extra = provider.extra_config_for(model_name)
@@ -519,13 +519,13 @@ def test_wizard_anthropic_preset_marks_cache_without_adding_a_thinking_budget(mo
     assert payload["tools"][-1]["cache_control"] == {"type": "ephemeral"}
     assert isinstance(model, ClaudeChatModel)
     assert model._is_oauth is False
-    assert provider.use == "deerflow.models.claude_provider:ClaudeChatModel"
+    assert provider.use == "harbor.models.claude_provider:ClaudeChatModel"
 
 
 @pytest.mark.parametrize(
     "use",
     [
-        "deerflow.models.claude_provider:ClaudeChatModel",
+        "harbor.models.claude_provider:ClaudeChatModel",
         "langchain_anthropic:ChatAnthropic",
         "langchain_anthropic.chat_models:ChatAnthropic",
     ],
@@ -544,9 +544,9 @@ def test_anthropic_models_strip_top_level_oneof_from_str_replace_schema(use, mod
     from langchain_anthropic.chat_models import convert_to_anthropic_tool
     from langchain_core.utils.function_calling import convert_to_openai_tool
 
-    from deerflow.config.app_config import AppConfig
-    from deerflow.models.factory import create_chat_model
-    from deerflow.sandbox.tools import read_file_tool, str_replace_tool
+    from harbor.config.app_config import AppConfig
+    from harbor.models.factory import create_chat_model
+    from harbor.sandbox.tools import read_file_tool, str_replace_tool
 
     app_config = AppConfig.model_validate(
         {

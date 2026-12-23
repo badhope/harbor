@@ -1,4 +1,4 @@
-"""Behavioral and boundary suite for model-visible document outlines (`deerflow.utils.file_outline`)."""
+"""Behavioral and boundary suite for model-visible document outlines (`harbor.utils.file_outline`)."""
 
 import subprocess
 import sys
@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.uploads.companions import register_companion
-from deerflow.utils.file_outline import MAX_OUTLINE_ENTRIES, extract_outline, extract_outline_for_file
+from harbor.uploads.companions import register_companion
+from harbor.utils.file_outline import MAX_OUTLINE_ENTRIES, extract_outline, extract_outline_for_file
 
 # --- test_file_outline ---
 
@@ -144,7 +144,7 @@ def test_long_whitespace_without_closing_hashes_finishes_promptly(tmp_path):
         [
             sys.executable,
             "-c",
-            "from pathlib import Path; import sys; from deerflow.utils.file_outline import extract_outline; result = extract_outline(Path(sys.argv[1])); "
+            "from pathlib import Path; import sys; from harbor.utils.file_outline import extract_outline; result = extract_outline(Path(sys.argv[1])); "
             "assert len(result) == 1 and result[0]['line'] == 1 and result[0]['title'].startswith('Title')",
             str(path),
         ],

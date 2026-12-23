@@ -471,7 +471,7 @@ describe("artifact URL helpers", () => {
       "an error status",
       {
         content: "present_files was not run",
-        additional_kwargs: { deerflow_tool_meta: { status: "error" } },
+        additional_kwargs: { harbor_tool_meta: { status: "error" } },
       },
     ],
     [
@@ -635,7 +635,7 @@ describe("artifact URL helpers", () => {
         id: "receipt-1",
         name: "present_shared_artifact",
         status: "success",
-        additional_kwargs: { deerflow_tool_meta: { status: "success" } },
+        additional_kwargs: { harbor_tool_meta: { status: "success" } },
       });
       const messages: Message[] = [
         {
@@ -663,17 +663,17 @@ describe("artifact URL helpers", () => {
       ],
       [
         "error metadata",
-        { additional_kwargs: { deerflow_tool_meta: { status: "error" } } },
+        { additional_kwargs: { harbor_tool_meta: { status: "error" } } },
       ],
       [
         "partial success metadata",
         {
           additional_kwargs: {
-            deerflow_tool_meta: { status: "partial_success" },
+            harbor_tool_meta: { status: "partial_success" },
           },
         },
       ],
-      ["malformed metadata", { additional_kwargs: { deerflow_tool_meta: {} } }],
+      ["malformed metadata", { additional_kwargs: { harbor_tool_meta: {} } }],
     ] satisfies [string, Partial<ToolMessage>][])(
       "skips a handoff when a matching receipt has %s",
       async (_reason, fields) => {

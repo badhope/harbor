@@ -84,8 +84,8 @@ def _present(text: str, canaries: set[str]) -> list[str]:
 
 
 def _observe(messages: list[BaseMessage], canaries: set[str], expected: set[str]) -> dict:
-    from deerflow.agents.memory.backends.deermem.deermem.core.prompt import _count_tokens
-    from deerflow.projects.context import is_project_context_message
+    from harbor.agents.memory.backends.harbormem.harbormem.core.prompt import _count_tokens
+    from harbor.projects.context import is_project_context_message
 
     present = _present("\n".join(str(message.content) for message in messages), canaries)
     blocks = {"memory": [], "project": [], "documents": []}
@@ -105,9 +105,9 @@ def _observe(messages: list[BaseMessage], canaries: set[str], expected: set[str]
 
 
 def _extract(thread_id: str, instruction: str, *, new_facts: list[dict], removals: list[dict], trace_id: str | None = None) -> bool:
-    from deerflow.agents.memory import get_memory_manager
-    from deerflow.agents.memory.backends.deermem.deermem.core.paths import DEFAULT_AGENT_BUCKET
-    from deerflow.runtime.user_context import DEFAULT_USER_ID
+    from harbor.agents.memory import get_memory_manager
+    from harbor.agents.memory.backends.harbormem.harbormem.core.paths import DEFAULT_AGENT_BUCKET
+    from harbor.runtime.user_context import DEFAULT_USER_ID
 
     token = _SCRIPTED_UPDATE.set({**_EMPTY_UPDATE, "newFacts": new_facts, "factsToRemove": removals})
     try:
@@ -179,7 +179,7 @@ def _scope_isolation(client: TestClient, fixture: dict, project_extraction_metri
 
 
 def _invalidation(client: TestClient, fixture: dict, case: dict) -> dict:
-    from deerflow.agents.memory.backends.deermem.deermem.core.storage import create_empty_memory
+    from harbor.agents.memory.backends.harbormem.harbormem.core.storage import create_empty_memory
 
     old = case["old"]
     new = case.get("new")
@@ -223,10 +223,10 @@ def _invalidation(client: TestClient, fixture: dict, case: dict) -> dict:
 
 def _config() -> dict:
     return {
-        # DeerMem uses the first configured model for extraction. Runs
+        # HarborMem uses the first configured model for extraction. Runs
         # explicitly select the recording model so these calls stay separate.
         "models": [{"name": name, "use": f"{__name__}:OfflineModel", "model": name, "temperature": 0, "supports_tool_calling": True} for name in ("extract", "record")],
-        "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+        "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
         "database": {"backend": "sqlite", "sqlite_dir": "db"},
         "run_events": {"backend": "db"},
         "log_level": "WARNING",
@@ -264,26 +264,26 @@ def run_offline() -> dict:
         if payload.get("trace_id") == _PROJECT_SCOPE_TRACE:
             project_extraction_metrics.update(payload)
 
-    with TemporaryDirectory(prefix="deerflow-context-memory-", ignore_cleanup_errors=True) as directory:
+    with TemporaryDirectory(prefix="harbor-context-memory-", ignore_cleanup_errors=True) as directory:
         root = Path(directory).resolve()
         (root / "config.yaml").write_bytes(config_bytes)
         (root / "extensions.json").write_text("{}", encoding="utf-8")
         (root / "empty.env").touch()
         env = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT", "WINDIR") if key in os.environ}
         env.update(
-            DEER_FLOW_AUTH_DISABLED="1",
-            DEER_FLOW_HOME=str(root / "home"),
-            DEER_FLOW_PROJECT_ROOT=str(root),
-            DEER_FLOW_CONFIG_PATH=str(root / "config.yaml"),
-            DEER_FLOW_EXTENSIONS_CONFIG_PATH=str(root / "extensions.json"),
-            DEER_FLOW_ENV_FILE=str(root / "empty.env"),
+            HARBOR_AUTH_DISABLED="1",
+            HARBOR_HOME=str(root / "home"),
+            HARBOR_PROJECT_ROOT=str(root),
+            HARBOR_CONFIG_PATH=str(root / "config.yaml"),
+            HARBOR_EXTENSIONS_CONFIG_PATH=str(root / "extensions.json"),
+            HARBOR_ENV_FILE=str(root / "empty.env"),
         )
         with patch.dict(os.environ, env, clear=True), chdir(root):
             from app.gateway.app import app
 
             with (
-                patch("deerflow.agents.memory.manager._host_default_extraction_callback", new=record_project_extraction),
-                patch("deerflow.agents.middlewares.dynamic_context_middleware._format_current_date", return_value=DAY),
+                patch("harbor.agents.memory.manager._host_default_extraction_callback", new=record_project_extraction),
+                patch("harbor.agents.middlewares.dynamic_context_middleware._format_current_date", return_value=DAY),
                 TestClient(app) as client,
             ):
                 scope = _scope_isolation(client, fixture, project_extraction_metrics)

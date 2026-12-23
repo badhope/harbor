@@ -16,8 +16,8 @@ from app.channels.telegram import TelegramChannel
 
 @pytest.fixture
 async def repo(tmp_path: Path):
-    from deerflow.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialCipher
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
+    from harbor.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialCipher
+    from harbor.persistence.engine import close_engine, get_session_factory, init_engine
 
     await init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path / 'telegram.db'}", sqlite_dir=str(tmp_path))
     try:
@@ -80,7 +80,7 @@ async def _await_reply(reply_text, *, timeout: float = 2.0) -> None:
 async def test_start_with_deep_link_state_binds_telegram_chat(repo):
     state = "telegram-bind-state"
     await repo.create_oauth_state(
-        owner_user_id="deerflow-user-1",
+        owner_user_id="harbor-user-1",
         provider="telegram",
         state=state,
         expires_at=datetime.now(UTC) + timedelta(minutes=5),
@@ -99,18 +99,18 @@ async def test_start_with_deep_link_state_binds_telegram_chat(repo):
     await channel._cmd_start(update, context)
     await _await_reply(update.message.reply_text)
     update.message.reply_text.assert_awaited_once_with("Telegram connection could not be completed from this message.")
-    assert await repo.list_connections("deerflow-user-1") == []
-    assert await repo.count_oauth_states(owner_user_id="deerflow-user-1", provider="telegram", active_only=True) == 1
+    assert await repo.list_connections("harbor-user-1") == []
+    assert await repo.count_oauth_states(owner_user_id="harbor-user-1", provider="telegram", active_only=True) == 1
 
     update.effective_user = user
     update.message.reply_text.reset_mock()
     await channel._cmd_start(update, context)
-    connections = await _await_connections(repo, "deerflow-user-1")
+    connections = await _await_connections(repo, "harbor-user-1")
     await _await_reply(update.message.reply_text)
 
     assert len(connections) == 1
     assert connections[0]["provider"] == "telegram"
-    assert await repo.get_binding_connection_id(owner_user_id="deerflow-user-1", provider="telegram", attempt_id=repo.hash_state(state)) == connections[0]["id"]
+    assert await repo.get_binding_connection_id(owner_user_id="harbor-user-1", provider="telegram", attempt_id=repo.hash_state(state)) == connections[0]["id"]
     assert connections[0]["external_account_id"] == "42"
     assert connections[0]["external_account_name"] == "Alice Example"
     assert connections[0]["workspace_id"] == "100"
@@ -122,7 +122,7 @@ async def test_start_with_deep_link_state_binds_telegram_chat(repo):
     await channel._cmd_start(update, context)
     await _await_reply(update.message.reply_text)
     update.message.reply_text.assert_awaited_once_with("Telegram connection request was already processed.")
-    assert await repo.list_connections("deerflow-user-1") == connections
+    assert await repo.list_connections("harbor-user-1") == connections
 
 
 @pytest.mark.anyio
@@ -133,7 +133,7 @@ async def test_editing_start_command_completes_telegram_binding(repo):
     from telegram.ext import Application, CommandHandler
     from telegram.request import HTTPXRequest
 
-    owner, state = "deerflow-user-1", "telegram-bind-state"
+    owner, state = "harbor-user-1", "telegram-bind-state"
     await repo.create_oauth_state(owner_user_id=owner, provider="telegram", state=state, expires_at=datetime.now(UTC) + timedelta(minutes=5))
     channel = TelegramChannel(bus=MessageBus(), config={"bot_token": "test-token", "connection_repo": repo})
     channel._main_loop = asyncio.get_running_loop()
@@ -189,7 +189,7 @@ async def test_start_token_bypasses_allowed_users_filter(repo):
     # in allowed_users. The allowed_users gate must run after token handling.
     state = "telegram-bind-state"
     await repo.create_oauth_state(
-        owner_user_id="deerflow-user-1",
+        owner_user_id="harbor-user-1",
         provider="telegram",
         state=state,
         expires_at=datetime.now(UTC) + timedelta(minutes=5),
@@ -208,7 +208,7 @@ async def test_start_token_bypasses_allowed_users_filter(repo):
     context.args = [state]
 
     await channel._cmd_start(update, context)
-    connections = await _await_connections(repo, "deerflow-user-1")
+    connections = await _await_connections(repo, "harbor-user-1")
     await _await_reply(update.message.reply_text)
 
     assert len(connections) == 1
@@ -219,7 +219,7 @@ async def test_start_token_bypasses_allowed_users_filter(repo):
 @pytest.mark.anyio
 async def test_bound_telegram_message_publishes_connection_identity(repo):
     connection = await repo.upsert_connection(
-        owner_user_id="deerflow-user-1",
+        owner_user_id="harbor-user-1",
         provider="telegram",
         external_account_id="42",
         external_account_name="Alice Example",
@@ -238,7 +238,7 @@ async def test_bound_telegram_message_publishes_connection_identity(repo):
     inbound = await bus.get_inbound()
 
     assert inbound.connection_id == connection["id"]
-    assert inbound.owner_user_id == "deerflow-user-1"
+    assert inbound.owner_user_id == "harbor-user-1"
     assert inbound.workspace_id == "100"
     assert inbound.user_id == "42"
     assert inbound.chat_id == "100"
@@ -273,7 +273,7 @@ async def test_bind_dispatcher_uses_submit_threadsafe_when_main_loop_running(rep
 async def test_bind_on_main_replies_via_telegram_loop(repo):
     state = "telegram-bind-state"
     await repo.create_oauth_state(
-        owner_user_id="deerflow-user-1",
+        owner_user_id="harbor-user-1",
         provider="telegram",
         state=state,
         expires_at=datetime.now(UTC) + timedelta(minutes=5),
@@ -294,7 +294,7 @@ async def test_bind_on_main_replies_via_telegram_loop(repo):
     channel._run_on_telegram_loop.assert_awaited_once()
     update.message.reply_text.assert_called_once()
     assert "connected" in update.message.reply_text.call_args.args[0].lower()
-    connections = await repo.list_connections("deerflow-user-1")
+    connections = await repo.list_connections("harbor-user-1")
     assert len(connections) == 1
 
 

@@ -11,18 +11,18 @@ from fastapi.testclient import TestClient
 
 from app.gateway import computer_capability as cc
 from app.gateway.routers import mcp as mcp_router
-from deerflow.community.cua import installer as cua_installer
-from deerflow.community.cua import status as cua_status
-from deerflow.community.cua.mcp_detection import is_raw_cua_driver_mcp
-from deerflow.config.computer_use_config import (
+from harbor.community.cua import installer as cua_installer
+from harbor.community.cua import status as cua_status
+from harbor.community.cua.mcp_detection import is_raw_cua_driver_mcp
+from harbor.config.computer_use_config import (
     ComputerLocalAppGrant,
     ComputerLocalDriverConfig,
     ComputerRemoteConfig,
     ComputerUseConfig,
 )
-from deerflow.config.deployment_config import DeploymentConfig
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.config.hitl_approval_config import HitlApprovalConfig
+from harbor.config.deployment_config import DeploymentConfig
+from harbor.config.extensions_config import ExtensionsConfig
+from harbor.config.hitl_approval_config import HitlApprovalConfig
 
 
 @pytest.mark.parametrize(
@@ -66,15 +66,15 @@ def test_warn_raw_cua_driver_mcp_respects_auth_disabled_and_enabled_flag(monkeyp
     }
 
     # Single-user local mode (auth disabled) -> silent
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
-    monkeypatch.delenv("DEER_FLOW_ENV", raising=False)
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "1")
+    monkeypatch.delenv("HARBOR_ENV", raising=False)
     monkeypatch.delenv("ENVIRONMENT", raising=False)
     with caplog.at_level("WARNING"):
         assert cc.warn_raw_cua_driver_mcp(servers, source="config") == []
     assert "runs raw cua-driver" not in caplog.text
 
     # Multi-user mode (auth enabled) -> warns only for enabled raw entry
-    monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("HARBOR_AUTH_DISABLED", raising=False)
     caplog.clear()
     with caplog.at_level("WARNING"):
         matched = cc.warn_raw_cua_driver_mcp(servers, source="config")
@@ -88,7 +88,7 @@ def test_warn_raw_cua_driver_mcp_respects_auth_disabled_and_enabled_flag(monkeyp
 
 
 def test_validate_mcp_update_request_accepts_raw_cua_driver_without_premature_warning(monkeypatch, caplog):
-    monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("HARBOR_AUTH_DISABLED", raising=False)
     request = mcp_router.McpConfigUpdateRequest.model_validate(
         {
             "mcp_servers": {
@@ -109,7 +109,7 @@ def test_validate_mcp_update_request_accepts_raw_cua_driver_without_premature_wa
 def test_mcp_router_warns_raw_cua_driver_only_after_save_and_when_enabled(tmp_path, monkeypatch, caplog):
     import json
 
-    monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("HARBOR_AUTH_DISABLED", raising=False)
     path = tmp_path / "extensions_config.json"
     path.write_text(json.dumps({"mcpServers": {}, "skills": {}}))
     monkeypatch.setattr(ExtensionsConfig, "resolve_config_path", lambda *args: path)
@@ -215,9 +215,9 @@ def test_mcp_router_warns_raw_cua_driver_only_after_save_and_when_enabled(tmp_pa
 def test_computer_capability_states_and_no_sdk_load_when_probe_permissions_false(monkeypatch):
     monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
     monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
-    monkeypatch.delenv("DEER_FLOW_MULTI_INSTANCE", raising=False)
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
-    monkeypatch.delenv("DEER_FLOW_ENV", raising=False)
+    monkeypatch.delenv("HARBOR_MULTI_INSTANCE", raising=False)
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "1")
+    monkeypatch.delenv("HARBOR_ENV", raising=False)
     monkeypatch.delenv("ENVIRONMENT", raising=False)
 
     # Disabled
@@ -295,8 +295,8 @@ def test_computer_capability_states_and_no_sdk_load_when_probe_permissions_false
 
 
 def test_local_driver_not_installed_blocker_wording_matches_phase1(monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
-    monkeypatch.delenv("DEER_FLOW_ENV", raising=False)
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "1")
+    monkeypatch.delenv("HARBOR_ENV", raising=False)
     monkeypatch.delenv("ENVIRONMENT", raising=False)
     monkeypatch.setattr(cua_status, "installed_driver", lambda: None)
 

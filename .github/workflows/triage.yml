@@ -80,13 +80,13 @@ jobs:
               // with the dedicated tree rules below; the offline replay checks this.
               ['area:backend',  [
                 /^backend\/app\//,
-                /^backend\/packages\/harness\/(?!deerflow\/(?:agents|subagents|reflection|sandbox|skills|mcp)\/)/,
+                /^backend\/packages\/harness\/(?!harbor\/(?:agents|subagents|reflection|sandbox|skills|mcp)\/)/,
                 /^backend\/packages\/extension-api\//,
               ]],
-              ['area:agents',   [/^backend\/packages\/harness\/deerflow\/(agents|subagents|reflection)\//, /(^|\/)langgraph\.json$/, /^backend\/.*\/prompts\//]],
-              ['area:sandbox',  [/^docker\//, /^backend\/packages\/harness\/deerflow\/sandbox\//, /(^|\/)Dockerfile$/]],
-              ['area:skills',   [/^skills\//, /^backend\/packages\/harness\/deerflow\/skills\//, /^frontend\/src\/core\/skills\//]],
-              ['area:mcp',      [/^backend\/packages\/harness\/deerflow\/mcp\//, /^frontend\/src\/core\/mcp\//]],
+              ['area:agents',   [/^backend\/packages\/harness\/harbor\/(agents|subagents|reflection)\//, /(^|\/)langgraph\.json$/, /^backend\/.*\/prompts\//]],
+              ['area:sandbox',  [/^docker\//, /^backend\/packages\/harness\/harbor\/sandbox\//, /(^|\/)Dockerfile$/]],
+              ['area:skills',   [/^skills\//, /^backend\/packages\/harness\/harbor\/skills\//, /^frontend\/src\/core\/skills\//]],
+              ['area:mcp',      [/^backend\/packages\/harness\/harbor\/mcp\//, /^frontend\/src\/core\/mcp\//]],
               // deploy/ holds the Helm chart, which is release/deploy tooling like
               // scripts/: bump_version.sh rewrites its versions, verify_versions.sh
               // and the chart workflow gate its rendering. Without this entry a PR
@@ -117,7 +117,7 @@ jobs:
               /\.(png|jpe?g|gif|svg|webp|ico)$/i.test(p));
             const highRisk =
               m(/^backend\/app\/gateway\//) ||
-              m(/^backend\/packages\/harness\/deerflow\/(agents|subagents|sandbox)\//) ||
+              m(/^backend\/packages\/harness\/harbor\/(agents|subagents|sandbox)\//) ||
               m(/(^|\/)langgraph\.json$/) ||
               m(/(^|\/)(auth|authz|security)/i) ||
               m(/(pyproject\.toml|uv\.lock|package\.json|pnpm-lock\.yaml)$/) ||
@@ -128,7 +128,7 @@ jobs:
             // ---- needs-validation: front/back contract surface ----
             const contract =
               m(/^backend\/app\/gateway\//) ||
-              m(/^backend\/packages\/harness\/deerflow\/(agents|subagents)\//) ||
+              m(/^backend\/packages\/harness\/harbor\/(agents|subagents)\//) ||
               m(/(^|\/)langgraph\.json$/) ||
               m(/^frontend\/src\/core\/(api|threads|messages)\//);
 

@@ -1,10 +1,10 @@
 [project]
-name = "deerflow-extension-api"
+name = "harbor-extension-api"
 version = "0.2.16"
-description = "Public contracts for DeerFlow extensions"
+description = "Public contracts for Harbor extensions"
 requires-python = ">=3.12"
 # Keep the contract package import-light and independent from the host. Public
-# values are stdlib-based; concrete middleware types are validated by DeerFlow.
+# values are stdlib-based; concrete middleware types are validated by Harbor.
 dependencies = []
 
 [build-system]
@@ -12,4 +12,4 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["deerflow_extension_api"]
+packages = ["harbor_extension_api"]

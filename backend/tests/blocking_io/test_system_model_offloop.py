@@ -23,18 +23,18 @@ from langgraph.checkpoint.memory import InMemorySaver
 # evaluate_goal_completion imports these lazily. A Gateway run has loaded them
 # long before its goal is evaluated, so a cold import here would only time the
 # import itself inside the strict gate.
-import deerflow.agents.middlewares.memory_middleware  # noqa: F401
-import deerflow.agents.middlewares.pii_redaction_middleware  # noqa: F401
-import deerflow.tools.skill_manage_tool as skill_manage_module
-from deerflow.config.app_config import AppConfig, get_app_config, reset_app_config
-from deerflow.config.extensions_config import reset_extensions_config
-from deerflow.models import factory
-from deerflow.models.openai_codex_provider import CodexChatModel
-from deerflow.runtime import goal
-from deerflow.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph
-from deerflow.runtime.runs import worker
-from deerflow.runtime.user_context import get_effective_user_id, reset_current_user, set_current_user
-from deerflow.skills import security_scanner
+import harbor.agents.middlewares.memory_middleware  # noqa: F401
+import harbor.agents.middlewares.pii_redaction_middleware  # noqa: F401
+import harbor.tools.skill_manage_tool as skill_manage_module
+from harbor.config.app_config import AppConfig, get_app_config, reset_app_config
+from harbor.config.extensions_config import reset_extensions_config
+from harbor.models import factory
+from harbor.models.openai_codex_provider import CodexChatModel
+from harbor.runtime import goal
+from harbor.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph
+from harbor.runtime.runs import worker
+from harbor.runtime.user_context import get_effective_user_id, reset_current_user, set_current_user
+from harbor.skills import security_scanner
 
 pytestmark = pytest.mark.asyncio
 
@@ -42,19 +42,19 @@ _SCAN_VERDICT = '{"decision": "allow", "reason": "clean"}'
 _GOAL_VERDICT = json.dumps({"satisfied": True, "blocker": "none", "reason": "Reported.", "evidence_summary": "The report was sent."})
 _CONFIG_YAML = """\
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: harbor.sandbox.local:LocalSandboxProvider
 models:
   - name: fixture-codex
     model: fixture-model
-    use: deerflow.models.openai_codex_provider:CodexChatModel
+    use: harbor.models.openai_codex_provider:CodexChatModel
 """
 
 
 def _codex_config(**overrides) -> AppConfig:
     return AppConfig.model_validate(
         {
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
-            "models": [{"name": "fixture-codex", "model": "fixture-model", "use": "deerflow.models.openai_codex_provider:CodexChatModel"}],
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
+            "models": [{"name": "fixture-codex", "model": "fixture-model", "use": "harbor.models.openai_codex_provider:CodexChatModel"}],
             **overrides,
         }
     )
@@ -115,10 +115,10 @@ async def test_in_graph_skill_scan_reads_live_config_off_loop(tmp_path, monkeypa
         extensions_path.write_text('{"mcpServers": {}, "skills": {}}', encoding="utf-8")
 
     await asyncio.to_thread(seed_files)
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    monkeypatch.setattr("harbor.config.paths._paths", None)
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions_path))
     reset_app_config()
     reset_extensions_config()
     codex.reply = _SCAN_VERDICT
@@ -138,7 +138,7 @@ async def test_in_graph_skill_scan_reads_live_config_off_loop(tmp_path, monkeypa
 
 
 async def test_unreadable_live_config_fails_closed_without_a_loop_read(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(tmp_path / "missing.yaml"))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(tmp_path / "missing.yaml"))
     reset_app_config()
     reads = []
 

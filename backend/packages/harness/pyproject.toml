@@ -1,7 +1,7 @@
 [project]
-name = "deerflow-harness"
-version = "2.3.0-dev"
-description = "DeerFlow agent harness framework"
+name = "harbor-harness"
+version = "0.0.1"
+description = "Harbor agent harness framework"
 requires-python = ">=3.12"
 dependencies = [
     "agent-client-protocol>=0.4.0",
@@ -13,7 +13,7 @@ dependencies = [
     # the contract version it implements, extensions declare ranges. A range
     # here would let pip resolve a newer contract package than this harness
     # implements, making newer extensions look supported at runtime.
-    "deerflow-extension-api==0.2.16",
+    "harbor-extension-api==0.2.16",
     "dotenv>=0.9.9",
     "exa-py>=1.0.0",
     "httpx>=0.28.0",
@@ -62,19 +62,19 @@ dependencies = [
     "e2b-code-interpreter>=2.8.0",
     # zoneinfo fallback: ZoneInfo reads the OS zone database first and this
     # wheel when the image has none (stripped containers, Windows without
-    # tzdata), keeping the DEER_FLOW_DATE_TIMEZONE knob portable.
+    # tzdata), keeping the HARBOR_DATE_TIMEZONE knob portable.
     "tzdata>=2025.1",
 ]
 
 [project.scripts]
-deerflow = "deerflow.tui.cli:main"
+harbor = "harbor.tui.cli:main"
 
 [project.optional-dependencies]
 # Terminal workbench (TUI). Kept optional so the core harness install stays lean;
-# the `deerflow` console script degrades to headless help when textual is absent.
+# the `harbor` console script degrades to headless help when textual is absent.
 tui = ["textual>=0.80"]
 # GroundRoute needs no extra packages (httpx is already a core dependency). This
-# empty extra exists so the documented `uv add 'deerflow-harness[groundroute]'`
+# empty extra exists so the documented `uv add 'harbor-harness[groundroute]'`
 # install command resolves cleanly without an "unknown extra" warning.
 groundroute = []
 ollama = ["langchain-ollama>=0.3.0"]
@@ -92,15 +92,15 @@ postgres = [
 redis = ["redis>=5.0.0"]
 pymupdf = ["pymupdf4llm>=0.0.17"]
 boxlite = ["boxlite>=0.9.7"]
-# Tenki cloud sandbox provider (deerflow.community.tenki). Optional so a default
+# Tenki cloud sandbox provider (harbor.community.tenki). Optional so a default
 # install stays free of the Tenki SDK; only pulled in when the provider is used.
 # The distribution is ``tenki``; it still ships the ``tenki_sandbox`` module that
 # provider.py and sandbox.py import.
 tenki = ["tenki>=1.4.0"]
-# OpenSandbox remote sandbox provider (deerflow.community.opensandbox). The
+# OpenSandbox remote sandbox provider (harbor.community.opensandbox). The
 # sync SDK is loaded only when this provider is selected.
 opensandbox = ["opensandbox>=1.1.0,<2.0.0"]
-# boxd machine sandbox provider (deerflow.community.boxd_sandbox). The SDK is
+# boxd machine sandbox provider (harbor.community.boxd_sandbox). The SDK is
 # loaded only when this provider is selected.
 boxd = ["boxd>=0.3.2"]
 # Agent observability (Monocle). Optional so a default install stays free of the
@@ -118,4 +118,4 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["deerflow"]
+packages = ["harbor"]

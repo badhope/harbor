@@ -24,12 +24,12 @@ import pytest
 from sqlalchemy import update
 
 from app.scheduler.service import ScheduledTaskService
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-from deerflow.persistence.scheduled_task_runs import ActiveScheduledRunConflict, ScheduledTaskRunRepository
-from deerflow.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
-from deerflow.persistence.scheduled_tasks import ScheduledTaskRepository
-from deerflow.persistence.scheduled_tasks.model import ScheduledTaskRow
+from harbor.config.database_config import DatabaseConfig
+from harbor.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+from harbor.persistence.scheduled_task_runs import ActiveScheduledRunConflict, ScheduledTaskRunRepository
+from harbor.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
+from harbor.persistence.scheduled_tasks import ScheduledTaskRepository
+from harbor.persistence.scheduled_tasks.model import ScheduledTaskRow
 
 pytestmark = pytest.mark.asyncio
 

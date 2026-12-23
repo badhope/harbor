@@ -15,14 +15,14 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import InjectedToolCallId, tool
 
-from deerflow.agents.middlewares.delegation_ledger import extract_delegations
-from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
-from deerflow.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
-from deerflow.agents.thread_state import ThreadState, merge_delegations
-from deerflow.runtime.runs.input_control import RunInputControl
-from deerflow.runtime.runs.inputs import RunInputs
-from deerflow.runtime.runs.store.memory import MemoryRunStore
-from deerflow.subagents.status_contract import make_subagent_additional_kwargs
+from harbor.agents.middlewares.delegation_ledger import extract_delegations
+from harbor.agents.middlewares.durable_context_middleware import DurableContextMiddleware
+from harbor.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
+from harbor.agents.thread_state import ThreadState, merge_delegations
+from harbor.runtime.runs.input_control import RunInputControl
+from harbor.runtime.runs.inputs import RunInputs
+from harbor.runtime.runs.store.memory import MemoryRunStore
+from harbor.subagents.status_contract import make_subagent_additional_kwargs
 
 
 class ScriptedModel(GenericFakeChatModel):

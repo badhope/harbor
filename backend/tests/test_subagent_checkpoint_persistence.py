@@ -31,10 +31,10 @@ from langchain_core.tools import tool
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 
-from deerflow.config.app_config import AppConfig
-from deerflow.config.paths import Paths
-from deerflow.config.subagent_runtime_config import SubagentRuntimeConfig
-from deerflow.runtime.checkpointer.async_provider import make_checkpointer
+from harbor.config.app_config import AppConfig
+from harbor.config.paths import Paths
+from harbor.config.subagent_runtime_config import SubagentRuntimeConfig
+from harbor.runtime.checkpointer.async_provider import make_checkpointer
 from scripts.subagent_history_inventory import inspect_thread
 
 
@@ -84,14 +84,14 @@ class _CopyingToolMiddleware(AgentMiddleware):
 def native_executor(monkeypatch, tmp_path):
     # conftest supplies an executor stub for collection-time cycles. Import
     # its real dependencies before loading the actual executor for this test.
-    import deerflow.agents.thread_state  # noqa: F401
-    import deerflow.subagents as package
+    import harbor.agents.thread_state  # noqa: F401
+    import harbor.subagents as package
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
-    monkeypatch.setattr("deerflow.config.paths._paths", Paths(str(tmp_path / "home")))
-    monkeypatch.delitem(sys.modules, "deerflow.subagents.executor", raising=False)
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr("harbor.config.paths._paths", Paths(str(tmp_path / "home")))
+    monkeypatch.delitem(sys.modules, "harbor.subagents.executor", raising=False)
     monkeypatch.delattr(package, "executor", raising=False)
-    module = importlib.import_module("deerflow.subagents.executor")
+    module = importlib.import_module("harbor.subagents.executor")
     monkeypatch.setattr(module, "create_chat_model", lambda **kwargs: _OfflineModel())
     monkeypatch.setattr(module, "build_tracing_callbacks", lambda: [])
     yield module
@@ -103,7 +103,7 @@ def native_executor(monkeypatch, tmp_path):
 
 @pytest.fixture
 def native_task_tool(native_executor, monkeypatch):
-    import deerflow.subagents as package
+    import harbor.subagents as package
 
     # The package export also comes from conftest's executor stub. Restore the
     # real class before loading task_tool with its real polling/cleanup helpers.
@@ -123,7 +123,7 @@ def _config(tmp_path, *, enabled=True, mode="full"):
             "models": [{"name": "offline", "use": "langchain_openai:ChatOpenAI", "model": "offline", "api_key": "unused"}],
             "database": {"backend": "sqlite", "sqlite_dir": str(tmp_path / "db"), "checkpoint_channel_mode": mode},
             "subagent_runtime": {"checkpoint_enabled": enabled},
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
             "memory": {"enabled": False},
             "summarization": {"enabled": False},
             "title": {"enabled": False},
@@ -139,7 +139,7 @@ def test_checkpoint_persistence_is_opt_in():
 
 @pytest.mark.asyncio
 async def test_peer_factory_recovers_after_import_under_temporary_gateway_patch(tmp_path, monkeypatch):
-    from deerflow.runtime.checkpointer import async_provider
+    from harbor.runtime.checkpointer import async_provider
 
     @asynccontextmanager
     async def temporary_factory(_config):
@@ -147,7 +147,7 @@ async def test_peer_factory_recovers_after_import_under_temporary_gateway_patch(
 
     # Load an isolated copy of the production module while the Gateway's
     # resource factory is patched, without replacing its live registry.
-    path = Path(__file__).parents[1] / "packages/harness/deerflow/subagents/checkpoints.py"
+    path = Path(__file__).parents[1] / "packages/harness/harbor/subagents/checkpoints.py"
     spec = importlib.util.spec_from_file_location("_checkpoint_factory_import_probe", path)
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, spec.name, module)
@@ -184,18 +184,18 @@ async def test_peer_factory_recovers_after_import_under_temporary_gateway_patch(
 async def test_task_tool_checkpoint_history_reopens_with_delegation_identity(native_task_tool, tmp_path, monkeypatch, enabled, mode):
     from langchain.agents import create_agent
 
-    from deerflow.agents.thread_state import get_thread_state_schema
-    from deerflow.runtime.checkpoint_mode import freeze_checkpoint_channel_mode
-    from deerflow.subagents.checkpoints import subagent_checkpoint_runtime
+    from harbor.agents.thread_state import get_thread_state_schema
+    from harbor.runtime.checkpoint_mode import freeze_checkpoint_channel_mode
+    from harbor.subagents.checkpoints import subagent_checkpoint_runtime
 
     app_config = _config(tmp_path, enabled=enabled, mode=mode)
     config_path = tmp_path / "config.yaml"
     config_path.write_text(app_config.model_dump_json(), encoding="utf-8")
     extensions_path = tmp_path / "extensions_config.json"
     extensions_path.write_text("{}", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [echo])
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [echo])
     freeze_checkpoint_channel_mode(mode)
 
     class ParentModel(_OfflineModel):
@@ -238,15 +238,15 @@ async def test_task_tool_checkpoint_history_reopens_with_delegation_identity(nat
             return
         assert children
         namespaces = {entry.config["configurable"]["checkpoint_ns"] for entry in children}
-        execution_ids = {entry.metadata["deerflow_subagent_execution_id"] for entry in children}
+        execution_ids = {entry.metadata["harbor_subagent_execution_id"] for entry in children}
         assert len(namespaces) == len(execution_ids) == 1
         execution_id = next(iter(execution_ids))
         namespace = next(iter(namespaces))
         assert execution_id != "outer-call"
-        assert namespace.endswith(f"|deerflow_subagent:{execution_id}")
-        assert all(entry.metadata["deerflow_subagent_name"] == "general-purpose" for entry in children)
-        assert all(entry.metadata["deerflow_parent_run_id"] == "task-parent-run" for entry in children)
-        assert all(entry.metadata["deerflow_subagent_tool_call_id"] == "outer-call" for entry in children)
+        assert namespace.endswith(f"|harbor_subagent:{execution_id}")
+        assert all(entry.metadata["harbor_subagent_name"] == "general-purpose" for entry in children)
+        assert all(entry.metadata["harbor_parent_run_id"] == "task-parent-run" for entry in children)
+        assert all(entry.metadata["harbor_subagent_tool_call_id"] == "outer-call" for entry in children)
         root_ids = {entry.checkpoint["id"] for entry in roots}
         assert all(entry.metadata["parents"][""] in root_ids for entry in children)
 
@@ -264,16 +264,16 @@ async def test_task_tool_checkpoint_history_reopens_with_delegation_identity(nat
 @pytest.mark.parametrize("restriction", ["global", "subagent"])
 @pytest.mark.parametrize("rebuild_on_copy", [False, True], ids=["preserving-copy", "rebuilding-copy"])
 async def test_delta_middleware_copies_preserve_tool_restrictions(native_executor, tmp_path, monkeypatch, restriction, rebuild_on_copy):
-    from deerflow.config.authorization_config import AuthorizationConfig
-    from deerflow.config.extensions_config import ConfiguredMiddlewareSpec
-    from deerflow.runtime.checkpoint_mode import freeze_checkpoint_channel_mode
-    from deerflow.subagents.checkpoints import subagent_checkpoint_runtime
-    from deerflow.subagents.config import SubagentConfig
+    from harbor.config.authorization_config import AuthorizationConfig
+    from harbor.config.extensions_config import ConfiguredMiddlewareSpec
+    from harbor.runtime.checkpoint_mode import freeze_checkpoint_channel_mode
+    from harbor.subagents.checkpoints import subagent_checkpoint_runtime
+    from harbor.subagents.config import SubagentConfig
 
     app_config = _config(tmp_path, mode="delta")
     app_config.extensions.middlewares = [ConfiguredMiddlewareSpec(class_path=f"{__name__}:_CopyingToolMiddleware", kwargs={"rebuild_on_copy": rebuild_on_copy}, apply_to="subagent")]
     if restriction == "global":
-        app_config.authorization = AuthorizationConfig.model_validate({"enabled": True, "provider": {"use": "deerflow.authz.rbac:RbacAuthorizationProvider", "config": {"roles": {"user": {"tools": {"allow": "*", "deny": ["forbidden"]}}}}}})
+        app_config.authorization = AuthorizationConfig.model_validate({"enabled": True, "provider": {"use": "harbor.authz.rbac:RbacAuthorizationProvider", "config": {"roles": {"user": {"tools": {"allow": "*", "deny": ["forbidden"]}}}}}})
     freeze_checkpoint_channel_mode("delta")
     bound_names = []
 
@@ -326,9 +326,9 @@ async def test_delta_middleware_copies_preserve_tool_restrictions(native_executo
 @pytest.mark.parametrize("mode", ["full", "delta"])
 @pytest.mark.parametrize("clone_parent", [False, True])
 async def test_parallel_children_reopen_with_execution_identity(native_executor, tmp_path, enabled, mode, clone_parent):
-    from deerflow.runtime.checkpoint_mode import freeze_checkpoint_channel_mode
-    from deerflow.subagents.checkpoints import subagent_checkpoint_runtime
-    from deerflow.subagents.config import SubagentConfig
+    from harbor.runtime.checkpoint_mode import freeze_checkpoint_channel_mode
+    from harbor.subagents.checkpoints import subagent_checkpoint_runtime
+    from harbor.subagents.config import SubagentConfig
 
     app_config = _config(tmp_path, enabled=enabled, mode=mode)
     freeze_checkpoint_channel_mode(mode)
@@ -377,7 +377,7 @@ async def test_parallel_children_reopen_with_execution_identity(native_executor,
                 assert var_child_runnable_config.get() is parent_context
                 assert parent_context["configurable"]["checkpoint_ns"] == parent_namespace
                 assert parent_context["configurable"]["__pregel_checkpointer"] is inherited_saver
-                assert "deerflow_subagent_execution_id" not in parent_context["metadata"]
+                assert "harbor_subagent_execution_id" not in parent_context["metadata"]
                 return {"messages": [AIMessage(content="PARENT_FINAL")]}
 
             builder = StateGraph(MessagesState)
@@ -418,7 +418,7 @@ async def test_parallel_children_reopen_with_execution_identity(native_executor,
             return
         groups = defaultdict(list)
         for entry in children:
-            groups[entry.metadata["deerflow_subagent_execution_id"]].append(entry)
+            groups[entry.metadata["harbor_subagent_execution_id"]].append(entry)
         assert set(groups) == {execution_id for _, execution_id in completed}
         namespaces = set()
         for parent_run_id, execution_id in completed:
@@ -427,12 +427,12 @@ async def test_parallel_children_reopen_with_execution_identity(native_executor,
             assert len(own_namespaces) == 1
             assert not own_namespaces & namespaces
             namespaces.update(own_namespaces)
-            assert all(entry.metadata["deerflow_parent_run_id"] == parent_run_id for entry in entries)
-            assert all(entry.metadata["deerflow_subagent_tool_call_id"] == "reused-provider-call" for entry in entries)
+            assert all(entry.metadata["harbor_parent_run_id"] == parent_run_id for entry in entries)
+            assert all(entry.metadata["harbor_subagent_tool_call_id"] == "reused-provider-call" for entry in entries)
             assert all(entry.metadata["parents"][""] in root_ids for entry in entries)
             # Use the actual child graph schema to reconstruct full and delta
             # states, rather than expecting raw delta channel blobs to be text.
-            from deerflow.agents.thread_state import get_thread_state_schema
+            from harbor.agents.thread_state import get_thread_state_schema
 
             accessor_builder = StateGraph(get_thread_state_schema(mode))
             accessor_builder.add_node("unused", lambda state: {})
@@ -465,8 +465,8 @@ async def test_parallel_children_reopen_with_execution_identity(native_executor,
 def test_inventory_uses_one_wal_snapshot(tmp_path, monkeypatch):
     db_path = tmp_path / "live.sqlite"
     execution_id = str(uuid4())
-    namespace = f"delegate:parent|deerflow_subagent:{execution_id}"
-    metadata = json.dumps({"deerflow_subagent_execution_id": execution_id}).encode()
+    namespace = f"delegate:parent|harbor_subagent:{execution_id}"
+    metadata = json.dumps({"harbor_subagent_execution_id": execution_id}).encode()
     connect = sqlite3.connect
 
     with closing(connect(db_path)) as writer:
@@ -537,23 +537,23 @@ def test_inventory_cli_reads_database_and_rejects_missing_path(tmp_path):
 def test_inventory_keeps_unverified_namespaces_separate(tmp_path):
     db_path = tmp_path / "partial.sqlite"
     execution_id = str(uuid4())
-    valid = {"deerflow_subagent_execution_id": execution_id, "deerflow_parent_run_id": "parent"}
+    valid = {"harbor_subagent_execution_id": execution_id, "harbor_parent_run_id": "parent"}
     # An exact namespace still identifies evidence when its metadata cannot
     # substantiate the execution. Preserve the counts without guessing its owner.
-    conflict_ns = f"delegate:conflict|deerflow_subagent:{execution_id}"
-    malformed_ns = f"delegate:malformed|deerflow_subagent:{uuid4()}"
-    intact_ns = "delegate:intact|deerflow_subagent:intact"
-    writes_only_ns = f"delegate:attempt|deerflow_subagent:{uuid4()}"
+    conflict_ns = f"delegate:conflict|harbor_subagent:{execution_id}"
+    malformed_ns = f"delegate:malformed|harbor_subagent:{uuid4()}"
+    intact_ns = "delegate:intact|harbor_subagent:intact"
+    writes_only_ns = f"delegate:attempt|harbor_subagent:{uuid4()}"
     with closing(sqlite3.connect(db_path)) as db:
         SqliteSaver(db).setup()
         db.executemany(
             "INSERT INTO checkpoints(thread_id, checkpoint_ns, checkpoint_id, metadata) VALUES (?, ?, ?, ?)",
             [
                 ("target", conflict_ns, "1", json.dumps(valid).encode()),
-                ("target", conflict_ns, "2", json.dumps({**valid, "deerflow_subagent_execution_id": str(uuid4())}).encode()),
+                ("target", conflict_ns, "2", json.dumps({**valid, "harbor_subagent_execution_id": str(uuid4())}).encode()),
                 ("target", malformed_ns, "3", b"{bad-json"),
-                ("target", malformed_ns, "4", b'{"deerflow_subagent_execution_id":"\xff"}'),
-                ("target", intact_ns, "5", rb'{"deerflow_subagent_execution_id":"intact","deerflow_parent_run_id":"\ud800"}'),
+                ("target", malformed_ns, "4", b'{"harbor_subagent_execution_id":"\xff"}'),
+                ("target", intact_ns, "5", rb'{"harbor_subagent_execution_id":"intact","harbor_parent_run_id":"\ud800"}'),
                 ("target", "", "root", b"{}"),
                 ("target", "ordinary-subgraph", "subgraph", b"{}"),
                 ("target", f"{conflict_ns}|unrelated-node:next", "descendant", json.dumps(valid).encode()),
@@ -583,8 +583,8 @@ def test_inventory_keeps_unverified_namespaces_separate(tmp_path):
 @pytest.mark.parametrize("legacy", [False, True])
 @pytest.mark.parametrize("enabled", [False, True])
 async def test_checkpoint_history_only_accepts_sqlite(native_executor, tmp_path, legacy, enabled):
-    from deerflow.config.checkpointer_config import CheckpointerConfig
-    from deerflow.subagents.checkpoints import subagent_checkpoint_runtime
+    from harbor.config.checkpointer_config import CheckpointerConfig
+    from harbor.subagents.checkpoints import subagent_checkpoint_runtime
 
     config = _config(tmp_path, enabled=enabled)
     async with make_checkpointer(config) as saver:
@@ -606,11 +606,11 @@ async def test_checkpoint_history_only_accepts_sqlite(native_executor, tmp_path,
 @pytest.mark.asyncio
 @pytest.mark.parametrize("legacy", [False, True])
 async def test_memory_checkpoint_history_is_rejected(native_executor, tmp_path, legacy):
-    from deerflow.subagents.checkpoints import subagent_checkpoint_runtime
+    from harbor.subagents.checkpoints import subagent_checkpoint_runtime
 
     config = _config(tmp_path)
     if legacy:
-        from deerflow.config.checkpointer_config import CheckpointerConfig
+        from harbor.config.checkpointer_config import CheckpointerConfig
 
         config.checkpointer = CheckpointerConfig(type="sqlite", connection_string=":memory:")
     else:
@@ -623,7 +623,7 @@ async def test_memory_checkpoint_history_is_rejected(native_executor, tmp_path, 
 
 @pytest.mark.asyncio
 async def test_partial_host_startup_closes_peer_before_parent(native_executor, tmp_path):
-    from deerflow.subagents.checkpoints import _runtimes, subagent_checkpoint_runtime
+    from harbor.subagents.checkpoints import _runtimes, subagent_checkpoint_runtime
 
     config = _config(tmp_path)
     async with make_checkpointer(config) as saver:
@@ -641,7 +641,7 @@ async def test_gateway_runtime_installs_and_closes_peer(native_executor, tmp_pat
     from fastapi import FastAPI
 
     from app.gateway.deps import langgraph_runtime
-    from deerflow.subagents.checkpoints import _runtimes
+    from harbor.subagents.checkpoints import _runtimes
 
     config = _config(tmp_path)
     app = FastAPI()
@@ -658,7 +658,7 @@ async def test_gateway_runtime_installs_and_closes_peer(native_executor, tmp_pat
 
 @pytest.mark.asyncio
 async def test_startup_cancellation_closes_created_peer(native_executor, tmp_path, monkeypatch):
-    from deerflow.subagents.checkpoints import SubagentCheckpointRuntime, _runtimes, subagent_checkpoint_runtime
+    from harbor.subagents.checkpoints import SubagentCheckpointRuntime, _runtimes, subagent_checkpoint_runtime
 
     config = _config(tmp_path)
     started = threading.Event()
@@ -694,7 +694,7 @@ async def test_startup_cancellation_closes_created_peer(native_executor, tmp_pat
 
 @pytest.mark.asyncio
 async def test_loop_shutdown_closes_peer_on_owner_loop(native_executor, tmp_path):
-    from deerflow.subagents.checkpoints import subagent_checkpoint_runtime
+    from harbor.subagents.checkpoints import subagent_checkpoint_runtime
 
     config = _config(tmp_path)
     async with make_checkpointer(config) as saver:
@@ -709,7 +709,7 @@ async def test_loop_shutdown_closes_peer_on_owner_loop(native_executor, tmp_path
 def test_default_sync_parent_keeps_async_child_isolated(native_executor, tmp_path):
     from langgraph.checkpoint.sqlite import SqliteSaver
 
-    from deerflow.subagents.config import SubagentConfig
+    from harbor.subagents.config import SubagentConfig
 
     config = _config(tmp_path, enabled=False)
 
@@ -737,8 +737,8 @@ def test_default_sync_parent_keeps_async_child_isolated(native_executor, tmp_pat
 
 @pytest.mark.asyncio
 async def test_shutdown_drains_cancelled_child_and_fences_late_dispatch(native_executor, tmp_path):
-    from deerflow.subagents.checkpoints import _runtimes, subagent_checkpoint_runtime
-    from deerflow.subagents.config import SubagentConfig
+    from harbor.subagents.checkpoints import _runtimes, subagent_checkpoint_runtime
+    from harbor.subagents.config import SubagentConfig
 
     config = _config(tmp_path)
     entered = threading.Event()

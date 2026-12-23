@@ -1,7 +1,7 @@
 """Tests for Session thread resolution (id-or-title) and lifecycle."""
 
-from deerflow.tui.cli import LaunchPlan
-from deerflow.tui.session import Session
+from harbor.tui.cli import LaunchPlan
+from harbor.tui.session import Session
 
 
 class _Client:
@@ -50,7 +50,7 @@ def test_close_is_a_noop_without_a_loop():
 
 
 def test_close_stops_the_background_loop():
-    from deerflow.tui.persistence import ThreadMetaWriter, _LoopThread
+    from harbor.tui.persistence import ThreadMetaWriter, _LoopThread
 
     loop = _LoopThread()
     session = Session(client=_Client(THREADS), writer=ThreadMetaWriter(loop, None), _loop=loop)
@@ -74,7 +74,7 @@ def test_resolve_ref_checks_the_checkpointer_outside_the_recent_title_window():
     from _thread_checkpoint_helpers import make_saver, put_thread
     from langgraph.checkpoint.base import empty_checkpoint
 
-    from deerflow.client import DeerFlowClient
+    from harbor.client import HarborClient
 
     def put_exact_title(saver, thread_id, ts, title):
         checkpoint = empty_checkpoint()
@@ -90,7 +90,7 @@ def test_resolve_ref_checks_the_checkpointer_outside_the_recent_title_window():
         put_exact_title(saver, "thread-collision", "2023-03-01T10:00:00Z", "thread-target")
         # Target is the oldest by creation but the most recently active thread.
         put_thread(saver, "thread-target", ["2023-04-01T10:00:00Z"], title="Target")
-        client = DeerFlowClient.__new__(DeerFlowClient)
+        client = HarborClient.__new__(HarborClient)
         client._checkpointer = saver
 
         assert Session(client=client).resolve_ref("thread-target") == "thread-target"
@@ -112,7 +112,7 @@ def test_resolve_ref_searches_titles_in_recent_activity_order():
 def test_resolve_ref_finds_a_title_on_an_old_thread_with_recent_activity():
     from _thread_checkpoint_helpers import make_saver, put_thread
 
-    from deerflow.client import DeerFlowClient
+    from harbor.client import HarborClient
 
     with make_saver("sqlite") as saver:
         put_thread(saver, "thread-old", ["2023-01-01T10:00:00Z"], title="Old chat")
@@ -120,7 +120,7 @@ def test_resolve_ref_finds_a_title_on_an_old_thread_with_recent_activity():
             put_thread(saver, f"thread-filler-{index:03d}", [f"2023-02-01T10:{index % 60:02d}:00Z"], title=f"Filler {index}")
         # Oldest by creation, but the most recently active thread.
         put_thread(saver, "thread-old", ["2023-03-01T10:00:00Z"], title="Old chat")
-        client = DeerFlowClient.__new__(DeerFlowClient)
+        client = HarborClient.__new__(HarborClient)
         client._checkpointer = saver
 
         assert Session(client=client).resolve_ref("Old chat #0") == "thread-old"

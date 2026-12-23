@@ -5,9 +5,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
-from deerflow_extension_api import AgentRunError
 from fastapi import APIRouter, HTTPException, Path, Request
 from fastapi.responses import JSONResponse, Response
+from harbor_extension_api import AgentRunError
 from pydantic import BaseModel, Field
 
 from app.gateway.authz import require_permission
@@ -15,12 +15,12 @@ from app.gateway.routers.artifacts import _build_content_disposition, _slice_byt
 from app.gateway.services import reserve_checkpoint_write
 from app.gateway.share_fork import fork_share
 from app.gateway.share_snapshot import capture_share
-from deerflow.persistence.engine import get_session_factory
-from deerflow.persistence.thread_shares.sql import ThreadShareRepository
-from deerflow.runtime import ConflictError
-from deerflow.runtime.user_context import get_effective_user_id
-from deerflow.utils.file_io import await_drained
-from deerflow.utils.thread_id import ThreadId
+from harbor.persistence.engine import get_session_factory
+from harbor.persistence.thread_shares.sql import ThreadShareRepository
+from harbor.runtime import ConflictError
+from harbor.runtime.user_context import get_effective_user_id
+from harbor.utils.file_io import await_drained
+from harbor.utils.thread_id import ThreadId
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["shares"])

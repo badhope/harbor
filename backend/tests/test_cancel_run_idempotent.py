@@ -21,10 +21,10 @@ from _router_auth_helpers import make_authed_test_app
 from fastapi.testclient import TestClient
 
 from app.gateway.routers import thread_runs
-from deerflow.config.run_ownership_config import RunOwnershipConfig
-from deerflow.runtime import CancelOutcome, RunManager, RunStatus
-from deerflow.runtime.runs.store.memory import MemoryRunStore
-from deerflow.runtime.stream_bridge.memory import MemoryStreamBridge
+from harbor.config.run_ownership_config import RunOwnershipConfig
+from harbor.runtime import CancelOutcome, RunManager, RunStatus
+from harbor.runtime.runs.store.memory import MemoryRunStore
+from harbor.runtime.stream_bridge.memory import MemoryStreamBridge
 
 THREAD_ID = "thread-cancel-test"
 

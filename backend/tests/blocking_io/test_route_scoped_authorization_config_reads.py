@@ -29,14 +29,14 @@ from langchain_core.messages import AIMessage
 
 from app.gateway import authz
 from app.gateway.routers import input_polish, models, skills, suggestions
-from deerflow.config.app_config import get_app_config, reset_app_config
-from deerflow.config.extensions_config import reset_extensions_config
-from deerflow.utils import oneshot_llm
+from harbor.config.app_config import get_app_config, reset_app_config
+from harbor.config.extensions_config import reset_extensions_config
+from harbor.utils import oneshot_llm
 
 pytestmark = pytest.mark.asyncio
 
 _CONFIG_YAML = """sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: harbor.sandbox.local:LocalSandboxProvider
 models:
   - name: allowed
     use: langchain_openai:ChatOpenAI
@@ -49,7 +49,7 @@ authorization:
   fail_closed: true
   default_role: user
   provider:
-    use: deerflow.authz.rbac:RbacAuthorizationProvider
+    use: harbor.authz.rbac:RbacAuthorizationProvider
     config:
       roles:
         user:
@@ -81,9 +81,9 @@ def _write_configs(directory: Path) -> tuple[Path, Path]:
 @pytest_asyncio.fixture
 async def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[FastAPI]:
     config_path, extensions_path = await asyncio.to_thread(_write_configs, tmp_path)
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(authz, "_route_provider_entry", None)
     reset_app_config()
     reset_extensions_config()

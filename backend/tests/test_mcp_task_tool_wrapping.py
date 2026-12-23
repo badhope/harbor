@@ -9,13 +9,13 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
 from pydantic import BaseModel
 
-from deerflow.config.extensions_config import ExtensionsConfig, McpServerConfig
-from deerflow.mcp.tasks.runtime import (
+from harbor.config.extensions_config import ExtensionsConfig, McpServerConfig
+from harbor.mcp.tasks.runtime import (
     McpTaskConfigurationError,
     set_mcp_task_config_snapshot,
     set_mcp_task_submitter,
 )
-from deerflow.mcp.tools import _configure_task_tools_for_server, get_mcp_tools
+from harbor.mcp.tools import _configure_task_tools_for_server, get_mcp_tools
 
 
 class _SubmitArgs(BaseModel):
@@ -113,7 +113,7 @@ def test_submit_wrapper_preserves_server_description_and_appends_background_cont
     )
 
     assert configured[0].description == (
-        "Generate a quarterly financial report for the requested topic.\n\nSubmitted as durable background task 'report-generation'; returns a DeerFlow task ID immediately and status polling is handled automatically."
+        "Generate a quarterly financial report for the requested topic.\n\nSubmitted as durable background task 'report-generation'; returns a Harbor task ID immediately and status polling is handled automatically."
     )
 
 
@@ -151,7 +151,7 @@ async def test_submit_wrapper_persists_before_returning_only_the_local_handle(co
             tool_call_id="call-1",
         )
 
-        result = await submit_tool.coroutine(deerflow_runtime=runtime, topic="MCP")
+        result = await submit_tool.coroutine(harbor_runtime=runtime, topic="MCP")
 
         assert result == {
             "task_id": "mcp-task-local-1",
@@ -247,7 +247,7 @@ async def test_tool_reload_rejects_task_server_runtime_config_drift() -> None:
     try:
         with (
             patch(
-                "deerflow.mcp.tools.ExtensionsConfig.from_file",
+                "harbor.mcp.tools.ExtensionsConfig.from_file",
                 return_value=current,
             ),
             pytest.raises(McpTaskConfigurationError, match="reports.*restart"),

@@ -17,21 +17,21 @@ import sys
 
 import pytest
 
-from deerflow.runtime.events.store.base import RunEventStoreNotCommittedError
-from deerflow.runtime.runs.worker import _SubagentEventBuffer
+from harbor.runtime.events.store.base import RunEventStoreNotCommittedError
+from harbor.runtime.runs.worker import _SubagentEventBuffer
 
 
 def test_worker_imports_first_without_circular_import():
     """Gateway startup imports worker early; importing it first must not trigger
-    a circular import through deerflow.subagents (regression for the #3779 fix).
+    a circular import through harbor.subagents (regression for the #3779 fix).
 
     pytest preloads many modules, so the cycle only reproduces when worker is the
-    first deerflow import — hence a clean subprocess.
+    first harbor import — hence a clean subprocess.
     """
     repo_backend = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     env = {**os.environ, "PYTHONPATH": repo_backend}
     result = subprocess.run(
-        [sys.executable, "-c", "import deerflow.runtime.runs.worker"],
+        [sys.executable, "-c", "import harbor.runtime.runs.worker"],
         capture_output=True,
         text=True,
         env=env,
@@ -206,7 +206,7 @@ async def test_roundtrip_step_is_listable_but_not_in_message_feed():
     # End-to-end against the real in-memory store: a persisted subagent step is
     # retrievable via list_events (fetch-on-expand) yet never leaks into the
     # thread message feed (list_messages), which filters category == "message".
-    from deerflow.runtime.events.store.memory import MemoryRunEventStore
+    from harbor.runtime.events.store.memory import MemoryRunEventStore
 
     store = MemoryRunEventStore()
     buffer = _SubagentEventBuffer(store, "thread_1", "run_1")

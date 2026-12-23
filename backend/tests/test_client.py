@@ -1,4 +1,4 @@
-"""Tests for DeerFlowClient."""
+"""Tests for HarborClient."""
 
 import asyncio
 import concurrent.futures
@@ -27,20 +27,20 @@ from app.gateway.routers.models import ModelResponse, ModelsListResponse
 from app.gateway.routers.skills import SkillInstallResponse, SkillResponse, SkillsListResponse
 from app.gateway.routers.threads import ThreadGoalResponse
 from app.gateway.routers.uploads import UploadResponse
-from deerflow.agents.middlewares.view_image_middleware import ViewImageMiddleware
-from deerflow.agents.thread_state import DeltaThreadState, ThreadState
-from deerflow.client import DeerFlowClient, StreamEvent, _CachedAgent
-from deerflow.config.agents_config import AgentConfig
-from deerflow.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.config.extensions_config import ExtensionsConfig, McpServerConfig
-from deerflow.config.paths import Paths
-from deerflow.config.subagent_runtime_config import SubagentRuntimeConfig
-from deerflow.sandbox.lease import ensure_sandbox_lease_owner, get_sandbox_lease_manager
-from deerflow.sandbox.sandbox_provider import reset_sandbox_provider, set_sandbox_provider
-from deerflow.skills.types import SkillCategory
-from deerflow.tools.mcp_metadata import tag_mcp_tool
-from deerflow.uploads.manager import PathTraversalError
+from harbor.agents.middlewares.view_image_middleware import ViewImageMiddleware
+from harbor.agents.thread_state import DeltaThreadState, ThreadState
+from harbor.client import HarborClient, StreamEvent, _CachedAgent
+from harbor.config.agents_config import AgentConfig
+from harbor.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
+from harbor.config.database_config import DatabaseConfig
+from harbor.config.extensions_config import ExtensionsConfig, McpServerConfig
+from harbor.config.paths import Paths
+from harbor.config.subagent_runtime_config import SubagentRuntimeConfig
+from harbor.sandbox.lease import ensure_sandbox_lease_owner, get_sandbox_lease_manager
+from harbor.sandbox.sandbox_provider import reset_sandbox_provider, set_sandbox_provider
+from harbor.skills.types import SkillCategory
+from harbor.tools.mcp_metadata import tag_mcp_tool
+from harbor.uploads.manager import PathTraversalError
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -70,13 +70,13 @@ def mock_app_config():
 
 @pytest.fixture
 def client(mock_app_config, tmp_path):
-    """Create a DeerFlowClient with mocked config loading."""
-    import deerflow.skills.storage as _storage_mod
-    from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
+    """Create a HarborClient with mocked config loading."""
+    import harbor.skills.storage as _storage_mod
+    from harbor.skills.storage.local_skill_storage import LocalSkillStorage
 
     _storage_mod._default_skill_storage = LocalSkillStorage(host_path=str(tmp_path))
-    with patch("deerflow.client.get_app_config", return_value=mock_app_config):
-        return DeerFlowClient()
+    with patch("harbor.client.get_app_config", return_value=mock_app_config):
+        return HarborClient()
 
 
 @pytest.fixture
@@ -84,14 +84,14 @@ def allow_skill_security_scan(tmp_path, monkeypatch):
     # Successful installs publish a reset beside the extensions config.
     extensions = tmp_path / "extensions_config.json"
     extensions.write_text("{}", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions))
 
     async def _scan(*args, **kwargs):
-        from deerflow.skills.security_scanner import ScanResult
+        from harbor.skills.security_scanner import ScanResult
 
         return ScanResult(decision="allow", reason="ok")
 
-    with patch("deerflow.skills.installer.scan_skill_content", _scan):
+    with patch("harbor.skills.installer.scan_skill_content", _scan):
         yield
 
 
@@ -113,8 +113,8 @@ class TestClientInit:
 
     def test_custom_params(self, mock_app_config):
         mock_middleware = MagicMock()
-        with patch("deerflow.client.get_app_config", return_value=mock_app_config):
-            c = DeerFlowClient(model_name="gpt-4", thinking_enabled=False, subagent_enabled=True, plan_mode=True, agent_name="test-agent", available_skills={"skill1", "skill2"}, middlewares=[mock_middleware])
+        with patch("harbor.client.get_app_config", return_value=mock_app_config):
+            c = HarborClient(model_name="gpt-4", thinking_enabled=False, subagent_enabled=True, plan_mode=True, agent_name="test-agent", available_skills={"skill1", "skill2"}, middlewares=[mock_middleware])
         assert c._model_name == "gpt-4"
         assert c._thinking_enabled is False
         assert c._subagent_enabled is True
@@ -124,72 +124,72 @@ class TestClientInit:
         assert c._middlewares == [mock_middleware]
 
     def test_invalid_agent_name(self, mock_app_config):
-        with patch("deerflow.client.get_app_config", return_value=mock_app_config):
+        with patch("harbor.client.get_app_config", return_value=mock_app_config):
             with pytest.raises(ValueError, match="Invalid agent name"):
-                DeerFlowClient(agent_name="invalid name with spaces!")
+                HarborClient(agent_name="invalid name with spaces!")
             with pytest.raises(ValueError, match="Invalid agent name"):
-                DeerFlowClient(agent_name="../path/traversal")
+                HarborClient(agent_name="../path/traversal")
 
     def test_agent_name_with_trailing_newline_rejected(self, mock_app_config):
-        with patch("deerflow.client.get_app_config", return_value=mock_app_config):
+        with patch("harbor.client.get_app_config", return_value=mock_app_config):
             # The client's own guard must reject this at construction; the
             # memory store's later fullmatch check uses different phrasing.
             with pytest.raises(ValueError, match="Must match pattern"):
-                DeerFlowClient(agent_name="reviewer\n")
+                HarborClient(agent_name="reviewer\n")
 
     def test_custom_config_path(self, mock_app_config):
         with (
-            patch("deerflow.client.reload_app_config") as mock_reload,
-            patch("deerflow.client.get_app_config", return_value=mock_app_config),
+            patch("harbor.client.reload_app_config") as mock_reload,
+            patch("harbor.client.get_app_config", return_value=mock_app_config),
         ):
-            DeerFlowClient(config_path="/tmp/custom.yaml")
+            HarborClient(config_path="/tmp/custom.yaml")
             mock_reload.assert_called_once_with("/tmp/custom.yaml")
 
     def test_installs_process_subagent_capacity_from_frozen_config(self, mock_app_config):
         runtime_config = SubagentRuntimeConfig(max_running=7)
         mock_app_config.subagent_runtime = runtime_config
         with (
-            patch("deerflow.client.get_app_config", return_value=mock_app_config),
-            patch("deerflow.client.configure_subagent_execution_capacity") as configure,
+            patch("harbor.client.get_app_config", return_value=mock_app_config),
+            patch("harbor.client.configure_subagent_execution_capacity") as configure,
         ):
-            DeerFlowClient()
+            HarborClient()
         configure.assert_called_once_with(runtime_config)
 
     def test_checkpointer_stored(self, mock_app_config):
         cp = MagicMock()
-        with patch("deerflow.client.get_app_config", return_value=mock_app_config):
-            c = DeerFlowClient(checkpointer=cp)
+        with patch("harbor.client.get_app_config", return_value=mock_app_config):
+            c = HarborClient(checkpointer=cp)
         assert c._checkpointer is cp
 
     def test_process_mode_is_frozen_from_app_config(self, mock_app_config, monkeypatch: pytest.MonkeyPatch):
-        from deerflow.runtime import checkpoint_mode
+        from harbor.runtime import checkpoint_mode
 
         monkeypatch.setattr(checkpoint_mode, "_frozen_checkpoint_channel_mode", None)
-        with patch("deerflow.client.get_app_config", return_value=mock_app_config):
-            client = DeerFlowClient()
+        with patch("harbor.client.get_app_config", return_value=mock_app_config):
+            client = HarborClient()
         assert client._checkpoint_channel_mode == "full"
 
         mock_app_config.database.checkpoint_channel_mode = "delta"
         with (
-            patch("deerflow.client.get_app_config", return_value=mock_app_config),
+            patch("harbor.client.get_app_config", return_value=mock_app_config),
             pytest.raises(
                 checkpoint_mode.CheckpointModeReconfigurationError,
                 match="restart",
             ),
         ):
-            DeerFlowClient()
+            HarborClient()
 
     def test_delta_snapshot_frequency_is_frozen_from_app_config(self, mock_app_config):
         from typing import get_type_hints
 
         from langgraph.channels import DeltaChannel
 
-        from deerflow.agents import thread_state
+        from harbor.agents import thread_state
 
         mock_app_config.database.checkpoint_channel_mode = "delta"
         mock_app_config.database.checkpoint_delta.snapshot_frequency = 7
-        with patch("deerflow.client.get_app_config", return_value=mock_app_config):
-            DeerFlowClient()
+        with patch("harbor.client.get_app_config", return_value=mock_app_config):
+            HarborClient()
 
         schema = thread_state.get_thread_state_schema("delta")
         hint = get_type_hints(schema, include_extras=True)["messages"]
@@ -229,7 +229,7 @@ class TestConfigQueries:
         skill.category = "public"
         skill.enabled = True
 
-        with patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[skill]) as mock_load:
+        with patch("harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[skill]) as mock_load:
             result = client.list_skills()
             mock_load.assert_called_once_with(enabled_only=False)
 
@@ -244,7 +244,7 @@ class TestConfigQueries:
         }
 
     def test_list_skills_enabled_only(self, client):
-        with patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[]) as mock_load:
+        with patch("harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[]) as mock_load:
             client.list_skills(enabled_only=True)
             # UserScopedSkillStorage.load_skills calls super().load_skills(enabled_only=False)
             # then filters enabled-only itself, so the parent call always uses enabled_only=False.
@@ -254,7 +254,7 @@ class TestConfigQueries:
         memory = {"version": "1.0", "facts": []}
         mock_mgr = MagicMock()
         mock_mgr.get_memory.return_value = memory
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             result = client.get_memory()
             mock_mgr.get_memory.assert_called_once()
         assert result == memory
@@ -263,7 +263,7 @@ class TestConfigQueries:
         memory = {"version": "1.0", "facts": []}
         mock_mgr = MagicMock()
         mock_mgr.get_memory.return_value = memory
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             result = client.export_memory()
             mock_mgr.get_memory.assert_called_once()
         assert result == memory
@@ -337,7 +337,7 @@ class TestStream:
         agent.stream.assert_called_once()
         call_kwargs = agent.stream.call_args.kwargs
         # ``messages`` enables token-level streaming of AI text deltas;
-        # see DeerFlowClient.stream() docstring and GitHub issue #1969.
+        # see HarborClient.stream() docstring and GitHub issue #1969.
         assert call_kwargs["stream_mode"] == ["values", "messages", "custom"]
 
         assert events[0].type == "custom"
@@ -363,7 +363,7 @@ class TestStream:
         assert call_kwargs["context"]["agent_name"] == "test-agent-1"
 
     def test_full_mode_overwrites_internal_delta_before_agent_creation(self, client):
-        from deerflow.runtime.checkpoint_mode import (
+        from harbor.runtime.checkpoint_mode import (
             CHECKPOINT_MODE_METADATA_KEY,
             INTERNAL_CHECKPOINT_MODE_KEY,
         )
@@ -400,7 +400,7 @@ class TestStream:
     def test_full_mode_rejects_delta_before_agent_creation(self, client):
         from types import SimpleNamespace
 
-        from deerflow.runtime.checkpoint_mode import (
+        from harbor.runtime.checkpoint_mode import (
             CHECKPOINT_MODE_METADATA_KEY,
             CheckpointModeMismatchError,
         )
@@ -611,7 +611,7 @@ class TestStream:
     def test_messages_mode_emits_token_deltas(self, client):
         """stream() forwards LangGraph ``messages`` mode chunks as delta events.
 
-        Regression for bytedance/deer-flow#1969 — before the fix the client
+        Regression for badhope/harbor#1969 — before the fix the client
         only subscribed to ``values`` mode, so LLM output was delivered as
         a single cumulative dump after each graph node finished instead of
         token-by-token deltas as the model generated them.
@@ -756,13 +756,13 @@ class TestStream:
 
     @pytest.mark.parametrize("streamed", [True, False])
     def test_stream_carries_llm_error_fallback_flag_to_headless_cli(self, client, streamed):
-        """``deerflow --print`` / ``--json`` read the fallback flag from stream events to exit non-zero."""
-        from deerflow.tui.cli import _RunOutcome
+        """``harbor --print`` / ``--json`` read the fallback flag from stream events to exit non-zero."""
+        from harbor.tui.cli import _RunOutcome
 
         fallback = AIMessage(
             content="The configured LLM provider rejected the request because authentication or access is invalid.",
             id="ai-1",
-            additional_kwargs={"deerflow_error_fallback": True, "error_type": "AuthenticationError", "error_reason": "auth"},
+            additional_kwargs={"harbor_error_fallback": True, "error_type": "AuthenticationError", "error_reason": "auth"},
         )
         chunks = [("values", {"messages": [HumanMessage(content="hi", id="h-1"), fallback]})]
         if streamed:
@@ -1319,7 +1319,7 @@ class TestChat:
     )
     def test_headless_and_chat_share_final_answer_selection(self, client, events, expected):
         """The CLI and chat must agree on interleaved deltas and metadata-only events."""
-        from deerflow.tui.cli import _RunOutcome
+        from harbor.tui.cli import _RunOutcome
 
         with patch.object(client, "stream", return_value=iter(events)) as stream:
             assert client.chat("q", thread_id="t-shared-answer", thinking_enabled=True) == expected
@@ -1334,8 +1334,8 @@ class TestChat:
         from langchain.agents import create_agent
         from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 
-        with patch("deerflow.client.get_app_config", return_value=mock_app_config):
-            delegate = DeerFlowClient()
+        with patch("harbor.client.get_app_config", return_value=mock_app_config):
+            delegate = HarborClient()
 
         outer_model = FakeMessagesListChatModel(responses=[AIMessage(content="OUTER MODEL")])
         delegate_model = FakeMessagesListChatModel(responses=[AIMessage(content="DELEGATE MODEL")])
@@ -1385,7 +1385,7 @@ class TestChat:
         from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
         from langchain_core.tools import tool
 
-        from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
+        from harbor.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
 
         class _ToolCallingFakeModel(FakeMessagesListChatModel):
             def bind_tools(self, tools, **kwargs):
@@ -1435,10 +1435,10 @@ class TestChat:
 class TestClientMcpSelection:
     @pytest.fixture
     def mcp_client(self, client):
-        from deerflow.config.app_config import AppConfig
-        from deerflow.config.sandbox_config import SandboxConfig
+        from harbor.config.app_config import AppConfig
+        from harbor.config.sandbox_config import SandboxConfig
 
-        app_config = AppConfig(models=[], sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
+        app_config = AppConfig(models=[], sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"))
         app_config.tool_search.enabled = False
         client._app_config = app_config
         client._agent_name = "researcher"
@@ -1447,15 +1447,15 @@ class TestClientMcpSelection:
         graph = MagicMock()
         graph.stream.return_value = []
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", return_value=graph) as create_agent,
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
-            patch("deerflow.client.load_agent_config") as load_config,
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", return_value=graph) as create_agent,
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.load_agent_config") as load_config,
             patch.object(ExtensionsConfig, "from_file", return_value=extensions),
-            patch("deerflow.mcp.cache.get_cached_mcp_tools", return_value=cached_tools),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.mcp.cache.get_cached_mcp_tools", return_value=cached_tools),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
         ):
             yield SimpleNamespace(client=client, graph=graph, create_agent=create_agent, load_config=load_config, cached_tools=cached_tools)
 
@@ -1464,7 +1464,7 @@ class TestClientMcpSelection:
         [(None, ["work_search", "personal_search"]), ([], []), (["installation-A"], ["work_search"])],
     )
     def test_selects_mcp_tools_without_changing_shared_cache(self, mcp_client, selection, expected_names):
-        from deerflow.tools.mcp_metadata import is_mcp_tool
+        from harbor.tools.mcp_metadata import is_mcp_tool
 
         mcp_client.load_config.return_value = AgentConfig(name="researcher", mcp_plugins=selection)
         config = mcp_client.client._get_runnable_config("t1")
@@ -1528,12 +1528,12 @@ class TestEnsureAgent:
     def test_reasoning_effort_reaches_provider(self, client, tmp_path, monkeypatch, saved_effort):
         import httpx
 
-        from deerflow.client import inject_langfuse_metadata
-        from deerflow.config.app_config import AppConfig
-        from deerflow.config.sandbox_config import SandboxConfig
+        from harbor.client import inject_langfuse_metadata
+        from harbor.config.app_config import AppConfig
+        from harbor.config.sandbox_config import SandboxConfig
 
         paths = Paths(tmp_path)
-        monkeypatch.setattr("deerflow.config.paths._paths", paths)
+        monkeypatch.setattr("harbor.config.paths._paths", paths)
         if saved_effort is not None:
             agent_dir = paths.user_agent_dir("test-user", "researcher")
             agent_dir.mkdir(parents=True)
@@ -1559,19 +1559,19 @@ class TestEnsureAgent:
                     }
                 ],
                 tools=[],
-                sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+                sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
             )
             config.tool_search.enabled = False
-            monkeypatch.setattr("deerflow.config.app_config._app_config", config)
-            monkeypatch.setattr("deerflow.config.app_config._app_config_is_custom", True)
+            monkeypatch.setattr("harbor.config.app_config._app_config", config)
+            monkeypatch.setattr("harbor.config.app_config._app_config_is_custom", True)
             client._app_config = config
             client._agent_name = "researcher" if saved_effort is not None else None
             with (
-                patch("deerflow.client.build_middlewares", return_value=[]),
-                patch("deerflow.client.apply_prompt_template", return_value="Answer briefly."),
-                patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+                patch("harbor.client.build_middlewares", return_value=[]),
+                patch("harbor.client.apply_prompt_template", return_value="Answer briefly."),
+                patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
                 patch.object(ExtensionsConfig, "from_file", return_value=ExtensionsConfig()),
-                patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+                patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
             ):
                 for overrides in ({}, {"reasoning_effort": "low"}, {}, {"reasoning_effort": None}, {}):
                     assert client.chat("Hello", thread_id="effort-probe", user_id="test-user", **overrides) == "Done"
@@ -1586,7 +1586,7 @@ class TestEnsureAgent:
                     return inject_langfuse_metadata(config, thread_id=thread_id, **kwargs)
 
                 with (
-                    patch("deerflow.client.inject_langfuse_metadata", side_effect=pause_before_stream),
+                    patch("harbor.client.inject_langfuse_metadata", side_effect=pause_before_stream),
                     concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor,
                 ):
                     low = executor.submit(client.chat, "Low turn", thread_id="effort-low", user_id="test-user", reasoning_effort="low")
@@ -1618,11 +1618,11 @@ class TestEnsureAgent:
     def test_named_agent_model_profile_reaches_provider(self, client, tmp_path, monkeypatch, selection, saved_model, when_thinking_disabled):
         import httpx
 
-        from deerflow.config.app_config import AppConfig
-        from deerflow.config.sandbox_config import SandboxConfig
+        from harbor.config.app_config import AppConfig
+        from harbor.config.sandbox_config import SandboxConfig
 
         paths = Paths(tmp_path)
-        monkeypatch.setattr("deerflow.config.paths._paths", paths)
+        monkeypatch.setattr("harbor.config.paths._paths", paths)
         agent_dir = paths.user_agent_dir("test-user", "researcher")
         agent_dir.mkdir(parents=True)
         (agent_dir / "config.yaml").write_text(
@@ -1653,12 +1653,12 @@ class TestEnsureAgent:
                     }
                     for name in ("global-default", "agent-model", "explicit-model")
                 ],
-                tools=[{"name": "write_file", "group": "file:write", "use": "deerflow.sandbox.tools:write_file_tool"}],
-                sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+                tools=[{"name": "write_file", "group": "file:write", "use": "harbor.sandbox.tools:write_file_tool"}],
+                sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
             )
             app_config.tool_search.enabled = False
-            monkeypatch.setattr("deerflow.config.app_config._app_config", app_config)
-            monkeypatch.setattr("deerflow.config.app_config._app_config_is_custom", True)
+            monkeypatch.setattr("harbor.config.app_config._app_config", app_config)
+            monkeypatch.setattr("harbor.config.app_config._app_config_is_custom", True)
             client._app_config = app_config
             client._agent_name = None if selection == "global" else "researcher"
             client._model_name = "explicit-model" if selection == "constructor" else "unknown-explicit" if selection == "invalid-constructor" else None
@@ -1668,11 +1668,11 @@ class TestEnsureAgent:
             # Keep saved configuration, the real graph, model factory and SDK;
             # isolate prompt/middleware work unrelated to model selection.
             with (
-                patch("deerflow.client.build_middlewares", return_value=[]),
-                patch("deerflow.client.apply_prompt_template", return_value="Answer briefly."),
-                patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+                patch("harbor.client.build_middlewares", return_value=[]),
+                patch("harbor.client.apply_prompt_template", return_value="Answer briefly."),
+                patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
                 patch.object(ExtensionsConfig, "from_file", return_value=ExtensionsConfig()),
-                patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+                patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
             ):
                 if selection.startswith("invalid-"):
                     with pytest.raises(ValueError, match="unknown-explicit"):
@@ -1708,25 +1708,25 @@ class TestEnsureAgent:
         import httpx
         from langchain_openai import ChatOpenAI
 
-        from deerflow.config.app_config import AppConfig
-        from deerflow.config.sandbox_config import SandboxConfig
+        from harbor.config.app_config import AppConfig
+        from harbor.config.sandbox_config import SandboxConfig
 
         paths = Paths(tmp_path)
-        monkeypatch.setattr("deerflow.config.paths._paths", paths)
+        monkeypatch.setattr("harbor.config.paths._paths", paths)
         agent_dir = paths.user_agent_dir("test-user", "researcher")
         agent_dir.mkdir(parents=True)
         (agent_dir / "config.yaml").write_text(json.dumps({"name": "researcher", "tool_groups": groups}), encoding="utf-8")
         app_config = AppConfig(
             models=[],
-            sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+            sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
             tools=[
-                {"name": "read_file", "group": "file:read", "use": "deerflow.sandbox.tools:read_file_tool"},
-                {"name": "write_file", "group": "file:write", "use": "deerflow.sandbox.tools:write_file_tool"},
+                {"name": "read_file", "group": "file:read", "use": "harbor.sandbox.tools:read_file_tool"},
+                {"name": "write_file", "group": "file:write", "use": "harbor.sandbox.tools:write_file_tool"},
             ],
         )
         app_config.tool_search.enabled = False
-        monkeypatch.setattr("deerflow.config.app_config._app_config", app_config)
-        monkeypatch.setattr("deerflow.config.app_config._app_config_is_custom", True)
+        monkeypatch.setattr("harbor.config.app_config._app_config", app_config)
+        monkeypatch.setattr("harbor.config.app_config._app_config_is_custom", True)
         client._app_config = app_config
         client._agent_name = "researcher"
         requests = []
@@ -1741,12 +1741,12 @@ class TestEnsureAgent:
         with httpx.Client(transport=httpx.MockTransport(respond)) as transport:
             model = ChatOpenAI(model="offline", api_key="offline-placeholder", http_client=transport, use_responses_api=False)
             with (
-                patch("deerflow.client.create_chat_model", return_value=model),
-                patch("deerflow.client.build_middlewares", return_value=[]),
-                patch("deerflow.client.apply_prompt_template", return_value="Answer briefly."),
-                patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+                patch("harbor.client.create_chat_model", return_value=model),
+                patch("harbor.client.build_middlewares", return_value=[]),
+                patch("harbor.client.apply_prompt_template", return_value="Answer briefly."),
+                patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
                 patch.object(ExtensionsConfig, "from_file", return_value=ExtensionsConfig()),
-                patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+                patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
             ):
                 client._ensure_agent(client._get_runnable_config("group-test"), context={"user_id": "test-user"})
                 with patch.object(client._agent_cache.graph, "stream", wraps=client._agent_cache.graph.stream) as stream:
@@ -1783,14 +1783,14 @@ class TestEnsureAgent:
         config = client._get_runnable_config("t1")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", return_value=MagicMock()),
-            patch("deerflow.client.build_middlewares", return_value=[]) as mock_build_middlewares,
-            patch("deerflow.client.apply_prompt_template", return_value="prompt") as mock_apply_prompt,
-            patch("deerflow.client.load_agent_config", return_value=agent_config) as mock_load_agent_config,
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", return_value=MagicMock()),
+            patch("harbor.client.build_middlewares", return_value=[]) as mock_build_middlewares,
+            patch("harbor.client.apply_prompt_template", return_value="prompt") as mock_apply_prompt,
+            patch("harbor.client.load_agent_config", return_value=agent_config) as mock_load_agent_config,
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
         ):
             client._ensure_agent(config, context={"user_id": "owner-1"})
 
@@ -1807,13 +1807,13 @@ class TestEnsureAgent:
         tools = [StructuredTool.from_function(lambda: "", name=name, description=name) for name in tool_names]
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", return_value=MagicMock()),
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt") as mock_apply_prompt,
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", return_value=MagicMock()),
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt") as mock_apply_prompt,
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=tools) as mock_get_tools,
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
         ):
             client._ensure_agent(config, context={"user_id": "owner-1"})
 
@@ -1825,17 +1825,17 @@ class TestEnsureAgent:
         config = client._get_runnable_config("t1")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", return_value=MagicMock()) as mock_create_agent,
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", return_value=MagicMock()) as mock_create_agent,
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
             patch(
-                "deerflow.client.load_agent_config",
+                "harbor.client.load_agent_config",
                 return_value=AgentConfig(name="stateful-agent"),
             ) as mock_load_agent_config,
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
         ):
             client._ensure_agent(config, context={"user_id": "owner-1"})
             client._ensure_agent(config, context={"user_id": "owner-1"})
@@ -1848,20 +1848,20 @@ class TestEnsureAgent:
         config = client._get_runnable_config("t1")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", side_effect=[MagicMock(), MagicMock()]),
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", side_effect=[MagicMock(), MagicMock()]),
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
             patch(
-                "deerflow.client.load_agent_config",
+                "harbor.client.load_agent_config",
                 side_effect=[
                     AgentConfig(name="custom-agent", memory_enabled=False),
                     AgentConfig(name="custom-agent", memory_enabled=True),
                 ],
             ) as mock_load_agent_config,
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
         ):
             client._ensure_agent(config, context={"user_id": "owner-1"})
             client.reset_agent()
@@ -1887,14 +1887,14 @@ class TestEnsureAgent:
         config = client._get_runnable_config("t1")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", return_value=MagicMock()),
-            patch("deerflow.client.build_middlewares", return_value=[]) as mock_build_middlewares,
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
-            patch("deerflow.client.load_agent_config", side_effect=config_error) as mock_load_agent_config,
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", return_value=MagicMock()),
+            patch("harbor.client.build_middlewares", return_value=[]) as mock_build_middlewares,
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.load_agent_config", side_effect=config_error) as mock_load_agent_config,
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
         ):
             client._ensure_agent(config, context={"user_id": "owner-1"})
             client._ensure_agent(config, context={"user_id": "owner-1"})
@@ -1904,7 +1904,7 @@ class TestEnsureAgent:
         assert "using the memory-enabled compatibility default" in caplog.text
 
     def test_authorization_filters_framework_tools_and_reuses_provider(self, client, mock_app_config):
-        from deerflow.authz.provider import AuthzDecision, AuthzReason
+        from harbor.authz.provider import AuthzDecision, AuthzReason
 
         class Provider:
             name = "test"
@@ -1927,7 +1927,7 @@ class TestEnsureAgent:
             provider=AuthorizationProviderConfig(use="unused:Provider"),
         )
         mock_app_config.skills.deferred_discovery = True
-        from deerflow.config.task_continuity_config import TaskContinuityConfig
+        from harbor.config.task_continuity_config import TaskContinuityConfig
 
         mock_app_config.task_continuity = TaskContinuityConfig(enabled=True)
         client._app_config = mock_app_config
@@ -1937,17 +1937,17 @@ class TestEnsureAgent:
         describe_tool = StructuredTool.from_function(lambda: "describe", name="describe_skill", description="describe")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", return_value=MagicMock()) as mock_create_agent,
-            patch("deerflow.client.build_middlewares", return_value=[]) as mock_build_middlewares,
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[MagicMock()]),
-            patch("deerflow.client.build_skill_search_setup", return_value=SimpleNamespace(describe_skill_tool=describe_tool, skill_names=frozenset({"example"}))),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", return_value=MagicMock()) as mock_create_agent,
+            patch("harbor.client.build_middlewares", return_value=[]) as mock_build_middlewares,
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[MagicMock()]),
+            patch("harbor.client.build_skill_search_setup", return_value=SimpleNamespace(describe_skill_tool=describe_tool, skill_names=frozenset({"example"}))),
             patch.object(client, "_get_tools", return_value=[safe_tool, denied_tool]),
-            patch("deerflow.authz.tool_filter.resolve_authorization_provider", return_value=provider),
-            patch("deerflow.agents.lead_agent.agent.resolve_authorization_provider", return_value=provider),
-            patch("deerflow.authz.skill_filter.resolve_authorization_provider", return_value=provider),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.authz.tool_filter.resolve_authorization_provider", return_value=provider),
+            patch("harbor.agents.lead_agent.agent.resolve_authorization_provider", return_value=provider),
+            patch("harbor.authz.skill_filter.resolve_authorization_provider", return_value=provider),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
         ):
             client._ensure_agent(client._get_runnable_config("t1"), context={"user_role": "user"})
 
@@ -1958,20 +1958,20 @@ class TestEnsureAgent:
         mock_app_config.authorization = AuthorizationConfig(
             enabled=True,
             provider=AuthorizationProviderConfig(
-                use="deerflow.authz.rbac:RbacAuthorizationProvider",
+                use="harbor.authz.rbac:RbacAuthorizationProvider",
                 config={"roles": {"user": {"tools": {"allow": "*"}}}},
             ),
         )
         client._app_config = mock_app_config
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", side_effect=[MagicMock(), MagicMock()]) as mock_create_agent,
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", side_effect=[MagicMock(), MagicMock()]) as mock_create_agent,
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
         ):
             config = client._get_runnable_config("t1")
             client._ensure_agent(config, context={"user_id": "u1", "user_role": "user", "authz_attributes": {"department": "eng"}})
@@ -1985,13 +1985,13 @@ class TestEnsureAgent:
         client._app_config = mock_app_config
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", side_effect=[MagicMock(), MagicMock()]) as mock_create_agent,
-            patch("deerflow.client.build_middlewares", return_value=[]) as mock_build_middlewares,
-            patch("deerflow.client.apply_prompt_template", return_value="prompt") as mock_apply_prompt,
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", side_effect=[MagicMock(), MagicMock()]) as mock_create_agent,
+            patch("harbor.client.build_middlewares", return_value=[]) as mock_build_middlewares,
+            patch("harbor.client.apply_prompt_template", return_value="prompt") as mock_apply_prompt,
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
         ):
             config = client._get_runnable_config("t1")
             client._ensure_agent(config, context={"user_id": "alice"})
@@ -2005,7 +2005,7 @@ class TestEnsureAgent:
         mock_app_config.authorization = AuthorizationConfig(
             enabled=True,
             provider=AuthorizationProviderConfig(
-                use="deerflow.authz.rbac:RbacAuthorizationProvider",
+                use="harbor.authz.rbac:RbacAuthorizationProvider",
                 config={"roles": {"user": {"tools": {"allow": "*"}}}},
             ),
         )
@@ -2013,13 +2013,13 @@ class TestEnsureAgent:
         attributes = {"groups": ["reader"]}
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", side_effect=[MagicMock(), MagicMock()]) as mock_create_agent,
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", side_effect=[MagicMock(), MagicMock()]) as mock_create_agent,
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
         ):
             config = client._get_runnable_config("t1")
             context = {
@@ -2041,20 +2041,20 @@ class TestEnsureAgent:
         describe_tool = StructuredTool.from_function(lambda: "describe", name="describe_skill", description="describe")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", return_value=MagicMock()) as mock_create_agent,
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[MagicMock()]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", return_value=MagicMock()) as mock_create_agent,
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[MagicMock()]),
             patch(
-                "deerflow.client.build_skill_search_setup",
+                "harbor.client.build_skill_search_setup",
                 return_value=SimpleNamespace(
                     describe_skill_tool=describe_tool,
                     skill_names=frozenset({"example"}),
                 ),
             ),
             patch.object(client, "_get_tools", return_value=[mcp_tool]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
         ):
             client._ensure_agent(client._get_runnable_config("t1"))
 
@@ -2070,14 +2070,14 @@ class TestEnsureAgent:
         config = client._get_runnable_config("t1")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", return_value=mock_agent) as mock_create_agent,
-            patch("deerflow.client.build_middlewares", return_value=[]) as mock_build_middlewares,
-            patch("deerflow.client.apply_prompt_template", return_value="prompt") as mock_apply_prompt,
-            patch("deerflow.client.load_agent_config", return_value=AgentConfig(name="custom-agent")),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", return_value=mock_agent) as mock_create_agent,
+            patch("harbor.client.build_middlewares", return_value=[]) as mock_build_middlewares,
+            patch("harbor.client.apply_prompt_template", return_value="prompt") as mock_apply_prompt,
+            patch("harbor.client.load_agent_config", return_value=AgentConfig(name="custom-agent")),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=MagicMock()),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=MagicMock()),
         ):
             client._agent_name = "custom-agent"
             client._available_skills = {"test_skill"}
@@ -2102,13 +2102,13 @@ class TestEnsureAgent:
         config = client._get_runnable_config("t-delta")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", return_value=mock_agent) as mock_create_agent,
-            patch("deerflow.client.build_middlewares", return_value=[middleware]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", return_value=mock_agent) as mock_create_agent,
+            patch("harbor.client.build_middlewares", return_value=[middleware]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
         ):
             client._ensure_agent(config)
 
@@ -2123,13 +2123,13 @@ class TestEnsureAgent:
         config = client._get_runnable_config("t1")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", return_value=mock_agent) as mock_create_agent,
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", return_value=mock_agent) as mock_create_agent,
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=mock_checkpointer),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=mock_checkpointer),
         ):
             client._ensure_agent(config)
 
@@ -2149,13 +2149,13 @@ class TestEnsureAgent:
             return [MagicMock()] + custom + [mock_clarification]
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", return_value=mock_agent) as mock_create_agent,
-            patch("deerflow.client.build_middlewares", side_effect=fake_build_middlewares),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", return_value=mock_agent) as mock_create_agent,
+            patch("harbor.client.build_middlewares", side_effect=fake_build_middlewares),
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=MagicMock()),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=MagicMock()),
         ):
             client._ensure_agent(config)
 
@@ -2169,13 +2169,13 @@ class TestEnsureAgent:
         config = client._get_runnable_config("t1")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", return_value=mock_agent) as mock_create_agent,
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", return_value=mock_agent) as mock_create_agent,
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
         ):
             client._ensure_agent(config)
 
@@ -2183,7 +2183,7 @@ class TestEnsureAgent:
 
     def test_reuses_agent_same_config(self, client):
         """_ensure_agent does not recreate if config key unchanged."""
-        from deerflow.runtime.user_context import get_effective_user_id
+        from harbor.runtime.user_context import get_effective_user_id
 
         mock_agent = MagicMock()
         key = (
@@ -2219,11 +2219,11 @@ class TestEnsureAgent:
         import sys
         from types import ModuleType
 
-        from deerflow.sandbox import SandboxProvider, catalog
-        from deerflow.sandbox import sandbox_provider as sandbox_provider_module
-        from deerflow.sandbox.security import is_host_bash_allowed
+        from harbor.sandbox import SandboxProvider, catalog
+        from harbor.sandbox import sandbox_provider as sandbox_provider_module
+        from harbor.sandbox.security import is_host_bash_allowed
 
-        module_name = "_deerflow_test_client_late_host_provider"
+        module_name = "_harbor_test_client_late_host_provider"
         use_path = f"{module_name}:LateHostProvider"
         client._app_config.sandbox = SimpleNamespace(use=use_path)
         monkeypatch.delitem(sys.modules, module_name, raising=False)
@@ -2244,13 +2244,13 @@ class TestEnsureAgent:
 
         try:
             with (
-                patch("deerflow.client.create_chat_model"),
-                patch("deerflow.client.create_agent", side_effect=record_create_agent),
-                patch("deerflow.client.build_middlewares", return_value=[]),
-                patch("deerflow.client.apply_prompt_template", return_value="prompt"),
-                patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+                patch("harbor.client.create_chat_model"),
+                patch("harbor.client.create_agent", side_effect=record_create_agent),
+                patch("harbor.client.build_middlewares", return_value=[]),
+                patch("harbor.client.apply_prompt_template", return_value="prompt"),
+                patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
                 patch.object(client, "_get_tools", side_effect=fake_get_tools),
-                patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+                patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
             ):
                 # Turn 1 (cold, before provider module loads): transitional allow includes bash.
                 graph_cold, _ = client._ensure_agent(client._get_runnable_config("t1"))
@@ -2310,13 +2310,13 @@ class TestEnsureAgent:
         )
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", side_effect=[MagicMock(), MagicMock()]) as mock_create_agent,
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", side_effect=[MagicMock(), MagicMock()]) as mock_create_agent,
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
         ):
             client._ensure_agent(config1)
             client._ensure_agent(config2)
@@ -2330,13 +2330,13 @@ class TestEnsureAgent:
         config["configurable"].update({"subagent_enabled": True, "max_total_subagents": None})
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", return_value=MagicMock()),
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt") as mock_apply_prompt,
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", return_value=MagicMock()),
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt") as mock_apply_prompt,
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
         ):
             client._ensure_agent(config)
 
@@ -2347,7 +2347,7 @@ class TestEnsureAgent:
         (parity with agent.py — config flag must not be a silent no-op on the embedded path)."""
         from pathlib import Path
 
-        from deerflow.skills.types import Skill, SkillCategory
+        from harbor.skills.types import Skill, SkillCategory
 
         fake_skill = Skill(
             name="deep-research",
@@ -2367,13 +2367,13 @@ class TestEnsureAgent:
         config = client._get_runnable_config("t1")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", return_value=MagicMock()),
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt") as mock_apply_prompt,
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", return_value=MagicMock()),
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt") as mock_apply_prompt,
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[fake_skill]),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[fake_skill]),
         ):
             client._ensure_agent(config)
 
@@ -2385,7 +2385,7 @@ class TestEnsureAgent:
         """When skills.deferred_discovery=False, skill_names is None so the legacy prompt path runs."""
         from pathlib import Path
 
-        from deerflow.skills.types import Skill, SkillCategory
+        from harbor.skills.types import Skill, SkillCategory
 
         fake_skill = Skill(
             name="deep-research",
@@ -2405,13 +2405,13 @@ class TestEnsureAgent:
         config = client._get_runnable_config("t1")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", return_value=MagicMock()),
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt") as mock_apply_prompt,
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", return_value=MagicMock()),
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt") as mock_apply_prompt,
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[fake_skill]),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[fake_skill]),
         ):
             client._ensure_agent(config)
 
@@ -2428,8 +2428,8 @@ class TestEnsureAgent:
         """
         from langchain_core.tools import tool as as_tool
 
-        from deerflow.agents.middlewares.mcp_routing_middleware import McpRoutingMiddleware
-        from deerflow.tools.mcp_metadata import tag_mcp_routing, tag_mcp_tool
+        from harbor.agents.middlewares.mcp_routing_middleware import McpRoutingMiddleware
+        from harbor.tools.mcp_metadata import tag_mcp_routing, tag_mcp_tool
 
         @as_tool
         def postgres_query(sql: str) -> str:
@@ -2446,13 +2446,13 @@ class TestEnsureAgent:
         config = client._get_runnable_config("t1")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", return_value=MagicMock()),
-            patch("deerflow.client.build_middlewares", return_value=[]) as mock_build_middlewares,
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", return_value=MagicMock()),
+            patch("harbor.client.build_middlewares", return_value=[]) as mock_build_middlewares,
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
             patch.object(client, "_get_tools", return_value=[postgres_query]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
         ):
             client._ensure_agent(config)
 
@@ -2468,13 +2468,13 @@ class TestEnsureAgent:
         config = client._get_runnable_config("t1")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", return_value=MagicMock()),
-            patch("deerflow.client.build_middlewares", return_value=[]) as mock_build_middlewares,
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", return_value=MagicMock()),
+            patch("harbor.client.build_middlewares", return_value=[]) as mock_build_middlewares,
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=None),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
         ):
             client._ensure_agent(config)
 
@@ -2677,8 +2677,8 @@ class TestThreadQueries:
             client.list_threads(sort_by="title")
 
     def test_tui_session_resolves_past_a_busy_thread(self, client, saver):
-        from deerflow.tui.cli import LaunchPlan
-        from deerflow.tui.session import Session
+        from harbor.tui.cli import LaunchPlan
+        from harbor.tui.session import Session
 
         client._checkpointer = saver
         put_thread(saver, "t-old", ["2023-01-01T10:00:00Z"], title="Old chat")
@@ -2698,7 +2698,7 @@ class TestThreadQueries:
         mock_checkpointer = MagicMock()
         mock_checkpointer.list.return_value = []
 
-        with patch("deerflow.runtime.checkpointer.provider.get_checkpointer", return_value=mock_checkpointer):
+        with patch("harbor.runtime.checkpointer.provider.get_checkpointer", return_value=mock_checkpointer):
             # No internal checkpointer, should fetch from provider
             result = client.list_threads()
 
@@ -2736,7 +2736,7 @@ class TestThreadQueries:
 
         with (
             patch.object(client, "_ensure_agent", return_value=(agent, None)),
-            patch("deerflow.client.CheckpointStateAccessor.bind", return_value=accessor),
+            patch("harbor.client.CheckpointStateAccessor.bind", return_value=accessor),
         ):
             result = client.get_thread("t1")
 
@@ -2760,18 +2760,18 @@ class TestThreadQueries:
     def test_get_thread_orders_goal_changes_with_the_same_timestamp(self, saver, tmp_path, monkeypatch):
         from _replay_fixture import prepare_hermetic_extras
 
-        from deerflow.config import app_config
+        from harbor.config import app_config
 
-        monkeypatch.setattr("deerflow.config.paths._paths", Paths(tmp_path))
-        monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(prepare_hermetic_extras(tmp_path)))
+        monkeypatch.setattr("harbor.config.paths._paths", Paths(tmp_path))
+        monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(prepare_hermetic_extras(tmp_path)))
         config = app_config.AppConfig(
             models=[{"name": "fake", "model": "fake", "use": "langchain_core.language_models.fake_chat_models:FakeListChatModel", "responses": ["unused"]}],
-            sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+            sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"},
             skills={"path": str(tmp_path / "skills")},
         )
         monkeypatch.setattr(app_config, "_app_config", config)
         monkeypatch.setattr(app_config, "_app_config_is_custom", True)
-        client = DeerFlowClient(checkpointer=saver)
+        client = HarborClient(checkpointer=saver)
 
         client.set_goal("t1", "outline")
         client.clear_goal("t1")
@@ -2819,7 +2819,7 @@ class TestThreadQueries:
         accessor = MagicMock()
         accessor.history.return_value = [snapshot]
 
-        with patch("deerflow.client.CheckpointStateAccessor", create=True) as accessor_type:
+        with patch("harbor.client.CheckpointStateAccessor", create=True) as accessor_type:
             accessor_type.bind.return_value = accessor
             result = client.get_thread("thread-1")
 
@@ -2833,9 +2833,9 @@ class TestThreadQueries:
         agent = MagicMock()
 
         with (
-            patch("deerflow.runtime.checkpointer.provider.get_checkpointer", return_value=mock_checkpointer),
+            patch("harbor.runtime.checkpointer.provider.get_checkpointer", return_value=mock_checkpointer),
             patch.object(client, "_ensure_agent", return_value=(agent, None)),
-            patch("deerflow.client.CheckpointStateAccessor.bind", return_value=accessor),
+            patch("harbor.client.CheckpointStateAccessor.bind", return_value=accessor),
         ):
             result = client.get_thread("t99")
 
@@ -2883,8 +2883,8 @@ async def test_update_mcp_config_installs_the_local_committed_fence(
     """A client write must retire the writer process's own binding, not just publish the token."""
     import test_mcp_cache_reconciliation as harness
 
-    from deerflow.mcp import session_pool as session_pool_module
-    from deerflow.mcp.session_pool import MCPSessionPool
+    from harbor.mcp import session_pool as session_pool_module
+    from harbor.mcp.session_pool import MCPSessionPool
 
     cfg = tmp_path / "extensions_config.json"
     pool = MCPSessionPool()
@@ -2913,8 +2913,8 @@ async def test_update_mcp_config_post_commit_failure_still_resets_agent(
     """A committed write whose local handoff fails must not keep the old cached agent."""
     import test_mcp_cache_reconciliation as harness
 
-    from deerflow.mcp import session_pool as session_pool_module
-    from deerflow.mcp.session_pool import MCPSessionPool
+    from harbor.mcp import session_pool as session_pool_module
+    from harbor.mcp.session_pool import MCPSessionPool
 
     cfg = tmp_path / "extensions_config.json"
     pool = MCPSessionPool()
@@ -2927,7 +2927,7 @@ async def test_update_mcp_config_post_commit_failure_still_resets_agent(
     def _boom(*_args, **_kwargs):
         raise RuntimeError("prepare failed")
 
-    monkeypatch.setattr("deerflow.mcp.cache.prepare_mcp_reconciliation", _boom)
+    monkeypatch.setattr("harbor.mcp.cache.prepare_mcp_reconciliation", _boom)
 
     with pytest.raises(RuntimeError, match="saved, but local cache reconciliation failed"):
         client.update_mcp_config({"A": {"enabled": True, "type": "stdio", "command": "cmd-A2"}})
@@ -2946,7 +2946,7 @@ class TestMcpConfig:
         ext_config = MagicMock()
         ext_config.mcp_servers = {"github": server}
 
-        with patch("deerflow.client.get_extensions_config", return_value=ext_config):
+        with patch("harbor.client.get_extensions_config", return_value=ext_config):
             result = client.get_mcp_config()
 
         assert "mcp_servers" in result
@@ -2968,9 +2968,9 @@ class TestMcpConfig:
             client._agent_cache = _CachedAgent((), MagicMock(), None)
 
             with (
-                patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=tmp_path),
-                patch("deerflow.client.get_extensions_config", return_value=current_config),
-                patch("deerflow.client.reload_extensions_config", return_value=reloaded_config),
+                patch("harbor.client.ExtensionsConfig.resolve_config_path", return_value=tmp_path),
+                patch("harbor.client.get_extensions_config", return_value=current_config),
+                patch("harbor.client.reload_extensions_config", return_value=reloaded_config),
             ):
                 result = client.update_mcp_config({"new-server": {"enabled": True, "type": "sse"}})
 
@@ -2987,13 +2987,13 @@ class TestMcpConfig:
 
     def test_update_mcp_config_preserves_raw_sibling_keys(self, client, reconciler, tmp_path, monkeypatch):  # noqa: F811 - imported fixture
         """Only ``mcpServers`` is replaced; every other key keeps its on-disk ``$VAR`` form."""
-        monkeypatch.setenv("DEERFLOW_TEST_GH_TOKEN", "ghp_live_secret_value")
+        monkeypatch.setenv("HARBOR_TEST_GH_TOKEN", "ghp_live_secret_value")
         config_file = tmp_path / "extensions_config.json"
         config_file.write_text(
             json.dumps(
                 {
                     "mcpServers": {"old": {"type": "stdio", "command": "npx"}},
-                    "mcpInterceptors": {"auth": "$DEERFLOW_TEST_GH_TOKEN"},
+                    "mcpInterceptors": {"auth": "$HARBOR_TEST_GH_TOKEN"},
                     "skills": {"kept": {"enabled": False}},
                 }
             ),
@@ -3001,14 +3001,14 @@ class TestMcpConfig:
         )
 
         with (
-            patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
-            patch("deerflow.client.reload_extensions_config", return_value=ExtensionsConfig()),
+            patch("harbor.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
+            patch("harbor.client.reload_extensions_config", return_value=ExtensionsConfig()),
         ):
-            client.update_mcp_config({"new": {"type": "stdio", "command": "uvx", "env": {"TOKEN": "$DEERFLOW_TEST_GH_TOKEN"}}})
+            client.update_mcp_config({"new": {"type": "stdio", "command": "uvx", "env": {"TOKEN": "$HARBOR_TEST_GH_TOKEN"}}})
 
         written = json.loads(config_file.read_text(encoding="utf-8"))
-        assert written["mcpServers"] == {"new": {"type": "stdio", "command": "uvx", "env": {"TOKEN": "$DEERFLOW_TEST_GH_TOKEN"}}}
-        assert written["mcpInterceptors"] == {"auth": "$DEERFLOW_TEST_GH_TOKEN"}
+        assert written["mcpServers"] == {"new": {"type": "stdio", "command": "uvx", "env": {"TOKEN": "$HARBOR_TEST_GH_TOKEN"}}}
+        assert written["mcpInterceptors"] == {"auth": "$HARBOR_TEST_GH_TOKEN"}
         assert written["skills"] == {"kept": {"enabled": False}}
         # The controlled writer also commits the shared lifecycle ledger: "old"
         # was removed (tombstone) and "new" was added, both with fresh tokens.
@@ -3028,8 +3028,8 @@ class TestMcpConfig:
         )
 
         with (
-            patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
-            patch("deerflow.client.reload_extensions_config", return_value=ExtensionsConfig()),
+            patch("harbor.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
+            patch("harbor.client.reload_extensions_config", return_value=ExtensionsConfig()),
         ):
             client.update_mcp_config({})
             after_delete = json.loads(config_file.read_text(encoding="utf-8"))["mcpLifecycle"]["servers"]["A"]
@@ -3045,8 +3045,8 @@ class TestMcpConfig:
         reload = MagicMock()
 
         with (
-            patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
-            patch("deerflow.client.reload_extensions_config", reload),
+            patch("harbor.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
+            patch("harbor.client.reload_extensions_config", reload),
             pytest.raises(ValueError),
         ):
             client.update_mcp_config({"bad": {"enabled": "not-a-bool"}})
@@ -3072,13 +3072,13 @@ class TestSkillsManagement:
 
     def test_get_skill_found(self, client):
         skill = self._make_skill()
-        with patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[skill]):
+        with patch("harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[skill]):
             result = client.get_skill("test-skill")
         assert result is not None
         assert result["name"] == "test-skill"
 
     def test_get_skill_not_found(self, client):
-        with patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[]):
+        with patch("harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[]):
             result = client.get_skill("nonexistent")
         assert result is None
 
@@ -3100,11 +3100,11 @@ class TestSkillsManagement:
             # method is invoked 4 times: provide 4 return values.
             with (
                 patch(
-                    "deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills",
+                    "harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills",
                     side_effect=[[skill], [skill], [updated_skill], [updated_skill]],
                 ),
-                patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=tmp_path),
-                patch("deerflow.client.reload_extensions_config"),
+                patch("harbor.client.ExtensionsConfig.resolve_config_path", return_value=tmp_path),
+                patch("harbor.client.reload_extensions_config"),
             ):
                 result = client.update_skill("test-skill", enabled=False)
             assert result["enabled"] is False
@@ -3115,8 +3115,8 @@ class TestSkillsManagement:
             tmp_path.unlink()
 
     def test_update_public_skill_enters_managed_write_before_projection(self, client, tmp_path):
-        from deerflow.skills import projection
-        from deerflow.skills.mutations import guard
+        from harbor.skills import projection
+        from harbor.skills.mutations import guard
 
         skill = self._make_skill(enabled=True)
         updated_skill = self._make_skill(enabled=False)
@@ -3142,11 +3142,11 @@ class TestSkillsManagement:
 
         with (
             patch(
-                "deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills",
+                "harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills",
                 side_effect=[[skill], [skill], [updated_skill], [updated_skill]],
             ),
-            patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
-            patch("deerflow.client.reload_extensions_config"),
+            patch("harbor.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
+            patch("harbor.client.reload_extensions_config"),
             patch.object(guard, "managed_global_state_write", record_managed_write),
             patch.object(projection, "skill_projection_mutation", record_projection),
         ):
@@ -3165,11 +3165,11 @@ class TestSkillsManagement:
         try:
             with (
                 patch(
-                    "deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills",
+                    "harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills",
                     side_effect=[[skill], [skill], [updated_skill], [updated_skill]],
                 ),
-                patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=tmp_path),
-                patch("deerflow.client.reload_extensions_config"),
+                patch("harbor.client.ExtensionsConfig.resolve_config_path", return_value=tmp_path),
+                patch("harbor.client.reload_extensions_config"),
             ):
                 client.update_skill("test-skill", enabled=False)
 
@@ -3181,8 +3181,8 @@ class TestSkillsManagement:
     @staticmethod
     def _config_with_placeholders() -> dict:
         return {
-            "mcpServers": {"github": {"type": "stdio", "command": "npx", "env": {"GITHUB_TOKEN": "$DEERFLOW_TEST_GH_TOKEN", "OPTIONAL": "$DEERFLOW_TEST_UNSET_VAR"}}},
-            "mcpInterceptors": {"auth": "$DEERFLOW_TEST_GH_TOKEN"},
+            "mcpServers": {"github": {"type": "stdio", "command": "npx", "env": {"GITHUB_TOKEN": "$HARBOR_TEST_GH_TOKEN", "OPTIONAL": "$HARBOR_TEST_UNSET_VAR"}}},
+            "mcpInterceptors": {"auth": "$HARBOR_TEST_GH_TOKEN"},
             "skills": {},
         }
 
@@ -3193,8 +3193,8 @@ class TestSkillsManagement:
         ``public`` covers the shared-state path; ``custom`` with non-user-scoped
         storage covers the fallback that also writes ``extensions_config.json``.
         """
-        monkeypatch.setenv("DEERFLOW_TEST_GH_TOKEN", "ghp_live_secret_value")
-        monkeypatch.delenv("DEERFLOW_TEST_UNSET_VAR", raising=False)
+        monkeypatch.setenv("HARBOR_TEST_GH_TOKEN", "ghp_live_secret_value")
+        monkeypatch.delenv("HARBOR_TEST_UNSET_VAR", raising=False)
         config_file = tmp_path / "extensions_config.json"
         config_file.write_text(json.dumps(self._config_with_placeholders()), encoding="utf-8")
 
@@ -3205,9 +3205,9 @@ class TestSkillsManagement:
         storage.load_skills.side_effect = [[skill], [self._make_skill(enabled=False)]]
 
         with (
-            patch("deerflow.client.get_or_new_user_skill_storage", return_value=storage),
-            patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
-            patch("deerflow.client.reload_extensions_config"),
+            patch("harbor.client.get_or_new_user_skill_storage", return_value=storage),
+            patch("harbor.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
+            patch("harbor.client.reload_extensions_config"),
         ):
             client.update_skill("test-skill", enabled=False)
 
@@ -3218,7 +3218,7 @@ class TestSkillsManagement:
         assert "ghp_live_secret_value" not in written_text
 
     def test_update_skill_not_found(self, client):
-        with patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[]):
+        with patch("harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[]):
             with pytest.raises(ValueError, match="not found"):
                 client.update_skill("nonexistent", enabled=True)
 
@@ -3228,14 +3228,14 @@ class TestSkillsManagement:
         import httpx
         from langgraph.checkpoint.memory import InMemorySaver
 
-        from deerflow.config.app_config import AppConfig
-        from deerflow.runtime.user_context import get_effective_user_id
+        from harbor.config.app_config import AppConfig
+        from harbor.runtime.user_context import get_effective_user_id
 
         paths = Paths(tmp_path)
-        monkeypatch.setattr("deerflow.config.paths._paths", paths)
+        monkeypatch.setattr("harbor.config.paths._paths", paths)
         extensions = tmp_path / "extensions_config.json"
         extensions.write_text("{}", encoding="utf-8", newline="\n")
-        monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions))
+        monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions))
         archive_path = tmp_path / "fresh-skill.skill"
         with zipfile.ZipFile(archive_path, "w") as zf:
             zf.writestr("fresh-skill/SKILL.md", "---\nname: fresh-skill\ndescription: Inspect fresh produce\n---\nContent")
@@ -3262,15 +3262,15 @@ class TestSkillsManagement:
                     {"name": "offline", "use": "langchain_openai:ChatOpenAI", "model": "offline", "api_key": "test", "http_client": transport, "use_responses_api": False},
                     {"name": "scanner", "use": "langchain_core.language_models.fake_chat_models:FakeListChatModel", "model": "scanner", "responses": ['{"decision":"allow","reason":"ok"}']},
                 ],
-                sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"},
                 skills={"path": str(tmp_path / "skills"), "deferred_discovery": deferred},
                 skill_evolution={"moderation_model_name": "scanner"},
                 memory={"enabled": False},
                 title={"enabled": False},
             )
-            monkeypatch.setattr("deerflow.config.app_config._app_config", config)
-            monkeypatch.setattr("deerflow.config.app_config._app_config_is_custom", True)
-            client = DeerFlowClient(checkpointer=InMemorySaver(), thinking_enabled=False)
+            monkeypatch.setattr("harbor.config.app_config._app_config", config)
+            monkeypatch.setattr("harbor.config.app_config._app_config_is_custom", True)
+            client = HarborClient(checkpointer=InMemorySaver(), thinking_enabled=False)
             assert client.chat("Hello", thread_id="t1") == "Ready"
             assert "fresh-skill" not in requests[0]["messages"][0]["content"]
             assert not offers_describe_skill(requests[0])
@@ -3318,7 +3318,7 @@ class TestMemoryManagement:
         imported = {"version": "1.0", "facts": []}
         mock_mgr = MagicMock()
         mock_mgr.import_memory.return_value = imported
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             result = client.import_memory(imported)
         assert mock_mgr.import_memory.call_count == 1
         call_args = mock_mgr.import_memory.call_args
@@ -3330,7 +3330,7 @@ class TestMemoryManagement:
         data = {"version": "1.0", "facts": []}
         mock_mgr = MagicMock()
         mock_mgr.reload_memory.return_value = data
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             result = client.reload_memory()
         assert result == data
 
@@ -3341,7 +3341,7 @@ class TestMemoryManagement:
         mock_mgr = MagicMock()
         mock_mgr.reload_memory.side_effect = NotImplementedError("reload not supported")
         mock_mgr.get_memory.side_effect = NotImplementedError("get_memory not supported")
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             with pytest.raises(NotImplementedError, match="implements neither"):
                 client.reload_memory()
         mock_mgr.reload_memory.assert_called_once()
@@ -3351,7 +3351,7 @@ class TestMemoryManagement:
         data = {"version": "1.0", "facts": []}
         mock_mgr = MagicMock()
         mock_mgr.clear_memory.return_value = data
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             result = client.clear_memory()
         assert result == data
 
@@ -3359,7 +3359,7 @@ class TestMemoryManagement:
         data = {"version": "1.0", "facts": []}
         mock_mgr = MagicMock()
         mock_mgr.create_fact.return_value = (data, "fact_new")
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             result = client.create_memory_fact(
                 "User prefers concise code reviews.",
                 category="preference",
@@ -3377,7 +3377,7 @@ class TestMemoryManagement:
         data = {"version": "1.0", "facts": []}
         mock_mgr = MagicMock()
         mock_mgr.delete_fact.return_value = data
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             result = client.delete_memory_fact("fact_123")
             mock_mgr.delete_fact.assert_called_once_with("fact_123", user_id=ANY)
         assert result == data
@@ -3386,7 +3386,7 @@ class TestMemoryManagement:
         data = {"version": "1.0", "facts": []}
         mock_mgr = MagicMock()
         mock_mgr.update_fact.return_value = data
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             result = client.update_memory_fact(
                 "fact_123",
                 "User prefers spaces",
@@ -3406,7 +3406,7 @@ class TestMemoryManagement:
         data = {"version": "1.0", "facts": []}
         mock_mgr = MagicMock()
         mock_mgr.update_fact.return_value = data
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             result = client.update_memory_fact(
                 "fact_123",
                 "User prefers spaces",
@@ -3425,21 +3425,21 @@ class TestMemoryManagement:
         config.enabled = True
         config.mode = "middleware"
         config.injection_enabled = True
-        config.manager_class = "deermem"
+        config.manager_class = "harbormem"
         config.backend_config = {}
 
-        with patch("deerflow.config.memory_config.get_memory_config", return_value=config):
+        with patch("harbor.config.memory_config.get_memory_config", return_value=config):
             result = client.get_memory_config()
 
         assert result["enabled"] is True
-        assert result["manager_class"] == "deermem"
+        assert result["manager_class"] == "harbormem"
 
     def test_get_memory_status(self, client):
         config = MagicMock()
         config.enabled = True
         config.mode = "middleware"
         config.injection_enabled = True
-        config.manager_class = "deermem"
+        config.manager_class = "harbormem"
         config.backend_config = {}
 
         data = {"version": "1.0", "facts": []}
@@ -3447,8 +3447,8 @@ class TestMemoryManagement:
         mock_mgr.get_memory.return_value = data
 
         with (
-            patch("deerflow.config.memory_config.get_memory_config", return_value=config),
-            patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr),
+            patch("harbor.config.memory_config.get_memory_config", return_value=config),
+            patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr),
         ):
             result = client.get_memory_status()
 
@@ -3474,7 +3474,7 @@ class TestNamedAgentMemoryManagement:
         mock_mgr = MagicMock()
         mock_mgr.supports_agent_scoped_management = True
         mock_mgr.get_memory.return_value = {"version": "1.0", "facts": []}
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             named_client.get_memory()
         assert mock_mgr.get_memory.call_args.kwargs["agent_name"] == "buyer"
 
@@ -3482,7 +3482,7 @@ class TestNamedAgentMemoryManagement:
         mock_mgr = MagicMock()
         mock_mgr.supports_agent_scoped_management = True
         mock_mgr.reload_memory.return_value = {"version": "1.0", "facts": []}
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             named_client.reload_memory()
         assert mock_mgr.reload_memory.call_args.kwargs["agent_name"] == "buyer"
 
@@ -3491,7 +3491,7 @@ class TestNamedAgentMemoryManagement:
         mock_mgr.supports_agent_scoped_management = True
         mock_mgr.reload_memory.side_effect = NotImplementedError("reload not supported")
         mock_mgr.get_memory.return_value = {"version": "1.0", "facts": []}
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             named_client.reload_memory()
         assert mock_mgr.get_memory.call_args.kwargs["agent_name"] == "buyer"
 
@@ -3500,7 +3500,7 @@ class TestNamedAgentMemoryManagement:
         mock_mgr.supports_agent_scoped_management = True
         mock_mgr.import_memory.return_value = {"version": "1.0", "facts": []}
         imported = {"version": "1.0", "facts": []}
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             named_client.import_memory(imported)
         assert mock_mgr.import_memory.call_args.kwargs["agent_name"] == "buyer"
 
@@ -3508,7 +3508,7 @@ class TestNamedAgentMemoryManagement:
         mock_mgr = MagicMock()
         mock_mgr.supports_agent_scoped_management = True
         mock_mgr.clear_memory.return_value = {"version": "1.0", "facts": []}
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             named_client.clear_memory()
         assert mock_mgr.clear_memory.call_args.kwargs["agent_name"] == "buyer"
 
@@ -3516,7 +3516,7 @@ class TestNamedAgentMemoryManagement:
         mock_mgr = MagicMock()
         mock_mgr.supports_agent_scoped_management = True
         mock_mgr.create_fact.return_value = ({"version": "1.0", "facts": []}, "fact_new")
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             named_client.create_memory_fact("My preferred office paper size is A5.", category="preference")
         assert mock_mgr.create_fact.call_args.kwargs["agent_name"] == "buyer"
 
@@ -3524,7 +3524,7 @@ class TestNamedAgentMemoryManagement:
         mock_mgr = MagicMock()
         mock_mgr.supports_agent_scoped_management = True
         mock_mgr.delete_fact.return_value = {"version": "1.0", "facts": []}
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             named_client.delete_memory_fact("fact_123")
         assert mock_mgr.delete_fact.call_args.kwargs["agent_name"] == "buyer"
 
@@ -3532,7 +3532,7 @@ class TestNamedAgentMemoryManagement:
         mock_mgr = MagicMock()
         mock_mgr.supports_agent_scoped_management = True
         mock_mgr.update_fact.return_value = {"version": "1.0", "facts": []}
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             named_client.update_memory_fact("fact_123", "Use A4")
         assert mock_mgr.update_fact.call_args.kwargs["agent_name"] == "buyer"
 
@@ -3544,7 +3544,7 @@ class TestNamedAgentMemoryManagement:
         mock_mgr = MagicMock()
         mock_mgr.supports_agent_scoped_management = False
         mock_mgr.get_memory.return_value = {"version": "1.0", "facts": []}
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             with pytest.raises(NotImplementedError):
                 named_client.get_memory()
             with pytest.raises(NotImplementedError):
@@ -3555,7 +3555,7 @@ class TestNamedAgentMemoryManagement:
     def test_backend_without_the_flag_refuses_the_call(self, named_client):
         """A backend that predates the capability flag never advertises it."""
         mock_mgr = MagicMock(spec=["get_memory", "create_fact"])
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             with pytest.raises(NotImplementedError):
                 named_client.reload_memory()
         mock_mgr.get_memory.assert_not_called()
@@ -3564,7 +3564,7 @@ class TestNamedAgentMemoryManagement:
         mock_mgr = MagicMock()
         mock_mgr.supports_agent_scoped_management = True
         mock_mgr.get_memory.return_value = {"version": "1.0", "facts": []}
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             client.get_memory()
         assert "agent_name" not in mock_mgr.get_memory.call_args.kwargs
 
@@ -3573,15 +3573,15 @@ class TestNamedAgentMemoryScopeEndToEnd:
     """Write through a named client, read back through the agent's own path."""
 
     def test_fact_written_by_named_client_is_in_the_agents_bucket(self, mock_app_config, tmp_path):
-        from deerflow.agents.memory.backends.deermem.deer_mem import DeerMem
-        from deerflow.runtime.user_context import reset_current_user, set_current_user
+        from harbor.agents.memory.backends.harbormem.harbor_mem import HarborMem
+        from harbor.runtime.user_context import reset_current_user, set_current_user
 
-        manager = DeerMem(backend_config={"storage_path": str(tmp_path)})
+        manager = HarborMem(backend_config={"storage_path": str(tmp_path)})
         token = set_current_user(SimpleNamespace(id="alice"))
         try:
-            with patch("deerflow.client.get_app_config", return_value=mock_app_config):
-                named = DeerFlowClient(agent_name="buyer")
-            with patch("deerflow.agents.memory.get_memory_manager", return_value=manager):
+            with patch("harbor.client.get_app_config", return_value=mock_app_config):
+                named = HarborClient(agent_name="buyer")
+            with patch("harbor.agents.memory.get_memory_manager", return_value=manager):
                 named.create_memory_fact("My preferred office paper size is A5.", category="preference")
 
                 # The agent's own path: MemoryMiddleware injects through
@@ -3614,7 +3614,7 @@ class TestUploads:
             uploads_dir = tmp_path / "uploads"
             uploads_dir.mkdir()
 
-            with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir), patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
+            with patch("harbor.client.get_uploads_dir", return_value=uploads_dir), patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir):
                 result = client.upload_files("thread-1", [src_file])
 
             assert result["success"] is True
@@ -3638,7 +3638,7 @@ class TestUploads:
         uploads_dir = tmp_path / "uploads"
         uploads_dir.mkdir()
 
-        with patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
+        with patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir):
             with pytest.raises(ValueError, match="reserved upload staging"):
                 client.upload_files("thread-1", [normal, reserved])
 
@@ -3688,10 +3688,10 @@ class TestUploads:
                 return client.upload_files("thread-async", [first, second])
 
             with (
-                patch("deerflow.client.get_uploads_dir", return_value=uploads_dir),
-                patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir),
-                patch("deerflow.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf"}),
-                patch("deerflow.utils.file_conversion.convert_file_to_markdown", side_effect=fake_convert),
+                patch("harbor.client.get_uploads_dir", return_value=uploads_dir),
+                patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir),
+                patch("harbor.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf"}),
+                patch("harbor.utils.file_conversion.convert_file_to_markdown", side_effect=fake_convert),
                 patch("concurrent.futures.ThreadPoolExecutor", FakeExecutor),
             ):
                 result = asyncio.run(call_upload())
@@ -3716,7 +3716,7 @@ class TestUploads:
         load_document_converter(lambda path: f"# {path.read_bytes().decode()}")
         client._app_config.uploads = {"auto_convert_documents": True}
 
-        with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir), patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
+        with patch("harbor.client.get_uploads_dir", return_value=uploads_dir), patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir):
             result = client.upload_files("thread-extension", sources)
 
         assert result["success"] is True
@@ -3726,7 +3726,7 @@ class TestUploads:
 
     @pytest.mark.parametrize("uploads", [{"auto_convert_documents": False}, {}, None])
     def test_upload_files_leaves_an_extension_suffix_alone_unless_conversion_is_on(self, client, tmp_path, load_document_converter, uploads):
-        """A third-party parser needs the operator's opt-in; DeerFlow's own formats convert as before."""
+        """A third-party parser needs the operator's opt-in; Harbor's own formats convert as before."""
         uploads_dir = tmp_path / "uploads"
         uploads_dir.mkdir()
         hwp = tmp_path / "report.hwp"
@@ -3739,13 +3739,13 @@ class TestUploads:
 
         async def built_in(path, output_path=None):
             assert path.suffix == ".docx"
-            output_path.write_text("# From DeerFlow", encoding="utf-8")
+            output_path.write_text("# From Harbor", encoding="utf-8")
             return output_path
 
         with (
-            patch("deerflow.client.get_uploads_dir", return_value=uploads_dir),
-            patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir),
-            patch("deerflow.utils.file_conversion.convert_file_to_markdown", side_effect=built_in) as convert,
+            patch("harbor.client.get_uploads_dir", return_value=uploads_dir),
+            patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir),
+            patch("harbor.utils.file_conversion.convert_file_to_markdown", side_effect=built_in) as convert,
         ):
             result = client.upload_files("thread-extension-off", [hwp, docx])
 
@@ -3774,10 +3774,10 @@ class TestUploads:
                 return md_path
 
             with (
-                patch("deerflow.client.get_uploads_dir", return_value=uploads_dir),
-                patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir),
-                patch("deerflow.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".docx", ".pdf"}),
-                patch("deerflow.utils.file_conversion.convert_file_to_markdown", side_effect=fake_convert),
+                patch("harbor.client.get_uploads_dir", return_value=uploads_dir),
+                patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir),
+                patch("harbor.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".docx", ".pdf"}),
+                patch("harbor.utils.file_conversion.convert_file_to_markdown", side_effect=fake_convert),
             ):
                 result = client.upload_files("thread-1", [docx, pdf])
 
@@ -3786,7 +3786,7 @@ class TestUploads:
             assert result["files"][1]["markdown_file"] == "a_1.md"
             assert (uploads_dir / "a.md").read_text(encoding="utf-8") == "FROM:a.docx"
             assert (uploads_dir / "a_1.md").read_text(encoding="utf-8") == "FROM:a.pdf"
-            from deerflow.uploads.companions import resolve_companion
+            from harbor.uploads.companions import resolve_companion
 
             assert resolve_companion(uploads_dir / "a.docx") == uploads_dir / "a.md"
             assert resolve_companion(uploads_dir / "a.pdf") == uploads_dir / "a_1.md"
@@ -3795,12 +3795,12 @@ class TestUploads:
             authored.parent.mkdir()
             authored.write_text("# My notes", encoding="utf-8")  # same byte length as FROM:a.pdf
             with (
-                patch("deerflow.client.get_uploads_dir", return_value=uploads_dir),
-                patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir),
+                patch("harbor.client.get_uploads_dir", return_value=uploads_dir),
+                patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir),
             ):
                 result = client.upload_files("thread-1", [authored])
 
-            from deerflow.utils.file_outline import extract_outline_for_file
+            from harbor.utils.file_outline import extract_outline_for_file
 
             # Same-name uploads can no longer clobber an earlier file in place
             # (issue #3750): the authored copy lands under the next free
@@ -3838,10 +3838,10 @@ class TestUploads:
                 return md_path
 
             with (
-                patch("deerflow.client.get_uploads_dir", return_value=uploads_dir),
-                patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir),
-                patch("deerflow.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".docx", ".pdf"}),
-                patch("deerflow.utils.file_conversion.convert_file_to_markdown", side_effect=convert_failing_on_docx),
+                patch("harbor.client.get_uploads_dir", return_value=uploads_dir),
+                patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir),
+                patch("harbor.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".docx", ".pdf"}),
+                patch("harbor.utils.file_conversion.convert_file_to_markdown", side_effect=convert_failing_on_docx),
             ):
                 result = client.upload_files("thread-1", [docx, pdf])
 
@@ -3878,10 +3878,10 @@ class TestUploads:
                 return md_path
 
             with (
-                patch("deerflow.client.get_uploads_dir", return_value=uploads_dir),
-                patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir),
-                patch("deerflow.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf"}),
-                patch("deerflow.utils.file_conversion.convert_file_to_markdown", side_effect=racing_convert),
+                patch("harbor.client.get_uploads_dir", return_value=uploads_dir),
+                patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir),
+                patch("harbor.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf"}),
+                patch("harbor.utils.file_conversion.convert_file_to_markdown", side_effect=racing_convert),
             ):
                 result = client.upload_files("thread-1", [pdf])
 
@@ -3918,10 +3918,10 @@ class TestUploads:
                 return client.upload_files("thread-async", [pdf])
 
             with (
-                patch("deerflow.client.get_uploads_dir", return_value=uploads_dir),
-                patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir),
-                patch("deerflow.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf"}),
-                patch("deerflow.utils.file_conversion.convert_file_to_markdown", side_effect=racing_convert),
+                patch("harbor.client.get_uploads_dir", return_value=uploads_dir),
+                patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir),
+                patch("harbor.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf"}),
+                patch("harbor.utils.file_conversion.convert_file_to_markdown", side_effect=racing_convert),
             ):
                 result = asyncio.run(call_upload())
 
@@ -3936,7 +3936,7 @@ class TestUploads:
             existing = uploads_dir / "existing.txt"
             existing.write_text("IMPORTANT BYTES")
 
-            with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir), patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
+            with patch("harbor.client.get_uploads_dir", return_value=uploads_dir), patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir):
                 with pytest.raises(shutil.SameFileError):
                     client.upload_files("thread-1", [existing])
 
@@ -3961,10 +3961,10 @@ class TestUploads:
                 return md_path
 
             with (
-                patch("deerflow.client.get_uploads_dir", return_value=uploads_dir),
-                patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir),
-                patch("deerflow.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf"}),
-                patch("deerflow.utils.file_conversion.convert_file_to_markdown", side_effect=fake_convert),
+                patch("harbor.client.get_uploads_dir", return_value=uploads_dir),
+                patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir),
+                patch("harbor.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf"}),
+                patch("harbor.utils.file_conversion.convert_file_to_markdown", side_effect=fake_convert),
             ):
                 result = client.upload_files("thread-1", [pdf])
 
@@ -3979,7 +3979,7 @@ class TestUploads:
             (uploads_dir / "a.txt").write_text("a")
             (uploads_dir / "b.txt").write_text("bb")
 
-            with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir), patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
+            with patch("harbor.client.get_uploads_dir", return_value=uploads_dir), patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir):
                 result = client.list_uploads("thread-1")
 
             assert result["count"] == 2
@@ -3997,7 +3997,7 @@ class TestUploads:
             uploads_dir = Path(tmp)
             (uploads_dir / "delete-me.txt").write_text("gone")
 
-            with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir), patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
+            with patch("harbor.client.get_uploads_dir", return_value=uploads_dir), patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir):
                 result = client.delete_upload("thread-1", "delete-me.txt")
 
             assert result["success"] is True
@@ -4012,7 +4012,7 @@ class TestUploads:
             (uploads_dir / "report.md").write_text("converted from the docx", encoding="utf-8")
             (uploads_dir / "report.pdf").write_bytes(b"pdf-bytes")
 
-            with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir):
+            with patch("harbor.client.get_uploads_dir", return_value=uploads_dir):
                 result = client.delete_upload("thread-1", "report.pdf")
 
             assert result["success"] is True
@@ -4021,14 +4021,14 @@ class TestUploads:
 
     def test_delete_upload_not_found(self, client):
         with tempfile.TemporaryDirectory() as tmp:
-            with patch("deerflow.client.get_uploads_dir", return_value=Path(tmp)):
+            with patch("harbor.client.get_uploads_dir", return_value=Path(tmp)):
                 with pytest.raises(FileNotFoundError):
                     client.delete_upload("thread-1", "nope.txt")
 
     def test_delete_upload_path_traversal(self, client):
         with tempfile.TemporaryDirectory() as tmp:
             uploads_dir = Path(tmp)
-            with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir), patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
+            with patch("harbor.client.get_uploads_dir", return_value=uploads_dir), patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir):
                 with pytest.raises(PathTraversalError):
                     client.delete_upload("thread-1", "../../etc/passwd")
 
@@ -4040,7 +4040,7 @@ class TestUploads:
 
 class TestArtifacts:
     def test_get_artifact(self, client):
-        from deerflow.runtime.user_context import get_effective_user_id
+        from harbor.runtime.user_context import get_effective_user_id
 
         with tempfile.TemporaryDirectory() as tmp:
             paths = Paths(base_dir=tmp)
@@ -4049,21 +4049,21 @@ class TestArtifacts:
             outputs.mkdir(parents=True)
             (outputs / "result.txt").write_text("artifact content")
 
-            with patch("deerflow.client.get_paths", return_value=paths):
+            with patch("harbor.client.get_paths", return_value=paths):
                 content, mime = client.get_artifact("t1", "mnt/user-data/outputs/result.txt")
 
             assert content == b"artifact content"
             assert "text" in mime
 
     def test_get_artifact_not_found(self, client):
-        from deerflow.runtime.user_context import get_effective_user_id
+        from harbor.runtime.user_context import get_effective_user_id
 
         with tempfile.TemporaryDirectory() as tmp:
             paths = Paths(base_dir=tmp)
             user_id = get_effective_user_id()
             paths.sandbox_outputs_dir("t1", user_id=user_id).mkdir(parents=True)
 
-            with patch("deerflow.client.get_paths", return_value=paths):
+            with patch("harbor.client.get_paths", return_value=paths):
                 with pytest.raises(FileNotFoundError):
                     client.get_artifact("t1", "mnt/user-data/outputs/nope.txt")
 
@@ -4072,14 +4072,14 @@ class TestArtifacts:
             client.get_artifact("t1", "bad/path/file.txt")
 
     def test_get_artifact_path_traversal(self, client):
-        from deerflow.runtime.user_context import get_effective_user_id
+        from harbor.runtime.user_context import get_effective_user_id
 
         with tempfile.TemporaryDirectory() as tmp:
             paths = Paths(base_dir=tmp)
             user_id = get_effective_user_id()
             paths.sandbox_outputs_dir("t1", user_id=user_id).mkdir(parents=True)
 
-            with patch("deerflow.client.get_paths", return_value=paths):
+            with patch("harbor.client.get_paths", return_value=paths):
                 with pytest.raises(PathTraversalError):
                     client.get_artifact("t1", "mnt/user-data/../../../etc/passwd")
 
@@ -4229,7 +4229,7 @@ class TestScenarioFileLifecycle:
             (tmp_path / "report.txt").write_text("quarterly report data")
             (tmp_path / "data.csv").write_text("a,b,c\n1,2,3")
 
-            with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir), patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
+            with patch("harbor.client.get_uploads_dir", return_value=uploads_dir), patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir):
                 # Step 1: Upload
                 result = client.upload_files(
                     "t-lifecycle",
@@ -4258,7 +4258,7 @@ class TestScenarioFileLifecycle:
 
     def test_upload_then_read_artifact(self, client):
         """Upload a file, simulate agent producing artifact, read it back."""
-        from deerflow.runtime.user_context import get_effective_user_id
+        from harbor.runtime.user_context import get_effective_user_id
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -4274,7 +4274,7 @@ class TestScenarioFileLifecycle:
             src_file = tmp_path / "input.txt"
             src_file.write_text("raw data to process")
 
-            with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir), patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
+            with patch("harbor.client.get_uploads_dir", return_value=uploads_dir), patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir):
                 uploaded = client.upload_files("t-artifact", [src_file])
                 assert len(uploaded["files"]) == 1
 
@@ -4282,7 +4282,7 @@ class TestScenarioFileLifecycle:
             (outputs_dir / "analysis.json").write_text('{"result": "processed"}')
 
             # Retrieve artifact
-            with patch("deerflow.client.get_paths", return_value=paths):
+            with patch("harbor.client.get_paths", return_value=paths):
                 content, mime = client.get_artifact("t-artifact", "mnt/user-data/outputs/analysis.json")
 
             assert json.loads(content) == {"result": "processed"}
@@ -4319,12 +4319,12 @@ class TestScenarioConfigManagement:
         skill.category = "public"
         skill.enabled = True
 
-        with patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[skill]):
+        with patch("harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[skill]):
             skills_result = client.list_skills()
         assert len(skills_result["skills"]) == 1
 
         # Get specific skill
-        with patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[skill]):
+        with patch("harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[skill]):
             detail = client.get_skill("web-search")
         assert detail is not None
         assert detail["enabled"] is True
@@ -4342,9 +4342,9 @@ class TestScenarioConfigManagement:
 
             client._agent_cache = _CachedAgent((), MagicMock(), None)  # Simulate existing agent
             with (
-                patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
-                patch("deerflow.client.get_extensions_config", return_value=current_config),
-                patch("deerflow.client.reload_extensions_config", return_value=reloaded_config),
+                patch("harbor.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
+                patch("harbor.client.get_extensions_config", return_value=current_config),
+                patch("harbor.client.reload_extensions_config", return_value=reloaded_config),
             ):
                 mcp_result = client.update_mcp_config({"my-mcp": {"enabled": True}})
             assert "my-mcp" in mcp_result["mcp_servers"]
@@ -4369,10 +4369,10 @@ class TestScenarioConfigManagement:
 
             client._agent_cache = _CachedAgent((), MagicMock(), None)  # Simulate re-created agent
             with (
-                patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", side_effect=[[skill], [toggled]]),
-                patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
-                patch("deerflow.client.get_extensions_config", return_value=ext_config),
-                patch("deerflow.client.reload_extensions_config"),
+                patch("harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", side_effect=[[skill], [toggled]]),
+                patch("harbor.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
+                patch("harbor.client.get_extensions_config", return_value=ext_config),
+                patch("harbor.client.reload_extensions_config"),
             ):
                 skill_result = client.update_skill("code-gen", enabled=False)
             assert skill_result["enabled"] is False
@@ -4395,13 +4395,13 @@ class TestScenarioAgentRecreation:
         config_b = client._get_runnable_config("t1", model_name="claude-3")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", side_effect=fake_create_agent),
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", side_effect=fake_create_agent),
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=MagicMock()),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=MagicMock()),
         ):
             client._ensure_agent(config_a)
             first_agent = client._agent_cache.graph
@@ -4424,13 +4424,13 @@ class TestScenarioAgentRecreation:
         config = client._get_runnable_config("t1", model_name="gpt-4")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", side_effect=fake_create_agent),
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", side_effect=fake_create_agent),
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=MagicMock()),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=MagicMock()),
         ):
             client._ensure_agent(config)
             client._ensure_agent(config)
@@ -4450,15 +4450,15 @@ class TestScenarioAgentRecreation:
         config = client._get_runnable_config("t1", model_name="gpt-4")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", side_effect=fake_create_agent),
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", side_effect=fake_create_agent),
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=MagicMock()),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=MagicMock()),
             patch(
-                "deerflow.mcp.user_scoped_auth.user_scoped_stdio_catalog_revision",
+                "harbor.mcp.user_scoped_auth.user_scoped_stdio_catalog_revision",
                 side_effect=["catalog-a", "catalog-b"],
             ),
         ):
@@ -4489,14 +4489,14 @@ class TestScenarioAgentRecreation:
         config = client._get_runnable_config("t1", model_name="gpt-4")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", side_effect=fake_create_agent),
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", side_effect=fake_create_agent),
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", side_effect=fake_get_tools),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=MagicMock()),
-            patch("deerflow.mcp.user_scoped_auth.user_scoped_stdio_catalog_revision", return_value="catalog-a"),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=MagicMock()),
+            patch("harbor.mcp.user_scoped_auth.user_scoped_stdio_catalog_revision", return_value="catalog-a"),
         ):
             client._ensure_agent(config, context={"user_id": "alice"})
             assert client._agent_cache is None
@@ -4519,13 +4519,13 @@ class TestScenarioAgentRecreation:
         config = client._get_runnable_config("t1")
 
         with (
-            patch("deerflow.client.create_chat_model"),
-            patch("deerflow.client.create_agent", side_effect=fake_create_agent),
-            patch("deerflow.client.build_middlewares", return_value=[]),
-            patch("deerflow.client.apply_prompt_template", return_value="prompt"),
-            patch("deerflow.client.get_enabled_skills_for_config", return_value=[]),
+            patch("harbor.client.create_chat_model"),
+            patch("harbor.client.create_agent", side_effect=fake_create_agent),
+            patch("harbor.client.build_middlewares", return_value=[]),
+            patch("harbor.client.apply_prompt_template", return_value="prompt"),
+            patch("harbor.client.get_enabled_skills_for_config", return_value=[]),
             patch.object(client, "_get_tools", return_value=[]),
-            patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=MagicMock()),
+            patch("harbor.runtime.checkpointer.get_checkpointer", return_value=MagicMock()),
         ):
             client._ensure_agent(config)
             client.reset_agent()
@@ -4634,7 +4634,7 @@ class TestScenarioThreadIsolation:
             def get_dir(thread_id):
                 return uploads_a if thread_id == "thread-a" else uploads_b
 
-            with patch("deerflow.client.get_uploads_dir", side_effect=get_dir), patch("deerflow.client.ensure_uploads_dir", side_effect=get_dir):
+            with patch("harbor.client.get_uploads_dir", side_effect=get_dir), patch("harbor.client.ensure_uploads_dir", side_effect=get_dir):
                 client.upload_files("thread-a", [src_file])
 
                 files_a = client.list_uploads("thread-a")
@@ -4645,7 +4645,7 @@ class TestScenarioThreadIsolation:
 
     def test_artifacts_isolated_per_thread(self, client):
         """Artifacts in thread-A are not accessible from thread-B."""
-        from deerflow.runtime.user_context import get_effective_user_id
+        from harbor.runtime.user_context import get_effective_user_id
 
         with tempfile.TemporaryDirectory() as tmp:
             paths = Paths(base_dir=tmp)
@@ -4655,7 +4655,7 @@ class TestScenarioThreadIsolation:
             paths.sandbox_outputs_dir("thread-b", user_id=user_id).mkdir(parents=True)
             (outputs_a / "result.txt").write_text("thread-a artifact")
 
-            with patch("deerflow.client.get_paths", return_value=paths):
+            with patch("harbor.client.get_paths", return_value=paths):
                 content, _ = client.get_artifact("thread-a", "mnt/user-data/outputs/result.txt")
                 assert content == b"thread-a artifact"
 
@@ -4681,24 +4681,24 @@ class TestScenarioMemoryWorkflow:
         config.enabled = True
         config.mode = "middleware"
         config.injection_enabled = True
-        config.manager_class = "deermem"
+        config.manager_class = "harbormem"
         config.backend_config = {}
 
         mock_mgr = MagicMock()
         mock_mgr.get_memory.side_effect = [initial_data, updated_data]
         mock_mgr.reload_memory.return_value = updated_data
 
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             mem = client.get_memory()
         assert len(mem["facts"]) == 1
 
-        with patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr):
+        with patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr):
             refreshed = client.reload_memory()
         assert len(refreshed["facts"]) == 2
 
         with (
-            patch("deerflow.config.memory_config.get_memory_config", return_value=config),
-            patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr),
+            patch("harbor.config.memory_config.get_memory_config", return_value=config),
+            patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr),
         ):
             status = client.get_memory_status()
         assert status["config"]["enabled"] is True
@@ -4725,12 +4725,12 @@ class TestScenarioSkillInstallAndUse:
             (skills_root / "custom").mkdir(parents=True)
 
             # Step 1: Install
-            from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
+            from harbor.skills.storage.local_skill_storage import LocalSkillStorage
 
             local_storage = LocalSkillStorage(host_path=str(skills_root))
             with (
-                patch("deerflow.skills.storage._default_skill_storage", local_storage),
-                patch("deerflow.client.get_or_new_user_skill_storage", lambda user_id, **kwargs: local_storage),
+                patch("harbor.skills.storage._default_skill_storage", local_storage),
+                patch("harbor.client.get_or_new_user_skill_storage", lambda user_id, **kwargs: local_storage),
             ):
                 result = client.install_skill(archive)
             assert result["success"] is True
@@ -4744,7 +4744,7 @@ class TestScenarioSkillInstallAndUse:
             installed_skill.category = "custom"
             installed_skill.enabled = True
 
-            with patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[installed_skill]):
+            with patch("harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[installed_skill]):
                 skills_result = client.list_skills()
             assert any(s["name"] == "my-analyzer" for s in skills_result["skills"])
 
@@ -4764,10 +4764,10 @@ class TestScenarioSkillInstallAndUse:
             config_file.write_text("{}")
 
             with (
-                patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", side_effect=[[installed_skill], [disabled_skill]]),
-                patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
-                patch("deerflow.client.get_extensions_config", return_value=ext_config),
-                patch("deerflow.client.reload_extensions_config"),
+                patch("harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", side_effect=[[installed_skill], [disabled_skill]]),
+                patch("harbor.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
+                patch("harbor.client.get_extensions_config", return_value=ext_config),
+                patch("harbor.client.reload_extensions_config"),
             ):
                 toggled = client.update_skill("my-analyzer", enabled=False)
             assert toggled["enabled"] is False
@@ -4859,10 +4859,10 @@ class TestScenarioEdgeCases:
             pdf_file.write_bytes(b"%PDF-1.4 fake content")
 
             with (
-                patch("deerflow.client.get_uploads_dir", return_value=uploads_dir),
-                patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir),
-                patch("deerflow.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf"}),
-                patch("deerflow.utils.file_conversion.convert_file_to_markdown", side_effect=Exception("conversion failed")),
+                patch("harbor.client.get_uploads_dir", return_value=uploads_dir),
+                patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir),
+                patch("harbor.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf"}),
+                patch("harbor.utils.file_conversion.convert_file_to_markdown", side_effect=Exception("conversion failed")),
             ):
                 result = client.upload_files("t-pdf-fail", [pdf_file])
 
@@ -4879,7 +4879,7 @@ class TestScenarioEdgeCases:
 
 
 class TestGatewayConformance:
-    """Validate that DeerFlowClient return dicts conform to Gateway Pydantic response models.
+    """Validate that HarborClient return dicts conform to Gateway Pydantic response models.
 
     Each test calls a client method, then parses the result through the
     corresponding Gateway response model. If the client drifts (missing or
@@ -4897,8 +4897,8 @@ class TestGatewayConformance:
         mock_app_config.models = [model]
         mock_app_config.token_usage.enabled = True
 
-        with patch("deerflow.client.get_app_config", return_value=mock_app_config):
-            client = DeerFlowClient()
+        with patch("harbor.client.get_app_config", return_value=mock_app_config):
+            client = HarborClient()
 
         result = client.list_models()
         parsed = ModelsListResponse(**result)
@@ -4917,8 +4917,8 @@ class TestGatewayConformance:
         mock_app_config.models = [model]
         mock_app_config.get_model_config.return_value = model
 
-        with patch("deerflow.client.get_app_config", return_value=mock_app_config):
-            client = DeerFlowClient()
+        with patch("harbor.client.get_app_config", return_value=mock_app_config):
+            client = HarborClient()
 
         result = client.get_model("test-model")
         assert result is not None
@@ -4934,7 +4934,7 @@ class TestGatewayConformance:
         skill.category = "public"
         skill.enabled = True
 
-        with patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[skill]):
+        with patch("harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[skill]):
             result = client.list_skills()
 
         parsed = SkillsListResponse(**result)
@@ -4949,7 +4949,7 @@ class TestGatewayConformance:
         skill.category = "public"
         skill.enabled = True
 
-        with patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[skill]):
+        with patch("harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[skill]):
             result = client.get_skill("web-search")
 
         assert result is not None
@@ -4965,12 +4965,12 @@ class TestGatewayConformance:
         with zipfile.ZipFile(archive, "w") as zf:
             zf.write(skill_dir / "SKILL.md", "my-skill/SKILL.md")
 
-        from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
+        from harbor.skills.storage.local_skill_storage import LocalSkillStorage
 
         local_storage = LocalSkillStorage(host_path=str(tmp_path))
         with (
-            patch("deerflow.skills.storage._default_skill_storage", local_storage),
-            patch("deerflow.client.get_or_new_user_skill_storage", lambda user_id, **kwargs: local_storage),
+            patch("harbor.skills.storage._default_skill_storage", local_storage),
+            patch("harbor.client.get_or_new_user_skill_storage", lambda user_id, **kwargs: local_storage),
         ):
             result = client.install_skill(archive)
 
@@ -4993,7 +4993,7 @@ class TestGatewayConformance:
         ext_config = MagicMock()
         ext_config.mcp_servers = {"test": server}
 
-        with patch("deerflow.client.get_extensions_config", return_value=ext_config):
+        with patch("harbor.client.get_extensions_config", return_value=ext_config):
             result = client.get_mcp_config()
 
         parsed = McpConfigResponse(**result)
@@ -5016,9 +5016,9 @@ class TestGatewayConformance:
         config_file.write_text("{}")
 
         with (
-            patch("deerflow.client.get_extensions_config", return_value=ext_config),
-            patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
-            patch("deerflow.client.reload_extensions_config", return_value=ext_config),
+            patch("harbor.client.get_extensions_config", return_value=ext_config),
+            patch("harbor.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
+            patch("harbor.client.reload_extensions_config", return_value=ext_config),
         ):
             result = client.update_mcp_config({"srv": server.model_dump()})
 
@@ -5032,7 +5032,7 @@ class TestGatewayConformance:
         src_file = tmp_path / "hello.txt"
         src_file.write_text("hello")
 
-        with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir), patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
+        with patch("harbor.client.get_uploads_dir", return_value=uploads_dir), patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir):
             result = client.upload_files("t-conform", [src_file])
 
         parsed = UploadResponse(**result)
@@ -5057,22 +5057,22 @@ class TestGatewayConformance:
         mem_cfg.enabled = True
         mem_cfg.mode = "middleware"
         mem_cfg.injection_enabled = True
-        mem_cfg.manager_class = "deermem"
+        mem_cfg.manager_class = "harbormem"
         mem_cfg.backend_config = {}
 
-        with patch("deerflow.config.memory_config.get_memory_config", return_value=mem_cfg):
+        with patch("harbor.config.memory_config.get_memory_config", return_value=mem_cfg):
             result = client.get_memory_config()
 
         parsed = MemoryConfigResponse(**result)
         assert parsed.enabled is True
-        assert parsed.manager_class == "deermem"
+        assert parsed.manager_class == "harbormem"
 
     def test_get_memory_status(self, client):
         mem_cfg = MagicMock()
         mem_cfg.enabled = True
         mem_cfg.mode = "middleware"
         mem_cfg.injection_enabled = True
-        mem_cfg.manager_class = "deermem"
+        mem_cfg.manager_class = "harbormem"
         mem_cfg.backend_config = {}
 
         memory_data = {
@@ -5094,14 +5094,14 @@ class TestGatewayConformance:
         mock_mgr.get_memory.return_value = memory_data
 
         with (
-            patch("deerflow.config.memory_config.get_memory_config", return_value=mem_cfg),
-            patch("deerflow.agents.memory.get_memory_manager", return_value=mock_mgr),
+            patch("harbor.config.memory_config.get_memory_config", return_value=mem_cfg),
+            patch("harbor.agents.memory.get_memory_manager", return_value=mock_mgr),
         ):
             result = client.get_memory_status()
 
         parsed = MemoryStatusResponse(**result)
         assert parsed.config.enabled is True
-        assert parsed.config.manager_class == "deermem"
+        assert parsed.config.manager_class == "harbormem"
         assert parsed.data.version == "1.0"
 
 
@@ -5127,18 +5127,18 @@ class TestInstallSkillSecurity:
             (skills_root / "custom").mkdir(parents=True)
 
             # Patch max_total_size to a small value to trigger the bomb check.
-            from deerflow.skills import installer as _installer
+            from harbor.skills import installer as _installer
 
             orig = _installer.safe_extract_skill_archive
 
             def patched_extract(zf, dest, max_total_size=100):
                 return orig(zf, dest, max_total_size=100)
 
-            from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
+            from harbor.skills.storage.local_skill_storage import LocalSkillStorage
 
             with (
-                patch("deerflow.skills.storage._default_skill_storage", LocalSkillStorage(host_path=str(skills_root))),
-                patch("deerflow.skills.installer.safe_extract_skill_archive", side_effect=patched_extract),
+                patch("harbor.skills.storage._default_skill_storage", LocalSkillStorage(host_path=str(skills_root))),
+                patch("harbor.skills.installer.safe_extract_skill_archive", side_effect=patched_extract),
             ):
                 with pytest.raises(ValueError, match="too large"):
                     client.install_skill(archive)
@@ -5153,9 +5153,9 @@ class TestInstallSkillSecurity:
             skills_root = Path(tmp) / "skills"
             (skills_root / "custom").mkdir(parents=True)
 
-            from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
+            from harbor.skills.storage.local_skill_storage import LocalSkillStorage
 
-            with patch("deerflow.skills.storage._default_skill_storage", LocalSkillStorage(host_path=str(skills_root))):
+            with patch("harbor.skills.storage._default_skill_storage", LocalSkillStorage(host_path=str(skills_root))):
                 with pytest.raises(ValueError, match="unsafe"):
                     client.install_skill(archive)
 
@@ -5169,9 +5169,9 @@ class TestInstallSkillSecurity:
             skills_root = Path(tmp) / "skills"
             (skills_root / "custom").mkdir(parents=True)
 
-            from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
+            from harbor.skills.storage.local_skill_storage import LocalSkillStorage
 
-            with patch("deerflow.skills.storage._default_skill_storage", LocalSkillStorage(host_path=str(skills_root))):
+            with patch("harbor.skills.storage._default_skill_storage", LocalSkillStorage(host_path=str(skills_root))):
                 with pytest.raises(ValueError, match="unsafe"):
                     client.install_skill(archive)
 
@@ -5193,12 +5193,12 @@ class TestInstallSkillSecurity:
             skills_root = tmp_path / "skills"
             (skills_root / "custom").mkdir(parents=True)
 
-            from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
+            from harbor.skills.storage.local_skill_storage import LocalSkillStorage
 
             local_storage = LocalSkillStorage(host_path=str(skills_root))
             with (
-                patch("deerflow.skills.storage._default_skill_storage", local_storage),
-                patch("deerflow.client.get_or_new_user_skill_storage", lambda user_id, **kwargs: local_storage),
+                patch("harbor.skills.storage._default_skill_storage", local_storage),
+                patch("harbor.client.get_or_new_user_skill_storage", lambda user_id, **kwargs: local_storage),
             ):
                 result = client.install_skill(archive)
 
@@ -5223,11 +5223,11 @@ class TestInstallSkillSecurity:
             skills_root = tmp_path / "skills"
             (skills_root / "custom").mkdir(parents=True)
 
-            from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
+            from harbor.skills.storage.local_skill_storage import LocalSkillStorage
 
             with (
-                patch("deerflow.skills.storage._default_skill_storage", LocalSkillStorage(host_path=str(skills_root))),
-                patch("deerflow.skills.validation._validate_skill_frontmatter", return_value=(True, "OK", "../evil")),
+                patch("harbor.skills.storage._default_skill_storage", LocalSkillStorage(host_path=str(skills_root))),
+                patch("harbor.skills.validation._validate_skill_frontmatter", return_value=(True, "OK", "../evil")),
             ):
                 with pytest.raises(ValueError, match="Invalid skill name"):
                     client.install_skill(archive)
@@ -5248,12 +5248,12 @@ class TestInstallSkillSecurity:
             skills_root = tmp_path / "skills"
             (skills_root / "custom" / "dupe-skill").mkdir(parents=True)
 
-            from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
+            from harbor.skills.storage.local_skill_storage import LocalSkillStorage
 
             with (
-                patch("deerflow.skills.storage._default_skill_storage", LocalSkillStorage(host_path=str(skills_root))),
-                patch("deerflow.skills.validation._validate_skill_frontmatter", return_value=(True, "OK", "dupe-skill")),
-                patch("deerflow.client.get_or_new_user_skill_storage", return_value=LocalSkillStorage(host_path=str(skills_root))),
+                patch("harbor.skills.storage._default_skill_storage", LocalSkillStorage(host_path=str(skills_root))),
+                patch("harbor.skills.validation._validate_skill_frontmatter", return_value=(True, "OK", "dupe-skill")),
+                patch("harbor.client.get_or_new_user_skill_storage", return_value=LocalSkillStorage(host_path=str(skills_root))),
             ):
                 with pytest.raises(ValueError, match="already exists"):
                     client.install_skill(archive)
@@ -5268,9 +5268,9 @@ class TestInstallSkillSecurity:
             skills_root = Path(tmp) / "skills"
             (skills_root / "custom").mkdir(parents=True)
 
-            from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
+            from harbor.skills.storage.local_skill_storage import LocalSkillStorage
 
-            with patch("deerflow.skills.storage._default_skill_storage", LocalSkillStorage(host_path=str(skills_root))):
+            with patch("harbor.skills.storage._default_skill_storage", LocalSkillStorage(host_path=str(skills_root))):
                 with pytest.raises(ValueError, match="empty"):
                     client.install_skill(archive)
 
@@ -5289,11 +5289,11 @@ class TestInstallSkillSecurity:
             skills_root = tmp_path / "skills"
             (skills_root / "custom").mkdir(parents=True)
 
-            from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
+            from harbor.skills.storage.local_skill_storage import LocalSkillStorage
 
             with (
-                patch("deerflow.skills.storage._default_skill_storage", LocalSkillStorage(host_path=str(skills_root))),
-                patch("deerflow.skills.validation._validate_skill_frontmatter", return_value=(False, "Missing name field", "")),
+                patch("harbor.skills.storage._default_skill_storage", LocalSkillStorage(host_path=str(skills_root))),
+                patch("harbor.skills.validation._validate_skill_frontmatter", return_value=(False, "Missing name field", "")),
             ):
                 with pytest.raises(ValueError, match="Invalid skill"):
                     client.install_skill(archive)
@@ -5329,7 +5329,7 @@ class TestAtomicWriteJson:
             bad_data = {"key": object()}
 
             with pytest.raises(TypeError):
-                DeerFlowClient._atomic_write_json(target, bad_data)
+                HarborClient._atomic_write_json(target, bad_data)
 
             # Target should not have been created.
             assert not target.exists()
@@ -5343,7 +5343,7 @@ class TestAtomicWriteJson:
             target = Path(tmp) / "out.json"
             data = {"key": "value", "nested": [1, 2, 3]}
 
-            DeerFlowClient._atomic_write_json(target, data)
+            HarborClient._atomic_write_json(target, data)
 
             assert target.exists()
             with open(target) as f:
@@ -5360,7 +5360,7 @@ class TestAtomicWriteJson:
 
             bad_data = {"key": object()}
             with pytest.raises(TypeError):
-                DeerFlowClient._atomic_write_json(target, bad_data)
+                HarborClient._atomic_write_json(target, bad_data)
 
             # Original content must survive.
             with open(target) as f:
@@ -5375,7 +5375,7 @@ class TestAtomicWriteJson:
 class TestConfigUpdateErrors:
     def test_update_mcp_config_no_config_file(self, client):
         """FileNotFoundError when extensions_config.json cannot be located."""
-        with patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=None):
+        with patch("harbor.client.ExtensionsConfig.resolve_config_path", return_value=None):
             with pytest.raises(FileNotFoundError, match="Cannot locate"):
                 client.update_mcp_config({"server": {}})
 
@@ -5386,8 +5386,8 @@ class TestConfigUpdateErrors:
         skill.category = SkillCategory.PUBLIC  # Only PUBLIC skills need extensions_config.json
 
         with (
-            patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[skill]),
-            patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=None),
+            patch("harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[skill]),
+            patch("harbor.client.ExtensionsConfig.resolve_config_path", return_value=None),
         ):
             with pytest.raises(FileNotFoundError, match="Cannot locate"):
                 client.update_skill("some-skill", enabled=False)
@@ -5406,10 +5406,10 @@ class TestConfigUpdateErrors:
             config_file.write_text("{}")
 
             with (
-                patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", side_effect=[[skill], []]),
-                patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
-                patch("deerflow.client.get_extensions_config", return_value=ext_config),
-                patch("deerflow.client.reload_extensions_config"),
+                patch("harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", side_effect=[[skill], []]),
+                patch("harbor.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
+                patch("harbor.client.get_extensions_config", return_value=ext_config),
+                patch("harbor.client.reload_extensions_config"),
             ):
                 with pytest.raises(RuntimeError, match="disappeared"):
                     client.update_skill("ghost-skill", enabled=False)
@@ -5579,7 +5579,7 @@ class TestStreamHardening:
 class TestSerializeMessage:
     def test_system_message(self):
         msg = SystemMessage(content="You are a helpful assistant.", id="sys-1")
-        result = DeerFlowClient._serialize_message(msg)
+        result = HarborClient._serialize_message(msg)
         assert result["type"] == "system"
         assert result["content"] == "You are a helpful assistant."
         assert result["id"] == "sys-1"
@@ -5591,7 +5591,7 @@ class TestSerializeMessage:
         msg.content = "something"
         # Not an instance of AIMessage/ToolMessage/HumanMessage/SystemMessage
         type(msg).__name__ = "CustomMessage"
-        result = DeerFlowClient._serialize_message(msg)
+        result = HarborClient._serialize_message(msg)
         assert result["type"] == "unknown"
         assert result["id"] == "unk-1"
 
@@ -5601,14 +5601,14 @@ class TestSerializeMessage:
             id="ai-tc",
             tool_calls=[{"name": "bash", "args": {"cmd": "ls"}, "id": "tc-1"}],
         )
-        result = DeerFlowClient._serialize_message(msg)
+        result = HarborClient._serialize_message(msg)
         assert result["type"] == "ai"
         assert len(result["tool_calls"]) == 1
         assert result["tool_calls"][0]["name"] == "bash"
 
     def test_tool_message_non_string_content(self):
         msg = ToolMessage(content={"key": "value"}, id="tm-1", tool_call_id="tc-1", name="tool")
-        result = DeerFlowClient._serialize_message(msg)
+        result = HarborClient._serialize_message(msg)
         assert result["type"] == "tool"
         assert isinstance(result["content"], str)
         assert "artifact" not in result
@@ -5623,7 +5623,7 @@ class TestSerializeMessage:
             artifact={"payload": marker},
         )
 
-        result = DeerFlowClient._tool_message_event(msg)
+        result = HarborClient._tool_message_event(msg)
 
         assert result.data["artifact"] is msg.artifact
 
@@ -5637,7 +5637,7 @@ class TestSerializeMessage:
             artifact={"payload": marker},
         )
 
-        result = DeerFlowClient._serialize_message(msg)
+        result = HarborClient._serialize_message(msg)
 
         assert result["artifact"] is msg.artifact
 
@@ -5667,7 +5667,7 @@ class TestUploadDeleteSymlink:
                     pytest.skip("symlink creation requires Developer Mode or elevated privileges on Windows")
                 raise
 
-            with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir), patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
+            with patch("harbor.client.get_uploads_dir", return_value=uploads_dir), patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir):
                 # The resolved path of the symlink escapes uploads_dir,
                 # so path traversal check should catch it.
                 with pytest.raises(PathTraversalError):
@@ -5693,7 +5693,7 @@ class TestUploadDeleteSymlink:
                     pytest.skip("symlink creation requires Developer Mode or elevated privileges on Windows")
                 raise
 
-            with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir):
+            with patch("harbor.client.get_uploads_dir", return_value=uploads_dir):
                 with pytest.raises(FileNotFoundError):
                     client.delete_upload("thread-1", "alias.txt")
 
@@ -5722,7 +5722,7 @@ class TestUploadDeleteSymlink:
             (src_dir / "note.txt").write_text("uploaded")
             (src_dir / "other.txt").write_text("other")
 
-            with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir), patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
+            with patch("harbor.client.get_uploads_dir", return_value=uploads_dir), patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir):
                 result = client.upload_files("thread-1", [src_dir / "note.txt", src_dir / "other.txt"])
 
             parsed = UploadResponse(**result)
@@ -5760,10 +5760,10 @@ class TestUploadDeleteSymlink:
                 return md_path
 
             with (
-                patch("deerflow.client.get_uploads_dir", return_value=uploads_dir),
-                patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir),
-                patch("deerflow.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf"}),
-                patch("deerflow.utils.file_conversion.convert_file_to_markdown", side_effect=fake_convert),
+                patch("harbor.client.get_uploads_dir", return_value=uploads_dir),
+                patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir),
+                patch("harbor.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf"}),
+                patch("harbor.utils.file_conversion.convert_file_to_markdown", side_effect=fake_convert),
             ):
                 result = client.upload_files("thread-1", [pdf])
 
@@ -5785,7 +5785,7 @@ class TestUploadDeleteSymlink:
             src_file = tmp_path / weird_name
             src_file.write_text("data")
 
-            with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir), patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
+            with patch("harbor.client.get_uploads_dir", return_value=uploads_dir), patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir):
                 result = client.upload_files("thread-1", [src_file])
 
             assert result["success"] is True
@@ -5801,7 +5801,7 @@ class TestUploadDeleteSymlink:
 class TestArtifactHardening:
     def test_artifact_directory_rejected(self, client):
         """get_artifact rejects paths that resolve to a directory."""
-        from deerflow.runtime.user_context import get_effective_user_id
+        from harbor.runtime.user_context import get_effective_user_id
 
         with tempfile.TemporaryDirectory() as tmp:
             paths = Paths(base_dir=tmp)
@@ -5809,13 +5809,13 @@ class TestArtifactHardening:
             subdir = paths.sandbox_outputs_dir("t1", user_id=user_id) / "subdir"
             subdir.mkdir(parents=True)
 
-            with patch("deerflow.client.get_paths", return_value=paths):
+            with patch("harbor.client.get_paths", return_value=paths):
                 with pytest.raises(ValueError, match="not a file"):
                     client.get_artifact("t1", "mnt/user-data/outputs/subdir")
 
     def test_artifact_leading_slash_stripped(self, client):
         """Paths with leading slash are handled correctly."""
-        from deerflow.runtime.user_context import get_effective_user_id
+        from harbor.runtime.user_context import get_effective_user_id
 
         with tempfile.TemporaryDirectory() as tmp:
             paths = Paths(base_dir=tmp)
@@ -5824,7 +5824,7 @@ class TestArtifactHardening:
             outputs.mkdir(parents=True)
             (outputs / "file.txt").write_text("content")
 
-            with patch("deerflow.client.get_paths", return_value=paths):
+            with patch("harbor.client.get_paths", return_value=paths):
                 content, _mime = client.get_artifact("t1", "/mnt/user-data/outputs/file.txt")
 
             assert content == b"content"
@@ -5848,7 +5848,7 @@ class TestUploadDuplicateFilenames:
     def test_rejects_substituted_upload_copy(self, client, tmp_path, monkeypatch, companion, existing):
         from support.symlinks import symlink_or_skip
 
-        from deerflow.uploads import manager
+        from harbor.uploads import manager
 
         uploads = tmp_path / "uploads"
         uploads.mkdir()
@@ -5884,9 +5884,9 @@ class TestUploadDuplicateFilenames:
 
         monkeypatch.setattr(manager.shutil, "copyfileobj", copy_and_swap)
         with (
-            patch("deerflow.client.ensure_uploads_dir", return_value=uploads),
-            patch("deerflow.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf"}),
-            patch("deerflow.utils.file_conversion.convert_file_to_markdown", side_effect=fake_convert),
+            patch("harbor.client.ensure_uploads_dir", return_value=uploads),
+            patch("harbor.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf"}),
+            patch("harbor.utils.file_conversion.convert_file_to_markdown", side_effect=fake_convert),
         ):
             result = client.upload_files("t-dup", [source])
 
@@ -5951,10 +5951,10 @@ class TestUploadDuplicateFilenames:
             return output_path
 
         with (
-            patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir),
+            patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir),
             patch("builtins.open", side_effect=synchronized_open),
-            patch("deerflow.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf"}),
-            patch("deerflow.utils.file_conversion.convert_file_to_markdown", side_effect=fake_convert),
+            patch("harbor.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf"}),
+            patch("harbor.utils.file_conversion.convert_file_to_markdown", side_effect=fake_convert),
         ):
             with concurrent.futures.ThreadPoolExecutor(max_workers=count) as pool:
                 futures = [pool.submit(client.upload_files, "t-dup", [source]) for source in sources]
@@ -5969,14 +5969,14 @@ class TestUploadDuplicateFilenames:
             if file["filename"] != source.name:
                 assert file["original_filename"] == source.name
             if suffix == ".pdf":
-                from deerflow.uploads.companions import resolve_companion
+                from harbor.uploads.companions import resolve_companion
 
                 assert (uploads_dir / file["markdown_file"]).read_bytes() == source.read_bytes()
                 assert resolve_companion(uploads_dir / file["filename"]) == uploads_dir / file["markdown_file"]
         assert len(list(uploads_dir.iterdir())) == count * (2 if suffix == ".pdf" else 1)
 
     def test_concurrent_same_stem_companions_remain_owned(self, client, tmp_path):
-        from deerflow.uploads.companions import resolve_companion
+        from harbor.uploads.companions import resolve_companion
 
         uploads_dir = tmp_path / "uploads"
         uploads_dir.mkdir()
@@ -5992,9 +5992,9 @@ class TestUploadDuplicateFilenames:
             return output_path
 
         with (
-            patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir),
-            patch("deerflow.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf", ".docx"}),
-            patch("deerflow.utils.file_conversion.convert_file_to_markdown", side_effect=fake_convert),
+            patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir),
+            patch("harbor.utils.file_conversion.CONVERTIBLE_EXTENSIONS", {".pdf", ".docx"}),
+            patch("harbor.utils.file_conversion.convert_file_to_markdown", side_effect=fake_convert),
         ):
             with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
                 futures = [pool.submit(client.upload_files, "t-dup", [source]) for source in sources]
@@ -6022,7 +6022,7 @@ class TestUploadDuplicateFilenames:
         first.write_bytes(b"first")
         second.write_bytes(b"second")
 
-        with patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
+        with patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir):
             client.upload_files("t-dup", [first])
             suffix = uploads_dir / "data_1.txt"
             if occupied == "directory":
@@ -6052,7 +6052,7 @@ class TestUploadDuplicateFilenames:
         second.write_bytes(b"second")
         third.write_bytes(b"third")
 
-        with patch("deerflow.client.ensure_uploads_dir", return_value=uploads):
+        with patch("harbor.client.ensure_uploads_dir", return_value=uploads):
             result = client.upload_files("t-dup", [second, third])
 
         assert [f["filename"] for f in result["files"]] == ["report_1.txt", "REPORT_2.txt"]
@@ -6073,7 +6073,7 @@ class TestUploadDuplicateFilenames:
             (dir_a / "data.txt").write_text("version A")
             (dir_b / "data.txt").write_text("version B")
 
-            with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir), patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
+            with patch("harbor.client.get_uploads_dir", return_value=uploads_dir), patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir):
                 result = client.upload_files("t-dup", [dir_a / "data.txt", dir_b / "data.txt"])
 
             assert result["success"] is True
@@ -6106,7 +6106,7 @@ class TestUploadDuplicateFilenames:
                 d.mkdir()
                 (d / "report.csv").write_text(f"from {name}")
 
-            with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir), patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
+            with patch("harbor.client.get_uploads_dir", return_value=uploads_dir), patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir):
                 result = client.upload_files(
                     "t-triple",
                     [tmp_path / "x" / "report.csv", tmp_path / "y" / "report.csv", tmp_path / "z" / "report.csv"],
@@ -6126,7 +6126,7 @@ class TestUploadDuplicateFilenames:
             (tmp_path / "a.txt").write_text("aaa")
             (tmp_path / "b.txt").write_text("bbb")
 
-            with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir), patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
+            with patch("harbor.client.get_uploads_dir", return_value=uploads_dir), patch("harbor.client.ensure_uploads_dir", return_value=uploads_dir):
                 result = client.upload_files("t-ok", [tmp_path / "a.txt", tmp_path / "b.txt"])
 
             assert result["success"] is True
@@ -6149,14 +6149,14 @@ class TestBugArtifactPrefixMatchTooLoose:
 
     def test_exact_prefix_without_subpath_accepted(self, client):
         """Bare 'mnt/user-data' is accepted (will later fail as directory, not at prefix)."""
-        from deerflow.runtime.user_context import get_effective_user_id
+        from harbor.runtime.user_context import get_effective_user_id
 
         with tempfile.TemporaryDirectory() as tmp:
             paths = Paths(base_dir=tmp)
             user_id = get_effective_user_id()
             paths.sandbox_outputs_dir("t1", user_id=user_id).mkdir(parents=True)
 
-            with patch("deerflow.client.get_paths", return_value=paths):
+            with patch("harbor.client.get_paths", return_value=paths):
                 # Accepted at prefix check, but fails because it's a directory.
                 with pytest.raises(ValueError, match="not a file"):
                     client.get_artifact("t1", "mnt/user-data")
@@ -6176,7 +6176,7 @@ class TestBugListUploadsDeadCode:
             mock_paths = MagicMock()
             mock_paths.sandbox_uploads_dir.return_value = non_existent
 
-            with patch("deerflow.uploads.manager.get_paths", return_value=mock_paths):
+            with patch("harbor.uploads.manager.get_paths", return_value=mock_paths):
                 result = client.list_uploads("thread-fresh")
 
             # Read path should NOT create the directory
@@ -6201,9 +6201,9 @@ class TestBugAgentInvalidationInconsistency:
             config_file.write_text("{}")
 
             with (
-                patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
-                patch("deerflow.client.get_extensions_config", return_value=current_config),
-                patch("deerflow.client.reload_extensions_config", return_value=reloaded),
+                patch("harbor.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
+                patch("harbor.client.get_extensions_config", return_value=current_config),
+                patch("harbor.client.reload_extensions_config", return_value=reloaded),
             ):
                 client.update_mcp_config({})
 
@@ -6231,10 +6231,10 @@ class TestBugAgentInvalidationInconsistency:
             config_file.write_text("{}")
 
             with (
-                patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", side_effect=[[skill], [updated]]),
-                patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
-                patch("deerflow.client.get_extensions_config", return_value=ext_config),
-                patch("deerflow.client.reload_extensions_config"),
+                patch("harbor.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", side_effect=[[skill], [updated]]),
+                patch("harbor.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
+                patch("harbor.client.get_extensions_config", return_value=ext_config),
+                patch("harbor.client.reload_extensions_config"),
             ):
                 client.update_skill("s1", enabled=False)
 

@@ -1,0 +1,15 @@
+apiVersion: v2
+name: harbor
+description: Harbor — LangGraph-based AI super-agent (gateway + frontend + nginx + sandbox provisioner) deployed to Kubernetes.
+type: application
+version: 0.0.1
+appVersion: "0.0.1"
+keywords:
+  - harbor
+  - langgraph
+  - ai-agent
+  - llm
+home: https://github.com/badhope/harbor
+icon: https://raw.githubusercontent.com/badhope/harbor/main/frontend/public/images/harbor.svg
+maintainers:
+  - name: Harbor

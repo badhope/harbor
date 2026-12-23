@@ -5,16 +5,16 @@ from typing import cast
 import pytest
 from pydantic import ValidationError, ValidationInfo
 
-from deerflow.config._boolean_guards import reject_boolean
-from deerflow.config.acp_config import ACPAgentConfig
-from deerflow.config.app_config import AppConfig, CircuitBreakerConfig, LlmCallConfig
-from deerflow.config.extensions_config import McpOAuthConfig, McpServerConfig
-from deerflow.config.model_config import ModelConfig
-from deerflow.config.run_events_config import RunEventsConfig
-from deerflow.config.sandbox_config import SandboxConfig, SandboxOwnershipConfig
-from deerflow.config.scheduler_config import SchedulerConfig
-from deerflow.config.subagents_config import CustomSubagentConfig, SubagentOverrideConfig, SubagentsAppConfig
-from deerflow.config.summarization_config import SummarizationConfig
+from harbor.config._boolean_guards import reject_boolean
+from harbor.config.acp_config import ACPAgentConfig
+from harbor.config.app_config import AppConfig, CircuitBreakerConfig, LlmCallConfig
+from harbor.config.extensions_config import McpOAuthConfig, McpServerConfig
+from harbor.config.model_config import ModelConfig
+from harbor.config.run_events_config import RunEventsConfig
+from harbor.config.sandbox_config import SandboxConfig, SandboxOwnershipConfig
+from harbor.config.scheduler_config import SchedulerConfig
+from harbor.config.subagents_config import CustomSubagentConfig, SubagentOverrideConfig, SubagentsAppConfig
+from harbor.config.summarization_config import SummarizationConfig
 
 # --- test_boolean_guards ---
 

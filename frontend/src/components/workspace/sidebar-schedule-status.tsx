@@ -35,7 +35,7 @@ const empty = {
   ...indexSidebarSchedules([]),
 };
 const ScheduleContext = createContext(empty);
-const VIEWED_RESULT = "deerflow:sidebar-result-viewed";
+const VIEWED_RESULT = "harbor:sidebar-result-viewed";
 const viewedWithoutStorage = new Map<string, string>();
 
 function subscribeToViewedResults(onChange: () => void) {
@@ -103,7 +103,7 @@ export function SidebarScheduleProvider({
   });
   const firstUseKey =
     enabled && user
-      ? `deerflow.sidebar-result-since.${JSON.stringify(user.id)}`
+      ? `harbor.sidebar-result-since.${JSON.stringify(user.id)}`
       : null;
   const firstUseAt = useSyncExternalStore(
     firstUseKey ? subscribeToViewedResults : noSubscription,
@@ -177,7 +177,7 @@ export function useSidebarThreadStatus(
     isSidebarResult(state) && announce ? `${state}:${revision}` : null;
   const key =
     userId && threadId && result
-      ? `deerflow.sidebar-result-viewed.${JSON.stringify([userId, threadId])}`
+      ? `harbor.sidebar-result-viewed.${JSON.stringify([userId, threadId])}`
       : null;
   const viewed = useSyncExternalStore(
     key ? subscribeToViewedResults : noSubscription,

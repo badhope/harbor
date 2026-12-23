@@ -77,7 +77,7 @@ type HeaderNavGroup = {
   items: HeaderNavItem[];
 };
 
-function DeerFlowMark({ className }: { className?: string }) {
+function HarborMark({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -86,19 +86,21 @@ function DeerFlowMark({ className }: { className?: string }) {
       className={cn("size-5 shrink-0", className)}
     >
       <path
-        d="M4.5 18.5C7.2 16.5 9.6 16.5 12 18C14.4 19.5 16.8 19.5 19.5 17.5"
-        stroke="var(--df-accent)"
+        d="M12 3.25 8.9 7.45h6.2L12 3.25Z"
+        fill="var(--harbor-accent)"
+      />
+      <path
+        d="M9.45 8.35h5.1l1.15 7.9H8.3l1.15-7.9Z"
+        stroke="currentColor"
+        strokeWidth="1.65"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M2.8 19.2c2.3-1.7 4.6-1.7 6.9 0s4.6 1.7 6.9 0c1.1-.8 2-1.2 2.8-1.3"
+        stroke="var(--harbor-accent)"
         strokeWidth="1.75"
         strokeLinecap="round"
       />
-      <path
-        d="M12 15.25V10.5M12 10.5L7.5 6.5M12 10.5L16.5 6.5M9.5 8.25L8 4.5M14.5 8.25L16 4.5"
-        stroke="currentColor"
-        strokeWidth="1.65"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="12" cy="5.25" r="1.35" fill="var(--df-accent)" />
     </svg>
   );
 }
@@ -122,8 +124,8 @@ function getHeaderCopy(locale: LandingLocale, docsLang: LandingDocsLang) {
         {
           title: isZh ? "精选案例" : "Case Studies",
           description: isZh
-            ? "浏览真实可交互的 DeerFlow 演示会话"
-            : "Explore live interactive DeerFlow showcase threads",
+            ? "浏览真实可交互的 Harbor 演示会话"
+            : "Explore live interactive Harbor showcase threads",
           href: "/#case-studies",
           icon: Sparkles,
         },
@@ -209,7 +211,7 @@ function getHeaderCopy(locale: LandingLocale, docsLang: LandingDocsLang) {
           title: isZh ? "快速开始" : "Quick Start",
           description: isZh
             ? "几分钟内完成本地或 Docker 启动"
-            : "Install and run DeerFlow locally or with Docker",
+            : "Install and run Harbor locally or with Docker",
           href: `/${docsLang}/docs/application/quick-start`,
           icon: Rocket,
         },
@@ -234,7 +236,7 @@ function getHeaderCopy(locale: LandingLocale, docsLang: LandingDocsLang) {
           description: isZh
             ? "查看源代码、提交 Issue 或参与贡献"
             : "Source code, releases, and issue tracker",
-          href: "https://github.com/bytedance/deer-flow",
+          href: "https://github.com/badhope/harbor",
           icon: GitHubLogoIcon,
           external: true,
         },
@@ -274,8 +276,8 @@ function getHeaderCopy(locale: LandingLocale, docsLang: LandingDocsLang) {
     mobileGroups,
     getStarted: isZh ? "开始使用" : "Get Started",
     githubAriaLabel: isZh
-      ? "在 GitHub 查看 DeerFlow 仓库"
-      : "DeerFlow on GitHub",
+      ? "在 GitHub 查看 Harbor 仓库"
+      : "Harbor on GitHub",
     navAriaLabel: isZh ? "主导航" : "Main navigation",
   };
 }
@@ -296,9 +298,9 @@ export function Header({
 
   const brandContent = (
     <>
-      <DeerFlowMark className="size-5 text-[var(--df-ink)] sm:size-[22px]" />
-      <span className="font-landing-serif text-lg font-medium tracking-[-0.02em] whitespace-nowrap text-[var(--df-ink)] sm:text-[21px]">
-        DeerFlow
+      <HarborMark className="size-5 text-[var(--harbor-ink)] sm:size-[22px]" />
+      <span className="font-landing-serif text-lg font-medium tracking-[-0.02em] whitespace-nowrap text-[var(--harbor-ink)] sm:text-[21px]">
+        Harbor
       </span>
     </>
   );
@@ -307,7 +309,7 @@ export function Header({
     <header
       lang={activeLocale}
       className={cn(
-        "fixed inset-x-0 top-0 z-50 border-b border-[var(--df-border)] bg-[color-mix(in_oklab,var(--df-bg)_92%,transparent)] text-[var(--df-ink)] backdrop-blur-md",
+        "fixed inset-x-0 top-0 z-50 border-b border-[var(--harbor-border)] bg-[color-mix(in_oklab,var(--harbor-bg)_92%,transparent)] text-[var(--harbor-ink)] backdrop-blur-md",
         className,
       )}
     >
@@ -350,7 +352,7 @@ export function Header({
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="focus-visible:ring-ring/50 inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-sm font-medium text-[var(--df-muted-fg)] transition-colors duration-150 hover:bg-[var(--df-muted)] hover:text-[var(--df-ink)] focus-visible:ring-2 focus-visible:outline-none data-[state=open]:bg-[var(--df-muted)] data-[state=open]:text-[var(--df-ink)]"
+                    className="focus-visible:ring-ring/50 inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-sm font-medium text-[var(--harbor-muted-fg)] transition-colors duration-150 hover:bg-[var(--harbor-muted)] hover:text-[var(--harbor-ink)] focus-visible:ring-2 focus-visible:outline-none data-[state=open]:bg-[var(--harbor-muted)] data-[state=open]:text-[var(--harbor-ink)]"
                   >
                     <span>{group.label}</span>
                     <ChevronDown
@@ -363,9 +365,9 @@ export function Header({
                   align="start"
                   sideOffset={10}
                   lang={activeLocale}
-                  className="w-[348px] rounded-xl border border-[var(--df-border)] bg-[var(--df-panel)] p-2.5 text-[var(--df-ink)] shadow-[0_16px_40px_var(--df-shadow)]"
+                  className="w-[348px] rounded-xl border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-2.5 text-[var(--harbor-ink)] shadow-[0_16px_40px_var(--harbor-shadow)]"
                 >
-                  <p className="mb-1.5 px-2.5 pt-1 font-mono text-[10px] font-medium tracking-[0.16em] text-[var(--df-muted-fg)] uppercase">
+                  <p className="mb-1.5 px-2.5 pt-1 font-mono text-[10px] font-medium tracking-[0.16em] text-[var(--harbor-muted-fg)] uppercase">
                     {group.eyebrow}
                   </p>
                   <div className="flex flex-col gap-0.5">
@@ -373,20 +375,20 @@ export function Header({
                       const Icon = item.icon;
                       const itemInner = (
                         <>
-                          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--df-accent-soft)] text-[var(--df-accent)]">
+                          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--harbor-accent-soft)] text-[var(--harbor-accent)]">
                             <Icon className="size-4" aria-hidden={true} />
                           </span>
                           <span className="flex min-w-0 flex-col gap-0.5 text-left">
-                            <span className="inline-flex items-center gap-1 text-sm font-medium text-[var(--df-ink)]">
+                            <span className="inline-flex items-center gap-1 text-sm font-medium text-[var(--harbor-ink)]">
                               <span>{item.title}</span>
                               {item.external && (
                                 <ArrowUpRight
-                                  className="size-3 text-[var(--df-muted-fg)]"
+                                  className="size-3 text-[var(--harbor-muted-fg)]"
                                   aria-hidden="true"
                                 />
                               )}
                             </span>
-                            <span className="line-clamp-2 text-xs leading-4 text-[var(--df-muted-fg)]">
+                            <span className="line-clamp-2 text-xs leading-4 text-[var(--harbor-muted-fg)]">
                               {item.description}
                             </span>
                           </span>
@@ -397,7 +399,7 @@ export function Header({
                         <DropdownMenuItem
                           key={item.href}
                           asChild
-                          className="flex items-start gap-3 rounded-lg px-2.5 py-2 text-left transition-colors focus:bg-[var(--df-muted)] focus:text-[var(--df-ink)]"
+                          className="flex items-start gap-3 rounded-lg px-2.5 py-2 text-left transition-colors focus:bg-[var(--harbor-muted)] focus:text-[var(--harbor-ink)]"
                         >
                           {item.external ? (
                             <a
@@ -426,11 +428,11 @@ export function Header({
           )}
 
           <a
-            href="https://github.com/bytedance/deer-flow"
+            href="https://github.com/badhope/harbor"
             target="_blank"
             rel="noopener noreferrer"
             aria-label={copy.githubAriaLabel}
-            className="group focus-visible:ring-ring/50 hidden h-9 items-center gap-1.5 rounded-full border border-[var(--df-border)] bg-[var(--df-panel)] px-3 text-xs font-medium text-[var(--df-ink)] transition-colors duration-150 hover:border-[var(--df-border-strong)] hover:bg-[var(--df-muted)] focus-visible:ring-2 focus-visible:outline-none sm:inline-flex"
+            className="group focus-visible:ring-ring/50 hidden h-9 items-center gap-1.5 rounded-full border border-[var(--harbor-border)] bg-[var(--harbor-panel)] px-3 text-xs font-medium text-[var(--harbor-ink)] transition-colors duration-150 hover:border-[var(--harbor-border-strong)] hover:bg-[var(--harbor-muted)] focus-visible:ring-2 focus-visible:outline-none sm:inline-flex"
           >
             <GitHubLogoIcon className="size-4 shrink-0" aria-hidden="true" />
             <StarCounter />
@@ -441,7 +443,7 @@ export function Header({
 
           <Link
             href="/workspace"
-            className="focus-visible:ring-ring/50 hidden h-9 items-center justify-center rounded-full bg-[var(--df-cta)] px-4 text-xs font-medium whitespace-nowrap text-[var(--df-cta-fg)] transition-colors duration-150 hover:bg-[var(--df-cta-hover)] focus-visible:ring-2 focus-visible:outline-none md:inline-flex"
+            className="focus-visible:ring-ring/50 hidden h-9 items-center justify-center rounded-full bg-[var(--harbor-cta)] px-4 text-xs font-medium whitespace-nowrap text-[var(--harbor-cta-fg)] transition-colors duration-150 hover:bg-[var(--harbor-cta-hover)] focus-visible:ring-2 focus-visible:outline-none md:inline-flex"
           >
             {copy.getStarted}
           </Link>

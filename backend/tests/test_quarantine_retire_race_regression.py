@@ -29,8 +29,8 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.community.aio_sandbox.quarantine import DockerTeardownTarget, SandboxQuarantine
-from deerflow.community.aio_sandbox.sandbox_info import SandboxInfo
+from harbor.community.aio_sandbox.quarantine import DockerTeardownTarget, SandboxQuarantine
+from harbor.community.aio_sandbox.sandbox_info import SandboxInfo
 
 
 def test_retire_survives_a_peer_fencing_between_listing_and_rmdir(tmp_path, monkeypatch):
@@ -231,7 +231,7 @@ def test_restored_docker_intent_refuses_auxiliary_resource_names(tmp_path):
     store.save_teardown(target)
     record = store._teardown_path(target)
     data = json.loads(record.read_text(encoding="utf-8"))
-    data["proxy_id"] = "deer-flow-netproxy-box"
+    data["proxy_id"] = "harbor-netproxy-box"
     record.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="full physical resource IDs"):
         store.pending_teardowns("box")

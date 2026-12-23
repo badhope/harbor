@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Benchmark DeerFlow's full and DeltaChannel checkpoint message storage.
+"""Benchmark Harbor's full and DeltaChannel checkpoint message storage.
 
 The public CLI is a controller. Every benchmark case runs in a fresh child
 process and, for SQLite, a fresh database. This mirrors the restart-required
@@ -61,10 +61,10 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import StateGraph
 from langgraph.graph.message import add_messages
 
-from deerflow.agents.thread_state import merge_message_writes
-from deerflow.config.database_config import DEFAULT_CHECKPOINT_SNAPSHOT_FREQUENCY
-from deerflow.runtime.checkpoint_mode import inject_checkpoint_mode
-from deerflow.runtime.checkpoint_state import CheckpointStateAccessor
+from harbor.agents.thread_state import merge_message_writes
+from harbor.config.database_config import DEFAULT_CHECKPOINT_SNAPSHOT_FREQUENCY
+from harbor.runtime.checkpoint_mode import inject_checkpoint_mode
+from harbor.runtime.checkpoint_state import CheckpointStateAccessor
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checkpoint_bench_common as _common  # noqa: E402
@@ -477,19 +477,19 @@ def _validate_materialized(case: BenchmarkCase, expected: list[BaseMessage], war
     return len(cold), cold_digest
 
 
-_HISTORY_CACHE_ENV = "DEERFLOW_CHECKPOINT_BENCH_HISTORY_CACHE"
+_HISTORY_CACHE_ENV = "HARBOR_CHECKPOINT_BENCH_HISTORY_CACHE"
 
 
 def _wrap_history_cache(saver: Any) -> Any:
     """Wrap *saver* in a CachedHistorySaver with a fresh, unbounded memory cache.
 
-    Opt-in via DEERFLOW_CHECKPOINT_BENCH_HISTORY_CACHE=1 so default rows are
+    Opt-in via HARBOR_CHECKPOINT_BENCH_HISTORY_CACHE=1 so default rows are
     byte-identical to the pre-cache benchmark. A fresh wrapper per phase keeps
     the cold read genuinely cold: the write-phase cache is discarded, mirroring
     a process restart (cache lifetime == checkpointer CM lifetime).
     """
-    from deerflow.runtime.checkpoint_cache.memory import MemoryCheckpointHistoryCache
-    from deerflow.runtime.checkpointer.cached_saver import CachedHistorySaver
+    from harbor.runtime.checkpoint_cache.memory import MemoryCheckpointHistoryCache
+    from harbor.runtime.checkpointer.cached_saver import CachedHistorySaver
 
     return CachedHistorySaver(
         saver,
@@ -779,7 +779,7 @@ def _worker_main(encoded_case: str, *, profile_path: Path | None = None) -> int:
     except (TypeError, ValueError, json.JSONDecodeError) as exc:
         print(json.dumps({"schema_version": SCHEMA_VERSION, "benchmark_version": BENCHMARK_VERSION, "success": False, "error": _safe_error(exc)}, separators=(",", ":")))
         return 2
-    with tempfile.TemporaryDirectory(prefix="deerflow-checkpoint-benchmark-") as temp_dir:
+    with tempfile.TemporaryDirectory(prefix="harbor-checkpoint-benchmark-") as temp_dir:
         if profile_path is None:
             row = _run_case(case, work_dir=Path(temp_dir))
         else:

@@ -14,7 +14,7 @@ import pytest_asyncio
 
 from app.channels import qq
 from app.channels.message_bus import MessageBus, OutboundMessage
-from deerflow.persistence.channel_connections.sql import BindingConfirmation
+from harbor.persistence.channel_connections.sql import BindingConfirmation
 
 
 def event(kind="c2c", sender="alice", target="group1", message_id="message1", text="hello"):

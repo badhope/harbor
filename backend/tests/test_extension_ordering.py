@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from deerflow.extensions.isolation import IsolatedMiddleware
-from deerflow.extensions.ordering import OrderingConstraint, assert_ordering
+from harbor.extensions.isolation import IsolatedMiddleware
+from harbor.extensions.ordering import OrderingConstraint, assert_ordering
 
 
 class _Outer:
@@ -91,24 +91,24 @@ def test_every_duplicate_participant_must_satisfy_the_constraint():
 
 
 def test_core_constraints_are_declared():
-    from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
-    from deerflow.agents.middlewares.tool_progress_middleware import ToolProgressMiddleware
-    from deerflow.extensions.ordering import core_ordering_constraints
+    from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+    from harbor.agents.middlewares.tool_progress_middleware import ToolProgressMiddleware
+    from harbor.extensions.ordering import core_ordering_constraints
 
     core_ordering_constraints.cache_clear()  # Prior wiring tests temporarily replace middleware modules.
     pairs = {(c.outer, c.inner) for c in core_ordering_constraints()}
     assert (ToolProgressMiddleware, ToolErrorHandlingMiddleware) in pairs
 
-    from deerflow.agents.middlewares.artifact_resolution_middleware import ArtifactResolutionMiddleware
-    from deerflow.agents.middlewares.model_length_finish_reason_middleware import ModelLengthFinishReasonMiddleware
-    from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
-    from deerflow.agents.middlewares.run_input_middleware import RunInputReplanMiddleware
-    from deerflow.agents.middlewares.safety_finish_reason_middleware import SafetyFinishReasonMiddleware
-    from deerflow.agents.middlewares.sandbox_audit_middleware import SandboxAuditMiddleware
-    from deerflow.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
-    from deerflow.agents.middlewares.token_usage_middleware import CompletedSubagentUsageMiddleware
-    from deerflow.agents.middlewares.tool_receipt_middleware import ToolReceiptMiddleware
-    from deerflow.guardrails.middleware import GuardrailMiddleware
+    from harbor.agents.middlewares.artifact_resolution_middleware import ArtifactResolutionMiddleware
+    from harbor.agents.middlewares.model_length_finish_reason_middleware import ModelLengthFinishReasonMiddleware
+    from harbor.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+    from harbor.agents.middlewares.run_input_middleware import RunInputReplanMiddleware
+    from harbor.agents.middlewares.safety_finish_reason_middleware import SafetyFinishReasonMiddleware
+    from harbor.agents.middlewares.sandbox_audit_middleware import SandboxAuditMiddleware
+    from harbor.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
+    from harbor.agents.middlewares.token_usage_middleware import CompletedSubagentUsageMiddleware
+    from harbor.agents.middlewares.tool_receipt_middleware import ToolReceiptMiddleware
+    from harbor.guardrails.middleware import GuardrailMiddleware
 
     for policy in (GuardrailMiddleware, SandboxAuditMiddleware, ReadBeforeWriteMiddleware, ToolProgressMiddleware):
         assert (ArtifactResolutionMiddleware, policy) in pairs
@@ -126,17 +126,17 @@ def test_core_constraints_are_declared():
 @pytest.mark.parametrize(
     "inner_path",
     [
-        ("deerflow.agents.middlewares.token_budget_middleware", "TokenBudgetMiddleware"),
-        ("deerflow.agents.middlewares.token_usage_middleware", "CompletedSubagentUsageMiddleware"),
-        ("deerflow.agents.middlewares.model_length_finish_reason_middleware", "ModelLengthFinishReasonMiddleware"),
-        ("deerflow.agents.middlewares.safety_finish_reason_middleware", "SafetyFinishReasonMiddleware"),
+        ("harbor.agents.middlewares.token_budget_middleware", "TokenBudgetMiddleware"),
+        ("harbor.agents.middlewares.token_usage_middleware", "CompletedSubagentUsageMiddleware"),
+        ("harbor.agents.middlewares.model_length_finish_reason_middleware", "ModelLengthFinishReasonMiddleware"),
+        ("harbor.agents.middlewares.safety_finish_reason_middleware", "SafetyFinishReasonMiddleware"),
     ],
 )
 def test_run_input_replan_inner_guards_are_enforced_at_runtime(inner_path):
     import importlib
 
-    from deerflow.agents.middlewares.run_input_middleware import RunInputReplanMiddleware
-    from deerflow.extensions.ordering import core_ordering_constraints
+    from harbor.agents.middlewares.run_input_middleware import RunInputReplanMiddleware
+    from harbor.extensions.ordering import core_ordering_constraints
 
     module_name, cls_name = inner_path
     inner_cls = getattr(importlib.import_module(module_name), cls_name)
@@ -160,7 +160,7 @@ def test_core_constraints_are_a_plain_tuple():
     very tuples tests substitute for it — while iteration yielded the real
     constraints.
     """
-    from deerflow.extensions.ordering import core_ordering_constraints
+    from harbor.extensions.ordering import core_ordering_constraints
 
     constraints = core_ordering_constraints()
     iterated = list(constraints)
@@ -193,8 +193,8 @@ def test_resolution_stays_deferred_until_first_use():
     env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(backend_root), str(backend_root / "packages" / "harness"), os.environ.get("PYTHONPATH", "")])}
     probe = (
         "import sys\n"
-        "from deerflow.extensions import ordering\n"
-        "targets = ('deerflow.agents.middlewares.tool_progress_middleware', 'deerflow.agents.middlewares.tool_error_handling_middleware')\n"
+        "from harbor.extensions import ordering\n"
+        "targets = ('harbor.agents.middlewares.tool_progress_middleware', 'harbor.agents.middlewares.tool_error_handling_middleware')\n"
         "print('after_import', [t for t in targets if t in sys.modules])\n"
         "ordering.core_ordering_constraints()\n"
         "print('after_call', sorted(t for t in targets if t in sys.modules))\n"
@@ -203,4 +203,4 @@ def test_resolution_stays_deferred_until_first_use():
 
     assert result.returncode == 0, result.stderr
     assert "after_import []" in result.stdout, "importing extensions.ordering must not load the middleware layer"
-    assert "after_call ['deerflow.agents.middlewares.tool_error_handling_middleware', 'deerflow.agents.middlewares.tool_progress_middleware']" in result.stdout
+    assert "after_call ['harbor.agents.middlewares.tool_error_handling_middleware', 'harbor.agents.middlewares.tool_progress_middleware']" in result.stdout

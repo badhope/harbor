@@ -25,12 +25,12 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
 from app.gateway import services
-from deerflow.agents.thread_state import get_thread_state_schema
-from deerflow.config.app_config import AppConfig, reset_app_config, set_app_config
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.persistence.scheduled_tasks.model import TERMINAL_RUN_STATUSES
-from deerflow.runtime.user_context import DEFAULT_USER_ID
-from deerflow.tools.scheduled_tasks import stop_scheduled_task
+from harbor.agents.thread_state import get_thread_state_schema
+from harbor.config.app_config import AppConfig, reset_app_config, set_app_config
+from harbor.config.extensions_config import ExtensionsConfig
+from harbor.persistence.scheduled_tasks.model import TERMINAL_RUN_STATUSES
+from harbor.runtime.user_context import DEFAULT_USER_ID
+from harbor.tools.scheduled_tasks import stop_scheduled_task
 
 
 def _sqlite_backup(source: Path, destination: Path) -> None:
@@ -42,7 +42,7 @@ def _sqlite_backup(source: Path, destination: Path) -> None:
 def _config(database_dir: Path, skills_dir: Path) -> AppConfig:
     return AppConfig.model_validate(
         {
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
             "database": {"backend": "sqlite", "sqlite_dir": str(database_dir)},
             "scheduler": {"enabled": True, "tool_enabled": True, "poll_interval_seconds": 300},
             "memory": {"enabled": False, "token_counting": "char"},
@@ -54,9 +54,9 @@ def _config(database_dir: Path, skills_dir: Path) -> AppConfig:
 
 @pytest.mark.no_auto_user
 def test_fresh_gateway_boot_recovers_self_stop_once_after_running_snapshot(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
-    monkeypatch.delenv("DEER_FLOW_ENV", raising=False)
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "1")
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("HARBOR_ENV", raising=False)
     monkeypatch.delenv("ENVIRONMENT", raising=False)
     monkeypatch.setattr(ExtensionsConfig, "from_file", lambda *args, **kwargs: ExtensionsConfig())
     live_dir, recovery_dir = tmp_path / "live", tmp_path / "recovered"
@@ -138,7 +138,7 @@ def test_fresh_gateway_boot_recovers_self_stop_once_after_running_snapshot(tmp_p
                     assert occurrence["status"] == "running"
                     assert occurrence["stop_requested_run_id"] == occurrence["run_id"]
                     assert parent["status"] == "enabled"
-                    await asyncio.to_thread(_sqlite_backup, live_dir / "deerflow.db", recovery_dir / "deerflow.db")
+                    await asyncio.to_thread(_sqlite_backup, live_dir / "harbor.db", recovery_dir / "harbor.db")
                     record = await app.state.run_manager.get(occurrence["run_id"], user_id=DEFAULT_USER_ID)
                     return record, occurrence
 
@@ -242,15 +242,15 @@ def _await_result(read, condition):
 
 @pytest.fixture
 def report_executor(monkeypatch):
-    from deerflow import subagents
-    from deerflow.subagents import batch_service
+    from harbor import subagents
+    from harbor.subagents import batch_service
 
-    task_tool_module = importlib.import_module("deerflow.tools.builtins.task_tool")
+    task_tool_module = importlib.import_module("harbor.tools.builtins.task_tool")
 
     # conftest loads a stub to break lightweight unit-test imports. Use the
     # production executor and reconnect its existing import sites here.
-    name = "deerflow.subagents.executor"
-    path = Path(__file__).parents[1] / "packages/harness/deerflow/subagents/executor.py"
+    name = "harbor.subagents.executor"
+    path = Path(__file__).parents[1] / "packages/harness/harbor/subagents/executor.py"
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, name, module)
@@ -293,21 +293,21 @@ def report_executor(monkeypatch):
 def test_gateway_scheduled_subagent_contract(tmp_path, monkeypatch, trigger, delegation, arguments, report_executor):
     from app.gateway import deps
     from app.gateway.app import create_app
-    from deerflow.agents.lead_agent import agent as lead_agent
-    from deerflow.config import paths
-    from deerflow.sandbox.local.local_sandbox import LocalSandbox
+    from harbor.agents.lead_agent import agent as lead_agent
+    from harbor.config import paths
+    from harbor.sandbox.local.local_sandbox import LocalSandbox
 
     execute_command = LocalSandbox.execute_command
 
     def execute_without_remote_probe(self, command, *args, **kwargs):
         # A local file check must work without GNU filesystem utilities.
-        if (kwargs.get("env") or {}).get("_DEERFLOW_SIZE_PROBE"):
+        if (kwargs.get("env") or {}).get("_HARBOR_SIZE_PROBE"):
             raise OSError("Remote file probe is unavailable on this local host")
         return execute_command(self, command, *args, **kwargs)
 
     monkeypatch.setattr(LocalSandbox, "execute_command", execute_without_remote_probe)
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "0")
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "0")
     monkeypatch.setenv("AUTH_JWT_SECRET", "local-scheduled-report-test-secret")
     monkeypatch.setattr(ExtensionsConfig, "from_file", lambda *args, **kwargs: ExtensionsConfig())
     monkeypatch.setattr(paths, "_paths", None)
@@ -316,8 +316,8 @@ def test_gateway_scheduled_subagent_contract(tmp_path, monkeypatch, trigger, del
     config = AppConfig.model_validate(
         {
             "models": [{"name": "offline", "use": "langchain_openai:ChatOpenAI", "model": "offline", "api_key": "unused"}],
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
-            "tools": [{"name": "write_file", "group": "file:write", "use": "deerflow.sandbox.tools:write_file_tool"}],
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
+            "tools": [{"name": "write_file", "group": "file:write", "use": "harbor.sandbox.tools:write_file_tool"}],
             "database": {"backend": "sqlite", "sqlite_dir": str(tmp_path / "db")},
             "scheduler": {"enabled": True, "poll_interval_seconds": 300, "min_once_delay_seconds": 1},
             "subagent_batches": {"enabled": True, "poll_interval_seconds": 0.1},

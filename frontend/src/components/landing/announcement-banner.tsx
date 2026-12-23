@@ -11,7 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 
 export const ANNOUNCEMENT_BANNER_STORAGE_KEY =
-  "deerflow.landing.banner.v1.dismissed";
+  "harbor.landing.banner.v1.dismissed";
 
 const BANNER_HEIGHT_VISIBLE = "100px";
 const BANNER_HEIGHT_DISMISSED = "64px";
@@ -26,14 +26,14 @@ const BANNER_COPY: Record<
   }
 > = {
   "en-US": {
-    badge: "DeerFlow 2.0",
-    text: "Open-source SuperAgent harness with isolated sandboxes, memory & progressive skills.",
+    badge: "Harbor 2.0",
+    text: "Open-source content operations agent with scheduled runs, skills, sandboxes and browser control.",
     ctaLabel: "Read the Quick Start",
     dismissLabel: "Dismiss announcement",
   },
   "zh-CN": {
-    badge: "DeerFlow 2.0",
-    text: "开源超级智能体 Harness，集成隔离沙箱、长期记忆与渐进式技能系统。",
+    badge: "Harbor 2.0",
+    text: "开源内容运营智能体平台，支持定时任务、技能、沙箱与浏览器自动发布。",
     ctaLabel: "查看快速开始",
     dismissLabel: "关闭公告",
   },
@@ -66,11 +66,11 @@ export function AnnouncementBanner({
   useEffect(() => {
     if (typeof document === "undefined") return;
     document.documentElement.style.setProperty(
-      "--df-header-height",
+      "--harbor-header-height",
       dismissed ? BANNER_HEIGHT_DISMISSED : BANNER_HEIGHT_VISIBLE,
     );
     return () => {
-      document.documentElement.style.removeProperty("--df-header-height");
+      document.documentElement.style.removeProperty("--harbor-header-height");
     };
   }, [dismissed]);
 
@@ -92,30 +92,30 @@ export function AnnouncementBanner({
       role="region"
       aria-label={copy.text}
       className={cn(
-        "relative border-b border-[var(--df-border)] bg-[var(--df-bg-soft)] text-[var(--df-text-soft)]",
+        "relative border-b border-[var(--harbor-border)] bg-[var(--harbor-bg-soft)] text-[var(--harbor-text-soft)]",
         className,
       )}
     >
       <div className="mx-auto flex min-h-9 max-w-[1280px] items-center justify-center gap-2 px-4 py-1.5 pr-10 text-xs sm:gap-2.5 sm:px-6 sm:pr-12">
         <span
-          className="inline-block size-1.5 shrink-0 rounded-full bg-[var(--df-accent)]"
+          className="inline-block size-1.5 shrink-0 rounded-full bg-[var(--harbor-accent)]"
           aria-hidden="true"
         />
-        <span className="hidden shrink-0 font-mono text-[11px] font-medium text-[var(--df-ink)] sm:inline">
+        <span className="hidden shrink-0 font-mono text-[11px] font-medium text-[var(--harbor-ink)] sm:inline">
           {copy.badge}
         </span>
         <span
-          className="hidden text-[var(--df-border-strong)] sm:inline"
+          className="hidden text-[var(--harbor-border-strong)] sm:inline"
           aria-hidden="true"
         >
           /
         </span>
-        <p className="truncate text-[12px] text-[var(--df-text-soft)] sm:text-[13px]">
+        <p className="truncate text-[12px] text-[var(--harbor-text-soft)] sm:text-[13px]">
           {copy.text}
         </p>
         <Link
           href={`/${docsLang}/docs/application/quick-start`}
-          className="focus-visible:ring-ring/50 inline-flex shrink-0 items-center gap-1 rounded-sm text-[12px] font-medium whitespace-nowrap text-[var(--df-accent)] underline decoration-[var(--df-accent)]/40 underline-offset-4 transition-colors duration-150 hover:text-[var(--df-accent-strong)] hover:decoration-[var(--df-accent-strong)] focus-visible:ring-2 focus-visible:outline-none sm:text-[13px]"
+          className="focus-visible:ring-ring/50 inline-flex shrink-0 items-center gap-1 rounded-sm text-[12px] font-medium whitespace-nowrap text-[var(--harbor-accent)] underline decoration-[var(--harbor-accent)]/40 underline-offset-4 transition-colors duration-150 hover:text-[var(--harbor-accent-strong)] hover:decoration-[var(--harbor-accent-strong)] focus-visible:ring-2 focus-visible:outline-none sm:text-[13px]"
         >
           <span>{copy.ctaLabel}</span>
           <ArrowRight className="size-3" aria-hidden="true" />
@@ -125,7 +125,7 @@ export function AnnouncementBanner({
         type="button"
         onClick={handleDismiss}
         aria-label={copy.dismissLabel}
-        className="focus-visible:ring-ring/50 absolute top-1/2 right-2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-[var(--df-muted-fg)] transition-colors duration-150 hover:bg-[var(--df-muted-2)] hover:text-[var(--df-ink)] focus-visible:ring-2 focus-visible:outline-none sm:right-4"
+        className="focus-visible:ring-ring/50 absolute top-1/2 right-2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-[var(--harbor-muted-fg)] transition-colors duration-150 hover:bg-[var(--harbor-muted-2)] hover:text-[var(--harbor-ink)] focus-visible:ring-2 focus-visible:outline-none sm:right-4"
       >
         <X className="size-3.5" aria-hidden="true" />
       </button>

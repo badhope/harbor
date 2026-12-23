@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.integrations.lark_cli import _publish_bytes_atomically
+from harbor.integrations.lark_cli import _publish_bytes_atomically
 
 
 def test_publishes_the_content_and_leaves_no_temp_file(tmp_path):
@@ -68,10 +68,10 @@ def test_publish_preserves_original_error_when_cleanup_fails(tmp_path, monkeypat
         def boom_log(*args, **kwargs):
             raise RuntimeError("log handler failed")
 
-        monkeypatch.setattr("deerflow.utils.atomic_write.logger.warning", boom_log)
+        monkeypatch.setattr("harbor.utils.atomic_write.logger.warning", boom_log)
 
     try:
-        with caplog.at_level(logging.WARNING, logger="deerflow.utils.atomic_write"):
+        with caplog.at_level(logging.WARNING, logger="harbor.utils.atomic_write"):
             with pytest.raises(primary_type) as raised:
                 _publish_bytes_atomically(target, b"new runtime")
 
@@ -128,7 +128,7 @@ def test_the_install_path_preserves_previous_binary_on_publish_failure(tmp_path,
     import io
     import tarfile
 
-    from deerflow.integrations.lark_cli import _extract_lark_cli_runtime_binary
+    from harbor.integrations.lark_cli import _extract_lark_cli_runtime_binary
 
     buf = io.BytesIO()
     payload = b"#!/bin/sh\necho new-runtime\n"

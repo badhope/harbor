@@ -43,7 +43,7 @@ def scorer(script_path):
 
 @pytest.fixture
 def issue():
-    return {"number": 42, "title": "工具调用失败", "body": "切换模型后，已有任务无法继续。", "url": "https://github.com/bytedance/deer-flow/issues/42", "labels": []}
+    return {"number": 42, "title": "工具调用失败", "body": "切换模型后，已有任务无法继续。", "url": "https://github.com/badhope/harbor/issues/42", "labels": []}
 
 
 @pytest.fixture
@@ -268,7 +268,7 @@ def test_report_links_only_validated_issue_numbers_and_escapes_free_text(scorer,
     report = scorer.render_markdown_report([scorer.evaluate_issue(issue, api_key="test-key")])
     assert "| ![badge]" not in report
     assert "![badge]" not in report
-    assert "https://github.com/bytedance/deer-flow/issues/42" not in report
+    assert "https://github.com/badhope/harbor/issues/42" not in report
     assert report.splitlines()[-1].count("|") == 12
 
 
@@ -277,7 +277,7 @@ def test_cli_offline_preview_under_ascii_stdout_never_labels(script_path, tmp_pa
     output_file = tmp_path / "results.json"
     input_file.write_text(json.dumps([issue], ensure_ascii=False), encoding="utf-8-sig")
     result = subprocess.run(
-        [sys.executable, str(script_path), "--input-json", str(input_file), "--output-json", str(output_file), "--repo", "bytedance/deer-flow", "--offline", "--dry-run"],
+        [sys.executable, str(script_path), "--input-json", str(input_file), "--output-json", str(output_file), "--repo", "badhope/harbor", "--offline", "--dry-run"],
         env={**os.environ, "PYTHONIOENCODING": "ascii"},
         capture_output=True,
         timeout=30,
@@ -307,7 +307,7 @@ def test_cli_apply_preserves_live_priority_and_skips_invalid_evidence(scorer, tr
         return subprocess.CompletedProcess(cmd, 0, json.dumps({"title": issue["title"], "body": issue["body"], "labels": [{"name": label} for label in live_labels]}), "")
 
     monkeypatch.setattr(scorer.subprocess, "run", gh)
-    assert scorer.main(["--repo", "bytedance/deer-flow", "--input-json", str(input_file), "--api-key", "test-key", "--output-json", str(output_file), "--apply-labels"]) == (0 if valid else 1)
+    assert scorer.main(["--repo", "badhope/harbor", "--input-json", str(input_file), "--api-key", "test-key", "--output-json", str(output_file), "--apply-labels"]) == (0 if valid else 1)
     assert len(calls) == 1
     if valid:
         assert gh_calls == [["gh", "issue", "view", issue["url"], "--json", "title,body,labels"], ["gh", "issue", "edit", issue["url"], "--add-label", "bug,area:backend" + ("" if live_labels else ",P2")]]
@@ -334,7 +334,7 @@ def test_label_apply_skips_stale_text_and_continues_batch(scorer, transport, mon
         return subprocess.CompletedProcess(cmd, 0, json.dumps(live), "")
 
     monkeypatch.setattr(scorer.subprocess, "run", gh_fixture)
-    assert scorer.main(["--repo", "bytedance/deer-flow", "--input-json", str(source), "--api-key", "test-key", "--apply-labels"]) == 1
+    assert scorer.main(["--repo", "badhope/harbor", "--input-json", str(source), "--api-key", "test-key", "--apply-labels"]) == 1
     assert [(cmd[2], cmd[3]) for cmd in gh_calls] == [("view", issue["url"]), ("view", other["url"]), ("edit", other["url"])]
     assert "在线标题或正文与评分时使用的内容不一致" in capsys.readouterr().err
 
@@ -408,7 +408,7 @@ def test_export_single_issue_requires_one_matching_record(scorer, transport, tmp
 @pytest.mark.parametrize("same_repository", [True, False])
 def test_export_detects_duplicates_by_repository_before_scoring(scorer, transport, tmp_path, issue, facts, capsys, same_repository):
     source = tmp_path / "issues.json"
-    scope = "GITHUB.COM/ByteDance/Deer-Flow" if same_repository else "github.com/other/deer-flow"
+    scope = "GITHUB.COM/BADHOPE/HARBOR" if same_repository else "github.com/other/harbor"
     other = {**issue, "url": f"https://{scope}/issues/42"}
     source.write_text(json.dumps([issue, other]), encoding="utf-8")
     calls = transport(response(facts))
@@ -422,7 +422,7 @@ def test_export_detects_duplicates_by_repository_before_scoring(scorer, transpor
 @pytest.mark.parametrize("repo_args", [[], ["--repo", "other/default"]], ids=["no-repo", "repo-fallback"])
 def test_export_rejects_duplicate_issue_links_with_query_or_fragment(scorer, transport, tmp_path, issue, facts, capsys, suffix, repo_args):
     source = tmp_path / "issues.json"
-    other = {**issue, "url": f"HTTPS://GITHUB.COM/ByteDance/Deer-Flow/issues/42{suffix}"}
+    other = {**issue, "url": f"HTTPS://GITHUB.COM/BADHOPE/HARBOR/issues/42{suffix}"}
     source.write_text(json.dumps([issue, other]), encoding="utf-8")
     calls = transport(response(facts))
 
@@ -434,15 +434,15 @@ def test_export_rejects_duplicate_issue_links_with_query_or_fragment(scorer, tra
 @pytest.mark.parametrize(
     ("other_url", "repo_args"),
     [
-        ("https://github.com/other/deer-flow/issues/42?foo=1", ["--repo", "github.com/bytedance/deer-flow"]),
-        ("https://github.example/bytedance/deer-flow/issues/42#issuecomment-123", ["--repo", "github.com/bytedance/deer-flow"]),
-        ("http://github.com/bytedance/deer-flow/issues/42#issuecomment-123", []),
-        ("https://user@github.com/bytedance/deer-flow/issues/42?foo=1", []),
-        ("https://github.com:443/bytedance/deer-flow/issues/42#issuecomment-123", []),
-        ("https://github.com:444/bytedance/deer-flow/issues/42?foo=1", []),
-        ("https://github.com/bytedance/deer-flow/issues/42/#issuecomment-123", []),
-        ("https://github.com/bytedance/deer-flow/issues/42/comments?foo=1", []),
-        ("https://github.com/bytedance/deer-flow/pull/42#issuecomment-123", []),
+        ("https://github.com/other/harbor/issues/42?foo=1", ["--repo", "github.com/badhope/harbor"]),
+        ("https://github.example/badhope/harbor/issues/42#issuecomment-123", ["--repo", "github.com/badhope/harbor"]),
+        ("http://github.com/badhope/harbor/issues/42#issuecomment-123", []),
+        ("https://user@github.com/badhope/harbor/issues/42?foo=1", []),
+        ("https://github.com:443/badhope/harbor/issues/42#issuecomment-123", []),
+        ("https://github.com:444/badhope/harbor/issues/42?foo=1", []),
+        ("https://github.com/badhope/harbor/issues/42/#issuecomment-123", []),
+        ("https://github.com/badhope/harbor/issues/42/comments?foo=1", []),
+        ("https://github.com/badhope/harbor/pull/42#issuecomment-123", []),
     ],
 )
 def test_export_preserves_distinct_repository_scopes(scorer, transport, tmp_path, issue, facts, other_url, repo_args):
@@ -460,11 +460,11 @@ def test_report_order_is_independent_of_worker_completion_order(scorer, monkeypa
     source, output, report = [tmp_path / name for name in ("issues.json", "results.json", "report.md")]
     items = [
         {**issue, "title": "First issue"},
-        {**issue, "title": "Second issue", "url": "https://github.com/another/deer-flow/issues/42"},
+        {**issue, "title": "Second issue", "url": "https://github.com/another/harbor/issues/42"},
     ]
     if outcome == "worker-error":
-        items[1].update(number=43, url="https://github.com/another/deer-flow/issues/43")
-        items.append({**issue, "number": 44, "title": "Successful issue", "url": "https://github.com/another/deer-flow/issues/44"})
+        items[1].update(number=43, url="https://github.com/another/harbor/issues/43")
+        items.append({**issue, "number": 44, "title": "Successful issue", "url": "https://github.com/another/harbor/issues/44"})
     elif outcome == "invalid":
         items[1]["url"] = None
     source.write_text(json.dumps(items), encoding="utf-8")
@@ -673,7 +673,7 @@ def test_export_rejects_invalid_records_before_model_calls(scorer, monkeypatch, 
     monkeypatch.setattr(scorer.urllib.request, "urlopen", urlopen)
     args = ["--input-json", str(source), "--output-json", str(output), "--output-md", str(report), "--api-key", "test-key"]
     if select_issue:
-        args += ["--issue", "42", "--repo", "bytedance/deer-flow", "--dry-run"]
+        args += ["--issue", "42", "--repo", "badhope/harbor", "--dry-run"]
     assert scorer.main(args) == 1
     assert "record 2" in (stderr := capsys.readouterr().err)
     assert error in stderr
@@ -684,7 +684,7 @@ def test_export_rejects_invalid_records_before_model_calls(scorer, monkeypatch, 
 @pytest.mark.parametrize("failure_first", [True, False])
 @pytest.mark.parametrize("error_type", [http.client.IncompleteRead, ConnectionResetError])
 def test_batch_retains_successes_and_failed_issue_on_unexpected_read_error(scorer, monkeypatch, tmp_path, issue, facts, capsys, failure_first, error_type):
-    failed = {**issue, "number": 43, "url": "https://github.com/bytedance/deer-flow/issues/43", "title": "读取中断"}
+    failed = {**issue, "number": 43, "url": "https://github.com/badhope/harbor/issues/43", "title": "读取中断"}
     items = [failed, issue] if failure_first else [issue, failed]
     source = tmp_path / "issues.json"
     output = tmp_path / "results.json"
@@ -702,7 +702,7 @@ def test_batch_retains_successes_and_failed_issue_on_unexpected_read_error(score
         return BrokenResponse() if title == failed["title"] else io.BytesIO(json.dumps(response(facts)).encode())
 
     monkeypatch.setattr(scorer.urllib.request, "urlopen", urlopen)
-    status = scorer.main(["--input-json", str(source), "--output-json", str(output), "--output-md", str(report), "--api-key", "test-key", "--repo", "bytedance/deer-flow", "--dry-run", "--workers", "1"])
+    status = scorer.main(["--input-json", str(source), "--output-json", str(output), "--output-md", str(report), "--api-key", "test-key", "--repo", "badhope/harbor", "--dry-run", "--workers", "1"])
     assert status == 1
     assert calls == [item["title"] for item in items]
     assert output.is_file() and report.is_file()
@@ -724,7 +724,7 @@ def test_batch_retains_successes_and_failed_issue_on_unexpected_read_error(score
 
 @pytest.mark.parametrize("issue_number", [None, 42])
 def test_live_fetch_uses_supported_fields(scorer, monkeypatch, issue_number):
-    record = {"number": 42, "url": "https://github.com/bytedance/deer-flow/issues/42"}
+    record = {"number": 42, "url": "https://github.com/badhope/harbor/issues/42"}
     calls = []
 
     def fake_gh(cmd, **kwargs):
@@ -736,22 +736,22 @@ def test_live_fetch_uses_supported_fields(scorer, monkeypatch, issue_number):
         return subprocess.CompletedProcess(cmd, 0, json.dumps(result), "")
 
     monkeypatch.setattr(scorer.subprocess, "run", fake_gh)
-    assert scorer.fetch_issues_via_gh("bytedance/deer-flow", issue_number, 20, "bug") == [record]
+    assert scorer.fetch_issues_via_gh("badhope/harbor", issue_number, 20, "bug") == [record]
     assert len(calls) == 1
     assert calls[0][:3] == ["gh", "issue", "view" if issue_number else "list"]
-    assert calls[0][-2:] == (["--repo", "bytedance/deer-flow"] if issue_number else ["--label", "bug"])
+    assert calls[0][-2:] == (["--repo", "badhope/harbor"] if issue_number else ["--label", "bug"])
 
 
 @pytest.mark.parametrize(
     ("repo", "url", "error"),
     [
-        (None, "https://github.com/bytedance/deer-flow/issues/42", "--repo is required"),
-        ("bytedance/deer-flow", "https://github.com/example-fork/deer-flow/issues/42", "does not match --repo"),
-        ("bytedance/deer-flow", "https://github.com/bytedance/deer-flow/issues/43", "must have a matching HTTPS issue URL"),
-        ("bytedance/deer-flow", "https://example.com/bytedance/deer-flow/issues/42", "does not match --repo"),
-        ("bytedance/deer-flow", "", "must have a matching HTTPS issue URL"),
-        ("bytedance/deer-flow", "https://github.com/bytedance/deer-flow/issues/42#issuecomment-123", "must have a matching HTTPS issue URL"),
-        ("bytedance/deer-flow", "https://github.com/bytedance/deer-flow/issues/42?foo=1", "must have a matching HTTPS issue URL"),
+        (None, "https://github.com/badhope/harbor/issues/42", "--repo is required"),
+        ("badhope/harbor", "https://github.com/example-fork/harbor/issues/42", "does not match --repo"),
+        ("badhope/harbor", "https://github.com/badhope/harbor/issues/43", "must have a matching HTTPS issue URL"),
+        ("badhope/harbor", "https://example.com/badhope/harbor/issues/42", "does not match --repo"),
+        ("badhope/harbor", "", "must have a matching HTTPS issue URL"),
+        ("badhope/harbor", "https://github.com/badhope/harbor/issues/42#issuecomment-123", "must have a matching HTTPS issue URL"),
+        ("badhope/harbor", "https://github.com/badhope/harbor/issues/42?foo=1", "must have a matching HTTPS issue URL"),
     ],
 )
 @pytest.mark.parametrize("label_mode", ["--dry-run", "--apply-labels"])
@@ -761,7 +761,7 @@ def test_label_modes_reject_entire_invalid_export_before_any_calls(scorer, trans
     input_file.write_text(
         json.dumps(
             [
-                {"number": 41, "url": "https://github.com/bytedance/deer-flow/issues/41", "title": "[bug] Startup failure"},
+                {"number": 41, "url": "https://github.com/badhope/harbor/issues/41", "title": "[bug] Startup failure"},
                 {"number": 42, "url": url, "title": "[bug] Startup failure"},
             ]
         ),

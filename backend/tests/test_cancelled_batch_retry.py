@@ -11,13 +11,13 @@ from _router_auth_helpers import make_authed_test_app
 
 from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
 from app.gateway.routers import subagent_batches
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.config.subagent_batches_config import SubagentBatchesConfig
-from deerflow.config.subagent_runtime_config import SubagentRuntimeConfig
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-from deerflow.persistence.subagent_batches import SubagentBatchRepository
-from deerflow.persistence.thread_meta import ThreadMetaRepository
-from deerflow.subagents.batch_service import SubagentBatchService
+from harbor.config.database_config import DatabaseConfig
+from harbor.config.subagent_batches_config import SubagentBatchesConfig
+from harbor.config.subagent_runtime_config import SubagentRuntimeConfig
+from harbor.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+from harbor.persistence.subagent_batches import SubagentBatchRepository
+from harbor.persistence.thread_meta import ThreadMetaRepository
+from harbor.subagents.batch_service import SubagentBatchService
 
 _URL = "/api/threads/thread-1/subagent-batches/batch-1"
 

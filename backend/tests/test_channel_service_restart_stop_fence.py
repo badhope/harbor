@@ -7,7 +7,7 @@ import pytest
 from app.channels import service as channel_service
 from app.channels.catalog import CHANNEL_DEFINITIONS, ChannelDefinition
 from app.channels.service import ChannelService
-from deerflow import reflection
+from harbor import reflection
 
 
 class _FakeChannel:

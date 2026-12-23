@@ -10,12 +10,12 @@ import httpx
 import pytest
 from agent_sandbox.core.api_error import ApiError
 
-from deerflow.community.aio_sandbox.aio_sandbox import AioSandbox, _ScopedShellSession
+from harbor.community.aio_sandbox.aio_sandbox import AioSandbox, _ScopedShellSession
 
 
 @pytest.fixture
 def sandbox():
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         yield AioSandbox(id="recovery-test", base_url="http://localhost:8080")
 
 
@@ -136,7 +136,7 @@ def sdk_client(monkeypatch):
     """Serve actual Fern-generated requests through an offline transport."""
     from agent_sandbox import Sandbox as RealClient
 
-    import deerflow.community.aio_sandbox.aio_sandbox as module
+    import harbor.community.aio_sandbox.aio_sandbox as module
 
     clients = []
 
@@ -182,7 +182,7 @@ def sdk_client(monkeypatch):
 )
 @pytest.mark.parametrize("failure", ["lost-response", "unavailable"])
 def test_request_fails_once_and_reports_client_outside_io_lock(sdk_client, invoke, path, raises, failure):
-    from deerflow.sandbox.recovery import SandboxFailureEvidence
+    from harbor.sandbox.recovery import SandboxFailureEvidence
 
     requests, reports = [], []
 
@@ -224,7 +224,7 @@ def test_sdk_file_errors_do_not_report_instance_failure(sdk_client, status):
 
 @pytest.mark.parametrize("use_bash", [False, True])
 def test_managed_command_with_lost_session_after_submit_is_never_replayed(sdk_client, use_bash):
-    from deerflow.sandbox.command_scope import command_owner
+    from harbor.sandbox.command_scope import command_owner
 
     requests, reports = [], []
 
@@ -329,7 +329,7 @@ def test_command_with_non_json_response_preserves_submission_boundary(sdk_client
 
 
 def test_failure_observer_error_preserves_original_result(sdk_client):
-    from deerflow.sandbox.recovery import SandboxFailureEvidence
+    from harbor.sandbox.recovery import SandboxFailureEvidence
 
     requests, reports = [], []
 
@@ -364,7 +364,7 @@ def test_cyclic_exception_cause_preserves_file_error(sdk_client):
 
 @pytest.mark.parametrize("headers_received", [True, False])
 def test_read_file_distinguishes_interrupted_file_body_from_missing_response(sdk_client, headers_received):
-    from deerflow.sandbox.recovery import SandboxFailureEvidence
+    from harbor.sandbox.recovery import SandboxFailureEvidence
 
     reports, failures = [], []
 
@@ -391,7 +391,7 @@ def test_read_file_distinguishes_interrupted_file_body_from_missing_response(sdk
 @pytest.mark.parametrize("scope_id", [None, "task"])
 @pytest.mark.parametrize("lost_status", [False, True])
 def test_unknown_shell_outcome_replaces_only_the_next_commands_session(sdk_client, scope_id, lost_status):
-    from deerflow.sandbox.command_scope import command_owner
+    from harbor.sandbox.command_scope import command_owner
 
     submissions = []
     reports = []
@@ -427,7 +427,7 @@ def test_unknown_shell_outcome_replaces_only_the_next_commands_session(sdk_clien
 
 
 def test_recovery_seal_waits_for_stream_and_rejects_old_handle_without_remote_cleanup(sdk_client):
-    from deerflow.sandbox.recovery import SandboxRecoveryDeferredError
+    from harbor.sandbox.recovery import SandboxRecoveryDeferredError
 
     reading, finish = threading.Event(), threading.Event()
     requests = []
@@ -468,7 +468,7 @@ def test_recovery_seal_waits_for_stream_and_rejects_old_handle_without_remote_cl
 
 @pytest.mark.parametrize("output_data", [None, {"invalid": True}])
 def test_managed_bash_incomplete_status_after_submission_is_unknown(sdk_client, output_data):
-    from deerflow.sandbox.command_scope import command_owner
+    from harbor.sandbox.command_scope import command_owner
 
     requests, reports = [], []
 

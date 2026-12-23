@@ -1,6 +1,6 @@
 # Documentation
 
-This directory contains detailed documentation for the DeerFlow backend.
+This directory contains detailed documentation for the Harbor backend.
 
 ## Quick Links
 
@@ -20,7 +20,7 @@ This directory contains detailed documentation for the DeerFlow backend.
 |----------|-------------|
 | [GITHUB_AGENTS.md](GITHUB_AGENTS.md) | GitHub event-driven agent architecture and bindings |
 | [MCP_SERVER.md](MCP_SERVER.md) | MCP server configuration and tool discovery |
-| [STREAMING.md](STREAMING.md) | Token-level streaming design: Gateway vs DeerFlowClient paths, `stream_mode` semantics, per-id dedup |
+| [STREAMING.md](STREAMING.md) | Token-level streaming design: Gateway vs HarborClient paths, `stream_mode` semantics, per-id dedup |
 | [RUN_EVENT_STREAM.md](RUN_EVENT_STREAM.md) | Persisted run event stream: contract, terminal authority, evidence ordering, and known gaps |
 | [FILE_UPLOAD.md](FILE_UPLOAD.md) | File upload functionality |
 | [PATH_EXAMPLES.md](PATH_EXAMPLES.md) | Path types and usage examples |
@@ -31,7 +31,7 @@ This directory contains detailed documentation for the DeerFlow backend.
 
 ## Getting Started
 
-1. **New to DeerFlow?** Start with the [deployment guide](../../docs/guide/deployment.md) for installation
+1. **New to Harbor?** Start with the [deployment guide](../../docs/guide/deployment.md) for installation
 2. **Configuring the system?** See [CONFIGURATION.md](CONFIGURATION.md)
 3. **Understanding the architecture?** Read [ARCHITECTURE.md](ARCHITECTURE.md)
 4. **Building integrations?** Check [API.md](API.md) for API reference

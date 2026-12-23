@@ -510,7 +510,7 @@ test("rejoining a scheduled run shows its launch once", async () => {
     id: "scheduled-x",
     type: "human",
     content: "Check the list.",
-    additional_kwargs: { deerflow_scheduled_origin: origin },
+    additional_kwargs: { harbor_scheduled_origin: origin },
   };
   const fetchFn = rs.fn(async (url: string | URL) => {
     const path = new URL(url.toString()).pathname;
@@ -1090,12 +1090,12 @@ const gapControl = {
   id: gapQuestion.id,
   type: "system",
   content: "Hidden context",
-  additional_kwargs: { hide_from_ui: true, deerflow_seq: 2 },
+  additional_kwargs: { hide_from_ui: true, harbor_seq: 2 },
 } satisfies Message;
 const gapEcho = {
   ...gapQuestion,
   id: "human-2__user",
-  additional_kwargs: { deerflow_seq: 3 },
+  additional_kwargs: { harbor_seq: 3 },
 };
 const previousAnswer = {
   id: "prior",

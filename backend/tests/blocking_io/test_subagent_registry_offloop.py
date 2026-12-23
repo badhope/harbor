@@ -26,16 +26,16 @@ from types import SimpleNamespace
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
-from deerflow.config.subagents_config import SubagentsAppConfig
-from deerflow.persistence.managed_subagents import ManagedSubagentDefinition
-from deerflow.persistence.managed_subagents.file import FileManagedSubagentStore
-from deerflow.subagents import registry
-from deerflow.tools.builtins.batch_task_tool import BatchTaskItem
+from harbor.config.subagents_config import SubagentsAppConfig
+from harbor.persistence.managed_subagents import ManagedSubagentDefinition
+from harbor.persistence.managed_subagents.file import FileManagedSubagentStore
+from harbor.subagents import registry
+from harbor.tools.builtins.batch_task_tool import BatchTaskItem
 
 # importlib.import_module binds the real module: the package attribute
-# ``deerflow.tools.builtins.task_tool`` is shadowed by the StructuredTool.
-task_tool_module = importlib.import_module("deerflow.tools.builtins.task_tool")
-batch_task_tool_module = importlib.import_module("deerflow.tools.builtins.batch_task_tool")
+# ``harbor.tools.builtins.task_tool`` is shadowed by the StructuredTool.
+task_tool_module = importlib.import_module("harbor.tools.builtins.task_tool")
+batch_task_tool_module = importlib.import_module("harbor.tools.builtins.batch_task_tool")
 
 pytestmark = pytest.mark.asyncio
 
@@ -63,7 +63,7 @@ def _observe_file_store(observed_threads: list) -> FileManagedSubagentStore:
     class _ObservingFileStore(FileManagedSubagentStore):
         def snapshot(self):
             observed_threads.append(threading.current_thread())
-            # Real production blocking read (glob + file reads inside a deerflow
+            # Real production blocking read (glob + file reads inside a harbor
             # frame): trips the strict gate when it runs on the loop.
             return super().snapshot()
 
@@ -79,7 +79,7 @@ def _install_real_file_store(monkeypatch, tmp_path: Path, observed_threads: list
     (root / "researcher.json").write_text(_managed_definition_payload(), encoding="utf-8")
     store = _observe_file_store(observed_threads)
     monkeypatch.setattr(
-        "deerflow.persistence.managed_subagents.file.get_paths",
+        "harbor.persistence.managed_subagents.file.get_paths",
         lambda: SimpleNamespace(managed_subagents_dir=root),
     )
     monkeypatch.setattr(registry, "get_managed_subagent_store", lambda _config=None: store)
@@ -124,7 +124,7 @@ async def test_task_tool_registry_reads_resolve_off_loop(monkeypatch, tmp_path):
     monkeypatch.setattr(task_tool_module, "get_app_config", lambda: SimpleNamespace(models=[SimpleNamespace(name="default-model")]))
     # Tool assembly is already anchored in test_tool_assembly_offloop.py; stub
     # it here so the probe target stays the registry sweep.
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **_kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **_kwargs: [])
     monkeypatch.setattr(task_tool_module, "get_background_task_result", lambda _task_id: _completed_result())
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
 
@@ -234,7 +234,7 @@ async def test_task_tool_sandbox_policy_resolves_off_loop(monkeypatch, tmp_path)
     monkeypatch.setattr(task_tool_module, "SubagentExecutor", _DummyExecutor)
     monkeypatch.setattr(task_tool_module, "is_host_bash_allowed", _blocking_probe_is_host_bash_allowed)
     monkeypatch.setattr(task_tool_module, "get_app_config", lambda: SimpleNamespace(models=[SimpleNamespace(name="default-model")]))
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **_kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **_kwargs: [])
     monkeypatch.setattr(task_tool_module, "get_background_task_result", lambda _task_id: _completed_result())
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
 
@@ -269,13 +269,13 @@ async def test_is_host_bash_allowed_with_config_stays_nonblocking_on_loop(monkey
     import sys
     from types import ModuleType
 
-    from deerflow.sandbox import catalog, sandbox_provider
-    from deerflow.sandbox.security import is_host_bash_allowed
+    from harbor.sandbox import catalog, sandbox_provider
+    from harbor.sandbox.security import is_host_bash_allowed
 
     probe_file = tmp_path / "pep562-probe.txt"
     probe_file.write_text("probe", encoding="utf-8")
 
-    lazy_mod_name = "_deerflow_test_pep562_lazy_provider_mod"
+    lazy_mod_name = "_harbor_test_pep562_lazy_provider_mod"
     lazy_mod = ModuleType(lazy_mod_name)
 
     def _blocking_getattr(name: str):
@@ -285,7 +285,7 @@ async def test_is_host_bash_allowed_with_config_stays_nonblocking_on_loop(monkey
     lazy_mod.__getattr__ = _blocking_getattr  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, lazy_mod_name, lazy_mod)
 
-    lazy_loader_mod_name = "_deerflow_test_lazy_loader_blocking_mod"
+    lazy_loader_mod_name = "_harbor_test_lazy_loader_blocking_mod"
 
     class _BlockingLazyLoader(importlib.abc.Loader):
         def create_module(self, spec):

@@ -55,5 +55,5 @@ export function parseAllowedDevOrigins(raw) {
  * @returns {string[]}
  */
 export function getAllowedDevOrigins(env = process.env) {
-  return parseAllowedDevOrigins(env.DEER_FLOW_DEV_ALLOWED_ORIGINS);
+  return parseAllowedDevOrigins(env.HARBOR_DEV_ALLOWED_ORIGINS);
 }

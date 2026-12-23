@@ -13,9 +13,9 @@ import yaml
 from fastapi.testclient import TestClient
 
 from app.gateway.routers.agents import AGENT_NAME_PATTERN as GATEWAY_AGENT_NAME_PATTERN
-from deerflow.agents.memory.backends.deermem.deermem.core.paths import AGENT_NAME_PATTERN as DEERMEM_AGENT_NAME_PATTERN
-from deerflow.agents.memory.backends.deermem.deermem.core.paths import DEFAULT_AGENT_BUCKET, agent_facts_directory, validate_agent_name
-from deerflow.config.agents_api_config import AgentsApiConfig, get_agents_api_config, set_agents_api_config
+from harbor.agents.memory.backends.harbormem.harbormem.core.paths import AGENT_NAME_PATTERN as HARBOR_MEM_AGENT_NAME_PATTERN
+from harbor.agents.memory.backends.harbormem.harbormem.core.paths import DEFAULT_AGENT_BUCKET, agent_facts_directory, validate_agent_name
+from harbor.config.agents_api_config import AgentsApiConfig, get_agents_api_config, set_agents_api_config
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -24,7 +24,7 @@ from deerflow.config.agents_api_config import AgentsApiConfig, get_agents_api_co
 
 def test_reserved_memory_bucket_stays_outside_both_public_agent_patterns() -> None:
     assert GATEWAY_AGENT_NAME_PATTERN.fullmatch(DEFAULT_AGENT_BUCKET) is None
-    assert DEERMEM_AGENT_NAME_PATTERN.fullmatch(DEFAULT_AGENT_BUCKET) is None
+    assert HARBOR_MEM_AGENT_NAME_PATTERN.fullmatch(DEFAULT_AGENT_BUCKET) is None
     validate_agent_name(DEFAULT_AGENT_BUCKET)  # Internal storage sentinel remains usable.
 
 
@@ -32,7 +32,7 @@ def test_reserved_memory_bucket_stays_outside_both_public_agent_patterns() -> No
 def test_agent_name_validation_rejects_trailing_newline(name: str) -> None:
     """``$`` in ``^[A-Za-z0-9-]+$`` also matches before a final newline.
 
-    Only ``fullmatch`` anchors it, so DeerMem's inlined copy of the host's
+    Only ``fullmatch`` anchors it, so HarborMem's inlined copy of the host's
     agent-name grammar accepted ``"reviewer\\n"`` and used it as a directory
     name — which the host's own strict validator then refuses forever.
 
@@ -51,7 +51,7 @@ _RESERVED_AGENT_NAMES = ["NUL", "nul", "CON", "PRN", "AUX", "COM1", "LPT9"]
 
 @pytest.mark.parametrize("name", ["reviewer", "a1-b2", "COM10", "NULL"])
 def test_validate_agent_name_still_accepts_ordinary_names(name: str) -> None:
-    from deerflow.config.agents_config import validate_agent_name as validate_host_agent_name
+    from harbor.config.agents_config import validate_agent_name as validate_host_agent_name
 
     assert validate_host_agent_name(name) == name
     assert validate_host_agent_name(name, for_creation=True) == name
@@ -64,7 +64,7 @@ def test_validate_agent_name_rejects_reserved_names_only_when_creating(name: str
     A name an older POSIX release already stored stays readable, so the reserved
     check is limited to ``for_creation``.
     """
-    from deerflow.config.agents_config import validate_agent_name as validate_host_agent_name
+    from harbor.config.agents_config import validate_agent_name as validate_host_agent_name
 
     assert validate_host_agent_name(name) == name
     with pytest.raises(ValueError, match="reserved Windows device name"):
@@ -73,7 +73,7 @@ def test_validate_agent_name_rejects_reserved_names_only_when_creating(name: str
 
 def _make_paths(base_dir: Path):
     """Return a Paths instance pointing to base_dir."""
-    from deerflow.config.paths import Paths
+    from harbor.config.paths import Paths
 
     return Paths(base_dir=base_dir)
 
@@ -130,7 +130,7 @@ class TestPaths:
 
 class TestAgentConfig:
     def test_minimal_config(self):
-        from deerflow.config.agents_config import AgentConfig
+        from harbor.config.agents_config import AgentConfig
 
         cfg = AgentConfig(name="my-agent")
         assert cfg.name == "my-agent"
@@ -139,7 +139,7 @@ class TestAgentConfig:
         assert cfg.tool_groups is None
 
     def test_full_config(self):
-        from deerflow.config.agents_config import AgentConfig
+        from harbor.config.agents_config import AgentConfig
 
         cfg = AgentConfig(
             name="code-reviewer",
@@ -152,7 +152,7 @@ class TestAgentConfig:
         assert cfg.tool_groups == ["file:read", "bash"]
 
     def test_config_from_dict(self):
-        from deerflow.config.agents_config import AgentConfig
+        from harbor.config.agents_config import AgentConfig
 
         data = {"name": "test-agent", "description": "A test", "model": "gpt-4"}
         cfg = AgentConfig(**data)
@@ -171,8 +171,8 @@ class TestLoadAgentConfig:
         config_dict = {"name": "code-reviewer", "description": "Code review agent", "model": "deepseek-v3"}
         _write_agent(tmp_path, "code-reviewer", config_dict)
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import load_agent_config
 
             cfg = load_agent_config("code-reviewer")
 
@@ -181,8 +181,8 @@ class TestLoadAgentConfig:
         assert cfg.model == "deepseek-v3"
 
     def test_load_missing_agent_raises(self, tmp_path):
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import load_agent_config
 
             with pytest.raises(FileNotFoundError):
                 load_agent_config("nonexistent-agent")
@@ -191,8 +191,8 @@ class TestLoadAgentConfig:
         # Create directory without config.yaml
         (tmp_path / "agents" / "broken-agent").mkdir(parents=True)
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import load_agent_config
 
             with pytest.raises(FileNotFoundError):
                 load_agent_config("broken-agent")
@@ -204,8 +204,8 @@ class TestLoadAgentConfig:
         (agent_dir / "config.yaml").write_text("description: My agent\n")
         (agent_dir / "SOUL.md").write_text("Hello")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import load_agent_config
 
             cfg = load_agent_config("inferred-name")
 
@@ -215,8 +215,8 @@ class TestLoadAgentConfig:
         config_dict = {"name": "restricted", "tool_groups": ["file:read", "file:write"]}
         _write_agent(tmp_path, "restricted", config_dict)
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import load_agent_config
 
             cfg = load_agent_config("restricted")
 
@@ -226,8 +226,8 @@ class TestLoadAgentConfig:
         config_dict = {"name": "no-skills-agent", "skills": []}
         _write_agent(tmp_path, "no-skills-agent", config_dict)
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import load_agent_config
 
             cfg = load_agent_config("no-skills-agent")
 
@@ -237,8 +237,8 @@ class TestLoadAgentConfig:
         config_dict = {"name": "default-skills-agent"}
         _write_agent(tmp_path, "default-skills-agent", config_dict)
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import load_agent_config
 
             cfg = load_agent_config("default-skills-agent")
 
@@ -251,8 +251,8 @@ class TestLoadAgentConfig:
         (agent_dir / "config.yaml").write_text("name: legacy-agent\nprompt_file: system.md\n")
         (agent_dir / "SOUL.md").write_text("Soul content")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import load_agent_config
 
             cfg = load_agent_config("legacy-agent")
 
@@ -275,7 +275,7 @@ class TestResolveAgentDirMemoryOnlyFallback:
 
     def test_user_dir_with_only_memory_falls_back_to_legacy(self, tmp_path):
         """User dir has memory.json but no config.yaml → use legacy dir."""
-        from deerflow.config.agents_config import resolve_agent_dir
+        from harbor.config.agents_config import resolve_agent_dir
 
         # Legacy agent with full config
         legacy_dir = tmp_path / "agents" / "my-agent"
@@ -288,14 +288,14 @@ class TestResolveAgentDirMemoryOnlyFallback:
         user_dir.mkdir(parents=True)
         (user_dir / "memory.json").write_text("{}", encoding="utf-8")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("deerflow.config.agents_config.get_effective_user_id", return_value="u1"):
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("harbor.config.agents_config.get_effective_user_id", return_value="u1"):
             result = resolve_agent_dir("my-agent", user_id="u1")
 
         assert result == legacy_dir
 
     def test_user_dir_with_config_takes_priority(self, tmp_path):
         """User dir with config.yaml should still win over legacy."""
-        from deerflow.config.agents_config import resolve_agent_dir
+        from harbor.config.agents_config import resolve_agent_dir
 
         # Legacy
         legacy_dir = tmp_path / "agents" / "my-agent"
@@ -308,7 +308,7 @@ class TestResolveAgentDirMemoryOnlyFallback:
         (user_dir / "config.yaml").write_text("name: my-agent\nmodel: gpt-4\n", encoding="utf-8")
         (user_dir / "memory.json").write_text("{}", encoding="utf-8")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("deerflow.config.agents_config.get_effective_user_id", return_value="u1"):
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("harbor.config.agents_config.get_effective_user_id", return_value="u1"):
             result = resolve_agent_dir("my-agent", user_id="u1")
 
         assert result == user_dir
@@ -323,8 +323,8 @@ class TestResolveAgentDirMemoryOnlyFallback:
         user_dir.mkdir(parents=True)
         (user_dir / "memory.json").write_text("{}", encoding="utf-8")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("deerflow.config.agents_config.get_effective_user_id", return_value="u1"):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("harbor.config.agents_config.get_effective_user_id", return_value="u1"):
+            from harbor.config.agents_config import load_agent_config
 
             cfg = load_agent_config("my-agent", user_id="u1")
 
@@ -342,8 +342,8 @@ class TestLoadAgentSoul:
         expected_soul = "You are a specialized code review expert."
         _write_agent(tmp_path, "code-reviewer", {"name": "code-reviewer"}, soul=expected_soul)
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import AgentConfig, load_agent_soul
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import AgentConfig, load_agent_soul
 
             cfg = AgentConfig(name="code-reviewer")
             soul = load_agent_soul(cfg.name)
@@ -355,14 +355,14 @@ class TestLoadAgentSoul:
 
         ``str.strip()`` does not remove U+FEFF, so without normalization the mark
         becomes the first character of the text injected into the lead agent's
-        ``<soul>`` block. SOUL.md is edited outside DeerFlow (Notepad, PowerShell
+        ``<soul>`` block. SOUL.md is edited outside Harbor (Notepad, PowerShell
         5.1), which is exactly where a BOM comes from.
         """
         expected_soul = "You are a specialized code review expert."
         _write_agent(tmp_path, "code-reviewer", {"name": "code-reviewer"}, soul="\ufeff" + expected_soul)
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import AgentConfig, load_agent_soul
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import AgentConfig, load_agent_soul
 
             cfg = AgentConfig(name="code-reviewer")
             soul = load_agent_soul(cfg.name)
@@ -374,8 +374,8 @@ class TestLoadAgentSoul:
         expected_soul = "You are the default agent."
         (tmp_path / "SOUL.md").write_text("\ufeff" + expected_soul, encoding="utf-8")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_soul
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import load_agent_soul
 
             soul = load_agent_soul(None)
 
@@ -387,8 +387,8 @@ class TestLoadAgentSoul:
         (agent_dir / "config.yaml").write_text("name: no-soul\n")
         # No SOUL.md created
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import AgentConfig, load_agent_soul
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import AgentConfig, load_agent_soul
 
             cfg = AgentConfig(name="no-soul")
             soul = load_agent_soul(cfg.name)
@@ -401,8 +401,8 @@ class TestLoadAgentSoul:
         (agent_dir / "config.yaml").write_text("name: empty-soul\n")
         (agent_dir / "SOUL.md").write_text("   \n   ")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import AgentConfig, load_agent_soul
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import AgentConfig, load_agent_soul
 
             cfg = AgentConfig(name="empty-soul")
             soul = load_agent_soul(cfg.name)
@@ -416,8 +416,8 @@ class TestLoadAgentSoul:
         # Deliberately no config.yaml – the agent is configured externally
         (agent_dir / "SOUL.md").write_text("You are a brave agent.", encoding="utf-8")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("deerflow.config.agents_config.get_effective_user_id", return_value="default"):
-            from deerflow.config.agents_config import load_agent_soul
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("harbor.config.agents_config.get_effective_user_id", return_value="default"):
+            from harbor.config.agents_config import load_agent_soul
 
             soul = load_agent_soul("soul-only")
 
@@ -442,8 +442,8 @@ class TestLoadAgentSoul:
         legacy_dir.mkdir(parents=True)
         (legacy_dir / "SOUL.md").write_text("You are a legacy agent.", encoding="utf-8")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("deerflow.config.agents_config.get_effective_user_id", return_value="test-user"):
-            from deerflow.config.agents_config import load_agent_soul
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("harbor.config.agents_config.get_effective_user_id", return_value="test-user"):
+            from harbor.config.agents_config import load_agent_soul
 
             soul = load_agent_soul("foo")
 
@@ -469,8 +469,8 @@ class TestLoadAgentSoul:
         (user_dir / "config.yaml").write_text("name: foo\n")
         # No SOUL.md in per-user dir
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("deerflow.config.agents_config.get_effective_user_id", return_value="test-user"):
-            from deerflow.config.agents_config import load_agent_soul
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("harbor.config.agents_config.get_effective_user_id", return_value="test-user"):
+            from harbor.config.agents_config import load_agent_soul
 
             soul = load_agent_soul("foo")
 
@@ -484,8 +484,8 @@ class TestLoadAgentSoul:
 
 class TestListCustomAgents:
     def test_empty_when_no_agents_dir(self, tmp_path):
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import list_custom_agents
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import list_custom_agents
 
             agents = list_custom_agents()
 
@@ -495,8 +495,8 @@ class TestListCustomAgents:
         _write_agent(tmp_path, "agent-a", {"name": "agent-a"})
         _write_agent(tmp_path, "agent-b", {"name": "agent-b", "description": "B"})
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import list_custom_agents
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import list_custom_agents
 
             agents = list_custom_agents()
 
@@ -510,8 +510,8 @@ class TestListCustomAgents:
         # Invalid dir (no config.yaml)
         (tmp_path / "agents" / "invalid-dir").mkdir(parents=True)
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import list_custom_agents
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import list_custom_agents
 
             agents = list_custom_agents()
 
@@ -525,8 +525,8 @@ class TestListCustomAgents:
         (agents_dir / "not-a-dir.txt").write_text("hello")
         _write_agent(tmp_path, "real-agent", {"name": "real-agent"})
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import list_custom_agents
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import list_custom_agents
 
             agents = list_custom_agents()
 
@@ -538,8 +538,8 @@ class TestListCustomAgents:
         _write_agent(tmp_path, "a-agent", {"name": "a-agent"})
         _write_agent(tmp_path, "m-agent", {"name": "m-agent"})
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import list_custom_agents
+        with patch("harbor.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from harbor.config.agents_config import list_custom_agents
 
             agents = list_custom_agents()
 
@@ -555,30 +555,30 @@ class TestListCustomAgents:
 class TestMemoryFilePath:
     def test_global_memory_path(self, tmp_path, monkeypatch):
         """None agent_name should return global memory file."""
-        from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-        from deerflow.agents.memory.backends.deermem.deermem.core.storage import FileMemoryStorage
+        from harbor.agents.memory.backends.harbormem.harbormem.config import HarborMemConfig
+        from harbor.agents.memory.backends.harbormem.harbormem.core.storage import FileMemoryStorage
 
-        monkeypatch.setenv("DEERMEM_DATA_DIR", str(tmp_path))
-        storage = FileMemoryStorage(DeerMemConfig())
+        monkeypatch.setenv("HARBOR_MEM_DATA_DIR", str(tmp_path))
+        storage = FileMemoryStorage(HarborMemConfig())
         path = storage._get_memory_file_path(None)
         assert path == tmp_path / "memory.json"
 
     def test_agent_memory_path(self, tmp_path, monkeypatch):
         """All agents share the user-global summary JSON path."""
-        from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-        from deerflow.agents.memory.backends.deermem.deermem.core.storage import FileMemoryStorage
+        from harbor.agents.memory.backends.harbormem.harbormem.config import HarborMemConfig
+        from harbor.agents.memory.backends.harbormem.harbormem.core.storage import FileMemoryStorage
 
-        monkeypatch.setenv("DEERMEM_DATA_DIR", str(tmp_path))
-        storage = FileMemoryStorage(DeerMemConfig())
+        monkeypatch.setenv("HARBOR_MEM_DATA_DIR", str(tmp_path))
+        storage = FileMemoryStorage(HarborMemConfig())
         path = storage._get_memory_file_path("code-reviewer")
         assert path == tmp_path / "memory.json"
 
     def test_agents_share_summary_path(self, tmp_path, monkeypatch):
-        from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-        from deerflow.agents.memory.backends.deermem.deermem.core.storage import FileMemoryStorage
+        from harbor.agents.memory.backends.harbormem.harbormem.config import HarborMemConfig
+        from harbor.agents.memory.backends.harbormem.harbormem.core.storage import FileMemoryStorage
 
-        monkeypatch.setenv("DEERMEM_DATA_DIR", str(tmp_path))
-        storage = FileMemoryStorage(DeerMemConfig())
+        monkeypatch.setenv("HARBOR_MEM_DATA_DIR", str(tmp_path))
+        storage = FileMemoryStorage(HarborMemConfig())
         path_global = storage._get_memory_file_path(None)
         path_a = storage._get_memory_file_path("agent-a")
         path_b = storage._get_memory_file_path("agent-b")
@@ -630,7 +630,7 @@ def agent_client(tmp_path):
     previous_config = AgentsApiConfig(**get_agents_api_config().model_dump())
 
     with (
-        patch("deerflow.config.agents_config.get_paths", return_value=paths_instance),
+        patch("harbor.config.agents_config.get_paths", return_value=paths_instance),
         patch.object(agents_router, "get_paths", return_value=paths_instance),
         patch.object(agents_router, "get_app_config", _stub_app_config),
     ):
@@ -652,7 +652,7 @@ def disabled_agent_client(tmp_path):
     paths_instance = _make_paths(tmp_path)
     previous_config = AgentsApiConfig(**get_agents_api_config().model_dump())
 
-    with patch("deerflow.config.agents_config.get_paths", return_value=paths_instance), patch.object(agents_router, "get_paths", return_value=paths_instance):
+    with patch("harbor.config.agents_config.get_paths", return_value=paths_instance), patch.object(agents_router, "get_paths", return_value=paths_instance):
         set_agents_api_config(AgentsApiConfig(enabled=False))
         try:
             app = _make_test_app(tmp_path)
@@ -683,10 +683,10 @@ class TestAgentsAPI:
         exported = agent_client.get("/api/agents/research-lead/export")
 
         assert exported.status_code == 200
-        assert exported.headers["content-disposition"] == 'attachment; filename="research-lead.deerflow-agent.json"'
+        assert exported.headers["content-disposition"] == 'attachment; filename="research-lead.harbor-agent.json"'
         package = exported.json()
         assert package == {
-            "format": "deerflow.custom-agent",
+            "format": "harbor.custom-agent",
             "version": 1,
             "agent": {**payload, "memory_enabled": True},
         }
@@ -725,15 +725,15 @@ class TestAgentsAPI:
         "package",
         [
             {"agent": {"name": "bad", "soul": "x"}},
-            {"format": "deerflow.custom-agent", "agent": {"name": "bad", "soul": "x"}},
-            {"format": "deerflow.custom-agent", "version": 2, "agent": {"name": "bad", "soul": "x"}},
+            {"format": "harbor.custom-agent", "agent": {"name": "bad", "soul": "x"}},
+            {"format": "harbor.custom-agent", "version": 2, "agent": {"name": "bad", "soul": "x"}},
             {"format": "unknown", "version": 1, "agent": {"name": "bad", "soul": "x"}},
             {
-                "format": "deerflow.custom-agent",
+                "format": "harbor.custom-agent",
                 "version": 1,
                 "agent": {"name": "bad", "soul": "x", "github": {"installation_id": 1}},
             },
-            {"format": "deerflow.custom-agent", "version": 1, "agent": {"name": "bad name", "soul": "x"}},
+            {"format": "harbor.custom-agent", "version": 1, "agent": {"name": "bad name", "soul": "x"}},
         ],
     )
     def test_agent_package_import_rejects_unsupported_or_unsafe_documents(self, agent_client, package):
@@ -744,7 +744,7 @@ class TestAgentsAPI:
     def test_agent_package_import_conflicts_explicitly_and_never_overwrites(self, agent_client):
         assert agent_client.post("/api/agents", json={"name": "reviewer", "soul": "original"}).status_code == 201
         package = {
-            "format": "deerflow.custom-agent",
+            "format": "harbor.custom-agent",
             "version": 1,
             "agent": {"name": "reviewer", "description": "incoming", "soul": "replacement"},
         }
@@ -758,7 +758,7 @@ class TestAgentsAPI:
         import app.gateway.routers.agents as agents_router
 
         package = {
-            "format": "deerflow.custom-agent",
+            "format": "harbor.custom-agent",
             "version": 1,
             "agent": {"name": "shared-agent", "description": "shared definition", "soul": "shared soul"},
         }
@@ -778,9 +778,9 @@ class TestAgentsAPI:
         from sqlalchemy import create_engine
 
         import app.gateway.routers.agents as agents_router
-        from deerflow.persistence.agents.model import AgentRow
-        from deerflow.persistence.agents.sql import SqlAgentStore
-        from deerflow.persistence.base import Base
+        from harbor.persistence.agents.model import AgentRow
+        from harbor.persistence.agents.sql import SqlAgentStore
+        from harbor.persistence.base import Base
 
         url = f"sqlite:///{tmp_path}/agents.db"
         engine = create_engine(url)
@@ -788,14 +788,14 @@ class TestAgentsAPI:
         engine.dispose()
         store = SqlAgentStore(url)
         package = {
-            "format": "deerflow.custom-agent",
+            "format": "harbor.custom-agent",
             "version": 1,
             "agent": {"name": "database-agent", "description": "shared backend", "soul": "database soul"},
         }
 
         with (
             patch.object(agents_router, "get_agent_store", return_value=store),
-            patch("deerflow.persistence.agents.get_agent_store", return_value=store),
+            patch("harbor.persistence.agents.get_agent_store", return_value=store),
         ):
             imported = agent_client.post("/api/agents/import", json=package)
             exported = agent_client.get("/api/agents/database-agent/export")
@@ -811,7 +811,7 @@ class TestAgentsAPI:
 
     @pytest.mark.parametrize("display_name", ["x" * 150, 123, "\u200b" * 3])
     def test_invalid_stored_display_name_falls_back_in_api(self, agent_client, display_name):
-        from deerflow.persistence.agents.file import FileAgentStore
+        from harbor.persistence.agents.file import FileAgentStore
 
         FileAgentStore().create("reviewer", {"display_name": display_name, "description": "healthy"}, "Soul")
         response = agent_client.get("/api/agents/reviewer")
@@ -857,7 +857,7 @@ class TestAgentsAPI:
 
         imported = agent_client.post(
             "/api/agents/import",
-            json={"format": "deerflow.custom-agent", "version": 1, "agent": {"name": name, "soul": "x"}},
+            json={"format": "harbor.custom-agent", "version": 1, "agent": {"name": name, "soul": "x"}},
         )
         assert imported.status_code == 422
 
@@ -894,7 +894,7 @@ class TestAgentsAPI:
 
     @pytest.mark.skipif(os.name == "nt", reason="A reserved device name can only have been stored as a directory on POSIX.")
     def test_memory_only_reserved_bucket_is_not_minted(self, agent_client, tmp_path):
-        from deerflow.persistence.agents.file import FileAgentStore
+        from harbor.persistence.agents.file import FileAgentStore
 
         bucket = tmp_path / "users" / "test-user-autouse" / "agents" / "nul"
         bucket.mkdir(parents=True)
@@ -908,7 +908,7 @@ class TestAgentsAPI:
         assert not (bucket / "config.yaml").exists()
 
     def test_memory_only_ordinary_bucket_still_accepts_a_definition(self, agent_client, tmp_path):
-        from deerflow.persistence.agents.file import FileAgentStore
+        from harbor.persistence.agents.file import FileAgentStore
 
         bucket = tmp_path / "users" / "test-user-autouse" / "agents" / "reviewer"
         bucket.mkdir(parents=True)
@@ -1040,7 +1040,7 @@ class TestAgentsAPI:
 
     def test_stored_null_description_loads_as_empty_and_can_be_repaired(self, agent_client):
         """A null already in storage (this bug, or a bare ``description:`` in YAML) reads as empty."""
-        from deerflow.persistence.agents.file import FileAgentStore
+        from harbor.persistence.agents.file import FileAgentStore
 
         FileAgentStore().create("reviewer", {"description": None}, "Soul")
 
@@ -1325,7 +1325,7 @@ class TestAgentsAPIErrorDetail:
         assert str(agents_root) in caplog.text
 
     def test_delete_agent_os_error_returns_fixed_500(self, agent_client, tmp_path, caplog):
-        from deerflow.persistence.agents.file import FileAgentStore
+        from harbor.persistence.agents.file import FileAgentStore
 
         assert agent_client.post("/api/agents", json={"name": "locked", "soul": "x"}).status_code == 201
         agent_dir = self._user_dir(tmp_path) / "agents" / "locked"
@@ -1376,7 +1376,7 @@ class TestAgentsApiDisabled:
 
     def test_agent_portability_routes_return_403(self, disabled_agent_client):
         package = {
-            "format": "deerflow.custom-agent",
+            "format": "harbor.custom-agent",
             "version": 1,
             "agent": {"name": "example-agent", "soul": "blocked"},
         }

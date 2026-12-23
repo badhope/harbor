@@ -47,7 +47,7 @@ authenticate() {
         echo "✗ Set SMOKE_TEST_EMAIL and SMOKE_TEST_PASSWORD for an existing test account." >&2
         return 1
     fi
-    if ! COOKIE_JAR=$(mktemp "${TMPDIR:-/tmp}/deerflow-smoke-cookies.XXXXXX"); then
+    if ! COOKIE_JAR=$(mktemp "${TMPDIR:-/tmp}/harbor-smoke-cookies.XXXXXX"); then
         echo "✗ Could not create a temporary cookie jar" >&2
         return 1
     fi

@@ -16,27 +16,27 @@ import re
 from pathlib import Path
 
 import pytest
-from deerflow_extension_api import AgentScope, MiddlewarePlacement, Placement
+from harbor_extension_api import AgentScope, MiddlewarePlacement, Placement
 from langchain.agents import create_agent
 from langchain.agents.middleware import AgentMiddleware
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
-from deerflow.agents.lead_agent.agent import build_middlewares
-from deerflow.agents.middlewares.tool_error_handling_middleware import (
+from harbor.agents.lead_agent.agent import build_middlewares
+from harbor.agents.middlewares.tool_error_handling_middleware import (
     build_subagent_runtime_middlewares,
 )
-from deerflow.agents.thread_state import ThreadState
-from deerflow.config.app_config import AppConfig
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.config.paths import Paths
-from deerflow.config.pii_redaction_config import PiiRedactionConfig
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.extensions.isolation import IsolatedMiddleware
-from deerflow.extensions.loader import ExtensionSpec, load_extensions
-from deerflow.extensions.registry import ExtensionRegistry
-from deerflow.extensions.stack import middleware_implements
+from harbor.agents.thread_state import ThreadState
+from harbor.config.app_config import AppConfig
+from harbor.config.extensions_config import ExtensionsConfig
+from harbor.config.paths import Paths
+from harbor.config.pii_redaction_config import PiiRedactionConfig
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.extensions.isolation import IsolatedMiddleware
+from harbor.extensions.loader import ExtensionSpec, load_extensions
+from harbor.extensions.registry import ExtensionRegistry
+from harbor.extensions.stack import middleware_implements
 
 
 class _Probe(AgentMiddleware):
@@ -60,14 +60,14 @@ def _stack_with(*placements: MiddlewarePlacement):
     return build_middlewares(
         config={"configurable": {}},
         model_name="gpt-4o",
-        app_config=AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider")),
+        app_config=AppConfig(sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider")),
         extensions=_extensions(*placements),
     )
 
 
 def _subagent_stack_with(*placements: MiddlewarePlacement):
     return build_subagent_runtime_middlewares(
-        app_config=AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider")),
+        app_config=AppConfig(sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider")),
         model_name="gpt-4o",
         extensions=_extensions(*placements),
     )
@@ -91,14 +91,14 @@ def test_model_physical_sees_the_final_request():
     index = _index_of_probe(stack, "physical")
     offenders = [type(_unwrap(m)).__name__ for m in stack[index + 1 :] if middleware_implements(_unwrap(m), "wrap_model_call")]
     assert offenders == [], (
-        f"these middlewares sit inner of the MODEL_PHYSICAL anchor and wrap model calls, breaking its documented guarantee: {offenders}. Either move them outer of the anchor or update the anchor table in deerflow/extensions/stack.py."
+        f"these middlewares sit inner of the MODEL_PHYSICAL anchor and wrap model calls, breaking its documented guarantee: {offenders}. Either move them outer of the anchor or update the anchor table in harbor/extensions/stack.py."
     )
 
 
 def test_lead_model_physical_uses_the_innermost_tail_anchor():
     """A configured duplicate must not capture the lead's type-based anchor."""
-    app_config = AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
-    app_config.extensions = ExtensionsConfig(middlewares=["deerflow.agents.middlewares.safety_finish_reason_middleware:SafetyFinishReasonMiddleware"])
+    app_config = AppConfig(sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"))
+    app_config.extensions = ExtensionsConfig(middlewares=["harbor.agents.middlewares.safety_finish_reason_middleware:SafetyFinishReasonMiddleware"])
     stack = build_middlewares(
         config={"configurable": {}},
         model_name="gpt-4o",
@@ -118,9 +118,9 @@ def test_lead_model_physical_uses_the_innermost_tail_anchor():
 
 
 def test_lead_model_physical_reports_when_the_safety_anchor_is_disabled():
-    from deerflow.extensions import get_runtime_diagnostics, reset_runtime_diagnostics
+    from harbor.extensions import get_runtime_diagnostics, reset_runtime_diagnostics
 
-    app_config = AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
+    app_config = AppConfig(sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"))
     app_config.safety_finish_reason.enabled = False
     reset_runtime_diagnostics()
     try:
@@ -159,8 +159,8 @@ def test_subagent_model_physical_sees_the_final_request():
 
 def test_subagent_model_physical_uses_the_innermost_core_coalescer():
     """A configured duplicate must not capture the type-based primary anchor."""
-    app_config = AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
-    app_config.extensions = ExtensionsConfig(middlewares=["deerflow.agents.middlewares.system_message_coalescing_middleware:SystemMessageCoalescingMiddleware"])
+    app_config = AppConfig(sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"))
+    app_config.extensions = ExtensionsConfig(middlewares=["harbor.agents.middlewares.system_message_coalescing_middleware:SystemMessageCoalescingMiddleware"])
     stack = build_subagent_runtime_middlewares(
         app_config=app_config,
         model_name="gpt-4o",
@@ -197,7 +197,7 @@ def test_tool_raw_is_adjacent_to_the_callable_boundary():
     assert offenders == [], (
         f"these middlewares sit inner of TOOL_RAW and wrap tool calls: {offenders}. "
         "Either move them outer of the anchor or update the anchor table in "
-        "deerflow/extensions/stack.py — do not add them to the carve-out without "
+        "harbor/extensions/stack.py — do not add them to the carve-out without "
         "an argument for why TOOL_RAW still sees raw results."
     )
 
@@ -222,7 +222,7 @@ def test_tool_visible_sees_the_final_result():
 
 def test_model_logical_is_outer_of_the_retry_loop():
     """One logical decision must stay one event across provider retries."""
-    from deerflow.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
+    from harbor.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
 
     stack = _stack_with(MiddlewarePlacement(_Probe("logical"), Placement.MODEL_LOGICAL))
     logical = _index_of_probe(stack, "logical")
@@ -282,8 +282,8 @@ def test_declaring_extension_middleware_keeps_ordering_through_narrowing():
     guarantees or the wrapper's provenance identity."""
     from langchain_core.tools import StructuredTool
 
-    from deerflow.agents.middlewares.tool_declarations import apply_declared_tool_view
-    from deerflow.extensions.ordering import assert_ordering
+    from harbor.agents.middlewares.tool_declarations import apply_declared_tool_view
+    from harbor.extensions.ordering import assert_ordering
 
     def _tool(name):
         return StructuredTool.from_function(lambda: name, name=name, description=name)
@@ -314,14 +314,14 @@ def test_declaring_extension_middleware_keeps_ordering_through_narrowing():
 @pytest.mark.parametrize("scope", ["lead", "subagent"])
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
 def test_tool_visible_and_model_receive_masked_and_escaped_result(scope, asynchronous, monkeypatch, tmp_path):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", Paths(str(tmp_path)))
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "examples/deerflow-extension-example"))
-    extensions, diagnostics = load_extensions([ExtensionSpec(use="deerflow_extension_example:install")])
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    monkeypatch.setattr("harbor.config.paths._paths", Paths(str(tmp_path)))
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "examples/harbor-extension-example"))
+    extensions, diagnostics = load_extensions([ExtensionSpec(use="harbor_extension_example:install")])
     assert not [d for d in diagnostics if d.level == "error"]
 
     # Observe the registered middleware's return value only in this test.
-    from deerflow_extension_example.plugin import ExampleMiddleware
+    from harbor_extension_example.plugin import ExampleMiddleware
 
     observed = []
     wrap = ExampleMiddleware.wrap_tool_call
@@ -342,7 +342,7 @@ def test_tool_visible_and_model_receive_masked_and_escaped_result(scope, asynchr
     else:
         monkeypatch.setattr(ExampleMiddleware, "wrap_tool_call", record)
 
-    config = AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
+    config = AppConfig(sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"))
     config.title.enabled = False
     config.memory.enabled = False
     config.summarization.enabled = False

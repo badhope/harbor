@@ -11,9 +11,9 @@ from app.gateway.conversation_reader import read_visible_message_page
 from app.gateway.deps import get_run_event_store, get_run_manager, get_thread_store
 from app.gateway.extension_artifacts import read_snapshot
 from app.gateway.services import build_thread_checkpoint_state_accessor
-from deerflow.runtime import serialize_channel_values_for_api
-from deerflow.runtime.user_context import get_effective_user_id
-from deerflow.utils.file_io import run_file_io
+from harbor.runtime import serialize_channel_values_for_api
+from harbor.runtime.user_context import get_effective_user_id
+from harbor.utils.file_io import run_file_io
 
 MAX_SHARE_MESSAGES = 10_000
 MAX_SHARE_JSON_BYTES = 10 * 1024 * 1024

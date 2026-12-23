@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://deerflow.dev/contracts/skill_review/review_facts.v1.schema.json",
-  "title": "DeerFlow Skill Review Facts v1",
+  "$id": "https://github.com/badhope/harbor/contracts/skill_review/review_facts.v1.schema.json",
+  "title": "Harbor Skill Review Facts v1",
   "type": "object",
   "required": ["schema_version", "subject", "profile", "completeness", "summary", "findings", "resources", "evals", "analyzer_errors"],
   "properties": {
-    "schema_version": { "const": "deerflow.skill-review.facts.v1" },
+    "schema_version": { "const": "harbor.skill-review.facts.v1" },
     "subject": {
       "type": "object",
       "required": ["display_ref", "source", "package_digest"],
@@ -17,7 +17,7 @@
         "package_digest": { "type": "string" }
       }
     },
-    "profile": { "enum": ["deerflow", "agentskills"] },
+    "profile": { "enum": ["harbor", "agentskills"] },
     "completeness": {
       "type": "object",
       "required": ["package_enumerated", "text_content_complete", "truncated", "not_assessed"],

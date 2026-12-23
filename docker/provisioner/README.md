@@ -1,6 +1,6 @@
-# DeerFlow Sandbox Provisioner
+# Harbor Sandbox Provisioner
 
-The **Sandbox Provisioner** is a FastAPI service that dynamically manages sandbox Pods in Kubernetes. It provides a REST API for the DeerFlow backend to create, monitor, and destroy isolated sandbox environments for code execution.
+The **Sandbox Provisioner** is a FastAPI service that dynamically manages sandbox Pods in Kubernetes. It provides a REST API for the Harbor backend to create, monitor, and destroy isolated sandbox environments for code execution.
 
 ## Architecture
 
@@ -22,7 +22,7 @@ The **Sandbox Provisioner** is a FastAPI service that dynamically manages sandbo
 
 1. **Backend Request**: When the backend needs to execute code, it sends a `POST /api/sandboxes` request with a `sandbox_id`, `thread_id`, optional `user_id`, and the configured `skills_container_path` (default: `/mnt/skills`).
 
-2. **Pod Creation**: The provisioner creates a dedicated Pod in the `deer-flow` namespace with:
+2. **Pod Creation**: The provisioner creates a dedicated Pod in the `harbor` namespace with:
    - The sandbox container image (all-in-one-sandbox)
    - HostPath volumes mounted for:
      - `{skills_container_path}/{public,custom,legacy}` → Default read-only skill projections
@@ -90,7 +90,7 @@ Create a new sandbox Pod + Service.
 
 `user_id` is optional for backwards compatibility and defaults to `default`. When `USERDATA_PVC_NAME` is set, the provisioner uses it to isolate PVC-backed user-data directories.
 
-When the Gateway mounts that same storage at its DeerFlow home and the PVC
+When the Gateway mounts that same storage at its Harbor home and the PVC
 subpaths align, set `sandbox.thread_data_mounts: true` in the Gateway's
 `config.yaml` to skip redundant upload-time sandbox acquire/sync. Leave the
 field unset when using unrelated storage or when the mount relationship is
@@ -139,7 +139,7 @@ The listing returns HTTP 500 instead of a partial one, so the Gateway never
 reads an incomplete enumeration as a complete one:
 
 - A Service with no `sandbox-id` label, or with no usable endpoint. The listing
-  selects Services by the `app=deer-flow-sandbox` label and requires a
+  selects Services by the `app=harbor-sandbox` label and requires a
   `sandbox-id` label; it builds each URL from the `http` NodePort mapping;
   ClusterIP mode uses the Service DNS name (see
   [Running several replicas](#running-several-replicas)).
@@ -208,16 +208,16 @@ The provisioner is configured via environment variables (set in [docker-compose-
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PROVISIONER_API_KEY` | empty | **Required.** The key the Gateway sends as `X-API-Key`. While it is empty, every `/api/*` request answers `401`. Set it in the root `.env` (generate one with `openssl rand -hex 32`); Compose passes it to the provisioner and the Gateway, and `config.yaml` sends it with `sandbox.provisioner_api_key: $PROVISIONER_API_KEY` |
-| `K8S_NAMESPACE` | `deer-flow` | Kubernetes namespace for sandbox resources |
+| `K8S_NAMESPACE` | `harbor` | Kubernetes namespace for sandbox resources |
 | `SANDBOX_IMAGE` | `enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest` | AIO-compatible container image for sandbox Pods |
 | `SANDBOX_CONTAINER_PORT` | `8080` | Sandbox container port the image listens on. Values below 1024 add the safe `net.ipv4.ip_unprivileged_port_start=0` Pod sysctl, which the cluster must allow (kubelet safe list since Kubernetes 1.22; kernel 4.11+), because the container drops `NET_BIND_SERVICE` |
 | `LARK_CLI_INIT_IMAGE` | empty (feature off) | Optional lark-cli init image (Pattern A). When set, sandbox Pods requesting the lark-cli runtime get an init container + shared `emptyDir` that provisions `lark-cli`, instead of a hostPath/PVC runtime mount. See [`docker/lark-cli-init`](../lark-cli-init/README.md) |
 | `LARK_CLI_BROKER_IMAGE` | empty (feature off) | Optional lark-cli broker image (Pattern B, issue #4338). When set, sandbox Pods requesting the broker get a shim init container + a `lark-cli-broker` sidecar that holds the credentials; the plaintext `config`/`data` are mounted into the **sidecar only**, never the sandbox. Supersedes `LARK_CLI_INIT_IMAGE` when both are set. See [`docker/lark-cli-broker`](../lark-cli-broker/README.md) |
 | `THREADS_HOST_PATH` | - | **Host machine** path to threads data directory (must be absolute) |
-| `DEER_FLOW_HOST_BASE_DIR` | `/.deer-flow` | **Host machine** DeerFlow data root containing global and per-user `skills_view` projections |
+| `HARBOR_HOST_BASE_DIR` | `/.harbor` | **Host machine** Harbor data root containing global and per-user `skills_view` projections |
 | `SKILLS_PVC_NAME` | empty (use hostPath) | PVC name for skills volume; when set, sandbox Pods use PVC instead of hostPath |
 | `SKILLS_PVC_SUBPATH_TEMPLATE` | empty | Optional `subPath` template for `SKILLS_PVC_NAME`. Supports `{user_id}` and `{thread_id}`. When empty, the skills PVC root is mounted unchanged. The template is validated at startup even when `SKILLS_PVC_NAME` is empty: other placeholders, non-empty format specs or conversions, and rendered subPaths that are absolute, contain a `..` path segment, or contain literal braces are rejected |
-| `USERDATA_PVC_NAME` | empty (use hostPath) | PVC name for user-data volume; when set, uses PVC with `subPath: deer-flow/users/{user_id}/threads/{thread_id}/user-data` |
+| `USERDATA_PVC_NAME` | empty (use hostPath) | PVC name for user-data volume; when set, uses PVC with `subPath: harbor/users/{user_id}/threads/{thread_id}/user-data` |
 | `KUBECONFIG_PATH` | `/root/.kube/config` | Path to kubeconfig **inside** the provisioner container. If the default file is absent and in-cluster configuration loads successfully, startup skips the 30-second wait. Set this variable explicitly (even to the default path) to wait for a delayed mount before falling back to in-cluster configuration. |
 | `SANDBOX_SERVICE_TYPE` | `NodePort` | Service type for sandbox access. Use `ClusterIP` when backend and provisioner run inside the same Kubernetes cluster |
 | `NODE_HOST` | `host.docker.internal` | Hostname that backend containers use to reach host NodePorts; ignored when `SANDBOX_SERVICE_TYPE=ClusterIP` |
@@ -245,7 +245,7 @@ provisioner writes those entries to the sandbox container so image-level knobs
 such as `DISABLE_JUPYTER=true` or `DISABLE_CODE_SERVER=true` reach Kubernetes
 sandboxes the same way they reach local Docker ones. A Gateway that provisions
 through this service leaves `AIO_BASH_MAX_SESSIONS`, `MAX_SHELL_SESSIONS` and
-`DEERFLOW_LARK_BROKER_URL` out of that map, because it already sends them
+`HARBOR_LARK_BROKER_URL` out of that map, because it already sends them
 through the dedicated fields above; the provisioner ignores those names in the
 map if another client sends them anyway, so one Pod keeps a single source per
 setting. All 32 entries a request may carry are therefore the operator's own,
@@ -287,8 +287,8 @@ for the security model and the Gateway configuration.
 
 ```bash
 docker exec -e DESKTOP_IMAGE=registry.example.com/my-desktop:1.0 \
-  -e DESKTOP_TOKEN_SECRET=deer-flow-desktop-token \
-  deer-flow-provisioner python desktop.py > desktop.yaml
+  -e DESKTOP_TOKEN_SECRET=harbor-desktop-token \
+  harbor-provisioner python desktop.py > desktop.yaml
 kubectl apply --dry-run=server -f desktop.yaml && kubectl apply -f desktop.yaml
 ```
 
@@ -300,16 +300,16 @@ addresses, and `base_url: http://<NODE_HOST>:<nodePort>`.
 
 The command prints the matching `computer_use.remote.base_url` on stderr, and
 any invalid setting stops it before it prints a manifest. Desktop Pods are
-labelled `app=deer-flow-desktop` and never `app=deer-flow-sandbox`, so the
+labelled `app=harbor-desktop` and never `app=harbor-sandbox`, so the
 sandbox orphan sweep leaves them alone.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DESKTOP_IMAGE` | none | **Required.** The operator-supplied desktop runtime image. DeerFlow ships none and never defaults to an FSL-1.1-MIT image such as `cua-spacesd` |
+| `DESKTOP_IMAGE` | none | **Required.** The operator-supplied desktop runtime image. Harbor ships none and never defaults to an FSL-1.1-MIT image such as `cua-spacesd` |
 | `DESKTOP_TOKEN_SECRET` | none | **Required.** Secret that holds the bearer token the Gateway sends as `computer_use.remote.token` |
 | `DESKTOP_TOKEN_SECRET_KEY` / `DESKTOP_TOKEN_ENV` | `CUA_ENV_TOKEN` / `CUA_ENV_TOKEN` | Key in that Secret, and the variable the image reads it from |
-| `K8S_NAMESPACE` | `deer-flow` | Namespace of every rendered object |
-| `DESKTOP_NAME` | `deer-flow-desktop` | Name of the Deployment and Service, and the prefix of the NetworkPolicies |
+| `K8S_NAMESPACE` | `harbor` | Namespace of every rendered object |
+| `DESKTOP_NAME` | `harbor-desktop` | Name of the Deployment and Service, and the prefix of the NetworkPolicies |
 | `DESKTOP_PORT` | `3211` | Port the image serves MCP-over-HTTP on |
 | `DESKTOP_IMAGE_PULL_POLICY` / `DESKTOP_IMAGE_PULL_SECRETS` | `IfNotPresent` / empty | Pull policy and comma-separated pull Secret names |
 | `DESKTOP_RUN_AS_USER` / `DESKTOP_RUN_AS_GROUP` / `DESKTOP_FS_GROUP` | `1000` | Non-root ids; `0` is refused |
@@ -350,9 +350,9 @@ Gateway can surface a sandbox-runtime readiness signal in
 
 ### PVC User-Data Upgrade Note
 
-Older provisioner versions mounted PVC user-data from `threads/{thread_id}/user-data`. The user-scoped layout mounts from `deer-flow/users/{user_id}/threads/{thread_id}/user-data`.
+Older provisioner versions mounted PVC user-data from `threads/{thread_id}/user-data`. The user-scoped layout mounts from `harbor/users/{user_id}/threads/{thread_id}/user-data`.
 
-If an existing deployment already has PVC-backed user-data under the legacy layout, migrate the DeerFlow data directory before relying on the new PVC subPath. Mount the same PVC path that the gateway uses as its DeerFlow base directory, then run the existing user-isolation migration script:
+If an existing deployment already has PVC-backed user-data under the legacy layout, migrate the Harbor data directory before relying on the new PVC subPath. Mount the same PVC path that the gateway uses as its Harbor base directory, then run the existing user-isolation migration script:
 
 ```bash
 cd backend
@@ -360,7 +360,7 @@ PYTHONPATH=. python scripts/migrate_user_isolation.py --dry-run
 PYTHONPATH=. python scripts/migrate_user_isolation.py --user-id <target-user-id>
 ```
 
-This moves legacy `threads/{thread_id}/user-data` data under `users/<owner>/threads/{thread_id}/user-data`, which matches the new provisioner PVC subPath when the gateway base directory is mounted at `deer-flow/` on the PVC. `<owner>` is the thread's `user_id` in the `threads_meta` table of the gateway's configured database (`default` when none is recorded), so run the script with the gateway's `config.yaml` and database settings; if that table cannot be read, it stops without moving anything. Pass `--allow-missing-thread-owners` only when the install never recorded thread owners. `--user-id` picks who inherits un-owned global data (memory, `USER.md`, legacy custom agents). Run the migration while no gateway or sandbox Pods are writing to those paths.
+This moves legacy `threads/{thread_id}/user-data` data under `users/<owner>/threads/{thread_id}/user-data`, which matches the new provisioner PVC subPath when the gateway base directory is mounted at `harbor/` on the PVC. `<owner>` is the thread's `user_id` in the `threads_meta` table of the gateway's configured database (`default` when none is recorded), so run the script with the gateway's `config.yaml` and database settings; if that table cannot be read, it stops without moving anything. Pass `--allow-missing-thread-owners` only when the install never recorded thread owners. `--user-id` picks who inherits un-owned global data (memory, `USER.md`, legacy custom agents). Run the migration while no gateway or sandbox Pods are writing to those paths.
 
 Before this fix, the script never found the database and moved every legacy thread to `users/default/threads/`. Re-running it does nothing then, because `threads/` is gone. To recover, stop the gateway and list the threads with a real owner:
 
@@ -370,9 +370,9 @@ SELECT thread_id, user_id FROM threads_meta WHERE user_id IS NOT NULL AND user_i
 
 Move each listed `users/default/threads/{thread_id}` that exists back to `threads/{thread_id}`, then run the script again (dry run first). Threads whose owner is `default` or not recorded stay where they are. If an owner has used the thread since, `users/<owner>/threads/{thread_id}` already exists; the script never overwrites it and sets the old copy aside in `migration-conflicts/{thread_id}` for you to merge by hand.
 
-In hostPath mode, the gateway materializes enabled-only views under `skills_view/public` and `users/{user_id}/skills_view/{custom,legacy}` beneath `DEER_FLOW_HOST_BASE_DIR`; the provisioner mounts those stable directories. A lead Agent with an explicit skills policy supplies all four category mounts from `users/{user_id}/threads/{thread_id}/skills_view`; those overrides replace the default hostPath or root skills-PVC mount. When `USERDATA_PVC_NAME` is configured, the provisioner mounts these thread categories from that PVC using `deer-flow/users/{user_id}/threads/{thread_id}/skills_view/{category}` subpaths. For unrestricted threads, operators can still set `SKILLS_PVC_NAME` and optionally configure `SKILLS_PVC_SUBPATH_TEMPLATE`; leaving the template empty mounts the skills PVC root unchanged. The gateway does not populate the unrestricted `SKILLS_PVC_SUBPATH_TEMPLATE` layout dynamically.
+In hostPath mode, the gateway materializes enabled-only views under `skills_view/public` and `users/{user_id}/skills_view/{custom,legacy}` beneath `HARBOR_HOST_BASE_DIR`; the provisioner mounts those stable directories. A lead Agent with an explicit skills policy supplies all four category mounts from `users/{user_id}/threads/{thread_id}/skills_view`; those overrides replace the default hostPath or root skills-PVC mount. When `USERDATA_PVC_NAME` is configured, the provisioner mounts these thread categories from that PVC using `harbor/users/{user_id}/threads/{thread_id}/skills_view/{category}` subpaths. For unrestricted threads, operators can still set `SKILLS_PVC_NAME` and optionally configure `SKILLS_PVC_SUBPATH_TEMPLATE`; leaving the template empty mounts the skills PVC root unchanged. The gateway does not populate the unrestricted `SKILLS_PVC_SUBPATH_TEMPLATE` layout dynamically.
 
-**hostPath skills volumes require the gateway and the K8s node to see the same `DEER_FLOW_HOST_BASE_DIR`** (single-node deployment, or NFS/shared storage mounted at that path on every node). The gateway writes the projection there before every sandbox acquire, so as long as that path is shared, the directory the provisioner mounts always exists by the time the Pod is scheduled — even a boot-time rebuild failure for one user self-heals on their next acquire, before the provisioner is called. `skills-custom` and `skills-legacy` use hostPath type `Directory` (not `DirectoryOrCreate`): if the shared-storage assumption is violated — the gateway wrote to a different node than the one the Pod lands on — Pod creation now fails visibly instead of silently mounting an empty directory. Use `SKILLS_PVC_NAME` instead of hostPath for genuinely multi-node clusters without shared storage.
+**hostPath skills volumes require the gateway and the K8s node to see the same `HARBOR_HOST_BASE_DIR`** (single-node deployment, or NFS/shared storage mounted at that path on every node). The gateway writes the projection there before every sandbox acquire, so as long as that path is shared, the directory the provisioner mounts always exists by the time the Pod is scheduled — even a boot-time rebuild failure for one user self-heals on their next acquire, before the provisioner is called. `skills-custom` and `skills-legacy` use hostPath type `Directory` (not `DirectoryOrCreate`): if the shared-storage assumption is violated — the gateway wrote to a different node than the one the Pod lands on — Pod creation now fails visibly instead of silently mounting an empty directory. Use `SKILLS_PVC_NAME` instead of hostPath for genuinely multi-node clusters without shared storage.
 
 ### Important: K8S_API_SERVER Override
 
@@ -461,13 +461,13 @@ cleartext, and a self-signed local cluster serves TLS anyway.
 
 3. **Kubernetes Access**:
    - The provisioner needs permissions to:
-     - Get/list/create/delete and patch Pods in the `deer-flow` namespace (patch
+     - Get/list/create/delete and patch Pods in the `harbor` namespace (patch
        writes the adoption mark a concurrent creator records)
-     - Get/list/create/delete Services in the `deer-flow` namespace
-     - Read Namespaces (to create `deer-flow` if missing)
+     - Get/list/create/delete Services in the `harbor` namespace
+     - Read Namespaces (to create `harbor` if missing)
 
 4. **Host Paths**:
-   - `DEER_FLOW_HOST_BASE_DIR` and `THREADS_HOST_PATH` must be **absolute paths on the host machine**
+   - `HARBOR_HOST_BASE_DIR` and `THREADS_HOST_PATH` must be **absolute paths on the host machine**
    - These paths are mounted into sandbox Pods via K8s HostPath volumes
    - The paths must exist and be readable by the K8s node
 
@@ -484,7 +484,7 @@ PROVISIONER_API_KEY=<output of: openssl rand -hex 32>
 ```yaml
 # config.yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: harbor.community.aio_sandbox:AioSandboxProvider
   provisioner_url: http://provisioner:8002
   provisioner_api_key: $PROVISIONER_API_KEY
 ```
@@ -494,8 +494,8 @@ sandbox:
 make docker-start
 
 # Or start just the provisioner, from the repository root. Compose reads
-# ${VAR} values from --env-file, and the host paths need DEER_FLOW_ROOT.
-DEER_FLOW_ROOT="$PWD" docker compose -p deer-flow-dev -f docker/docker-compose-dev.yaml --env-file .env up -d provisioner
+# ${VAR} values from --env-file, and the host paths need HARBOR_ROOT.
+HARBOR_ROOT="$PWD" docker compose -p harbor-dev -f docker/docker-compose-dev.yaml --env-file .env up -d provisioner
 ```
 
 The compose file:
@@ -513,28 +513,28 @@ its container. `/api/*` requests send the key the container runs with.
 
 ```bash
 # Health check
-docker exec deer-flow-provisioner curl http://localhost:8002/health
+docker exec harbor-provisioner curl http://localhost:8002/health
 
 # The key the provisioner checks
-PROVISIONER_API_KEY=$(docker exec deer-flow-provisioner printenv PROVISIONER_API_KEY)
+PROVISIONER_API_KEY=$(docker exec harbor-provisioner printenv PROVISIONER_API_KEY)
 
 # Create a sandbox (via provisioner container for internal DNS)
-docker exec deer-flow-provisioner curl -X POST http://localhost:8002/api/sandboxes \
+docker exec harbor-provisioner curl -X POST http://localhost:8002/api/sandboxes \
   -H "X-API-Key: $PROVISIONER_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"sandbox_id":"test-001","thread_id":"thread-001","user_id":"user-001"}'
 
 # Check sandbox status
-docker exec deer-flow-provisioner curl -H "X-API-Key: $PROVISIONER_API_KEY" http://localhost:8002/api/sandboxes/test-001
+docker exec harbor-provisioner curl -H "X-API-Key: $PROVISIONER_API_KEY" http://localhost:8002/api/sandboxes/test-001
 
 # List all sandboxes
-docker exec deer-flow-provisioner curl -H "X-API-Key: $PROVISIONER_API_KEY" http://localhost:8002/api/sandboxes
+docker exec harbor-provisioner curl -H "X-API-Key: $PROVISIONER_API_KEY" http://localhost:8002/api/sandboxes
 
 # Verify Pod and Service in K8s
-kubectl get pod,svc -n deer-flow -l sandbox-id=test-001
+kubectl get pod,svc -n harbor -l sandbox-id=test-001
 
 # Delete sandbox
-docker exec deer-flow-provisioner curl -X DELETE -H "X-API-Key: $PROVISIONER_API_KEY" http://localhost:8002/api/sandboxes/test-001
+docker exec harbor-provisioner curl -X DELETE -H "X-API-Key: $PROVISIONER_API_KEY" http://localhost:8002/api/sandboxes/test-001
 ```
 
 ### Verify from Backend Containers
@@ -543,11 +543,11 @@ Once a sandbox is created, the backend containers (gateway, langgraph) can acces
 
 ```bash
 # Get sandbox URL from provisioner
-PROVISIONER_API_KEY=$(docker exec deer-flow-provisioner printenv PROVISIONER_API_KEY)
-SANDBOX_URL=$(docker exec deer-flow-provisioner curl -s -H "X-API-Key: $PROVISIONER_API_KEY" http://localhost:8002/api/sandboxes/test-001 | jq -r .sandbox_url)
+PROVISIONER_API_KEY=$(docker exec harbor-provisioner printenv PROVISIONER_API_KEY)
+SANDBOX_URL=$(docker exec harbor-provisioner curl -s -H "X-API-Key: $PROVISIONER_API_KEY" http://localhost:8002/api/sandboxes/test-001 | jq -r .sandbox_url)
 
 # Test from gateway container
-docker exec deer-flow-gateway curl -s $SANDBOX_URL/v1/sandbox
+docker exec harbor-gateway curl -s $SANDBOX_URL/v1/sandbox
 ```
 
 ## Troubleshooting
@@ -568,8 +568,8 @@ The provisioner logs `provisioner auth rejected` for each such request.
 - Verify that both containers run with the same nonempty value. This compares
   the keys without printing them:
   ```bash
-  provisioner_key=$(docker exec deer-flow-provisioner printenv PROVISIONER_API_KEY)
-  gateway_key=$(docker exec deer-flow-gateway printenv PROVISIONER_API_KEY)
+  provisioner_key=$(docker exec harbor-provisioner printenv PROVISIONER_API_KEY)
+  gateway_key=$(docker exec harbor-gateway printenv PROVISIONER_API_KEY)
   if [ -z "$provisioner_key" ]; then echo "provisioner key is empty"
   elif [ "$provisioner_key" != "$gateway_key" ]; then echo "keys differ"
   else echo "keys match"; fi
@@ -592,7 +592,7 @@ The provisioner logs `provisioner auth rejected` for each such request.
 - Ensure the compose mount source is a file (e.g., `~/.kube/config`) not a directory
 - Verify inside container:
   ```bash
-  docker exec deer-flow-provisioner ls -ld /root/.kube/config
+  docker exec harbor-provisioner ls -ld /root/.kube/config
   ```
 - Expected output should indicate a regular file (`-`), not a directory (`d`)
 
@@ -651,11 +651,11 @@ inside the container, or switch the kubeconfig to embedded
 **Cause**: HostPath volumes contain invalid paths (e.g., relative paths with `..`).
 
 **Solution**: 
-- Use absolute paths for `DEER_FLOW_HOST_BASE_DIR` and `THREADS_HOST_PATH`
+- Use absolute paths for `HARBOR_HOST_BASE_DIR` and `THREADS_HOST_PATH`
 - Verify the paths exist on your host machine:
   ```bash
   ls -la /path/to/skills
-  ls -la /path/to/backend/.deer-flow/threads
+  ls -la /path/to/backend/.harbor/threads
   ```
 
 ### Issue: Pod stuck in "ContainerCreating"
@@ -664,7 +664,7 @@ inside the container, or switch the kubeconfig to embedded
 
 **Solution**:
 - Pre-pull the image: `make docker-init`
-- Check Pod events: `kubectl describe pod sandbox-XXX -n deer-flow`
+- Check Pod events: `kubectl describe pod sandbox-XXX -n harbor`
 - Check node: `kubectl get nodes`
 
 ### Issue: Cannot access sandbox URL from backend
@@ -672,9 +672,9 @@ inside the container, or switch the kubeconfig to embedded
 **Cause**: The backend cannot resolve or reach the sandbox ClusterIP Service DNS. This usually means the backend is not running inside the same Kubernetes cluster/network or cluster DNS/network policy is blocking access.
 
 **Solution**:
-- Verify the Service exists: `kubectl get svc -n deer-flow`
+- Verify the Service exists: `kubectl get svc -n harbor`
 - In NodePort mode, test from the backend container: `curl http://$NODE_HOST:NODE_PORT/v1/sandbox`
-- In ClusterIP mode, test from the backend Pod: `curl http://sandbox-XXX-svc.deer-flow.svc.cluster.local:8080/v1/sandbox`
+- In ClusterIP mode, test from the backend Pod: `curl http://sandbox-XXX-svc.harbor.svc.cluster.local:8080/v1/sandbox`
 - Check `NODE_HOST` for NodePort deployments, or cluster DNS / NetworkPolicy / service mesh rules for ClusterIP deployments
 
 ## Running several replicas
@@ -684,7 +684,7 @@ replicas can serve the same backend behind one load-balanced Service (the Helm
 chart's `provisioner.replicas`; compose runs a single container):
 
 - The sandbox Pods and Services it creates carry the labels it later queries
-  (`app=deer-flow-sandbox`, `sandbox-id`). They are the only registry: create,
+  (`app=harbor-sandbox`, `sandbox-id`). They are the only registry: create,
   status, list and delete all read the Kubernetes API, never a process-local
   table, so any replica can answer for a sandbox another replica created.
 - `POST /api/sandboxes` is idempotent across replicas. Two creates for the same

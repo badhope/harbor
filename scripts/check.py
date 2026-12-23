@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-platform dependency checker for DeerFlow."""
+"""Cross-platform dependency checker for Harbor."""
 
 from __future__ import annotations
 
@@ -200,7 +200,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         prog="python scripts/check.py",
         description=(
-            "DeerFlow dependency check (make check): probes the host tools the "
+            "Harbor dependency check (make check): probes the host tools the "
             "local development setup needs and prints install hints for the "
             "missing ones. Takes no arguments."
         ),

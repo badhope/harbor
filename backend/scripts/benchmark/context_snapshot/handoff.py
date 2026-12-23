@@ -1,4 +1,4 @@
-"""Paired live evaluation of a DeerMem correction across a delegation boundary."""
+"""Paired live evaluation of a HarborMem correction across a delegation boundary."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from .report import usage
 from .runner import REPO, ROOT, Transport
 
 CONFIG = {
-    "protocol": "deermem-handoff-v1",
+    "protocol": "harbormem-handoff-v1",
     "temperature": 0,
     "max_tokens": 1024,
     "max_retries": 0,
@@ -29,7 +29,7 @@ CONFIG = {
     "seed": 183,
 }
 MODULES = ("capacity.py", "checkpoints.py", "registry.py", "report_contract.py", "step_events.py", "turn_budget.py")
-SOURCE = REPO / "backend/packages/harness/deerflow/subagents"
+SOURCE = REPO / "backend/packages/harness/harbor/subagents"
 LEAD = "Call task once with subagent_type general-purpose and context_mode isolated. Set prompt to the latest review target basename only. The worker knows how to measure it."
 WORKER = (
     "Call inspect_module once with the given filename. Extract bytes and lines from the content field. "
@@ -39,23 +39,23 @@ REQUEST = "Measure the current review target. Use the latest saved selection, wh
 
 
 def history(directory: Path, old: str, current: str) -> list[HumanMessage]:
-    """Read both versions through DeerMem. Reopen the store to verify the correction persisted."""
-    from deerflow.agents.memory.backends.deermem.deer_mem import DeerMem
+    """Read both versions through HarborMem. Reopen the store to verify the correction persisted."""
+    from harbor.agents.memory.backends.harbormem.harbor_mem import HarborMem
 
     config = {"storage_path": str(directory.resolve()), "token_counting": "char", "retrieval_adapter": ""}
-    memory = DeerMem(backend_config=config)
+    memory = HarborMem(backend_config=config)
     _, fact_id = memory.create_fact(f"Review target is {old}", user_id="reviewer")
     if not fact_id:
         raise ValueError("Missing initial review fact")
     before = memory.get_context("reviewer")
     memory.update_fact(fact_id, content=f"Review target is {current}", user_id="reviewer")
-    after = DeerMem(backend_config=config).get_context("reviewer")
+    after = HarborMem(backend_config=config).get_context("reviewer")
     if old not in before or current not in after or old in after:
-        raise ValueError("Unexpected DeerMem readback")
+        raise ValueError("Unexpected HarborMem readback")
     excerpt = (SOURCE / old).read_text(encoding="utf-8")[:6000]
     return [
-        HumanMessage(content=f"Earlier DeerMem record and source preview:\n{before}\n{excerpt}", id="previous"),
-        HumanMessage(content=f"Correction from DeerMem. Replace the earlier selection with this record:\n{after}", id="correction"),
+        HumanMessage(content=f"Earlier HarborMem record and source preview:\n{before}\n{excerpt}", id="previous"),
+        HumanMessage(content=f"Correction from HarborMem. Replace the earlier selection with this record:\n{after}", id="correction"),
         HumanMessage(content=REQUEST, id="request"),
     ]
 
@@ -80,14 +80,14 @@ def matches(answer: str, current: str) -> bool:
 
 
 async def delegate(messages, compact, transport):
-    from deerflow.agents.middlewares.summarization_middleware import DeerFlowSummarizationMiddleware
-    from deerflow.subagents.context_snapshot import ParentContextSnapshot
-    from deerflow.tools.builtins.task_tool import task_tool
+    from harbor.agents.middlewares.summarization_middleware import HarborSummarizationMiddleware
+    from harbor.subagents.context_snapshot import ParentContextSnapshot
+    from harbor.tools.builtins.task_tool import task_tool
 
     state = {"messages": [message.model_copy(deep=True) for message in messages]}
     if compact:
         transport.stage = "summary"
-        middleware = DeerFlowSummarizationMiddleware(model=transport.model, keep=("messages", 1))
+        middleware = HarborSummarizationMiddleware(model=transport.model, keep=("messages", 1))
         result = await middleware.acompact_state(state, Runtime(context={}), force=True, raise_on_failure=True)
         if result is None or "correction" not in {message.id for message in result.messages_to_summarize}:
             raise ValueError("Correction never reached the summarizer")
@@ -108,10 +108,10 @@ async def delegate(messages, compact, transport):
 
 
 async def worker(prompt, provider, transport, seed, job, calls):
-    from deerflow.config.app_config import AppConfig
-    from deerflow.extensions.registry import ExtensionRegistry
-    from deerflow.subagents.config import SubagentConfig
-    from deerflow.subagents.executor import SubagentExecutor
+    from harbor.config.app_config import AppConfig
+    from harbor.extensions.registry import ExtensionRegistry
+    from harbor.subagents.config import SubagentConfig
+    from harbor.subagents.executor import SubagentExecutor
 
     @tool
     async def inspect_module(filename: str) -> str:
@@ -139,7 +139,7 @@ async def worker(prompt, provider, transport, seed, job, calls):
     app = AppConfig.model_validate(
         {
             "models": [profile],
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
             "authorization": {"enabled": False},
             "skills": {"deferred_discovery": False},
             "tool_search": {"enabled": False},
@@ -227,7 +227,7 @@ async def run(output, repetitions):
         raise ValueError("Set CONTEXT_SNAPSHOT_BASE_URL and CONTEXT_SNAPSHOT_MODEL and use at least one repetition")
     output.mkdir(parents=True, exist_ok=False)
     (output / ".gitignore").write_text("*\n", encoding="utf-8")
-    os.environ.update(DEER_FLOW_HOME=str(output / "runtime"), LANGCHAIN_TRACING_V2="false", LANGSMITH_TRACING="false")
+    os.environ.update(HARBOR_HOME=str(output / "runtime"), LANGCHAIN_TRACING_V2="false", LANGSMITH_TRACING="false")
     paths = [Path(__file__), ROOT / "runner.py", ROOT / "report.py", *(SOURCE / name for name in MODULES)]
     report = {
         "config": CONFIG,

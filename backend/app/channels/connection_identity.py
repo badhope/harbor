@@ -56,7 +56,7 @@ def fallback_store_channel(channel_name: str, topic_id: str | None, repo: Any) -
 
 
 async def lookup_thread_id(msg: InboundMessage, *, repo: Any, store: Any) -> str | None:
-    """Return the DeerFlow thread mapped to *msg*'s conversation/topic, if any.
+    """Return the Harbor thread mapped to *msg*'s conversation/topic, if any.
 
     A message carrying a resolved connection is mapped in the connection repository
     and nowhere else (``ChannelManager._store_thread_id`` writes only there); every

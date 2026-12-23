@@ -25,10 +25,10 @@ from pydantic import BaseModel
 from app.gateway.authz import require_permission
 from app.gateway.deps import get_project_document_repo, get_project_repo
 from app.gateway.routers.project_documents import ProjectDocumentResponse, _to_response
-from deerflow.config.paths import get_paths
-from deerflow.config.projects_config import ProjectsConfig
-from deerflow.projects.trash import make_purge_file_remover, purge_all_trashed, restore_document, run_trash_retention_sweep
-from deerflow.runtime.user_context import get_effective_user_id
+from harbor.config.paths import get_paths
+from harbor.config.projects_config import ProjectsConfig
+from harbor.projects.trash import make_purge_file_remover, purge_all_trashed, restore_document, run_trash_retention_sweep
+from harbor.runtime.user_context import get_effective_user_id
 
 logger = logging.getLogger(__name__)
 
@@ -105,7 +105,7 @@ class PurgeResponse(BaseModel):
 
 def _projects_config() -> ProjectsConfig:
     """Read the retention policy; an unavailable config must not shorten it."""
-    from deerflow.config.app_config import get_app_config
+    from harbor.config.app_config import get_app_config
 
     return get_app_config().projects
 

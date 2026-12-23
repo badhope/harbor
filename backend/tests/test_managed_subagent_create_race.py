@@ -7,9 +7,9 @@ import multiprocessing
 
 import pytest
 
-from deerflow.config.paths import Paths
-from deerflow.persistence.managed_subagents import ManagedSubagentDefinition, ManagedSubagentExistsError
-from deerflow.persistence.managed_subagents import file as file_module
+from harbor.config.paths import Paths
+from harbor.persistence.managed_subagents import ManagedSubagentDefinition, ManagedSubagentExistsError
+from harbor.persistence.managed_subagents import file as file_module
 
 
 def _definition(name, writer):

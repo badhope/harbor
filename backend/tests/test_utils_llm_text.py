@@ -1,4 +1,4 @@
-"""Tests for ``deerflow.utils.llm_text``."""
+"""Tests for ``harbor.utils.llm_text``."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from deerflow.utils import llm_text
-from deerflow.utils.llm_text import (
+from harbor.utils import llm_text
+from harbor.utils.llm_text import (
     decode_json_payload,
     extract_response_text,
     strip_leading_think_blocks,

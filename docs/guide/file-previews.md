@@ -13,7 +13,7 @@ Public Showcase files keep their standalone viewer and download controls availab
 without requiring sign-in.
 
 For an HTML or SVG artifact, choose **Open in new window** to preview the saved
-file. DeerFlow displays HTML in a sandboxed frame and SVG as an image. Choose
+file. Harbor displays HTML in a sandboxed frame and SVG as an image. Choose
 **Download** to save the original file. The Gateway serves direct links to these
 files as attachments.
 
@@ -64,7 +64,7 @@ and files outside the output directory cannot be rewritten.
 
 ## Office artifact preview extension
 
-The optional [Office preview package](https://github.com/deer-flow/deerflow-extension-office-preview#readme)
+The optional [Office preview package](https://github.com/harbor/harbor-extension-office-preview#readme)
 adds read-only XLSX, DOCX and PPTX readers with search, worksheet/page navigation,
 Word outlines, PowerPoint thumbnails and per-file reading preferences. It requires
 the artifact-preview host contribution and operator installation; it is not enabled
@@ -78,12 +78,12 @@ Word XML/model preparation and PPT conversion run in that Worker; the UI receive
 bounded models with images and document relationships preserved.
 Files exceeding preview budgets retain the original-file download fallback.
 
-See the [Office package guide](https://github.com/deer-flow/deerflow-extension-office-preview#readme)
-for compatible DeerFlow versions, supported formats and resource limits. To install
-the published package from the DeerFlow checkout root:
+See the [Office package guide](https://github.com/harbor/harbor-extension-office-preview#readme)
+for compatible Harbor versions, supported formats and resource limits. To install
+the published package from the Harbor checkout root:
 
 ```bash
-make extension-install SOURCE="deerflow-extension-office-preview==0.1.0"
+make extension-install SOURCE="harbor-extension-office-preview==0.1.0"
 ```
 
 Apply the repository's configuration and restart Gateway.

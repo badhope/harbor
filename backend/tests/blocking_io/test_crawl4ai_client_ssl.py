@@ -6,7 +6,7 @@ import threading
 import httpx
 import pytest
 
-from deerflow.community.crawl4ai.crawl4ai_client import Crawl4AiClient
+from harbor.community.crawl4ai.crawl4ai_client import Crawl4AiClient
 
 
 @pytest.mark.asyncio

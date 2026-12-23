@@ -1,6 +1,6 @@
 # DESIGN.md
 
-The visual system of the DeerFlow frontend, as it ships today. It records what the
+The visual system of the Harbor frontend, as it ships today. It records what the
 code already does so new UI matches it. The source of truth stays in code:
 tokens in `src/styles/globals.css`, primitives in `src/components/ui/`. When this
 file and the code disagree, fix one of them in the same change.
@@ -13,7 +13,7 @@ The app has three surfaces that share one token set:
 | ------------------ | ---------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Workspace (app UI) | `/workspace/*`, `/login`, `/setup` | Dense, calm, task-focused. Most UI work happens here.                                                       |
 | Docs               | `/[lang]/docs/*` (Nextra 4)        | Reading-first. Nextra theme with the landing `Header` in place of Nextra's navbar.                          |
-| Landing and blog   | `/`, `/blog/*`                     | Original Warm Alabaster + Deep Forest Pine editorial theme with full dark-mode support via `--df-*` tokens. |
+| Landing and blog   | `/`, `/blog/*`                     | Original Warm Alabaster + Deep Forest Pine editorial theme with full dark-mode support via `--harbor-*` tokens. |
 
 ## Color
 
@@ -58,7 +58,7 @@ Rules:
   **DM Sans** (`--font-landing-sans` / `.font-landing-sans`) for calm editorial
   body copy.
 - **Serif** (`Newsreader` via `--font-landing-serif` / `.font-landing-serif`,
-  and Tailwind `font-serif`): reserved for the **DeerFlow wordmark**, landing
+  and Tailwind `font-serif`): reserved for the **Harbor wordmark**, landing
   hero display headline, numbered editorial section headings, featured
   highlights, and brand moments (header, footer quote, auth pages, workspace
   header). Don't use it for workspace UI controls or body text.
@@ -153,15 +153,15 @@ file content and preserve the author's styling.
 Landing-scoped tokens and legacy decorative primitives. Don't copy legacy
 decorative effects into app or docs UI:
 
-- The landing page (`/`) uses DeerFlow's original `--df-*` editorial tokens
+- The landing page (`/`) uses Harbor's original `--harbor-*` editorial tokens
   defined on `:root` and `.dark` in `globals.css`: **Warm Alabaster**
   (`#FAF9F6` canvas, `#F2F0EA` soft bands, `#FFFFFF` panels) with **Deep Forest
   Pine** (`#1C5D4A` light / `#58B89C` luminous sage pine in dark mode) as the
   single signature accent, paired with `Newsreader` + `DM Sans` + `JetBrains
 Mono` typography and a subtle 24px dot-matrix canvas (`.landing-dot-bg`).
   Filled accent buttons and active pills with white text must always use
-  `--df-cta` / `--df-cta-fg` (`#1C5D4A` light, `#1F6B55` dark) rather than
-  `--df-accent` so contrast stays WCAG AA compliant in dark mode.
+  `--harbor-cta` / `--harbor-cta-fg` (`#1C5D4A` light, `#1F6B55` dark) rather than
+  `--harbor-accent` so contrast stays WCAG AA compliant in dark mode.
 - Legacy decorative utilities (`.golden-text`, `.ambilight`) and primitives
   (`aurora-text`, `flickering-grid`, `shine-border` in `components/ui/`) remain
   only where still referenced by workspace or auth screens and are not used on

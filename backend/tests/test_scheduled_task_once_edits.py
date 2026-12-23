@@ -4,10 +4,10 @@ import pytest
 from fastapi import HTTPException
 
 from app.gateway.scheduled_task_validation import _recompute_schedule
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.config.scheduler_config import SchedulerConfig
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-from deerflow.persistence.scheduled_tasks import ScheduledTaskRepository
+from harbor.config.database_config import DatabaseConfig
+from harbor.config.scheduler_config import SchedulerConfig
+from harbor.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+from harbor.persistence.scheduled_tasks import ScheduledTaskRepository
 
 
 @pytest.mark.parametrize("status", ["enabled", "paused"])

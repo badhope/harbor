@@ -10,7 +10,7 @@ import pytest
 from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 
-from deerflow.agents.middlewares.tool_result_meta import (
+from harbor.agents.middlewares.tool_result_meta import (
     TOOL_META_KEY,
     TOOL_RESULT_ERROR_TYPES,
     ToolResultMeta,
@@ -43,14 +43,14 @@ async def test_bash_structured_exit_code_reaches_graph_and_receipt(tmp_path, mon
     from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
     from langchain_core.messages import AIMessage, HumanMessage
 
-    from deerflow.agents.lead_agent.agent import build_middlewares
-    from deerflow.agents.thread_state import ThreadState
-    from deerflow.config import app_config, paths
-    from deerflow.extensions.registry import EMPTY_EXTENSIONS
-    from deerflow.sandbox import sandbox_provider
-    from deerflow.sandbox.lease import get_sandbox_lease_manager
-    from deerflow.sandbox.sandbox import CommandOutput, Sandbox
-    from deerflow.sandbox.tools import bash_tool
+    from harbor.agents.lead_agent.agent import build_middlewares
+    from harbor.agents.thread_state import ThreadState
+    from harbor.config import app_config, paths
+    from harbor.extensions.registry import EMPTY_EXTENSIONS
+    from harbor.sandbox import sandbox_provider
+    from harbor.sandbox.lease import get_sandbox_lease_manager
+    from harbor.sandbox.sandbox import CommandOutput, Sandbox
+    from harbor.sandbox.tools import bash_tool
 
     class Model(GenericFakeChatModel):
         def bind_tools(self, tools, **kwargs):
@@ -63,17 +63,17 @@ async def test_bash_structured_exit_code_reaches_graph_and_receipt(tmp_path, mon
         def on_chat_model_start(self, serialized, messages, **kwargs):
             self.messages.append(messages[0])
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(tmp_path / "config.json"))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(tmp_path / "config.json"))
     extensions_path = tmp_path / "extensions_config.json"
     extensions_path.write_text("{}", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions_path))
     monkeypatch.setattr(paths, "_paths", None)
     config = app_config.AppConfig.model_validate(
         {
             "models": [],
             "sandbox": {
-                "use": "deerflow.community.aio_sandbox:AioSandboxProvider",
+                "use": "harbor.community.aio_sandbox:AioSandboxProvider",
                 "bash_output_max_chars": 0 if exit_code == 124 else 80,
                 "bash_command_timeout": 0.1 if exit_code == 124 else 5,
             },
@@ -98,7 +98,7 @@ async def test_bash_structured_exit_code_reaches_graph_and_receipt(tmp_path, mon
     provider.get.return_value = sandbox
     provider.get_scoped.return_value = sandbox
     monkeypatch.setattr(sandbox_provider, "_default_sandbox_provider", provider)
-    monkeypatch.setattr("deerflow.sandbox.tools.read_active_secrets", lambda _: {"EXAMPLE_API_KEY": "example-api-secret"})
+    monkeypatch.setattr("harbor.sandbox.tools.read_active_secrets", lambda _: {"EXAMPLE_API_KEY": "example-api-secret"})
     model = Model(
         messages=iter(
             [
@@ -132,7 +132,7 @@ async def test_bash_structured_exit_code_reaches_graph_and_receipt(tmp_path, mon
         assert message.additional_kwargs[TOOL_META_KEY]["status"] == expected
         assert message.additional_kwargs[TOOL_META_KEY]["source"] == "tool_return"
         assert message.additional_kwargs[TOOL_META_KEY]["exit_code"] == exit_code
-        assert message.additional_kwargs["deerflow_tool_receipt"]["status"] == expected
+        assert message.additional_kwargs["harbor_tool_receipt"]["status"] == expected
         projected = next(m for m in captured.messages[-1] if isinstance(m, ToolMessage) and m.name == "bash")
         assert json.loads(projected.content) == {TOOL_META_KEY: {"status": expected, "source": "tool_return"}, "content": message.content}
     finally:
@@ -207,11 +207,11 @@ def test_bash_nonzero_exit_marker_is_a_recoverable_error(name, content):
 
 def test_bash_nonzero_exit_repairs_legacy_analysis_success_without_changing_producer_meta():
     legacy = {"status": "success", "source": "content_analysis"}
-    msg = ToolMessage(content="\nExit Code: 1", tool_call_id="bash-1", name="bash", additional_kwargs={TOOL_META_KEY: legacy, "deerflow_tool_receipt": {"status": "success"}})
+    msg = ToolMessage(content="\nExit Code: 1", tool_call_id="bash-1", name="bash", additional_kwargs={TOOL_META_KEY: legacy, "harbor_tool_receipt": {"status": "success"}})
     normalize_tool_message(msg)
     assert _meta(msg)["status"] == "error"
     assert legacy == {"status": "success", "source": "content_analysis"}
-    assert msg.additional_kwargs["deerflow_tool_receipt"]["status"] == "success"
+    assert msg.additional_kwargs["harbor_tool_receipt"]["status"] == "success"
 
 
 @pytest.mark.parametrize("source", ["tool_return", "exception", "progress_middleware", "custom"])
@@ -255,9 +255,9 @@ def test_bash_exit_status_does_not_classify_arbitrary_stdout_as_an_auth_error():
 def test_native_bash_exit_is_stamped_before_receipt(monkeypatch, command, output, status):
     from types import SimpleNamespace
 
-    from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
-    from deerflow.agents.middlewares.tool_receipt_middleware import ToolReceiptMiddleware
-    from deerflow.sandbox.local import local_sandbox
+    from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+    from harbor.agents.middlewares.tool_receipt_middleware import ToolReceiptMiddleware
+    from harbor.sandbox.local import local_sandbox
 
     monkeypatch.setattr(local_sandbox, "build_sandbox_env", lambda _injected: {"PATH": os.defpath})
     actual = local_sandbox.LocalSandbox("exit-status-probe").execute_command(command, timeout=5)
@@ -267,7 +267,7 @@ def test_native_bash_exit_is_stamped_before_receipt(monkeypatch, command, output
     result = ToolReceiptMiddleware().wrap_tool_call(request, lambda req: errors.wrap_tool_call(req, lambda _: ToolMessage(content=actual, tool_call_id="bash-1", name="bash")))
     assert _meta(result)["status"] == status
     assert _meta(result)["recoverable_by_model"] is True
-    assert result.additional_kwargs["deerflow_tool_receipt"]["status"] == status
+    assert result.additional_kwargs["harbor_tool_receipt"]["status"] == status
 
 
 @pytest.mark.parametrize(

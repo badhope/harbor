@@ -6,8 +6,8 @@ import pytest
 from test_batch_dependencies import create, finish
 from test_batch_dependencies import repo as _repo_fixture
 
-from deerflow.persistence.engine import get_session_factory
-from deerflow.persistence.subagent_batches import SubagentBatchRepository
+from harbor.persistence.engine import get_session_factory
+from harbor.persistence.subagent_batches import SubagentBatchRepository
 
 repo = _repo_fixture
 
@@ -113,7 +113,7 @@ async def test_goal_suppression_and_claim_do_not_deadlock(repo, monkeypatch):
     from sqlalchemy import text
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from deerflow.persistence.engine import get_engine
+    from harbor.persistence.engine import get_engine
 
     if get_engine().dialect.name != "postgresql":
         pytest.skip("PostgreSQL row-lock interleaving")
@@ -166,8 +166,8 @@ async def test_schema_upgrade_and_rollback_preserve_existing_batch_work(repo):
     from alembic import command
     from sqlalchemy import text
 
-    from deerflow.persistence import bootstrap
-    from deerflow.persistence.engine import get_engine
+    from harbor.persistence import bootstrap
+    from harbor.persistence.engine import get_engine
 
     await completed_batch(repo)
     engine = get_engine()

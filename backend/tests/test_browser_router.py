@@ -20,7 +20,7 @@ from app.gateway.routers.browser import (
     _send_browser_frame,
     _should_apply_browser_seed,
 )
-from deerflow.config.authorization_config import AuthorizationConfig
+from harbor.config.authorization_config import AuthorizationConfig
 
 
 @pytest.fixture(autouse=True)
@@ -66,7 +66,7 @@ def test_browser_stream_closes_4401_when_unauthenticated(headers):
     app = _browser_ws_app(store)
     with (
         patch.object(stream_auth, "_authenticate_ws", AsyncMock(return_value=None)),
-        patch("deerflow.community.browser_automation.get_browser_session_manager") as manager,
+        patch("harbor.community.browser_automation.get_browser_session_manager") as manager,
     ):
         _expect_ws_close(app, 4401, headers=headers)
     store.get.assert_not_awaited()
@@ -109,7 +109,7 @@ def test_browser_stream_propagates_owner_lookup_errors_before_acquiring_a_sessio
     app = _browser_ws_app(store)
     with (
         patch.object(stream_auth, "_authenticate_ws", AsyncMock(return_value=_user())),
-        patch("deerflow.community.browser_automation.get_browser_session_manager") as manager,
+        patch("harbor.community.browser_automation.get_browser_session_manager") as manager,
         TestClient(app) as client,
         pytest.raises(RuntimeError) as exc_info,
         client.websocket_connect("/api/threads/thread-1/browser/stream"),
@@ -168,7 +168,7 @@ def test_browser_stream_closes_4501_when_browser_runtime_unavailable():
     real_import = __import__
 
     def fail_browser_runtime_import(name, globals=None, locals=None, fromlist=(), level=0):
-        if name == "deerflow.community.browser_automation" and "get_browser_session_manager" in fromlist:
+        if name == "harbor.community.browser_automation" and "get_browser_session_manager" in fromlist:
             raise ImportError("browser runtime unavailable")
         return real_import(name, globals, locals, fromlist, level)
 
@@ -188,7 +188,7 @@ def test_browser_navigate_rejects_legacy_null_owner_thread():
 
     with (
         patch.object(browser_router, "_browser_tools_enabled", return_value=True),
-        patch("deerflow.community.browser_automation.navigate_and_capture", new=AsyncMock()),
+        patch("harbor.community.browser_automation.navigate_and_capture", new=AsyncMock()),
     ):
         response = TestClient(app).post(
             "/api/threads/thread-1/browser/navigate",
@@ -204,7 +204,7 @@ def test_browser_tools_disabled_when_cdp_risk_not_explicitly_accepted():
     app_config = SimpleNamespace(tools=[tool_cfg])
 
     with (
-        patch("deerflow.config.get_app_config", return_value=app_config),
+        patch("harbor.config.get_app_config", return_value=app_config),
         patch("app.gateway.browser_capability.browser_multi_worker_error", return_value=None),
         patch("app.gateway.browser_capability.importlib.util.find_spec", return_value=object()),
     ):
@@ -219,7 +219,7 @@ def test_browser_tools_enabled_when_cdp_risk_explicitly_accepted():
     app_config = SimpleNamespace(tools=[tool_cfg])
 
     with (
-        patch("deerflow.config.get_app_config", return_value=app_config),
+        patch("harbor.config.get_app_config", return_value=app_config),
         patch("app.gateway.browser_capability.browser_multi_worker_error", return_value=None),
         patch("app.gateway.browser_capability.importlib.util.find_spec", return_value=object()),
     ):
@@ -237,7 +237,7 @@ def test_browser_navigate_redacts_failure_url_from_logs_and_response(caplog):
     with (
         patch.object(browser_router, "_browser_tools_enabled", return_value=True),
         patch(
-            "deerflow.community.browser_automation.navigate_and_capture",
+            "harbor.community.browser_automation.navigate_and_capture",
             new=AsyncMock(side_effect=RuntimeError(f"timed out opening {failing_url}")),
         ),
     ):
@@ -255,20 +255,20 @@ def test_browser_navigate_redacts_failure_url_from_logs_and_response(caplog):
 
 
 def test_browser_stream_seed_applies_to_blank_page():
-    assert _should_apply_browser_seed("about:blank", "https://github.com/bytedance/deer-flow")
+    assert _should_apply_browser_seed("about:blank", "https://github.com/badhope/harbor")
 
 
 def test_browser_stream_seed_applies_when_current_url_differs():
     assert _should_apply_browser_seed(
         "https://docs.byteplus.com/en/docs/InfoQuest/What_is_Info_Quest",
-        "https://github.com/bytedance/deer-flow",
+        "https://github.com/badhope/harbor",
     )
 
 
 def test_browser_stream_seed_ignores_hash_and_trailing_slash_for_same_page():
     assert not _should_apply_browser_seed(
-        "https://github.com/bytedance/deer-flow/#readme",
-        "https://github.com/bytedance/deer-flow/",
+        "https://github.com/badhope/harbor/#readme",
+        "https://github.com/badhope/harbor/",
     )
 
 
@@ -377,9 +377,9 @@ def test_browser_frames_dirname_shared_between_tools_and_scanner():
     that they resolve to the same value so the workspace-changes ignore cannot
     silently drift away from where the browser tools write frames.
     """
-    from deerflow.community.browser_automation import tools as browser_tools
-    from deerflow.constants import BROWSER_FRAMES_DIRNAME
-    from deerflow.workspace_changes.scanner import EXCLUDED_DIR_NAMES
+    from harbor.community.browser_automation import tools as browser_tools
+    from harbor.constants import BROWSER_FRAMES_DIRNAME
+    from harbor.workspace_changes.scanner import EXCLUDED_DIR_NAMES
 
     assert browser_tools._BROWSER_FRAMES_DIRNAME == BROWSER_FRAMES_DIRNAME
     assert BROWSER_FRAMES_DIRNAME in EXCLUDED_DIR_NAMES
@@ -392,8 +392,8 @@ def test_validate_browser_url_rejects_private_and_non_http(monkeypatch):
     loopback / metadata / non-http targets, so the live stream cannot be steered
     at internal infrastructure.
     """
-    from deerflow.community.browser_automation import tools as browser_tools
-    from deerflow.community.browser_automation import validate_browser_url
+    from harbor.community.browser_automation import tools as browser_tools
+    from harbor.community.browser_automation import validate_browser_url
 
     # Isolate from any local config.yaml that may set allow_private_addresses.
     monkeypatch.setattr(browser_tools, "_get_tool_config", lambda _tool_name: {})
@@ -404,7 +404,7 @@ def test_validate_browser_url_rejects_private_and_non_http(monkeypatch):
     assert validate_browser_url("ftp://example.com") is not None
     # A normal public URL passes (returns None = allowed).
     monkeypatch.setattr(browser_tools, "_resolve_host_addresses", lambda _host: [ipaddress.ip_address("93.184.215.14")])
-    assert validate_browser_url("https://github.com/bytedance/deer-flow") is None
+    assert validate_browser_url("https://github.com/badhope/harbor") is None
 
 
 def test_browser_stream_resolves_seed_and_navigate_urls_off_the_loop():
@@ -430,13 +430,13 @@ def test_browser_stream_resolves_seed_and_navigate_urls_off_the_loop():
             resolved_on_loop[host] = True
         return [ipaddress.ip_address("127.0.0.1" if host == "internal.example" else "93.184.215.14")]
 
-    from deerflow.community.browser_automation import tools as browser_tools
+    from harbor.community.browser_automation import tools as browser_tools
 
     with (
         patch.object(stream_auth, "_authenticate_ws", AsyncMock(return_value=_user())),
         patch.object(browser_router, "_browser_tools_enabled", return_value=True),
-        patch("deerflow.config.get_app_config", return_value=SimpleNamespace(get_tool_config=lambda _name: None)),
-        patch("deerflow.community.browser_automation.get_browser_session_manager", return_value=manager),
+        patch("harbor.config.get_app_config", return_value=SimpleNamespace(get_tool_config=lambda _name: None)),
+        patch("harbor.community.browser_automation.get_browser_session_manager", return_value=manager),
         patch.object(browser_tools, "_get_tool_config", return_value={}),
         patch.object(browser_tools, "_resolve_host_addresses", side_effect=resolve),
         TestClient(app) as client,
@@ -467,13 +467,13 @@ def test_browser_stream_acquires_the_session_with_pinned_egress():
     manager = MagicMock()
     manager.acquire_session.return_value.__enter__.return_value = session
 
-    from deerflow.community.browser_automation import resolve_browser_egress
+    from harbor.community.browser_automation import resolve_browser_egress
 
     with (
         patch.object(stream_auth, "_authenticate_ws", AsyncMock(return_value=_user())),
         patch.object(browser_router, "_browser_tools_enabled", return_value=True),
-        patch("deerflow.config.get_app_config", return_value=SimpleNamespace(get_tool_config=lambda _name: None)),
-        patch("deerflow.community.browser_automation.get_browser_session_manager", return_value=manager),
+        patch("harbor.config.get_app_config", return_value=SimpleNamespace(get_tool_config=lambda _name: None)),
+        patch("harbor.community.browser_automation.get_browser_session_manager", return_value=manager),
         TestClient(app) as client,
         client.websocket_connect("/api/threads/thread-1/browser/stream") as ws,
     ):

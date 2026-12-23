@@ -10,9 +10,9 @@ import pytest
 
 BACKEND = Path(__file__).resolve().parents[1]
 ENTRYPOINTS = {
-    "config": "import deerflow.config.app_config",
-    "auth": "from app.gateway.auth.config import get_auth_config; get_auth_config(); import deerflow.config.app_config",
-    "debug": f"import runpy; runpy.run_path({str(BACKEND / 'debug.py')!r}); import deerflow.config.app_config",
+    "config": "import harbor.config.app_config",
+    "auth": "from app.gateway.auth.config import get_auth_config; get_auth_config(); import harbor.config.app_config",
+    "debug": f"import runpy; runpy.run_path({str(BACKEND / 'debug.py')!r}); import harbor.config.app_config",
 }
 
 
@@ -29,7 +29,7 @@ def run_startup(tmp_path, entrypoint="config", selector=None, extra_env=None, pr
     # (bare `uv run pytest`, the bug class #6590 eliminated).
     env.update(PYTHONPATH=os.pathsep.join((str(BACKEND), str(BACKEND / "packages/harness"))), AUTH_JWT_SECRET="test-only", PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
     if selector is not None:
-        env["DEER_FLOW_ENV_FILE"] = str(selector)
+        env["HARBOR_ENV_FILE"] = str(selector)
     env.update(extra_env or {})
     default = tmp_path / ".env"
     default.write_text("ENV_FILE_TEST_VALUE=default\nENV_FILE_TEST_DEFAULT_ONLY=unselected\n", encoding="utf-8")
@@ -110,7 +110,7 @@ sys.addaudithook(deny_open)
         selected.write_bytes(b"ENV_FILE_TEST_VALUE=do-not-print-this\xff")
     result = run_startup(tmp_path, entrypoint, "" if kind == "empty" else selected, prelude=prelude)
     assert result.returncode != 0
-    assert "DEER_FLOW_ENV_FILE" in result.stderr
+    assert "HARBOR_ENV_FILE" in result.stderr
     assert "readable UTF-8 regular file" in result.stderr
     assert "do-not-print-this" not in result.stderr
     assert "unselected" not in result.stdout
@@ -131,7 +131,7 @@ def test_explicit_selection_rejects_disabled_dotenv(tmp_path, entrypoint, disabl
     selected.write_text("ENV_FILE_TEST_VALUE=do-not-print-this\n", encoding="utf-8")
     result = run_startup(tmp_path, entrypoint, selected, {"PYTHON_DOTENV_DISABLED": disabled})
     assert result.returncode != 0
-    assert "DEER_FLOW_ENV_FILE" in result.stderr
+    assert "HARBOR_ENV_FILE" in result.stderr
     assert "PYTHON_DOTENV_DISABLED" in result.stderr
     assert "do-not-print-this" not in result.stderr
     assert "unselected" not in result.stdout
@@ -167,5 +167,5 @@ def test_auth_secret_warning_mentions_selected_env_file(tmp_path):
     prelude = "import app.gateway.auth.config as auth_config; auth_config._load_or_create_secret = lambda: 'test-generated-secret'"
     result = run_startup(tmp_path, "auth", selected, {"AUTH_JWT_SECRET": ""}, prelude)
     assert result.returncode == 0, result.stderr
-    assert "DEER_FLOW_ENV_FILE" in result.stderr
+    assert "HARBOR_ENV_FILE" in result.stderr
     assert ".env by default" in result.stderr

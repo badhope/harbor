@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import pytest
 
-from deerflow.sandbox.search import is_user_data_path, should_ignore_path, should_ignore_path_under_root
+from harbor.sandbox.search import is_user_data_path, should_ignore_path, should_ignore_path_under_root
 
 
 def test_ignored_root_keeps_its_contents() -> None:

@@ -68,7 +68,7 @@ def _run_admin_bootstrap(app, provider, session_factory):
     # patching so later requests in this worker never inherit the mock.
     from app.gateway.app import _ensure_admin_user
 
-    with patch("app.gateway.deps.get_local_provider", return_value=provider), patch("deerflow.persistence.engine.get_session_factory", return_value=session_factory):
+    with patch("app.gateway.deps.get_local_provider", return_value=provider), patch("harbor.persistence.engine.get_session_factory", return_value=session_factory):
         asyncio.run(_ensure_admin_user(app))
 
 

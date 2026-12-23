@@ -17,7 +17,7 @@ def wheel(
     tmp_path,
     *,
     entry="example = example:install",
-    requirement="deerflow-extension-api>=0.2,<0.3",
+    requirement="harbor-extension-api>=0.2,<0.3",
     files=None,
 ):
     path = tmp_path / "example-0.1.0-py3-none-any.whl"
@@ -28,7 +28,7 @@ def wheel(
         )
         archive.writestr(
             "example-0.1.0.dist-info/entry_points.txt",
-            f"[deerflow.extensions]\n{entry}\n",
+            f"[harbor.extensions]\n{entry}\n",
         )
         archive.writestr(
             "example/__init__.py",
@@ -46,7 +46,7 @@ def test_packaged_entry_is_checked_without_importing_plugin(tmp_path):
 def test_documentation_must_survive_packaging(tmp_path):
     package = tmp_path / "src/example"
     package.mkdir(parents=True)
-    (package / "deerflow-extension.json").write_text("{}")
+    (package / "harbor-extension.json").write_text("{}")
     with pytest.raises(ValueError, match="documentation is not packaged"):
         checker.check_wheel(tmp_path, wheel(tmp_path))
 
@@ -54,9 +54,9 @@ def test_documentation_must_survive_packaging(tmp_path):
 def test_packaged_documentation_requires_usage(tmp_path):
     page = {"schema_version": 1, "id": "example.helper", "locales": {"en-US": {"title": "Helper", "description": "Does useful work."}}}
     with pytest.raises(ValueError, match="usage"):
-        checker.check_wheel(tmp_path, wheel(tmp_path, files={"example/deerflow-extension.json": json.dumps(page)}))
+        checker.check_wheel(tmp_path, wheel(tmp_path, files={"example/harbor-extension.json": json.dumps(page)}))
     page["locales"]["en-US"]["usage"] = [{"title": "Start a task", "description": "Works automatically."}]
-    checker.check_wheel(tmp_path, wheel(tmp_path, files={"example/deerflow-extension.json": json.dumps(page)}))
+    checker.check_wheel(tmp_path, wheel(tmp_path, files={"example/harbor-extension.json": json.dumps(page)}))
 
 
 def test_backend_only_wheel_skips_extraction(tmp_path, monkeypatch):
@@ -92,8 +92,8 @@ def test_dotted_entry_module_is_accepted_without_importing_plugin(tmp_path):
     "requirement",
     [
         "unrelated>=1",
-        "deerflow-extension-api>=99",
-        'deerflow-extension-api>=0.2; extra == "optional"',
+        "harbor-extension-api>=99",
+        'harbor-extension-api>=0.2; extra == "optional"',
     ],
 )
 def test_missing_or_incompatible_api_dependency_is_rejected(tmp_path, requirement):

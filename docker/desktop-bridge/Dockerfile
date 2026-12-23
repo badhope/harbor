@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1
 #
-# DeerFlow desktop bridge: a pure-MIT remote desktop for `computer_use.backend:
+# Harbor desktop bridge: a pure-MIT remote desktop for `computer_use.backend:
 # remote_cua`. It runs Firefox ESR on a virtual X display and serves the call
-# surface DeerFlow's CuaRemoteBackend speaks (GET /health, POST/DELETE /mcp) on
+# surface Harbor's CuaRemoteBackend speaks (GET /health, POST/DELETE /mcp) on
 # top of MIT `cua-driver`. No FSL-1.1-MIT or AGPL component is installed.
 #
-# DeerFlow publishes no image of this; build it yourself:
-#   docker build -t deer-flow/desktop-bridge docker/desktop-bridge
+# Harbor publishes no image of this; build it yourself:
+#   docker build -t harbor/desktop-bridge docker/desktop-bridge
 #
 # The build context is this directory.
 
@@ -42,7 +42,7 @@ RUN python3 -m venv /opt/venv \
 
 COPY bridge.py /opt/desktop-bridge/bridge.py
 COPY firefox-policies.json /usr/lib/firefox-esr/distribution/policies.json
-COPY firefox-prefs.js /etc/firefox-esr/deerflow-desktop.js
+COPY firefox-prefs.js /etc/firefox-esr/harbor-desktop.js
 COPY --chmod=755 entrypoint.sh /usr/local/bin/desktop-bridge-entrypoint
 COPY --chmod=755 desktop-reset /usr/local/bin/desktop-reset
 

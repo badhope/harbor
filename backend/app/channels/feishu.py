@@ -40,16 +40,16 @@ from app.channels.message_bus import (
 )
 from app.channels.notification_groups import is_feishu_notification_group, notification_group_display_name
 from app.channels.sandbox_files import sync_file_to_thread_sandbox
-from deerflow.config.paths import VIRTUAL_PATH_PREFIX, get_paths
-from deerflow.runtime.user_context import get_effective_user_id
-from deerflow.sandbox.sandbox_provider import get_sandbox_provider
-from deerflow.uploads.manager import (
+from harbor.config.paths import VIRTUAL_PATH_PREFIX, get_paths
+from harbor.runtime.user_context import get_effective_user_id
+from harbor.sandbox.sandbox_provider import get_sandbox_provider
+from harbor.uploads.manager import (
     apply_upload_sandbox_permits,
     claim_unique_filename,
     normalize_filename,
     write_upload_file_no_symlink,
 )
-from deerflow.utils.image_format import IMAGE_MIME_TO_EXTENSION, detect_image_mime, match_image_extension
+from harbor.utils.image_format import IMAGE_MIME_TO_EXTENSION, detect_image_mime, match_image_extension
 
 logger = logging.getLogger(__name__)
 PENDING_CLARIFICATION_TTL_SECONDS = 30 * 60
@@ -1446,7 +1446,7 @@ class FeishuChannel(Channel):
             await store.set_thread_id(fallback_store_channel(self.name, topic_id, self._connection_repo), chat_id, thread_id, topic_id=topic_id, user_id=user_id)
 
     async def _remember_thread_mapping(self, msg: OutboundMessage, *topic_ids: str | None) -> None:
-        """Map the reply's message, card and topic ids to its DeerFlow thread.
+        """Map the reply's message, card and topic ids to its Harbor thread.
 
         Every streamed chunk of a reply carries the same aliases, and each write
         is a full ``store.json`` rewrite or a database upsert, so a non-final

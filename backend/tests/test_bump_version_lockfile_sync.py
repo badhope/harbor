@@ -11,8 +11,8 @@ step therefore left the lock pinned to the *previous* version.
 Measured on ``3a862780`` (``main``, version ``2.1.0-rc0``) before this fix::
 
     $ scripts/bump_version.sh 2.2.0        # documented step, exits 0, self-verifies
-    $ sed -n '/name = "deer-flow"/,+1p' backend/uv.lock
-    name = "deer-flow"
+    $ sed -n '/name = "harbor"/,+1p' backend/uv.lock
+    name = "harbor"
     version = "2.1.0rc0"                   # still the old version
     $ cd backend && uv lock --check        # .github/workflows/lint-check.yml:59
     error: The lockfile at `uv.lock` needs to be updated, but `--check` was provided.
@@ -46,13 +46,13 @@ pytestmark = pytest.mark.skipif(
 )
 
 # Minimal versions of the files bump_version.sh rewrites, plus the lock entries
-# uv writes for the root package and the deerflow-harness workspace member. Only
+# uv writes for the root package and the harbor-harness workspace member. Only
 # the fields the script touches are present, so a stray rewrite shows up as a diff.
-PYPROJECT = '[project]\nname = "deer-flow"\nversion = "2.1.0-rc0"\n'
-HARNESS_PYPROJECT = '[project]\nname = "deerflow-harness"\nversion = "2.1.0-rc0"\n'
-PACKAGE_JSON = '{\n  "name": "deer-flow-frontend",\n  "version": "2.1.0-rc0",\n  "private": true\n}\n'
-CHART = 'apiVersion: v2\nname: deer-flow\nversion: 2.1.0-rc0\nappVersion: "2.1.0-rc0"\n'
-UV_LOCK = 'version = 1\n\n[[package]]\nname = "deer-flow"\nversion = "2.1.0rc0"\nsource = { virtual = "." }\n\n[[package]]\nname = "deerflow-harness"\nversion = "2.1.0rc0"\nsource = { editable = "packages/harness" }\n'
+PYPROJECT = '[project]\nname = "harbor"\nversion = "2.1.0-rc0"\n'
+HARNESS_PYPROJECT = '[project]\nname = "harbor-harness"\nversion = "2.1.0-rc0"\n'
+PACKAGE_JSON = '{\n  "name": "harbor-frontend",\n  "version": "2.1.0-rc0",\n  "private": true\n}\n'
+CHART = 'apiVersion: v2\nname: harbor\nversion: 2.1.0-rc0\nappVersion: "2.1.0-rc0"\n'
+UV_LOCK = 'version = 1\n\n[[package]]\nname = "harbor"\nversion = "2.1.0rc0"\nsource = { virtual = "." }\n\n[[package]]\nname = "harbor-harness"\nversion = "2.1.0rc0"\nsource = { editable = "packages/harness" }\n'
 
 # Emulates the uv behavior the release flow depends on: `uv lock` records each
 # workspace member's pyproject version in the lock, in uv's PEP 440 form (for
@@ -76,10 +76,10 @@ root = Path.cwd()
 lock_path = root / "uv.lock"
 lock_text = lock_path.read_text(encoding="utf-8")
 
-members = [("deer-flow", root / "pyproject.toml")]
+members = [("harbor", root / "pyproject.toml")]
 harness = root / "packages" / "harness" / "pyproject.toml"
 if harness.exists():
-    members.append(("deerflow-harness", harness))
+    members.append(("harbor-harness", harness))
 
 for name, pyproject in members:
     declared = re.search(r'(?m)^version\\s*=\\s*"([^"]+)"', pyproject.read_text(encoding="utf-8")).group(1)
@@ -106,7 +106,7 @@ def _write_sandbox(root: Path) -> Path:
     (root / "scripts").mkdir(parents=True)
     (root / "backend" / "packages" / "harness").mkdir(parents=True)
     (root / "frontend").mkdir()
-    (root / "deploy" / "helm" / "deer-flow").mkdir(parents=True)
+    (root / "deploy" / "helm" / "harbor").mkdir(parents=True)
 
     for name in ("bump_version.sh", "verify_versions.sh"):
         shutil.copy2(REPO_ROOT / "scripts" / name, root / "scripts" / name)
@@ -115,7 +115,7 @@ def _write_sandbox(root: Path) -> Path:
     (root / "backend" / "packages" / "harness" / "pyproject.toml").write_text(HARNESS_PYPROJECT, encoding="utf-8")
     (root / "backend" / "uv.lock").write_text(UV_LOCK, encoding="utf-8")
     (root / "frontend" / "package.json").write_text(PACKAGE_JSON, encoding="utf-8")
-    (root / "deploy" / "helm" / "deer-flow" / "Chart.yaml").write_text(CHART, encoding="utf-8")
+    (root / "deploy" / "helm" / "harbor" / "Chart.yaml").write_text(CHART, encoding="utf-8")
     return root
 
 
@@ -161,8 +161,8 @@ def test_bump_version_refreshes_the_lockfile(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
     assert _lock_version(root) == "2.2.0", "backend/uv.lock still pins the previous version"
     assert (root / "backend" / "pyproject.toml").read_text(encoding="utf-8") == PYPROJECT.replace("2.1.0-rc0", "2.2.0")
-    assert (root / "backend" / "packages" / "harness" / "pyproject.toml").read_text(encoding="utf-8") == HARNESS_PYPROJECT.replace("2.1.0-rc0", "2.2.0"), "the deerflow-harness workspace member must move with the release"
-    assert 'name = "deerflow-harness"\nversion = "2.2.0"' in (root / "backend" / "uv.lock").read_text(encoding="utf-8"), "uv rewrites the harness lock entry, and the script must let it"
+    assert (root / "backend" / "packages" / "harness" / "pyproject.toml").read_text(encoding="utf-8") == HARNESS_PYPROJECT.replace("2.1.0-rc0", "2.2.0"), "the harbor-harness workspace member must move with the release"
+    assert 'name = "harbor-harness"\nversion = "2.2.0"' in (root / "backend" / "uv.lock").read_text(encoding="utf-8"), "uv rewrites the harness lock entry, and the script must let it"
     invocations = (bin_dir / "uv-calls.log").read_text(encoding="utf-8").splitlines()
     assert invocations and all(line.startswith("uv lock") for line in invocations), f"bump_version.sh never invoked uv lock: {invocations}"
 

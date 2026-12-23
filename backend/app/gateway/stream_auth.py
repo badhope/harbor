@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from types import SimpleNamespace
 
     from app.gateway.auth.models import User
-    from deerflow.persistence.thread_meta.base import ThreadMetaStore
+    from harbor.persistence.thread_meta.base import ThreadMetaStore
 
 logger = logging.getLogger(__name__)
 

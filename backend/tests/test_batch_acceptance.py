@@ -13,18 +13,18 @@ import pytest
 import pytest_asyncio
 from langchain_core.messages import AIMessage
 
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.config.paths import Paths
-from deerflow.config.prompt_overlay import PromptOverlay
-from deerflow.config.subagent_batches_config import SubagentBatchesConfig
-from deerflow.config.subagent_runtime_config import SubagentRuntimeConfig
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-from deerflow.persistence.subagent_batches import SubagentBatchRepository
-from deerflow.sandbox.local.local_sandbox_provider import LocalSandboxProvider
-from deerflow.subagents import batch_service
-from deerflow.subagents.batch_runtime import BatchSubmitRequest
-from deerflow.subagents.config import SubagentConfig
-from deerflow.tools.builtins.batch_task_tool import BatchTaskItem, bind_batch_tools
+from harbor.config.database_config import DatabaseConfig
+from harbor.config.paths import Paths
+from harbor.config.prompt_overlay import PromptOverlay
+from harbor.config.subagent_batches_config import SubagentBatchesConfig
+from harbor.config.subagent_runtime_config import SubagentRuntimeConfig
+from harbor.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+from harbor.persistence.subagent_batches import SubagentBatchRepository
+from harbor.sandbox.local.local_sandbox_provider import LocalSandboxProvider
+from harbor.subagents import batch_service
+from harbor.subagents.batch_runtime import BatchSubmitRequest
+from harbor.subagents.config import SubagentConfig
+from harbor.tools.builtins.batch_task_tool import BatchTaskItem, bind_batch_tools
 
 
 class SubagentStatus(Enum):
@@ -40,12 +40,12 @@ class SubagentStatus(Enum):
 @pytest_asyncio.fixture
 async def env(monkeypatch, tmp_path):
     paths = Paths(str(tmp_path / "data"))
-    monkeypatch.setattr("deerflow.config.paths._paths", paths)
+    monkeypatch.setattr("harbor.config.paths._paths", paths)
     paths.ensure_thread_dirs("thread-1", user_id="user-1")
     provider = LocalSandboxProvider()
-    monkeypatch.setattr("deerflow.sandbox.sandbox_provider.get_sandbox_provider", lambda: provider)
-    monkeypatch.setattr("deerflow.sandbox.tools.get_sandbox_provider", lambda: provider)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.sandbox.sandbox_provider.get_sandbox_provider", lambda: provider)
+    monkeypatch.setattr("harbor.sandbox.tools.get_sandbox_provider", lambda: provider)
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
     monkeypatch.setattr(batch_service, "resolve_subagent_model_name", lambda *args, **kwargs: "model-a")
     await init_engine_from_config(DatabaseConfig(backend="sqlite", sqlite_dir=str(tmp_path / "db")))
     repo = SubagentBatchRepository(get_session_factory())
@@ -105,7 +105,7 @@ async def _execute(env):
 
 @pytest.mark.asyncio
 async def test_tool_preserves_per_item_criteria_and_legacy_shape(env, monkeypatch):
-    module = importlib.import_module("deerflow.tools.builtins.batch_task_tool")
+    module = importlib.import_module("harbor.tools.builtins.batch_task_tool")
     monkeypatch.setattr(module, "get_available_subagent_names", lambda **kwargs: ["general-purpose"])
     monkeypatch.setattr(
         module,
@@ -279,7 +279,7 @@ async def test_file_check_cannot_confirm_another_users_file(env):
 
 @pytest.mark.asyncio
 async def test_checker_error_does_not_retry_successful_execution(env, monkeypatch):
-    module = importlib.import_module("deerflow.subagents.batch_acceptance")
+    module = importlib.import_module("harbor.subagents.batch_acceptance")
     monkeypatch.setattr(module, "check_acceptance_criteria", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("checker failed")))
     batch = await _submit(env, ["claims are correct"])
     await _execute(env)
@@ -336,12 +336,12 @@ async def test_slow_checker_renews_lease_and_stops_after_losing_it(env, monkeypa
 @pytest.mark.asyncio
 @pytest.mark.parametrize("prefix", ["file", "FILE", "File_Written"])
 async def test_denied_sandbox_keeps_result_unchecked_without_acquiring(env, monkeypatch, prefix):
-    from deerflow.sandbox.exceptions import SandboxAuthorizationError
+    from harbor.sandbox.exceptions import SandboxAuthorizationError
 
     authorize = AsyncMock(side_effect=SandboxAuthorizationError())
     acquire = AsyncMock(side_effect=AssertionError("must not acquire"))
-    monkeypatch.setattr("deerflow.authz.sandbox_authz.authorize_sandbox_execution_async", authorize)
-    monkeypatch.setattr("deerflow.sandbox.lease.acquire_sandbox_client_lease", acquire)
+    monkeypatch.setattr("harbor.authz.sandbox_authz.authorize_sandbox_execution_async", authorize)
+    monkeypatch.setattr("harbor.sandbox.lease.acquire_sandbox_client_lease", acquire)
     batch = await _submit(env, [f"{prefix}:../outputs/report.md exists"])
     await _execute(env)
     acquire.assert_not_awaited()
@@ -355,8 +355,8 @@ async def test_denied_sandbox_keeps_result_unchecked_without_acquiring(env, monk
 @pytest.mark.parametrize("case", ["oversized", "escaped", "truncated_tag", "empty"])
 async def test_stored_delegated_checked_and_exported_criteria_agree(env, monkeypatch, case):
     from app.gateway.routers import subagent_batches as router
-    from deerflow.subagents.acceptance_checks import check_acceptance_criteria
-    from deerflow.subagents.report_contract import render_acceptance_criteria_block
+    from harbor.subagents.acceptance_checks import check_acceptance_criteria
+    from harbor.subagents.report_contract import render_acceptance_criteria_block
 
     if case == "oversized":
         criteria = ["", "  ", None, 42] + ["  " + "x" * 1000 + "  "] * 25
@@ -411,18 +411,18 @@ _FILE_CRITERIA = [
 @pytest.mark.asyncio
 @pytest.mark.parametrize("criterion", _FILE_CRITERIA)
 async def test_caller_sandbox_deny_applies_to_every_file_spelling(env, monkeypatch, criterion):
-    from deerflow.authz import sandbox_authz
-    from deerflow.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
+    from harbor.authz import sandbox_authz
+    from harbor.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
 
     env.service._app_config = SimpleNamespace(
         authorization=AuthorizationConfig(
             enabled=True,
             default_role="member",
-            provider=AuthorizationProviderConfig(use="deerflow.authz.rbac:RbacAuthorizationProvider", config={"roles": {"member": {"sandbox": {"allow": False}}}}),
+            provider=AuthorizationProviderConfig(use="harbor.authz.rbac:RbacAuthorizationProvider", config={"roles": {"member": {"sandbox": {"allow": False}}}}),
         )
     )
     # Embedded callers can have a different policy from the process global.
-    monkeypatch.setattr("deerflow.sandbox.tools.safe_app_config", lambda: None)
+    monkeypatch.setattr("harbor.sandbox.tools.safe_app_config", lambda: None)
     authorize = AsyncMock(wraps=sandbox_authz.authorize_sandbox_execution_async)
     acquire = Mock(wraps=env.provider.acquire)
     monkeypatch.setattr(sandbox_authz, "authorize_sandbox_execution_async", authorize)
@@ -439,11 +439,11 @@ async def test_caller_sandbox_deny_applies_to_every_file_spelling(env, monkeypat
 @pytest.mark.asyncio
 @pytest.mark.parametrize("criterion", _FILE_CRITERIA)
 async def test_allowed_file_spellings_read_under_a_released_holder(env, monkeypatch, criterion):
-    from deerflow.sandbox import lease
-    from deerflow.subagents.batch_acceptance import check_batch_acceptance
+    from harbor.sandbox import lease
+    from harbor.subagents.batch_acceptance import check_batch_acceptance
 
     (env.paths.sandbox_outputs_dir("thread-1", user_id="user-1") / "report.md").write_text("Actual report")
-    monkeypatch.setattr("deerflow.sandbox.tools.safe_app_config", lambda: None)
+    monkeypatch.setattr("harbor.sandbox.tools.safe_app_config", lambda: None)
     acquire = AsyncMock(wraps=lease.acquire_sandbox_client_lease)
     release = Mock(wraps=env.provider.release)
     monkeypatch.setattr(lease, "acquire_sandbox_client_lease", acquire)
@@ -458,11 +458,11 @@ async def test_allowed_file_spellings_read_under_a_released_holder(env, monkeypa
 @pytest.mark.asyncio
 @pytest.mark.parametrize("criteria", [["quality"] * 20 + ["file:../outputs/report.md exists"], ["file:missing mode"], ["file:" + "x" * 500 + " exists"]])
 async def test_only_effective_file_checks_request_sandbox_access(env, monkeypatch, criteria):
-    from deerflow.subagents.batch_acceptance import check_batch_acceptance
+    from harbor.subagents.batch_acceptance import check_batch_acceptance
 
     authorize = AsyncMock(side_effect=AssertionError("no effective file check"))
     acquire = Mock(side_effect=AssertionError("no sandbox acquisition"))
-    monkeypatch.setattr("deerflow.authz.sandbox_authz.authorize_sandbox_execution_async", authorize)
+    monkeypatch.setattr("harbor.authz.sandbox_authz.authorize_sandbox_execution_async", authorize)
     monkeypatch.setattr(env.provider, "acquire", acquire)
     verdict = await check_batch_acceptance(criteria, batch={"thread_id": "thread-1", "user_id": "user-1", "execution_spec": {}}, app_config=SimpleNamespace(), bash_executions=None)
     assert all(leaf["family"] == "undecidable" for leaf in verdict["leaves"])
@@ -480,8 +480,8 @@ async def test_loop_affine_provider_batch_verdicts(env, monkeypatch, tmp_path, a
     import sys
     from types import ModuleType
 
-    from deerflow.authz.provider import AuthzDecision
-    from deerflow.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
+    from harbor.authz.provider import AuthzDecision
+    from harbor.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
 
     provider_module = ModuleType("loop_affine_batch_test_provider")
     constructed_on = []
@@ -505,16 +505,16 @@ async def test_loop_affine_provider_batch_verdicts(env, monkeypatch, tmp_path, a
 
     provider_module.LoopAffineProvider = LoopAffineProvider
     monkeypatch.setitem(sys.modules, provider_module.__name__, provider_module)
-    from deerflow.config.app_config import AppConfig, reset_app_config, set_app_config
-    from deerflow.config.model_config import ModelConfig
-    from deerflow.config.sandbox_config import SandboxConfig
-    from deerflow.config.skills_config import SkillsConfig
+    from harbor.config.app_config import AppConfig, reset_app_config, set_app_config
+    from harbor.config.model_config import ModelConfig
+    from harbor.config.sandbox_config import SandboxConfig
+    from harbor.config.skills_config import SkillsConfig
 
     skills_root = tmp_path / "skills"
     skills_root.mkdir()
     config = AppConfig(
         models=[ModelConfig(name="gpt-4", model="gpt-4", use="langchain_openai:ChatOpenAI")],
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         skills=SkillsConfig(path=str(skills_root)),
         authorization=AuthorizationConfig(
             enabled=True,
@@ -524,7 +524,7 @@ async def test_loop_affine_provider_batch_verdicts(env, monkeypatch, tmp_path, a
         ),
     )
     set_app_config(config)
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.config.get_app_config", lambda: config)
     env.service._app_config = config
     if exists:
         (env.paths.sandbox_outputs_dir("thread-1", user_id="user-1") / "report.md").write_text("Actual report", encoding="utf-8")
@@ -553,12 +553,12 @@ async def test_batch_acceptance_revalidates_live_principal_and_discards_stale_cl
     import sys
     from types import ModuleType
 
-    from deerflow.authz.provider import AuthzDecision, Principal
-    from deerflow.config.app_config import AppConfig, reset_app_config, set_app_config
-    from deerflow.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
-    from deerflow.config.model_config import ModelConfig
-    from deerflow.config.sandbox_config import SandboxConfig
-    from deerflow.config.skills_config import SkillsConfig
+    from harbor.authz.provider import AuthzDecision, Principal
+    from harbor.config.app_config import AppConfig, reset_app_config, set_app_config
+    from harbor.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
+    from harbor.config.model_config import ModelConfig
+    from harbor.config.sandbox_config import SandboxConfig
+    from harbor.config.skills_config import SkillsConfig
 
     observed = []
     provider_module = ModuleType("batch_acceptance_live_principal_provider")
@@ -584,7 +584,7 @@ async def test_batch_acceptance_revalidates_live_principal_and_discards_stale_cl
     skills_root.mkdir()
     config = AppConfig(
         models=[ModelConfig(name="gpt-4", model="gpt-4", use="langchain_openai:ChatOpenAI")],
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         skills=SkillsConfig(path=str(skills_root)),
         authorization=AuthorizationConfig(
             enabled=True,
@@ -594,8 +594,8 @@ async def test_batch_acceptance_revalidates_live_principal_and_discards_stale_cl
         ),
     )
     set_app_config(config)
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
-    monkeypatch.setattr("deerflow.sandbox.tools.safe_app_config", lambda: None)
+    monkeypatch.setattr("harbor.config.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.sandbox.tools.safe_app_config", lambda: None)
 
     try:
         (env.paths.sandbox_outputs_dir("thread-1", user_id="user-1") / "report.md").write_text("Actual report", encoding="utf-8")
@@ -634,7 +634,7 @@ async def test_batch_acceptance_revalidates_live_principal_and_discards_stale_cl
                 },
             )
         )
-        with caplog.at_level(logging.WARNING, logger="deerflow.subagents.batch_service"):
+        with caplog.at_level(logging.WARNING, logger="harbor.subagents.batch_service"):
             await _execute(env)
 
         assert len(observed) == 1
@@ -643,7 +643,7 @@ async def test_batch_acceptance_revalidates_live_principal_and_discards_stale_cl
         assert "stale_grant" not in observed[0].attributes
         item = (await env.repo.list_items(batch["id"], user_id="user-1"))[0]
         assert item["status"] == "succeeded"
-        warnings = [record.getMessage() for record in caplog.records if record.name == "deerflow.subagents.batch_service"]
+        warnings = [record.getMessage() for record in caplog.records if record.name == "harbor.subagents.batch_service"]
         if allow_live:
             acquire.assert_called_once()
             leaf = item["acceptance_verdict"]["leaves"][0]
@@ -660,8 +660,8 @@ async def test_batch_acceptance_revalidates_live_principal_and_discards_stale_cl
 
 @pytest.mark.asyncio
 async def test_mid_run_owner_revocation_blocks_acceptance_sandbox_lease(env, monkeypatch, caplog):
-    from deerflow.authz import sandbox_authz
-    from deerflow.authz.provider import Principal
+    from harbor.authz import sandbox_authz
+    from harbor.authz.provider import Principal
 
     calls = 0
 
@@ -679,7 +679,7 @@ async def test_mid_run_owner_revocation_blocks_acceptance_sandbox_lease(env, mon
     env.service._resolve_principal = resolve
 
     batch = await _submit(env, ["file:../outputs/report.md exists"])
-    with caplog.at_level(logging.WARNING, logger="deerflow.subagents.batch_service"):
+    with caplog.at_level(logging.WARNING, logger="harbor.subagents.batch_service"):
         await _execute(env)
 
     assert calls == 2
@@ -688,19 +688,19 @@ async def test_mid_run_owner_revocation_blocks_acceptance_sandbox_lease(env, mon
     item = (await env.repo.list_items(batch["id"], user_id="user-1"))[0]
     assert item["status"] == "succeeded"
     assert item["acceptance_verdict"] is None
-    warnings = [record.getMessage() for record in caplog.records if record.name == "deerflow.subagents.batch_service"]
+    warnings = [record.getMessage() for record in caplog.records if record.name == "harbor.subagents.batch_service"]
     assert any("Batch acceptance check denied by authorization" in msg and "PermissionError" in msg for msg in warnings)
     assert not any("Batch acceptance check failed" in msg for msg in warnings)
 
 
 @pytest.mark.asyncio
 async def test_check_batch_acceptance_rejects_mismatched_principal_owner(env, monkeypatch):
-    from deerflow.authz.provider import Principal
-    from deerflow.subagents.batch_acceptance import check_batch_acceptance
+    from harbor.authz.provider import Principal
+    from harbor.subagents.batch_acceptance import check_batch_acceptance
 
     authorize = AsyncMock(side_effect=AssertionError("must not authorize mismatched owner"))
     acquire = Mock(side_effect=AssertionError("must not acquire sandbox"))
-    monkeypatch.setattr("deerflow.authz.sandbox_authz.authorize_sandbox_execution_async", authorize)
+    monkeypatch.setattr("harbor.authz.sandbox_authz.authorize_sandbox_execution_async", authorize)
     monkeypatch.setattr(env.provider, "acquire", acquire)
 
     async def resolve():
@@ -720,11 +720,11 @@ async def test_check_batch_acceptance_rejects_mismatched_principal_owner(env, mo
 
 @pytest.mark.asyncio
 async def test_evidence_only_criteria_skip_principal_revalidation(env, monkeypatch):
-    from deerflow.subagents.batch_acceptance import check_batch_acceptance
+    from harbor.subagents.batch_acceptance import check_batch_acceptance
 
     resolver = AsyncMock(side_effect=AssertionError("evidence-only criteria must not revalidate principal"))
     authorize = AsyncMock(side_effect=AssertionError("no effective file check"))
-    monkeypatch.setattr("deerflow.authz.sandbox_authz.authorize_sandbox_execution_async", authorize)
+    monkeypatch.setattr("harbor.authz.sandbox_authz.authorize_sandbox_execution_async", authorize)
 
     verdict = await check_batch_acceptance(
         ["quality"],
@@ -740,11 +740,11 @@ async def test_evidence_only_criteria_skip_principal_revalidation(env, monkeypat
 
 @pytest.mark.asyncio
 async def test_file_acceptance_without_principal_resolver_logs_warning(env, caplog):
-    from deerflow.subagents.batch_acceptance import check_batch_acceptance
+    from harbor.subagents.batch_acceptance import check_batch_acceptance
 
     (env.paths.sandbox_outputs_dir("thread-1", user_id="user-1") / "report.md").write_text("Actual report", encoding="utf-8")
 
-    with caplog.at_level(logging.WARNING, logger="deerflow.subagents.batch_acceptance"):
+    with caplog.at_level(logging.WARNING, logger="harbor.subagents.batch_acceptance"):
         verdict = await check_batch_acceptance(
             ["file:../outputs/report.md exists"],
             batch={"thread_id": "thread-1", "user_id": "user-1", "execution_spec": {}},
@@ -753,10 +753,10 @@ async def test_file_acceptance_without_principal_resolver_logs_warning(env, capl
             principal_resolver=None,
         )
     assert verdict is not None
-    assert any("without a principal resolver" in record.getMessage() for record in caplog.records if record.name == "deerflow.subagents.batch_acceptance")
+    assert any("without a principal resolver" in record.getMessage() for record in caplog.records if record.name == "harbor.subagents.batch_acceptance")
 
     caplog.clear()
-    with caplog.at_level(logging.WARNING, logger="deerflow.subagents.batch_acceptance"):
+    with caplog.at_level(logging.WARNING, logger="harbor.subagents.batch_acceptance"):
         evidence_verdict = await check_batch_acceptance(
             ["quality"],
             batch={"thread_id": "thread-1", "user_id": "user-1", "execution_spec": {}},
@@ -765,4 +765,4 @@ async def test_file_acceptance_without_principal_resolver_logs_warning(env, capl
             principal_resolver=None,
         )
     assert evidence_verdict is not None
-    assert not [record for record in caplog.records if record.name == "deerflow.subagents.batch_acceptance"]
+    assert not [record for record in caplog.records if record.name == "harbor.subagents.batch_acceptance"]

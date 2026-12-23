@@ -22,14 +22,14 @@ from langchain_core.tools import BaseTool, InjectedToolCallId, tool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
-from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
-from deerflow.agents.thread_state import ThreadState
-from deerflow.approvals.middleware import ToolApprovalMiddleware
-from deerflow.config.app_config import AppConfig
-from deerflow.config.hitl_approval_config import HitlApprovalConfig
-from deerflow.runtime.context_keys import CURRENT_RUN_PRE_EXISTING_MESSAGE_IDS_KEY
-from deerflow.subagents.config import SubagentConfig
-from deerflow.subagents.status_contract import make_subagent_additional_kwargs
+from harbor.agents.middlewares.durable_context_middleware import DurableContextMiddleware
+from harbor.agents.thread_state import ThreadState
+from harbor.approvals.middleware import ToolApprovalMiddleware
+from harbor.config.app_config import AppConfig
+from harbor.config.hitl_approval_config import HitlApprovalConfig
+from harbor.runtime.context_keys import CURRENT_RUN_PRE_EXISTING_MESSAGE_IDS_KEY
+from harbor.subagents.config import SubagentConfig
+from harbor.subagents.status_contract import make_subagent_additional_kwargs
 
 
 class ScriptedModel(GenericFakeChatModel):
@@ -57,7 +57,7 @@ def _build_graph(responses: list[AIMessage], executed: list[str], *, task_overri
     # Production order: approval gates the tool call before execution, so the
     # ledger has already captured the dispatch by the time the interrupt lands.
     policy = HitlApprovalConfig(enabled=True, tools=["task"])
-    app_config = AppConfig(sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"}, hitl_approval=policy)
+    app_config = AppConfig(sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"}, hitl_approval=policy)
     return create_agent(
         model=ScriptedModel(messages=iter(responses)),
         tools=[task_override or task],
@@ -95,7 +95,7 @@ def _resume(graph, config, paused, option_id: str, **extra) -> dict:
 
 @pytest.mark.anyio
 async def test_approved_task_settles_the_paused_runs_delegation_and_stamps_its_events(monkeypatch):
-    native_task = import_module("deerflow.tools.builtins.task_tool")
+    native_task = import_module("harbor.tools.builtins.task_tool")
     executor = Mock()
     executor.execute_async.return_value = "execution-1"
     executor_factory = Mock(return_value=executor)
@@ -111,7 +111,7 @@ async def test_approved_task_settles_the_paused_runs_delegation_and_stamps_its_e
     monkeypatch.setattr(native_task, "get_background_task_result", lambda _: result)
     monkeypatch.setattr(native_task, "cleanup_background_task", Mock())
     monkeypatch.setattr(native_task, "get_subagent_config", lambda *args, **kwargs: SubagentConfig(name="general-purpose", description="Helper", system_prompt="Help."))
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     graph = _build_graph([_dispatch(1), AIMessage(content="final", id="ai-final")], [], task_override=native_task.task_tool)
     config = {"configurable": {"thread_id": "thread-1"}, "metadata": {"model_name": "test-model"}}

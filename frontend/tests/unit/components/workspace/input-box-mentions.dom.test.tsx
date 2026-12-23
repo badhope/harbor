@@ -1478,7 +1478,7 @@ describe("background worker mentions", () => {
     );
     expect(readReferenceEditor(screen.getByRole("textbox"))).toBe(draft);
     expect(polish).toHaveBeenCalledWith(
-      expect.objectContaining({ text: "Continue [[DEERFLOW_REF_1]] now" }),
+      expect.objectContaining({ text: "Continue [[HARBOR_REF_1]] now" }),
       expect.anything(),
     );
   });
@@ -1576,7 +1576,7 @@ it.each(["reorder", "drop", "duplicate", "strip"] as const)(
     saveDraft("polish-same-title", draft);
     const failed = rs.spyOn(toast, "error");
     polish.mockImplementation(async ({ text }: { text: string }) => {
-      const [first, second] = text.match(/\[\[DEERFLOW_REF_\d+\]\]/g) ?? [
+      const [first, second] = text.match(/\[\[HARBOR_REF_\d+\]\]/g) ?? [
         "@Build",
         "@Build",
       ];

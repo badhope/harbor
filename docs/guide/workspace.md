@@ -15,7 +15,7 @@ Reporting requires `runs:read` permission and a SQLite or PostgreSQL database;
 it is unavailable in the static demo. Counts reflect persisted provider usage,
 may be incomplete during active runs or when providers omit usage, and are not
 a provider bill. Cache hits count toward input tokens. Before adding calls to
-each model's totals, DeerFlow caps each call's cache hits at its input count.
+each model's totals, Harbor caps each call's cache hits at its input count.
 The reporting window and daily totals follow your browser's time zone,
 including daylight saving changes. Each run counts toward the local date it
 started. If the browser's time zone is missing or unrecognized, the dashboard
@@ -170,12 +170,12 @@ messages and include archived chats. Results show matching excerpts; selecting a
 message opens its historical context, with earlier/later navigation and a **Return
 to latest messages** button. Type `>` for new chat, settings and keyboard commands.
 Title search is built in. Enable message search with the packaged
-[workspace search extension](https://github.com/deer-flow/deerflow-extension-workspace-search#readme).
-Install from the DeerFlow checkout root, then follow the extension's configuration
+[workspace search extension](https://github.com/harbor/harbor-extension-workspace-search#readme).
+Install from the Harbor checkout root, then follow the extension's configuration
 instructions and restart Gateway.
 
 ```bash
-make extension-install SOURCE="deerflow-extension-workspace-search==0.1.0"
+make extension-install SOURCE="harbor-extension-workspace-search==0.1.0"
 ```
 
 Its first search backfills existing history and shows progress while indexing.

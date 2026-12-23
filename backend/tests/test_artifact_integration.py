@@ -26,15 +26,15 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.prebuilt.tool_node import ToolCallRequest
 from PIL import Image
 
-from deerflow.agents.middlewares.artifact_capture_middleware import ArtifactCaptureMiddleware
-from deerflow.agents.middlewares.artifact_resolution_middleware import ArtifactResolutionMiddleware
-from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
-from deerflow.agents.middlewares.summarization_middleware import DeerFlowSummarizationMiddleware
-from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
-from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY
-from deerflow.agents.thread_state import ThreadState
-from deerflow.tools.artifact_registry import generate_handle
-from deerflow.tools.builtins import view_image_tool
+from harbor.agents.middlewares.artifact_capture_middleware import ArtifactCaptureMiddleware
+from harbor.agents.middlewares.artifact_resolution_middleware import ArtifactResolutionMiddleware
+from harbor.agents.middlewares.durable_context_middleware import DurableContextMiddleware
+from harbor.agents.middlewares.summarization_middleware import HarborSummarizationMiddleware
+from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+from harbor.agents.middlewares.tool_result_meta import TOOL_META_KEY
+from harbor.agents.thread_state import ThreadState
+from harbor.tools.artifact_registry import generate_handle
+from harbor.tools.builtins import view_image_tool
 
 THREAD_ID = "artifact-cycle-thread"
 REAL_REF = "/mnt/user-data/outputs/report.md"
@@ -154,7 +154,7 @@ async def test_image_lookup_failure_creates_no_artifact_before_or_after_compacti
     local_path = uploads / "chart.png"
     error_text = f"Error: Image file not found: {image_path}"
     if failure != "initially-missing":
-        view_image_module = importlib.import_module("deerflow.tools.builtins.view_image_tool")
+        view_image_module = importlib.import_module("harbor.tools.builtins.view_image_tool")
         Image.new("RGB", (1, 1)).save(local_path)
         # Keep the OS diagnostic path maskable on Windows as well as POSIX.
         if failure in ("removed-before-stat", "stat-eio"):
@@ -192,7 +192,7 @@ async def test_image_lookup_failure_creates_no_artifact_before_or_after_compacti
             ToolErrorHandlingMiddleware(),
             ArtifactCaptureMiddleware(),
             DurableContextMiddleware(),
-            DeerFlowSummarizationMiddleware(
+            HarborSummarizationMiddleware(
                 model=FakeMessagesListChatModel(responses=[AIMessage(content=summary)]),
                 trigger=("messages", 5),
                 keep=("messages", 2),
@@ -360,7 +360,7 @@ def test_markdown_link_keeps_local_file_after_checkpoint_reload(tmp_path, link):
 
 @pytest.mark.parametrize("directory_name", ["项目（归档）", "archive(old)", "archive[old]", "archive{old}", "archive(old[1])"])
 def test_glob_directory_survives_capture_checkpoint_and_resolved_listing(tmp_path, directory_name):
-    from deerflow.sandbox.tools import _format_glob_results
+    from harbor.sandbox.tools import _format_glob_results
 
     real_ref = f"/mnt/user-data/workspace/{directory_name}"
     directory = tmp_path / directory_name

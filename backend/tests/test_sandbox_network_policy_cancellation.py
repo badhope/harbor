@@ -7,7 +7,7 @@ import threading
 
 import pytest
 
-from deerflow.sandbox.sandbox_provider import SandboxProvider
+from harbor.sandbox.sandbox_provider import SandboxProvider
 
 
 class _BlockingPolicyProvider(SandboxProvider):

@@ -32,8 +32,8 @@ from app.channels.dingtalk import (
     _parse_allowed_users,
 )
 from app.channels.message_bus import InboundMessageType, MessageBus, OutboundMessage, ResolvedAttachment
-from deerflow.config.paths import VIRTUAL_PATH_PREFIX
-from deerflow.sandbox.lease import discard_sandbox_lease_manager, get_sandbox_lease_manager
+from harbor.config.paths import VIRTUAL_PATH_PREFIX
+from harbor.sandbox.lease import discard_sandbox_lease_manager, get_sandbox_lease_manager
 
 
 def _run(coro):
@@ -3668,7 +3668,7 @@ class TestTextReplyDeliveryVerification:
         assert (request.method, str(request.url)) == ("POST", f"{DINGTALK_API_BASE}{path}")
         assert request.headers["x-acs-dingtalk-access-token"] == "token_001"
         body = json.loads(request.content)
-        assert json.loads(body.pop("msgParam")) == {"title": "DeerFlow", "text": "the final answer"}
+        assert json.loads(body.pop("msgParam")) == {"title": "Harbor", "text": "the final answer"}
         assert body == {"msgKey": "sampleMarkdown", "robotCode": "robot_001", **recipient}
 
     @pytest.mark.parametrize(

@@ -1,4 +1,4 @@
-"""Regression coverage for deploy.sh's DEER_FLOW_HOME permission preflight."""
+"""Regression coverage for deploy.sh's HARBOR_HOME permission preflight."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def deploy_fixture(tmp_path: Path):
     shutil.copytree(REPO_ROOT / "docker", worktree / "docker")
     (worktree / "backend").mkdir()
     config = worktree / "config.yaml"
-    config.write_text("sandbox:\n  use: deerflow.sandbox:LocalSandboxProvider\n", encoding="utf-8")
+    config.write_text("sandbox:\n  use: harbor.sandbox:LocalSandboxProvider\n", encoding="utf-8")
     extensions = worktree / "extensions_config.json"
     extensions.write_text('{"mcpServers":{},"skills":{}}\n', encoding="utf-8")
 
@@ -35,7 +35,7 @@ def deploy_fixture(tmp_path: Path):
     bin_dir.mkdir()
     docker = bin_dir / "docker"
     docker.write_text(
-        '#!/usr/bin/env sh\nprintf "%s\\n" "$@" >> "$CAPTURE_DOCKER_ARGS"\ncase " $* " in\n  *" config "*) printf "      DEER_FLOW_PROBE_VALUE: %s\\n" "${PERMISSION_TEST_COMPOSE_SECRET:-\\"\\"}" ;;\nesac\n',
+        '#!/usr/bin/env sh\nprintf "%s\\n" "$@" >> "$CAPTURE_DOCKER_ARGS"\ncase " $* " in\n  *" config "*) printf "      HARBOR_PROBE_VALUE: %s\\n" "${PERMISSION_TEST_COMPOSE_SECRET:-\\"\\"}" ;;\nesac\n',
         encoding="utf-8",
     )
     docker.chmod(0o755)
@@ -44,14 +44,14 @@ def deploy_fixture(tmp_path: Path):
     env.pop("PERMISSION_TEST_COMPOSE_SECRET", None)
     env.update(
         PATH=f"{bin_dir}{os.pathsep}{env['PATH']}",
-        DEER_FLOW_HOME=str(home),
-        DEER_FLOW_CONFIG_PATH=str(config),
-        DEER_FLOW_EXTENSIONS_CONFIG_PATH=str(extensions),
+        HARBOR_HOME=str(home),
+        HARBOR_CONFIG_PATH=str(config),
+        HARBOR_EXTENSIONS_CONFIG_PATH=str(extensions),
         CAPTURE_DOCKER_ARGS=str(capture),
         # Keep the preflight independent of secret generation and optional extras.
         BETTER_AUTH_SECRET="test-better-auth-secret",
-        DEER_FLOW_INTERNAL_AUTH_TOKEN="test-internal-auth-token",
-        DEER_FLOW_CREDENTIALS_KEY="test-credentials-key",
+        HARBOR_INTERNAL_AUTH_TOKEN="test-internal-auth-token",
+        HARBOR_CREDENTIALS_KEY="test-credentials-key",
         UV_EXTRAS="redis",
     )
     return worktree, env, home, capture
@@ -79,8 +79,8 @@ def unwritable_home(deploy_fixture):
 @pytest.fixture(
     params=[
         ("BETTER_AUTH_SECRET", ".better-auth-secret"),
-        ("DEER_FLOW_INTERNAL_AUTH_TOKEN", ".internal-auth-token"),
-        ("DEER_FLOW_CREDENTIALS_KEY", ".credentials_key"),
+        ("HARBOR_INTERNAL_AUTH_TOKEN", ".internal-auth-token"),
+        ("HARBOR_CREDENTIALS_KEY", ".credentials_key"),
     ],
     ids=["better-auth", "internal-auth", "credentials-key"],
 )
@@ -156,7 +156,7 @@ def test_deploy_starts_nightly_without_building(deploy_fixture, use_provisioner)
     worktree, _, _, capture = deploy_fixture
     if use_provisioner:
         (worktree / "config.yaml").write_text(
-            "sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n  provisioner_url: http://provisioner:8002\n",
+            "sandbox:\n  use: harbor.community.aio_sandbox:AioSandboxProvider\n  provisioner_url: http://provisioner:8002\n",
             encoding="utf-8",
         )
 
@@ -198,8 +198,8 @@ def test_deploy_rejects_extras_missing_from_nightly_image(deploy_fixture, config
 def test_deploy_down_allows_unwritable_home(deploy_fixture, unwritable_home):
     _, env, _, capture = deploy_fixture
     env.pop("BETTER_AUTH_SECRET")
-    env.pop("DEER_FLOW_INTERNAL_AUTH_TOKEN")
-    env.pop("DEER_FLOW_CREDENTIALS_KEY")
+    env.pop("HARBOR_INTERNAL_AUTH_TOKEN")
+    env.pop("HARBOR_CREDENTIALS_KEY")
 
     result = _run_deploy(deploy_fixture, "down")
 
@@ -275,8 +275,8 @@ def test_deploy_allows_readonly_persisted_secret(deploy_fixture, persisted_secre
 def test_deploy_down_allows_unreadable_persisted_secret(deploy_fixture, unreadable_secret):
     _, env, home, capture = deploy_fixture
     env.pop("BETTER_AUTH_SECRET")
-    env.pop("DEER_FLOW_INTERNAL_AUTH_TOKEN")
-    env.pop("DEER_FLOW_CREDENTIALS_KEY")
+    env.pop("HARBOR_INTERNAL_AUTH_TOKEN")
+    env.pop("HARBOR_CREDENTIALS_KEY")
 
     result = _run_deploy(deploy_fixture, "down")
 

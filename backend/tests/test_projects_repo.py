@@ -8,12 +8,12 @@ import pytest
 from sqlalchemy.schema import DropSchema
 from support.postgres import asyncpg_test_url
 
-from deerflow.persistence.projects import ProjectInstructionsConflictError, ProjectRepository
+from harbor.persistence.projects import ProjectInstructionsConflictError, ProjectRepository
 
 
 @pytest.fixture
 async def repo(tmp_path, request):
-    from deerflow.persistence.engine import close_engine, get_engine, get_session_factory, init_engine
+    from harbor.persistence.engine import close_engine, get_engine, get_session_factory, init_engine
 
     schema = None
     if getattr(request, "param", "sqlite") == "postgres":
@@ -106,7 +106,7 @@ class TestProjectRepository:
 
     @pytest.mark.anyio
     async def test_delete_clears_membership_and_keeps_thread(self, repo, tmp_path):
-        from deerflow.persistence.thread_meta import ThreadMetaRepository
+        from harbor.persistence.thread_meta import ThreadMetaRepository
 
         threads = ThreadMetaRepository(repo._sf)
         p = await repo.create(name="P", user_id="u1")
@@ -115,4 +115,4 @@ class TestProjectRepository:
         assert await repo.delete(p["id"], user_id="u1") is True
         record = await threads.get("t1", user_id="u1")
         assert record is not None  # thread row intact
-        assert "deerflow_project_id" not in record["metadata"]
+        assert "harbor_project_id" not in record["metadata"]

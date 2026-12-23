@@ -43,7 +43,7 @@ from app.gateway import services
 from app.gateway.authz import AuthContext
 from app.gateway.path_utils import resolve_thread_virtual_path
 from app.gateway.routers.artifacts import ArtifactUpdateRequest, get_artifact, update_artifact
-from deerflow.storage import BlobRef
+from harbor.storage import BlobRef
 
 pytestmark = pytest.mark.asyncio
 
@@ -53,9 +53,9 @@ _update_artifact = update_artifact.__wrapped__
 
 
 async def _seed(tmp_path: Path, monkeypatch, thread_id: str, virtual_path: str) -> Path:
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
     # Rebuild cached Paths against the tmp home so the artifact resolves under it.
-    import deerflow.config.paths as paths_mod
+    import harbor.config.paths as paths_mod
 
     monkeypatch.setattr(paths_mod, "_paths", None)
     # Test-side path resolution also touches the filesystem (`.resolve()`); offload
@@ -184,7 +184,7 @@ async def test_shared_image_blob_cold_mime_lookup_does_not_block(tmp_path, monke
             return payload
 
     monkeypatch.setattr(services, "build_thread_checkpoint_state_accessor", build_accessor)
-    monkeypatch.setattr("deerflow.storage.get_blob_store_if_enabled", lambda: Store())
+    monkeypatch.setattr("harbor.storage.get_blob_store_if_enabled", lambda: Store())
     monkeypatch.setattr(artifacts_router, "resolve_thread_virtual_path", lambda *_args, **_kwargs: tmp_path / "missing.png")
     request = Request({"type": "http", "method": "GET", "path": "/", "headers": [], "query_string": b"", "app": SimpleNamespace(state=SimpleNamespace(thread_store=SimpleNamespace(check_access=AsyncMock(return_value=True))))})
     user = SimpleNamespace(id="owner", system_role="user")

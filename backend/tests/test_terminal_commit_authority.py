@@ -7,10 +7,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from deerflow.config.run_ownership_config import RunOwnershipConfig
-from deerflow.runtime import RunManager, RunStatus
-from deerflow.runtime.runs.store.base import RunStore, StatusFinalization
-from deerflow.runtime.runs.store.memory import MemoryRunStore
+from harbor.config.run_ownership_config import RunOwnershipConfig
+from harbor.runtime import RunManager, RunStatus
+from harbor.runtime.runs.store.base import RunStore, StatusFinalization
+from harbor.runtime.runs.store.memory import MemoryRunStore
 
 
 def manager_for(store):
@@ -99,7 +99,7 @@ async def test_metadata_persistence_retains_idempotency_without_store_io_under_l
 async def test_mark_approval_answered_retries_and_updates_memory_and_store():
     import sqlite3
 
-    from deerflow.runtime.runs.manager import PersistenceRetryPolicy
+    from harbor.runtime.runs.manager import PersistenceRetryPolicy
 
     store = MemoryRunStore()
     manager = RunManager(

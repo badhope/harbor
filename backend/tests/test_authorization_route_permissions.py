@@ -19,11 +19,11 @@ from app.gateway.authz import (
     resolve_route_permissions,
 )
 from app.gateway.routers import runs, scheduled_tasks
-from deerflow.authz.provider import AuthzDecision, AuthzReason
-from deerflow.authz.rbac import RbacAuthorizationProvider
-from deerflow.config.app_config import AppConfig, pop_current_app_config, push_current_app_config
-from deerflow.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
-from deerflow.config.sandbox_config import SandboxConfig
+from harbor.authz.provider import AuthzDecision, AuthzReason
+from harbor.authz.rbac import RbacAuthorizationProvider
+from harbor.config.app_config import AppConfig, pop_current_app_config, push_current_app_config
+from harbor.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
+from harbor.config.sandbox_config import SandboxConfig
 
 
 class _RecordingProvider:
@@ -270,12 +270,12 @@ async def test_route_permissions_read_config_in_a_worker_with_the_caller_context
 
     monkeypatch.setattr(authz_module, "_get_route_authorization_config", recording_read)
     override = AppConfig(
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         authorization=AuthorizationConfig(
             enabled=True,
             default_role="user",
             provider=AuthorizationProviderConfig(
-                use="deerflow.authz.rbac:RbacAuthorizationProvider",
+                use="harbor.authz.rbac:RbacAuthorizationProvider",
                 config={"roles": {"user": {"routes": {"allow": [Permissions.THREADS_READ]}}}},
             ),
         ),
@@ -324,7 +324,7 @@ def _make_middleware_app() -> FastAPI:
 
 
 def test_auth_middleware_stamps_provider_derived_permissions(monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "1")
     permission_resolver = AsyncMock(return_value=[Permissions.THREADS_READ])
     monkeypatch.setattr("app.gateway.auth_middleware.resolve_route_permissions", permission_resolver)
 
@@ -355,8 +355,8 @@ _STATELESS_RUN_PATHS = ("/api/runs/stream", "/api/runs/wait")
 
 
 def _enable_auth_disabled_for_route_test(monkeypatch) -> None:
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
-    monkeypatch.delenv("DEER_FLOW_ENV", raising=False)
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "1")
+    monkeypatch.delenv("HARBOR_ENV", raising=False)
     monkeypatch.delenv("ENVIRONMENT", raising=False)
 
 
@@ -469,7 +469,7 @@ class TestRouteProviderCache:
         config = AuthorizationConfig(
             enabled=True,
             provider=AuthorizationProviderConfig(
-                use="deerflow.authz.rbac:RbacAuthorizationProvider",
+                use="harbor.authz.rbac:RbacAuthorizationProvider",
                 config={"roles": {"user": {"routes": {"allow": "*"}}}},
             ),
         )
@@ -488,14 +488,14 @@ class TestRouteProviderCache:
         config1 = AuthorizationConfig(
             enabled=True,
             provider=AuthorizationProviderConfig(
-                use="deerflow.authz.rbac:RbacAuthorizationProvider",
+                use="harbor.authz.rbac:RbacAuthorizationProvider",
                 config={"roles": {"user": {"routes": {"allow": "*"}}}},
             ),
         )
         config2 = AuthorizationConfig(
             enabled=True,
             provider=AuthorizationProviderConfig(
-                use="deerflow.authz.rbac:RbacAuthorizationProvider",
+                use="harbor.authz.rbac:RbacAuthorizationProvider",
                 config={"roles": {"user": {"routes": {"allow": []}}}},
             ),
         )
@@ -515,7 +515,7 @@ class TestRouteProviderCache:
         config1 = AuthorizationConfig(
             enabled=True,
             provider=AuthorizationProviderConfig(
-                use="deerflow.authz.rbac:RbacAuthorizationProvider",
+                use="harbor.authz.rbac:RbacAuthorizationProvider",
                 config={"roles": {"user": {"routes": {"allow": "*"}}}},
             ),
         )
@@ -523,7 +523,7 @@ class TestRouteProviderCache:
         config2 = AuthorizationConfig(
             enabled=True,
             provider=AuthorizationProviderConfig(
-                use="deerflow.authz.rbac:RbacAuthorizationProvider",
+                use="harbor.authz.rbac:RbacAuthorizationProvider",
                 config={"roles": {"user": {"routes": {"allow": "*"}}}},
             ),
         )
@@ -537,7 +537,7 @@ class TestRouteProviderCache:
         return AuthorizationConfig(
             enabled=True,
             provider=AuthorizationProviderConfig(
-                use="deerflow.authz.rbac:RbacAuthorizationProvider",
+                use="harbor.authz.rbac:RbacAuthorizationProvider",
                 config={"roles": {"user": {"routes": {"allow": route_allow}}}},
             ),
         )

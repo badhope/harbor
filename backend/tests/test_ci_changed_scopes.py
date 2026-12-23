@@ -51,14 +51,14 @@ def _workflow(name: str) -> dict:
         (["frontend/src/core/memory/AGENTS.md"], {"backend": True, "frontend": True}),
         (["frontend/src/app/page.tsx", "backend/app/gateway/app.py"], {"backend": True, "frontend": True}),
         (["contracts/thread_goal_contract.json"], {"backend": True, "frontend": True}),
-        (["examples/deerflow-extension-bookmarks/manifest.json"], {"backend": True, "frontend": True}),
+        (["examples/harbor-extension-bookmarks/manifest.json"], {"backend": True, "frontend": True}),
         (["skills/public/data-analysis/SKILL.md"], {"backend": True, "frontend": True}),
         # frontend/Makefile runs `make test` through this launcher; backend tests also read it.
         (["scripts/pnpm.py"], {"backend": True, "frontend": True}),
         # A frontend test reads the backend's built-in capability catalog.
-        (["backend/packages/harness/deerflow/capabilities/builtin.json"], {"backend": True, "frontend": True}),
+        (["backend/packages/harness/harbor/capabilities/builtin.json"], {"backend": True, "frontend": True}),
         # A frontend test checks parity with the backend's extension documentation contract.
-        (["backend/packages/harness/deerflow/extensions/documentation.py"], {"backend": True, "frontend": True}),
+        (["backend/packages/harness/harbor/extensions/documentation.py"], {"backend": True, "frontend": True}),
         # A new top-level directory is unknown to both lists: backend runs (skip-list), frontend does not.
         (["brand-new-dir/tool.py"], {"backend": True, "frontend": False}),
         (["scripts/ci_changed_scopes.py"], {"backend": True, "frontend": True}),

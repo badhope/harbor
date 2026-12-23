@@ -6,8 +6,8 @@ from unittest.mock import Mock
 import pytest
 from langchain_core.messages import ToolMessage
 
-from deerflow.agents.middlewares.tool_progress_middleware import ToolProgressMiddleware
-from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY
+from harbor.agents.middlewares.tool_progress_middleware import ToolProgressMiddleware
+from harbor.agents.middlewares.tool_result_meta import TOOL_META_KEY
 
 
 def _result(failed):

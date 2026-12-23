@@ -161,7 +161,7 @@ function extractSharedArtifactPaths(
       continue;
     }
 
-    // Match backend/packages/harness/deerflow/tools/artifact_handoff.py and
+    // Match backend/packages/harness/harbor/tools/artifact_handoff.py and
     // backend/tests/test_shared_artifact_handoff.py exactly.
     // Failures can also have a success status. / 失败回执也可能标为 success。
     const receipt = `Successfully presented shared artifact; origin_thread_id=${origin_thread_id}; sha256=${sha256}`;
@@ -169,7 +169,7 @@ function extractSharedArtifactPaths(
     if (
       matching.length === 0 ||
       matching.some((result) => {
-        const metadata = result.additional_kwargs?.deerflow_tool_meta;
+        const metadata = result.additional_kwargs?.harbor_tool_meta;
         return (
           (result.status !== undefined && result.status !== "success") ||
           (metadata !== undefined &&

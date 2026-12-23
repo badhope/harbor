@@ -31,29 +31,29 @@ from starlette.websockets import WebSocketDisconnect
 from app.gateway import stream_auth
 from app.gateway.authz import Permissions
 from app.gateway.routers import computer as computer_router
-from deerflow.approvals.middleware import ToolApprovalMiddleware
-from deerflow.community.cua.driver_calls import REQUIRED_DRIVER_TOOLS
-from deerflow.community.cua.remote_backend import CuaRemoteBackend
-from deerflow.community.cua.tools import build_computer_tools
-from deerflow.computer import ComputerSessionKey, get_computer_session_manager, reset_computer_session_manager
-from deerflow.computer.backend import Frame
-from deerflow.computer.fake import FakeComputerBackend
-from deerflow.computer.middleware import (
+from harbor.approvals.middleware import ToolApprovalMiddleware
+from harbor.community.cua.driver_calls import REQUIRED_DRIVER_TOOLS
+from harbor.community.cua.remote_backend import CuaRemoteBackend
+from harbor.community.cua.tools import build_computer_tools
+from harbor.computer import ComputerSessionKey, get_computer_session_manager, reset_computer_session_manager
+from harbor.computer.backend import Frame
+from harbor.computer.fake import FakeComputerBackend
+from harbor.computer.middleware import (
     COMPUTER_OBSERVATION_MARKER_KEY,
     ComputerObservationMiddleware,
     ComputerTakeoverMiddleware,
 )
-from deerflow.computer.session import ComputerScope, ComputerSessionManager, ControllerState
-from deerflow.config.app_config import AppConfig
-from deerflow.config.authorization_config import AuthorizationConfig
-from deerflow.config.computer_use_config import ComputerRemoteConfig, ComputerStreamConfig, ComputerUseConfig
-from deerflow.config.hitl_approval_config import HitlApprovalConfig
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.guardrails.middleware import GuardrailMiddleware
-from deerflow.guardrails.provider import GuardrailDecision, GuardrailRequest
-from deerflow.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.journal import RunJournal
+from harbor.computer.session import ComputerScope, ComputerSessionManager, ControllerState
+from harbor.config.app_config import AppConfig
+from harbor.config.authorization_config import AuthorizationConfig
+from harbor.config.computer_use_config import ComputerRemoteConfig, ComputerStreamConfig, ComputerUseConfig
+from harbor.config.hitl_approval_config import HitlApprovalConfig
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.guardrails.middleware import GuardrailMiddleware
+from harbor.guardrails.provider import GuardrailDecision, GuardrailRequest
+from harbor.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
+from harbor.runtime.events.store.memory import MemoryRunEventStore
+from harbor.runtime.journal import RunJournal
 
 
 @pytest.fixture(autouse=True)
@@ -1066,7 +1066,7 @@ class _ScriptedVisionModel(BaseChatModel):
 def test_remote_cua_e2e_approval_observe_takeover_and_close_blocks_inputs(monkeypatch):
     monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
     monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
-    monkeypatch.delenv("DEER_FLOW_MULTI_INSTANCE", raising=False)
+    monkeypatch.delenv("HARBOR_MULTI_INSTANCE", raising=False)
 
     owner = _user("owner-e2e")
     thread_id = "thread-e2e"
@@ -1085,7 +1085,7 @@ def test_remote_cua_e2e_approval_observe_takeover_and_close_blocks_inputs(monkey
     monkeypatch.setattr(CuaRemoteBackend, "__init__", _init_with_mock_transport)
 
     app_cfg = AppConfig(
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         hitl_approval=HitlApprovalConfig(
             enabled=True,
             default_mode="ask",
@@ -1113,7 +1113,7 @@ def test_remote_cua_e2e_approval_observe_takeover_and_close_blocks_inputs(monkey
             stream=ComputerStreamConfig(enabled=True, frame_interval_ms=200),
         ),
     )
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: app_cfg)
+    monkeypatch.setattr("harbor.config.get_app_config", lambda: app_cfg)
 
     tools = build_computer_tools(app_cfg, accepts_images=True, groups=["computer"])
     tools_by_name = {tool_obj.name: tool_obj for tool_obj in tools}
@@ -1549,7 +1549,7 @@ async def test_remote_cua_type_secret_value_never_leaves_the_tool_boundary(monke
     caplog.set_level(logging.DEBUG)
     monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
     monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
-    monkeypatch.delenv("DEER_FLOW_MULTI_INSTANCE", raising=False)
+    monkeypatch.delenv("HARBOR_MULTI_INSTANCE", raising=False)
     secret_value = "e2e-" + "remote-secret-value-5d1c"
     monkeypatch.setenv("CRM_DESKTOP_PASSWORD_E2E", secret_value)
 
@@ -1566,7 +1566,7 @@ async def test_remote_cua_type_secret_value_never_leaves_the_tool_boundary(monke
     monkeypatch.setattr(CuaRemoteBackend, "__init__", _init_with_mock_transport)
 
     app_cfg = AppConfig(
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         hitl_approval=HitlApprovalConfig(
             enabled=True,
             default_mode="ask",
@@ -1580,7 +1580,7 @@ async def test_remote_cua_type_secret_value_never_leaves_the_tool_boundary(monke
             secrets={"crm_password": "CRM_DESKTOP_PASSWORD_E2E"},
         ),
     )
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: app_cfg)
+    monkeypatch.setattr("harbor.config.get_app_config", lambda: app_cfg)
     tools = build_computer_tools(app_cfg, accepts_images=True, groups=["computer"])
     assert "computer_type_secret" in {tool_obj.name for tool_obj in tools}
 

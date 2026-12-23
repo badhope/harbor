@@ -4,7 +4,7 @@
 missing, except ``get_store`` which returns ``None``.
 
 Routers and the run path resolve request configuration through
-:func:`deerflow.config.app_config.get_app_config`,
+:func:`harbor.config.app_config.get_app_config`,
 which performs mtime-based hot reload, so edits to ``config.yaml`` take
 effect on the next request without a process restart. The engines created in
 :func:`langgraph_runtime` (stream bridge, persistence, checkpointer, store,
@@ -30,16 +30,16 @@ from fastapi import FastAPI, HTTPException, Request
 from langgraph.types import Checkpointer
 
 from app.gateway.auth.errors import AuthErrorCode
-from deerflow.community.browser_automation.session import browser_multi_worker_error
-from deerflow.config.app_config import AppConfig, get_app_config
-from deerflow.config.channel_leader_lease_config import CHANNEL_LEADER_LEASE_FIELD, ChannelLeaderLeaseConfig, ChannelLeaderLeaseConfigError, channel_leader_lease_from_app_config
-from deerflow.config.credentials_key import CREDENTIALS_KEY_ENV_VAR, CREDENTIALS_KEY_FILENAME, GENERATE_KEY_COMMAND, CredentialsKeyError, parse_credentials_keys
-from deerflow.config.deployment_config import multi_instance_declaration
-from deerflow.persistence.feedback import FeedbackRepository
-from deerflow.runtime import ORPHAN_RECOVERY_STOP_REASON, STARTUP_ORPHAN_RECOVERY_ERROR, RunContext, RunManager, StreamBridge
-from deerflow.runtime.events.store.base import RunEventStore
-from deerflow.runtime.runs.store.base import RunStore
-from deerflow.utils.file_io import await_drained
+from harbor.community.browser_automation.session import browser_multi_worker_error
+from harbor.config.app_config import AppConfig, get_app_config
+from harbor.config.channel_leader_lease_config import CHANNEL_LEADER_LEASE_FIELD, ChannelLeaderLeaseConfig, ChannelLeaderLeaseConfigError, channel_leader_lease_from_app_config
+from harbor.config.credentials_key import CREDENTIALS_KEY_ENV_VAR, CREDENTIALS_KEY_FILENAME, GENERATE_KEY_COMMAND, CredentialsKeyError, parse_credentials_keys
+from harbor.config.deployment_config import multi_instance_declaration
+from harbor.persistence.feedback import FeedbackRepository
+from harbor.runtime import ORPHAN_RECOVERY_STOP_REASON, STARTUP_ORPHAN_RECOVERY_ERROR, RunContext, RunManager, StreamBridge
+from harbor.runtime.events.store.base import RunEventStore
+from harbor.runtime.runs.store.base import RunStore
+from harbor.utils.file_io import await_drained
 
 logger = logging.getLogger(__name__)
 
@@ -120,7 +120,7 @@ def _multi_process_signal(config: AppConfig) -> tuple[str, str] | None:
     """Return ``(reason, rollback)`` when this process must assume peer Gateway processes.
 
     ``reason`` names the knob that established the topology (``GATEWAY_WORKERS=2``,
-    ``DEER_FLOW_MULTI_INSTANCE=1`` or ``deployment.multi_instance=true``) and
+    ``HARBOR_MULTI_INSTANCE=1`` or ``deployment.multi_instance=true``) and
     ``rollback`` is the single-instance remediation a refusal message offers.
     When the worker count and a declaration are both active, ``rollback``
     withdraws both: resetting only the worker count would bounce the operator
@@ -148,13 +148,13 @@ def _stream_bridge_is_cross_process(config: AppConfig) -> bool:
 
     Mirrors ``runtime/stream_bridge/async_provider.py::_resolve_config``: the
     config.yaml section wins, and an omitted section falls back to the
-    ``DEER_FLOW_STREAM_BRIDGE_REDIS_URL`` variable the Docker and Helm
+    ``HARBOR_STREAM_BRIDGE_REDIS_URL`` variable the Docker and Helm
     deployments inject.
     """
     bridge = getattr(config, "stream_bridge", None)
     if bridge is not None:
         return getattr(bridge, "type", None) == "redis"
-    return bool((os.environ.get("DEER_FLOW_STREAM_BRIDGE_REDIS_URL") or "").strip())
+    return bool((os.environ.get("HARBOR_STREAM_BRIDGE_REDIS_URL") or "").strip())
 
 
 def _enforce_postgres_for_multi_worker(config: AppConfig) -> None:
@@ -162,7 +162,7 @@ def _enforce_postgres_for_multi_worker(config: AppConfig) -> None:
 
     A deployment counts as multi-process when ``GATEWAY_WORKERS`` /
     ``WEB_CONCURRENCY`` is above 1, or when the operator declares peers with
-    ``deployment.multi_instance: true`` / ``DEER_FLOW_MULTI_INSTANCE=1`` (the
+    ``deployment.multi_instance: true`` / ``HARBOR_MULTI_INSTANCE=1`` (the
     worker count cannot see other Pods, and a Pod that starts next to a peer
     without these prerequisites writes the peer's live runs off as orphans).
     Multi-instance scheduler recovery also needs the durable run ownership
@@ -245,7 +245,7 @@ def _enforce_postgres_for_multi_worker(config: AppConfig) -> None:
             raise SystemExit(browser_multi_worker_error(workers))
         raise SystemExit(f"{reason} cannot enable agentic browser tools: browser sessions are process-local and a request can land on any instance. {rollback} or disable the browser_navigate tool.")
 
-    from deerflow.config.computer_use_config import ComputerUseConfig
+    from harbor.config.computer_use_config import ComputerUseConfig
 
     computer_cfg = getattr(config, "computer_use", None)
     if isinstance(computer_cfg, ComputerUseConfig) and computer_cfg.enabled is True:
@@ -272,7 +272,7 @@ def _enforce_postgres_for_multi_worker(config: AppConfig) -> None:
 
     if not _stream_bridge_is_cross_process(config):
         raise SystemExit(
-            f"{reason} requires stream_bridge.type='redis' (or DEER_FLOW_STREAM_BRIDGE_REDIS_URL), "
+            f"{reason} requires stream_bridge.type='redis' (or HARBOR_STREAM_BRIDGE_REDIS_URL), "
             "but the stream bridge is the process-local memory bridge: SSE streams, reconnects and /wait "
             f"only work on the instance that owns the run. {rollback} or configure the redis stream bridge."
         )
@@ -326,7 +326,7 @@ def _enabled_channel_transport_providers(config: AppConfig) -> list[str]:
 
 
 def credentials_key_consumers(config: AppConfig) -> list[str]:
-    """Return the enabled features that store data under ``DEER_FLOW_CREDENTIALS_KEY``.
+    """Return the enabled features that store data under ``HARBOR_CREDENTIALS_KEY``.
 
     Each entry is the setting that enabled the feature, as refusal text spells
     it. The Gateway loads the key at startup only when this list is non-empty,
@@ -343,7 +343,7 @@ def credentials_key_consumers(config: AppConfig) -> list[str]:
         consumers.append("channel_connections.enabled=true")
     extensions = getattr(config, "extensions", None)
     if extensions is not None:
-        # deerflow.mcp.oauth_store keeps rotating refresh tokens in the database.
+        # harbor.mcp.oauth_store keeps rotating refresh tokens in the database.
         for name, server in extensions.get_enabled_mcp_servers().items():
             if server.uses_browser_oauth:
                 consumers.append(f"mcpServers.{name}.user_oauth.enabled=true")
@@ -356,7 +356,7 @@ def credentials_key_consumers(config: AppConfig) -> list[str]:
 def _enforce_credentials_key(config: AppConfig) -> None:
     """Refuse a malformed credentials key, or a missing one where instances cannot share the generated file.
 
-    A set ``DEER_FLOW_CREDENTIALS_KEY`` must parse (any topology): starting with
+    A set ``HARBOR_CREDENTIALS_KEY`` must parse (any topology): starting with
     a key that cannot decrypt anything would silently hide stored credentials.
     Without it each instance generates ``{base_dir}/.credentials_key``. Workers
     of one process tree share that file and converge on one key through its
@@ -393,7 +393,7 @@ def _validate_agent_storage(config: AppConfig) -> None:
     ``agent_storage.backend: db`` needs a durable, shared SQL database — a
     ``memory`` database is per-process, so custom-agent and managed-subagent
     definitions would silently diverge across nodes (and there is no SQL URL
-    to open). Mirrors deermem's create_storage fail-fast and the multi-worker
+    to open). Mirrors harbormem's create_storage fail-fast and the multi-worker
     gate above.
 
     Also warns when a multi-worker Postgres deployment leaves agent storage on
@@ -438,7 +438,7 @@ def _validate_provisioner_environment(config: AppConfig) -> None:
     if not environment:
         return
 
-    from deerflow.community.aio_sandbox.remote_backend import check_provisioner_environment, operator_provisioner_environment
+    from harbor.community.aio_sandbox.remote_backend import check_provisioner_environment, operator_provisioner_environment
 
     try:
         check_provisioner_environment(operator_provisioner_environment(environment))
@@ -448,7 +448,7 @@ def _validate_provisioner_environment(config: AppConfig) -> None:
 
 def _probe_managed_subagent_file_storage() -> None:
     """Warn early if this volume cannot support create-only publication."""
-    from deerflow.config.paths import get_paths
+    from harbor.config.paths import get_paths
 
     root = get_paths().managed_subagents_dir
     try:
@@ -485,7 +485,7 @@ def _validate_login_throttle_storage(config: AppConfig) -> None:
     local = getattr(getattr(config, "auth", None), "local", None)
     if local is None:
         return
-    from deerflow.config.auth_config import LocalAuthConfig, resolve_login_throttle_storage
+    from harbor.config.auth_config import LocalAuthConfig, resolve_login_throttle_storage
 
     selector = getattr(local, "throttle_storage", LocalAuthConfig.model_fields["throttle_storage"].default)
     db_backend = getattr(getattr(config, "database", None), "backend", None)
@@ -501,9 +501,9 @@ def _validate_login_throttle_storage(config: AppConfig) -> None:
 
 
 def _validate_memory_retrieval_index(config: AppConfig) -> None:
-    """Warn when a declared multi-instance deployment keeps DeerMem's retrieval index on the shared memory volume.
+    """Warn when a declared multi-instance deployment keeps HarborMem's retrieval index on the shared memory volume.
 
-    DeerMem's derived FTS5 index is one SQLite database in WAL mode. When
+    HarborMem's derived FTS5 index is one SQLite database in WAL mode. When
     ``storage_path`` sits on the home volume several Gateway instances share,
     the default ``{storage_path}/.retrieval`` makes every instance open that
     same file over a network filesystem (where SQLite documents WAL as
@@ -519,23 +519,23 @@ def _validate_memory_retrieval_index(config: AppConfig) -> None:
     if declaration is None:
         return
     memory = getattr(config, "memory", None)
-    if memory is None or not getattr(memory, "enabled", False) or getattr(memory, "manager_class", "deermem") != "deermem":
+    if memory is None or not getattr(memory, "enabled", False) or getattr(memory, "manager_class", "harbormem") != "harbormem":
         return
     backend_config = dict(getattr(memory, "backend_config", None) or {})
     if backend_config.get("retrieval_adapter", "fts5") != "fts5":
         return  # disabled, or a custom RetrievalPort factory that owns its own storage
-    from deerflow.agents.memory.backends.deermem.deermem.core.paths import retrieval_index_directory
-    from deerflow.agents.memory.manager import resolve_deermem_storage_path
+    from harbor.agents.memory.backends.harbormem.harbormem.core.paths import retrieval_index_directory
+    from harbor.agents.memory.manager import resolve_harbormem_storage_path
 
-    storage_path = resolve_deermem_storage_path(backend_config)
+    storage_path = resolve_harbormem_storage_path(backend_config)
     index_dir = retrieval_index_directory(storage_path, backend_config.get("retrieval_index_path"))
     if index_dir is None or not Path(index_dir).resolve().is_relative_to(Path(storage_path).resolve()):
         return
     logger.warning(
-        "%s but the DeerMem retrieval index at %s is inside memory storage_path %s: every Gateway instance opens the same "
+        "%s but the HarborMem retrieval index at %s is inside memory storage_path %s: every Gateway instance opens the same "
         "SQLite WAL index over the shared memory volume, rebuilds it under its peers at startup and deletes it from under them "
         "on corruption recovery. Set memory.backend_config.retrieval_index_path to an instance-local directory (the Helm chart "
-        "mounts an emptyDir at /var/lib/deerflow/memory-index).",
+        "mounts an emptyDir at /var/lib/harbor/memory-index).",
         declaration.knob,
         index_dir,
         storage_path,
@@ -717,7 +717,7 @@ def _log_recovered_stream_cleanup_result(task: asyncio.Task[None], run_id: str) 
 
 async def _cleanup_recovered_scheduled_goals(recovered_runs: list[RunRecord], *, run_manager: RunManager, checkpointer: Checkpointer) -> None:
     """Clear only confirmed occurrence-owned goals after durable orphan recovery."""
-    from deerflow.runtime.runs.worker import clear_recovered_scheduled_goal
+    from harbor.runtime.runs.worker import clear_recovered_scheduled_goal
 
     for record in recovered_runs:
         metadata = getattr(record, "metadata", None) or {}
@@ -771,8 +771,8 @@ async def _flush_recovered_stream_cleanups(
 if TYPE_CHECKING:
     from app.gateway.auth.local_provider import LocalAuthProvider
     from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
-    from deerflow.persistence.thread_meta.base import ThreadMetaStore
-    from deerflow.runtime import RunRecord
+    from harbor.persistence.thread_meta.base import ThreadMetaStore
+    from harbor.runtime import RunRecord
 
 
 T = TypeVar("T")
@@ -828,19 +828,19 @@ async def _terminalize_recovered_runs(
 def get_config() -> AppConfig:
     """Return the freshest ``AppConfig`` for the current request.
 
-    Routes through :func:`deerflow.config.app_config.get_app_config`, which
+    Routes through :func:`harbor.config.app_config.get_app_config`, which
     honours runtime ``ContextVar`` overrides and reloads ``config.yaml`` from
     disk when its mtime changes. The lifespan passes its startup
     snapshot to :func:`langgraph_runtime` for restart-required infrastructure.
     Routing requests through
-    :func:`get_app_config` closes the bytedance/deer-flow issue #3107 BUG-001
+    :func:`get_app_config` closes the badhope/harbor issue #3107 BUG-001
     split-brain where the worker / lead-agent thread saw a stale startup
     snapshot.
 
     Hot-reload boundary: fields backed by startup-time singletons
     (engines, sandbox provider, IM channels, logging handler) require a
     process restart to change at runtime. The authoritative list lives in
-    :mod:`deerflow.config.reload_boundary` and is mirrored by the
+    :mod:`harbor.config.reload_boundary` and is mirrored by the
     standardised ``"startup-only:"`` prefix on the matching
     ``Field(description=...)`` in :class:`AppConfig` — IDE hover on those
     fields will surface the boundary inline. See
@@ -888,18 +888,18 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
         async with langgraph_runtime(app, startup_config):
             yield
     """
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-    from deerflow.runtime import make_store, make_stream_bridge
-    from deerflow.runtime.checkpoint_mode import freeze_checkpoint_channel_mode, freeze_checkpoint_snapshot_frequency
-    from deerflow.runtime.checkpointer.async_provider import make_checkpointer
-    from deerflow.runtime.events.store import make_run_event_store
+    from harbor.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+    from harbor.runtime import make_store, make_stream_bridge
+    from harbor.runtime.checkpoint_mode import freeze_checkpoint_channel_mode, freeze_checkpoint_snapshot_frequency
+    from harbor.runtime.checkpointer.async_provider import make_checkpointer
+    from harbor.runtime.events.store import make_run_event_store
 
     # ------------------------------------------------------------------
     # Multi-worker safety gate: reject SQLite when GATEWAY_WORKERS > 1.
     # SQLite write-locks cannot support concurrent multi-process access.
     # ------------------------------------------------------------------
     _enforce_postgres_for_multi_worker(startup_config)
-    # Reject a malformed DEER_FLOW_CREDENTIALS_KEY, or a missing one where
+    # Reject a malformed HARBOR_CREDENTIALS_KEY, or a missing one where
     # declared instances store credentials but cannot share the generated file.
     _enforce_credentials_key(startup_config)
     # Reject agent_storage.backend='db' on a non-durable database, and warn on
@@ -917,7 +917,7 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
     # keeps them in the shared ``channel_thread_bindings`` table for every
     # sqlite/postgres database, and the gate above already refuses a memory
     # database -- the only JSON-file case -- under any multi-process signal.
-    # Warn when a declared multi-instance deployment shares DeerMem's SQLite
+    # Warn when a declared multi-instance deployment shares HarborMem's SQLite
     # retrieval index across instances through the memory volume.
     _validate_memory_retrieval_index(startup_config)
 
@@ -928,7 +928,7 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
         # stack. Registering the callback synchronously here also covers every
         # startup-failure and cancellation path below.
         try:
-            from deerflow.extensions.notify import (
+            from harbor.extensions.notify import (
                 drain_extension_notify_dispatches,
                 reset_extension_notify_loop,
                 set_extension_notify_loop,
@@ -977,7 +977,7 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
         app.state.checkpointer = await stack.enter_async_context(make_checkpointer(config))
         # The peer is closed before the parent saver, including partial
         # startup failure. Its own shutdown fences and drains isolated tasks.
-        from deerflow.subagents.checkpoints import subagent_checkpoint_runtime
+        from harbor.subagents.checkpoints import subagent_checkpoint_runtime
 
         await stack.enter_async_context(subagent_checkpoint_runtime(config, app.state.checkpointer))
         app.state.store = await stack.enter_async_context(make_store(config))
@@ -996,8 +996,8 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
 
         # Initialize repositories — one get_session_factory() call for all.
         sf = get_session_factory()
-        from deerflow.approvals.store import ApprovalStore
-        from deerflow.persistence.thread_meta.directory_upgrade import upgrade_user_thread_directories
+        from harbor.approvals.store import ApprovalStore
+        from harbor.persistence.thread_meta.directory_upgrade import upgrade_user_thread_directories
 
         await upgrade_user_thread_directories(sf)
         app.state.approval_store = ApprovalStore(sf)
@@ -1011,9 +1011,9 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
         stack.callback(reset_login_throttle_store)
 
         if sf is not None:
-            from deerflow.persistence.feedback import FeedbackRepository
-            from deerflow.persistence.personal_access_tokens import PersonalAccessTokenRepository
-            from deerflow.persistence.run import RunRepository
+            from harbor.persistence.feedback import FeedbackRepository
+            from harbor.persistence.personal_access_tokens import PersonalAccessTokenRepository
+            from harbor.persistence.run import RunRepository
 
             app.state.run_store = RunRepository(sf)
             app.state.feedback_repo = FeedbackRepository(sf)
@@ -1021,7 +1021,7 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
 
             app.state.pat_repo = PersonalAccessTokenRepository(sf, last_used_write_interval_seconds=PAT_LAST_USED_WRITE_INTERVAL_SECONDS)
         else:
-            from deerflow.runtime.runs.store.memory import MemoryRunStore
+            from harbor.runtime.runs.store.memory import MemoryRunStore
 
             app.state.coordination_workers = None
             app.state.run_store = MemoryRunStore()
@@ -1045,7 +1045,7 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
             detail = f"; extensions that failed to load: {', '.join(failed)}" if failed else ""
             raise RuntimeError(f"Gateway startup stopped: {exc}{detail}") from exc
         if sf is not None:
-            from deerflow.persistence.run.producer import validate_producer_fencing
+            from harbor.persistence.run.producer import validate_producer_fencing
 
             # An activated database also forbids a memory/JSONL downgrade.
             await validate_producer_fencing(
@@ -1053,11 +1053,11 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
                 mode=getattr(run_events_config, "producer_fencing", "off"),
                 cutover_id=getattr(run_events_config, "producer_cutover_id", None),
             )
-        from deerflow.runtime.events.terminal import RecoveryTerminalPublisher
+        from harbor.runtime.events.terminal import RecoveryTerminalPublisher
 
         app.state.recovery_terminal_publisher = RecoveryTerminalPublisher(app.state.run_event_store, app.state.run_store)
 
-        from deerflow.extensions.run_evidence import StoreRunEvidenceReader, StoreRunEvidenceReaderFactory
+        from harbor.extensions.run_evidence import StoreRunEvidenceReader, StoreRunEvidenceReaderFactory
 
         # Gateway-lifetime services are trusted operator extensions without a
         # request principal. None deliberately binds this app-scoped reader to
@@ -1075,11 +1075,11 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
         # Services are app-scoped. Capture this app's immutable extension set
         # once and close over the same object for teardown; the process-wide
         # singleton may be replaced by another app/test before shutdown.
-        from deerflow.extensions import EMPTY_EXTENSIONS, record_runtime_diagnostics
-        from deerflow.extensions.gateway import start_services, stop_services
+        from harbor.extensions import EMPTY_EXTENSIONS, record_runtime_diagnostics
+        from harbor.extensions.gateway import start_services, stop_services
 
         extensions = getattr(app.state, "extensions", EMPTY_EXTENSIONS)
-        from deerflow.extensions.host_capabilities import HostCapabilities
+        from harbor.extensions.host_capabilities import HostCapabilities
 
         host_capabilities = HostCapabilities(config, app.state.run_store, app.state.run_event_store)
         app.state.skill_mutation_host = host_capabilities
@@ -1121,19 +1121,19 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
             )
         )
 
-        from deerflow.persistence.thread_meta import make_thread_store
+        from harbor.persistence.thread_meta import make_thread_store
 
         app.state.thread_store = make_thread_store(sf, app.state.store)
         if sf is not None:
-            from deerflow.persistence.mcp_tasks import McpTaskRepository
-            from deerflow.persistence.projects import ProjectDocumentRepository, ProjectRepository
-            from deerflow.persistence.scheduled_task_events import ScheduledTaskEventRepository
-            from deerflow.persistence.scheduled_task_runs import (
+            from harbor.persistence.mcp_tasks import McpTaskRepository
+            from harbor.persistence.projects import ProjectDocumentRepository, ProjectRepository
+            from harbor.persistence.scheduled_task_events import ScheduledTaskEventRepository
+            from harbor.persistence.scheduled_task_runs import (
                 ScheduledTaskRunRepository,
             )
-            from deerflow.persistence.scheduled_tasks import ScheduledTaskRepository
-            from deerflow.persistence.subagent_batches import SubagentBatchRepository
-            from deerflow.persistence.thread_reads import ThreadReadRepository
+            from harbor.persistence.scheduled_tasks import ScheduledTaskRepository
+            from harbor.persistence.subagent_batches import SubagentBatchRepository
+            from harbor.persistence.thread_reads import ThreadReadRepository
 
             app.state.project_repo = ProjectRepository(sf)
             app.state.project_document_repo = ProjectDocumentRepository(sf)
@@ -1196,7 +1196,7 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
         # all inflight rows are reclaimed (unchanged behaviour). In multi-worker
         # mode (Postgres), only runs with an expired lease are reclaimed; runs
         # owned by another live worker are skipped.
-        from deerflow.utils.time import now_iso
+        from harbor.utils.time import now_iso
 
         recovered_runs = await app.state.run_manager.reconcile_orphaned_inflight_runs(
             error=STARTUP_ORPHAN_RECOVERY_ERROR,
@@ -1217,8 +1217,8 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
         stack.callback(app.state.agent_runs_host.close)
         if sf is not None:
             from app.gateway.coordination_workers import CoordinationWorkers
-            from deerflow.persistence.channel_connections.sql import ChannelConnectionRepository
-            from deerflow.persistence.coordination.workers import CoordinationWorkerRepository
+            from harbor.persistence.channel_connections.sql import ChannelConnectionRepository
+            from harbor.persistence.coordination.workers import CoordinationWorkerRepository
 
             app.state.coordination_workers = CoordinationWorkers(CoordinationWorkerRepository(sf), app.state.agent_runs_host, ChannelConnectionRepository(sf))
             stack.push_async_callback(app.state.coordination_workers.close)
@@ -1513,7 +1513,7 @@ def get_local_provider() -> LocalAuthProvider:
     global _cached_local_provider, _cached_repo
     if _cached_repo is None:
         from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
-        from deerflow.persistence.engine import get_session_factory
+        from harbor.persistence.engine import get_session_factory
 
         sf = get_session_factory()
         if sf is None:

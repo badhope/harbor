@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from deerflow_extension_api import CapabilityLookup, DocumentConverterRegistry, RunEventStoreRegistry, lookup_capability, require_capability
+from harbor_extension_api import CapabilityLookup, DocumentConverterRegistry, RunEventStoreRegistry, lookup_capability, require_capability
 
-from deerflow.extensions.registry import EMPTY_EXTENSIONS, ExtensionRegistry
+from harbor.extensions.registry import EMPTY_EXTENSIONS, ExtensionRegistry
 
 
 class _Contributor:
@@ -307,8 +307,8 @@ class _AsyncCallable:
         ("demo", [".HWP"], _to_markdown, "Invalid document suffix '.HWP'"),
         ("demo", [".tar.gz"], _to_markdown, "Invalid document suffix '.tar.gz'"),
         ("demo", [".hwp", 7], _to_markdown, "Invalid document suffix 7"),
-        ("demo", [".hwp", ".pdf"], _to_markdown, r"'\.pdf' is converted by DeerFlow itself"),
-        ("demo", [".md"], _to_markdown, r"'\.md' is converted by DeerFlow itself"),
+        ("demo", [".hwp", ".pdf"], _to_markdown, r"'\.pdf' is converted by Harbor itself"),
+        ("demo", [".md"], _to_markdown, r"'\.md' is converted by Harbor itself"),
         ("demo", [".hwp", ".hwp"], _to_markdown, "lists a suffix twice"),
         ("demo", [".hwp"], "not callable", "needs a synchronous callable"),
         ("demo", [".hwp"], _async_to_markdown, "needs a synchronous callable"),

@@ -4,14 +4,14 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
-from deerflow_extension_api.auth import EXTENSION_PRINCIPAL_RESOLVER_KEY, ExtensionPrincipal
-from deerflow_extension_api.plugins import BackendAction, BrowserModule, PluginContribution
-from deerflow_extension_api.settings import SettingsField
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from harbor_extension_api.auth import EXTENSION_PRINCIPAL_RESOLVER_KEY, ExtensionPrincipal
+from harbor_extension_api.plugins import BackendAction, BrowserModule, PluginContribution
+from harbor_extension_api.settings import SettingsField
 
 from app.gateway.routers.plugins import router
-from deerflow.extensions.registry import ExtensionRegistry
+from harbor.extensions.registry import ExtensionRegistry
 
 
 @pytest.fixture
@@ -71,7 +71,7 @@ def test_one_card_and_deployment_owned_switch(plugin_client):
     assert http.post(url + "/actions/check", json={"text": "hello"}).json() == {"length": 5, "limit": 20}
     assert calls[0][1].principal.user_id == "user-1"
     assert calls[0][1].interaction == "session"
-    assert http.post(url + "/actions/check", json={"text": "old-account"}, headers={"x-deerflow-plugin-viewer": "other-account"}).status_code == 409
+    assert http.post(url + "/actions/check", json={"text": "old-account"}, headers={"x-harbor-plugin-viewer": "other-account"}).status_code == 409
     with pytest.raises(TypeError):
         calls[0][1].settings["enabled"] = False
 

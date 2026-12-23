@@ -16,7 +16,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 NGINX_CONFIGS = (
     "docker/nginx/nginx.conf",
     "docker/nginx/nginx.local.conf",
-    "deploy/helm/deer-flow/templates/configmap-nginx.yaml",
+    "deploy/helm/harbor/templates/configmap-nginx.yaml",
 )
 
 _SIZE_MULTIPLIERS = {"": 1, "k": 1024, "m": 1024**2, "g": 1024**3}
@@ -58,7 +58,7 @@ def parse_body_size_bytes(block: str) -> int:
     return int(value) * _SIZE_MULTIPLIERS[unit.lower()]
 
 
-_MULTIPART_BOUNDARY = "----deerflow-upload-boundary"
+_MULTIPART_BOUNDARY = "----harbor-upload-boundary"
 _MULTIPART_PART_HEADERS = (f'--{_MULTIPART_BOUNDARY}\r\nContent-Disposition: form-data; name="files"; filename="upload.bin"\r\nContent-Type: application/octet-stream\r\n\r\n').encode()
 _MULTIPART_CLOSING = f"--{_MULTIPART_BOUNDARY}--\r\n".encode()
 _MULTIPART_FILENAME_SLACK_BYTES = 64 * 1024

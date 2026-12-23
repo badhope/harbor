@@ -1,6 +1,6 @@
 # 跨 Sandbox Provider 的故障恢复方案
 
-评审草案 · 2026-12-01 · 基于 DeerFlow `upstream/main` 的 `5c3899a6f`。
+评审草案 · 2026-12-01 · 基于 Harbor `upstream/main` 的 `5c3899a6f`。
 
 2026-12-02 确定首期范围为公共租约契约与 AIO。其余七个 provider 继承明确抛出 `NotImplementedError` 的新接口。框架通过 `supports_instance_recovery` 选择调用路径。已声明支持的实现若内部抛出异常，应保留该故障，避免再走旧路径重复申请沙箱。
 
@@ -8,7 +8,7 @@
 
 ## 1. 一个故障怎样走完
 
-假设线程正在执行一个生成报表的命令。容器中途退出，但 Gateway 内存里还留着客户端。当前 `SandboxLeaseManager` 的快速路径只要能按 ID 找到对象，就可能继续交出旧客户端。单改 `acquire()` 的探活逻辑，覆盖不到这个路径。在 `get()` 里直接访问 Docker 或云 API 又会阻塞异步工具调用，因为 `get()` 和 `get_scoped()` 约定只查进程内存。[租约快速路径](../../../backend/packages/harness/deerflow/sandbox/lease.py) · [沙箱调用约定](../../../backend/packages/harness/deerflow/sandbox/AGENTS.md)
+假设线程正在执行一个生成报表的命令。容器中途退出，但 Gateway 内存里还留着客户端。当前 `SandboxLeaseManager` 的快速路径只要能按 ID 找到对象，就可能继续交出旧客户端。单改 `acquire()` 的探活逻辑，覆盖不到这个路径。在 `get()` 里直接访问 Docker 或云 API 又会阻塞异步工具调用，因为 `get()` 和 `get_scoped()` 约定只查进程内存。[租约快速路径](../../../backend/packages/harness/harbor/sandbox/lease.py) · [沙箱调用约定](../../../backend/packages/harness/harbor/sandbox/AGENTS.md)
 
 按本提案，调用方会看到下面的行为。
 
@@ -84,11 +84,11 @@ sequenceDiagram
 | 后端确认所观察的那一代实例已终止、消失或已被替换 | 从可用缓存中撤下这一代 | 后续 `acquire` 尝试发现可接管的实例，再按后端能力恢复或新建 |
 | 平台明确表示实例暂停或待唤醒 | 返回平台能确认的操作状态 | 支持该状态的 provider 走原生启动或恢复路径，例如 boxd、veFaaS |
 
-**证据必须指向发生故障的对象。** AIO Kubernetes 后端查询 Service 返回 404，与 Pod 已消失有不同含义。复核应结合现有 `inspect_runtime()` 的 Pod 存在性及实例标识。Docker 同理区分容器已退出和 daemon 无法回答。云端 SDK 的“文件 404”、PTY 会话丢失、权限错误都不能授权销毁整台机器。后端确认资源仍在但服务持续不可用时，返回可诊断的故障，沿用该 provider 的会话修复或隔离策略。[AIO 远端检查](../../../backend/packages/harness/deerflow/community/aio_sandbox/remote_backend.py) · [boxd 的机器状态确认](../../../backend/packages/harness/deerflow/community/boxd_sandbox/boxd_sandbox.py)
+**证据必须指向发生故障的对象。** AIO Kubernetes 后端查询 Service 返回 404，与 Pod 已消失有不同含义。复核应结合现有 `inspect_runtime()` 的 Pod 存在性及实例标识。Docker 同理区分容器已退出和 daemon 无法回答。云端 SDK 的“文件 404”、PTY 会话丢失、权限错误都不能授权销毁整台机器。后端确认资源仍在但服务持续不可用时，返回可诊断的故障，沿用该 provider 的会话修复或隔离策略。[AIO 远端检查](../../../backend/packages/harness/harbor/community/aio_sandbox/remote_backend.py) · [boxd 的机器状态确认](../../../backend/packages/harness/harbor/community/boxd_sandbox/boxd_sandbox.py)
 
 ## 3. 接口和并发约定
 
-保留 `get_sandbox_provider()` 和 `sandbox.use`。调用方已经有统一入口，重新选择 provider 也无法判断失联的命令有没有执行。建议把通用租约约束放在 harness，把 SDK 异常解释和物理资源操作留在 provider。普通工具扩展无法原子修改 provider 注册表和当前执行租约，因此仅靠外部插件无法覆盖这个缺口。[工厂与接口](../../../backend/packages/harness/deerflow/sandbox/sandbox_provider.py) · [工具获取入口](../../../backend/packages/harness/deerflow/sandbox/tools.py)
+保留 `get_sandbox_provider()` 和 `sandbox.use`。调用方已经有统一入口，重新选择 provider 也无法判断失联的命令有没有执行。建议把通用租约约束放在 harness，把 SDK 异常解释和物理资源操作留在 provider。普通工具扩展无法原子修改 provider 注册表和当前执行租约，因此仅靠外部插件无法覆盖这个缺口。[工厂与接口](../../../backend/packages/harness/harbor/sandbox/sandbox_provider.py) · [工具获取入口](../../../backend/packages/harness/harbor/sandbox/tools.py)
 
 下表描述首期的内部契约。这里的“客户端”是 Gateway 或 harness 进程中实现 `Sandbox` 的 Python 对象，例如 `AioSandbox`。工具通过它读写文件、执行命令。远端容器或 Pod 可以在客户端断线后继续运行。第三方子类可以继续使用既有的 `acquire/get/release`。
 
@@ -101,8 +101,8 @@ sequenceDiagram
 
 这里有两个需要一同改动的细节。
 
-- **获取和租约绑定要连贯。** 当前存在先拿字符串 ID、随后再 `get(id)` 的入口。已接入的新路径要把实际获得的引用交给工具、Gateway 请求和上传持有者。两个执行 A、B 共用旧实例时，A 可以在下次操作绑定新实例。B 对旧实例的清理绝不能按 ID 查到并取消 A 的新命令。一次操作的清理带原绑定，整个执行退出的 `finally` 则归还该执行当前仍持有的绑定。旧代记录在最后一个持有者退出、待清理操作完成后即可回收。[执行与客户端租约](../../../backend/packages/harness/deerflow/sandbox/lease.py) · [渠道文件入口](../../../backend/app/channels/sandbox_files.py)
-- **撤下本地客户端和删除远端资源分两步。** 标记失效只需要短暂锁住进程内状态。远端销毁须复用 provider 已有的所有权租约、容量记账和隔离流程，并以旧实例的物理标识或后端支持的条件操作为准。按名称删除的后端必须在持有独占所有权期间阻止同名新实例发布，直到旧实例已安全退出。无法确认时延后清理并向本次获取报告暂不可用。替换客户端但继续使用同一个远端实例时，只清理旧连接。该事件本身不触发远端销毁。慢探测及销毁在事件循环和元数据锁之外执行。[AIO 所有权与隔离](../../../backend/packages/harness/deerflow/community/aio_sandbox/aio_sandbox_provider.py)
+- **获取和租约绑定要连贯。** 当前存在先拿字符串 ID、随后再 `get(id)` 的入口。已接入的新路径要把实际获得的引用交给工具、Gateway 请求和上传持有者。两个执行 A、B 共用旧实例时，A 可以在下次操作绑定新实例。B 对旧实例的清理绝不能按 ID 查到并取消 A 的新命令。一次操作的清理带原绑定，整个执行退出的 `finally` 则归还该执行当前仍持有的绑定。旧代记录在最后一个持有者退出、待清理操作完成后即可回收。[执行与客户端租约](../../../backend/packages/harness/harbor/sandbox/lease.py) · [渠道文件入口](../../../backend/app/channels/sandbox_files.py)
+- **撤下本地客户端和删除远端资源分两步。** 标记失效只需要短暂锁住进程内状态。远端销毁须复用 provider 已有的所有权租约、容量记账和隔离流程，并以旧实例的物理标识或后端支持的条件操作为准。按名称删除的后端必须在持有独占所有权期间阻止同名新实例发布，直到旧实例已安全退出。无法确认时延后清理并向本次获取报告暂不可用。替换客户端但继续使用同一个远端实例时，只清理旧连接。该事件本身不触发远端销毁。慢探测及销毁在事件循环和元数据锁之外执行。[AIO 所有权与隔离](../../../backend/packages/harness/harbor/community/aio_sandbox/aio_sandbox_provider.py)
 
 新能力按 provider 接入。仅实现原接口的第三方 provider 仍沿用现有获取和释放路径。对于已接入的 provider，Agent、Gateway 和渠道中仍按字符串 ID 归还的旧路径须先迁移。无法判定调用者代际时，需要等旧持有者退出后才能发布同 ID 替代者。第一版由实际故障触发复核，健康路径不增加网络往返，也无需新增全局轮询器或 `auto_restart` 配置。
 
@@ -120,12 +120,12 @@ AIO 无法确认实例状态时抛出 `SandboxRecoveryDeferredError`，Gateway �
 | boxd | 使用已包含机器代际的沙箱 ID。已停止的机器可以重新启动。保留已有的文件操作重试规则，已提交的命令不会因恢复而再次提交。 |
 | veFaaS | 保留远端发现和暂停恢复。启用线程快照时由 provider 决定可用快照、恢复点和数据范围。过渡态不触发重复创建。 |
 
-[各 provider 的实现](../../../backend/packages/harness/deerflow/community) · [文件同步与恢复范围](../../guide/sandbox.md)
+[各 provider 的实现](../../../backend/packages/harness/harbor/community) · [文件同步与恢复范围](../../guide/sandbox.md)
 
 ## 5. 分期交付与验收
 
 1. **先落公共租约契约。** 用一个复用相同逻辑 ID 的假 provider 打通实例引用、并发绑定、取消、释放及异步回滚，再覆盖旧接口的第三方 provider。同步和异步工具、Gateway 请求租约、渠道上传、预热交接及无 owner 的兼容路径都应有明确归还责任。只读取既有实例的输出溢写、历史证据和取消操作，缓存未命中时仍沿用各自原有的降级行为，不能因此创建沙箱。[租约测试](../../../backend/tests/test_sandbox_leases.py) · [异步回滚测试](../../../backend/tests/test_sandbox_lease_rebind_cancellation.py)
-2. **首期只接入 AIO。** 通过真实 SDK 的离线传输测试模拟连接中断，再验证当前作用域内的按需复核、归还和替换。恢复时重新应用授权、技能视图和同步约束，通过就绪检查后才交付。[AIO 测试](../../../backend/tests/test_aio_sandbox_provider.py) · [技能视图](../../../backend/packages/harness/deerflow/sandbox/skill_view.py)
+2. **首期只接入 AIO。** 通过真实 SDK 的离线传输测试模拟连接中断，再验证当前作用域内的按需复核、归还和替换。恢复时重新应用授权、技能视图和同步约束，通过就绪检查后才交付。[AIO 测试](../../../backend/tests/test_aio_sandbox_provider.py) · [技能视图](../../../backend/packages/harness/harbor/sandbox/skill_view.py)
 3. **后续按需接入其余后端。** OpenSandbox 可接入既有的失效回调，E2B 可优先覆盖“已标死、缓存仍命中”。BoxLite、Tenki、boxd、veFaaS 各自接入原生恢复逻辑。每个后端的变更在自己的套件内验证，并同步更新用户指南中的数据保留范围。
 
 | 必须通过的场景 | 可观察的结果 |

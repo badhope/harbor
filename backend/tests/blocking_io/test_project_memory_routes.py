@@ -9,7 +9,7 @@ import test_project_memory as memory_tests
 from _router_auth_helpers import call_unwrapped
 
 from app.gateway.routers import projects
-from deerflow.config.projects_config import ProjectsConfig
+from harbor.config.projects_config import ProjectsConfig
 
 
 @pytest.fixture

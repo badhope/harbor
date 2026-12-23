@@ -17,18 +17,18 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.types import Command
 
-from deerflow.config.subagent_runtime_config import SubagentRuntimeConfig
-from deerflow.sandbox.security import LOCAL_BASH_SUBAGENT_DISABLED_MESSAGE
-from deerflow.sandbox.skill_view import (
+from harbor.config.subagent_runtime_config import SubagentRuntimeConfig
+from harbor.sandbox.security import LOCAL_BASH_SUBAGENT_DISABLED_MESSAGE
+from harbor.sandbox.skill_view import (
     SHARED_THREAD_SKILL_VIEW_KEY,
     SHARED_THREAD_SKILL_VIEW_REVISION_STATE_KEY,
     SHARED_THREAD_SKILL_VIEW_STATE_KEY,
     SharedThreadSkillViewSnapshot,
 )
-from deerflow.skills.projection import ThreadSkillViewRevision
-from deerflow.subagents.capacity import SubagentExecutionCapacity
-from deerflow.subagents.config import SubagentConfig
-from deerflow.subagents.status_contract import (
+from harbor.skills.projection import ThreadSkillViewRevision
+from harbor.subagents.capacity import SubagentExecutionCapacity
+from harbor.subagents.config import SubagentConfig
+from harbor.subagents.status_contract import (
     SUBAGENT_ERROR_KEY,
     SUBAGENT_MODEL_NAME_KEY,
     SUBAGENT_RESULT_BRIEF_KEY,
@@ -40,9 +40,9 @@ from deerflow.subagents.status_contract import (
 )
 
 # Use module import so tests can patch the exact symbols referenced inside task_tool().
-# NOTE: conftest.py replaces deerflow.subagents.executor with a MagicMock, so the
+# NOTE: conftest.py replaces harbor.subagents.executor with a MagicMock, so the
 # executor-bound names inside task_tool are mocks; tests patch them explicitly.
-task_tool_module = importlib.import_module("deerflow.tools.builtins.task_tool")
+task_tool_module = importlib.import_module("harbor.tools.builtins.task_tool")
 
 _MISSING = object()
 
@@ -327,7 +327,7 @@ def test_task_result_command_carries_loop_capped_from_real_loop_detection():
     the lead/ledger read, not just the in-memory result."""
     from langchain_core.messages import AIMessage
 
-    from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
+    from harbor.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
 
     # Drive the real middleware to a hard stop (4 identical calls, hard_limit=4).
     mw = LoopDetectionMiddleware(warn_threshold=2, hard_limit=4)
@@ -432,8 +432,8 @@ def test_task_tool_forwards_the_run_extension_snapshot_to_executor(monkeypatch):
     """The lead run binds one immutable extension snapshot; delegation must
     carry that same object rather than re-reading the process singleton, which
     a concurrent replacement could have swapped underneath the run."""
-    from deerflow.extensions import EXTENSION_SNAPSHOT_CONTEXT_KEY
-    from deerflow.extensions.registry import ExtensionRegistry
+    from harbor.extensions import EXTENSION_SNAPSHOT_CONTEXT_KEY
+    from harbor.extensions.registry import ExtensionRegistry
 
     loaded = ExtensionRegistry().build()
     runtime = _make_runtime()
@@ -458,7 +458,7 @@ def test_task_tool_forwards_the_run_extension_snapshot_to_executor(monkeypatch):
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
     assemble_tools = MagicMock(return_value=[])
-    monkeypatch.setattr("deerflow.tools.get_available_tools", assemble_tools)
+    monkeypatch.setattr("harbor.tools.get_available_tools", assemble_tools)
 
     _run_task_tool(runtime=runtime, description="test", prompt="p", subagent_type="general-purpose", tool_call_id="tc-ext")
 
@@ -492,7 +492,7 @@ def _capture_task_executor_kwargs(monkeypatch, runtime, *, result=None):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **_kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **_kwargs: [])
 
     _run_task_tool(runtime=runtime, description="test", prompt="p", subagent_type="general-purpose", tool_call_id="tc-view")
     return captured["executor_kwargs"]
@@ -568,7 +568,7 @@ def test_task_tool_verifies_a_checkpointed_view_before_reusing_the_parent_sandbo
         calls.append((recorded, kwargs))
         return pin
 
-    monkeypatch.setattr("deerflow.subagents.batch_service.pin_parent_sandbox_skill_view", fake_pin)
+    monkeypatch.setattr("harbor.subagents.batch_service.pin_parent_sandbox_skill_view", fake_pin)
 
     executor_kwargs = _capture_task_executor_kwargs(monkeypatch, runtime)
 
@@ -603,7 +603,7 @@ def test_task_tool_keeps_the_resumed_view_pin_fresh_while_the_task_runs(monkeypa
 
         return keep_running()
 
-    monkeypatch.setattr("deerflow.subagents.batch_service._keep_view_pin", fake_keep)
+    monkeypatch.setattr("harbor.subagents.batch_service._keep_view_pin", fake_keep)
     futures = []
     real_ensure_future = asyncio.ensure_future
 
@@ -638,7 +638,7 @@ def test_task_tool_cancels_a_resumed_task_when_its_view_pin_is_lost(monkeypatch)
 
         return keep_running()
 
-    monkeypatch.setattr("deerflow.subagents.batch_service._keep_view_pin", fake_keep)
+    monkeypatch.setattr("harbor.subagents.batch_service._keep_view_pin", fake_keep)
 
     _capture_task_executor_kwargs(monkeypatch, runtime)
     heartbeat["on_lost"]()
@@ -650,7 +650,7 @@ def _resumed_view_pin_runtime(monkeypatch, pin):
     runtime = _make_runtime(app_config=SimpleNamespace(custom_agents={}))
     runtime.state[SHARED_THREAD_SKILL_VIEW_STATE_KEY] = ["specialist-skill"]
     runtime.state[SHARED_THREAD_SKILL_VIEW_REVISION_STATE_KEY] = _TEST_VIEW_REVISION.to_json()
-    monkeypatch.setattr("deerflow.subagents.batch_service.pin_parent_sandbox_skill_view", lambda *args, **kwargs: pin)
+    monkeypatch.setattr("harbor.subagents.batch_service.pin_parent_sandbox_skill_view", lambda *args, **kwargs: pin)
     return runtime, pin
 
 
@@ -663,7 +663,7 @@ def test_task_tool_keeps_the_isolated_path_without_a_checkpointed_revision(monke
         calls.append((args, kwargs))
         return _FakeViewPin(("specialist-skill",))
 
-    monkeypatch.setattr("deerflow.subagents.batch_service.pin_parent_sandbox_skill_view", fake_pin)
+    monkeypatch.setattr("harbor.subagents.batch_service.pin_parent_sandbox_skill_view", fake_pin)
 
     executor_kwargs = _capture_task_executor_kwargs(monkeypatch, runtime)
 
@@ -683,7 +683,7 @@ async def test_cancelled_resume_releases_a_pin_reserved_after_cancellation(monke
         assert allow_reservation.wait(timeout=5)
         return pin
 
-    monkeypatch.setattr("deerflow.subagents.batch_service.pin_parent_sandbox_skill_view", reserve)
+    monkeypatch.setattr("harbor.subagents.batch_service.pin_parent_sandbox_skill_view", reserve)
     pinning = asyncio.create_task(
         task_tool_module._pin_resumed_shared_skill_view(
             SharedThreadSkillViewSnapshot(pin.skills, _TEST_VIEW_REVISION, True),
@@ -717,8 +717,8 @@ def test_resumed_task_keeps_the_pin_until_timed_out_execution_tears_down(monkeyp
     result = _make_result(FakeSubagentStatus.TIMED_OUT, error="timed out")
     result.execution_done_event = threading.Event()
     deferred_releases = []
-    monkeypatch.setattr("deerflow.subagents.batch_service.pin_parent_sandbox_skill_view", lambda *args, **kwargs: pin)
-    monkeypatch.setattr("deerflow.subagents.batch_service._schedule_release", lambda release, **kwargs: deferred_releases.append(release))
+    monkeypatch.setattr("harbor.subagents.batch_service.pin_parent_sandbox_skill_view", lambda *args, **kwargs: pin)
+    monkeypatch.setattr("harbor.subagents.batch_service._schedule_release", lambda release, **kwargs: deferred_releases.append(release))
     monkeypatch.setattr(task_tool_module, "_schedule_deferred_subagent_cleanup", MagicMock())
 
     try:
@@ -756,7 +756,7 @@ def test_task_tool_installs_and_closes_narrow_middleware_recorder(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     _run_task_tool(runtime=runtime, description="test", prompt="p", subagent_type="general-purpose", tool_call_id="tc-journal")
 
@@ -794,7 +794,7 @@ def test_task_tool_omits_extensions_without_a_run_snapshot(monkeypatch):
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
     assemble_tools = MagicMock(return_value=[])
-    monkeypatch.setattr("deerflow.tools.get_available_tools", assemble_tools)
+    monkeypatch.setattr("harbor.tools.get_available_tools", assemble_tools)
 
     _run_task_tool(runtime=runtime, description="test", prompt="p", subagent_type="general-purpose", tool_call_id="tc-no-ext")
 
@@ -827,7 +827,7 @@ def test_bound_task_tool_forwards_explicit_execution_capacity(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     bound_tool = task_tool_module.bind_task_tool(capacity, app_config=app_config)
     coroutine = getattr(bound_tool, "coroutine", None)
@@ -881,7 +881,7 @@ def test_bound_task_tool_sizes_poll_budget_from_its_capacity(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     bound_tool = task_tool_module.bind_task_tool(capacity)
     coroutine = getattr(bound_tool, "coroutine", None)
@@ -907,7 +907,7 @@ def test_bound_task_tool_sync_path_uses_the_explicit_capacity(monkeypatch):
     would keep that wrapper around the unbound coroutine and drop the runtime's
     owned execution capacity on the sync path.
     """
-    from deerflow.tools.tools import _ensure_sync_invocable_tool
+    from harbor.tools.tools import _ensure_sync_invocable_tool
 
     runtime = _make_runtime()
     captured = {}
@@ -932,7 +932,7 @@ def test_bound_task_tool_sync_path_uses_the_explicit_capacity(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     # Snapshot func so monkeypatch undoes the in-place wrap after this test.
     monkeypatch.setattr(task_tool_module.task_tool, "func", task_tool_module.task_tool.func)
@@ -982,7 +982,7 @@ def test_task_tool_forwards_parent_identity_to_executor(monkeypatch, parent_cont
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     output = _run_task_tool(
         runtime=runtime,
@@ -1022,7 +1022,7 @@ def test_task_tool_forwards_is_internal_true_to_executor(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     _run_task_tool(runtime=runtime, description="test", prompt="p", subagent_type="general-purpose", tool_call_id="tc-1")
     assert captured["executor_kwargs"]["is_internal"] is True
@@ -1053,7 +1053,7 @@ def test_task_tool_preserves_overwrite_sandbox_state_for_executor(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     _run_task_tool(runtime=runtime, description="test", prompt="p", subagent_type="general-purpose", tool_call_id="tc-1")
     passed_sandbox = captured["executor_kwargs"]["sandbox_state"]
@@ -1084,7 +1084,7 @@ def test_task_tool_forwards_is_internal_false_to_executor(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     _run_task_tool(runtime=runtime, description="test", prompt="p", subagent_type="general-purpose", tool_call_id="tc-1")
     assert captured["executor_kwargs"]["is_internal"] is False
@@ -1113,7 +1113,7 @@ def test_task_tool_copies_attributes_to_executor(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     _run_task_tool(runtime=runtime, description="test", prompt="p", subagent_type="general-purpose", tool_call_id="tc-1")
     executor_attrs = captured["executor_kwargs"]["authz_attributes"]
@@ -1136,7 +1136,7 @@ def test_task_tool_rejects_non_mapping_attributes(monkeypatch):
     monkeypatch.setattr(task_tool_module, "SubagentStatus", FakeSubagentStatus)
     monkeypatch.setattr(task_tool_module, "SubagentExecutor", DummyExecutor)
     monkeypatch.setattr(task_tool_module, "get_subagent_config", lambda _name, **_kwargs: _make_subagent_config())
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     runtime = _make_runtime()
     runtime.context["authz_attributes"] = ["not", "a", "mapping"]
@@ -1207,7 +1207,7 @@ def test_task_tool_threads_runtime_app_config_to_subagent_dependencies(monkeypat
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", fake_get_available_tools)
+    monkeypatch.setattr("harbor.tools.get_available_tools", fake_get_available_tools)
 
     output = _run_task_tool(
         runtime=runtime,
@@ -1238,7 +1238,7 @@ def test_task_tool_emits_running_and_completed_events(monkeypatch):
             "extension": ".pdf",
         }
     ]
-    runtime.context["deerflow_trace_id"] = "task-trace-1"
+    runtime.context["harbor_trace_id"] = "task-trace-1"
     events = []
     dispatched_events = []
     captured = {}
@@ -1284,8 +1284,8 @@ def test_task_tool_emits_running_and_completed_events(monkeypatch):
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module, "aemit_custom_event", fake_emit_custom_event)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    # task_tool lazily imports from deerflow.tools at call time, so patch that module-level function.
-    monkeypatch.setattr("deerflow.tools.get_available_tools", get_available_tools)
+    # task_tool lazily imports from harbor.tools at call time, so patch that module-level function.
+    monkeypatch.setattr("harbor.tools.get_available_tools", get_available_tools)
 
     output = _run_task_tool(
         runtime=runtime,
@@ -1300,7 +1300,7 @@ def test_task_tool_emits_running_and_completed_events(monkeypatch):
     assert captured["task_id"] == "tc-123"
     assert captured["executor_kwargs"]["thread_id"] == "thread-1"
     assert captured["executor_kwargs"]["parent_model"] == "ark-model"
-    assert captured["executor_kwargs"]["deerflow_trace_id"] == "task-trace-1"
+    assert captured["executor_kwargs"]["harbor_trace_id"] == "task-trace-1"
     assert captured["executor_kwargs"]["uploaded_files"] == runtime.state["uploaded_files"]
     assert captured["executor_kwargs"]["config"].max_turns == config.max_turns
     # Skills are no longer appended to system_prompt; they are loaded per-session
@@ -1344,7 +1344,7 @@ async def test_task_events_keep_the_dispatch_message_when_a_run_reuses_call_id(m
         lambda prompt: _make_result(FakeSubagentStatus.COMPLETED, ai_messages=[{"type": "ai", "content": prompt}], result="done"),
     )
     monkeypatch.setattr(task_tool_module, "cleanup_background_task", lambda _: None)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
     dispatches = [
         AIMessage(
             content="",
@@ -1408,7 +1408,7 @@ def test_task_tool_emits_cumulative_usage_on_running_event(monkeypatch):
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
     monkeypatch.setattr(task_tool_module, "_report_subagent_usage", lambda *_: None)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     _run_task_tool(
         runtime=runtime,
@@ -1480,7 +1480,7 @@ def test_task_tool_context_mode_captures_dispatch_time_history(monkeypatch, cont
     monkeypatch.setattr(task_tool_module, "get_background_task_result", lambda _: _make_result(FakeSubagentStatus.COMPLETED, result="done"))
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", load_tools)
+    monkeypatch.setattr("harbor.tools.get_available_tools", load_tools)
     kwargs = {"context_mode": context_mode} if context_mode is not None else {}
     result = _run_task_tool(runtime=runtime, prompt="Do the task", subagent_type="general-purpose", tool_call_id="tc-snapshot", **kwargs)
     assert _task_tool_message(result).additional_kwargs[SUBAGENT_STATUS_KEY] == "completed"
@@ -1524,7 +1524,7 @@ def test_task_dispatch_snapshot_does_not_include_unfinished_ambiguous_calls(monk
     monkeypatch.setattr(task_tool_module, "get_background_task_result", lambda _: _make_result(FakeSubagentStatus.COMPLETED, result="done"))
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
     result = _run_task_tool(runtime=runtime, prompt="Current delegated task", subagent_type="general-purpose", tool_call_id="current-dispatch", context_mode="snapshot")
     assert _task_tool_message(result).additional_kwargs[SUBAGENT_STATUS_KEY] == "completed"
     snapshot = captured["context_snapshot"]
@@ -1583,7 +1583,7 @@ def test_task_tool_propagates_tool_groups_to_subagent(monkeypatch, mcp_plugins):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", get_available_tools)
+    monkeypatch.setattr("harbor.tools.get_available_tools", get_available_tools)
 
     output = _run_task_tool(
         runtime=runtime,
@@ -1634,7 +1634,7 @@ def test_task_tool_uses_subagent_model_override_for_tool_loading(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", get_available_tools)
+    monkeypatch.setattr("harbor.tools.get_available_tools", get_available_tools)
 
     output = _run_task_tool(
         runtime=runtime,
@@ -1678,7 +1678,7 @@ def test_task_tool_inherits_parent_skill_allowlist_for_default_subagent(monkeypa
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", MagicMock(return_value=[]))
+    monkeypatch.setattr("harbor.tools.get_available_tools", MagicMock(return_value=[]))
 
     output = _run_task_tool(
         runtime=runtime,
@@ -1738,7 +1738,7 @@ def test_task_tool_applies_explicit_subagent_skills_independently_of_parent(
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", MagicMock(return_value=[]))
+    monkeypatch.setattr("harbor.tools.get_available_tools", MagicMock(return_value=[]))
 
     output = _run_task_tool(
         runtime=runtime,
@@ -1777,7 +1777,7 @@ def test_task_tool_no_tool_groups_passes_none(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", get_available_tools)
+    monkeypatch.setattr("harbor.tools.get_available_tools", get_available_tools)
 
     output = _run_task_tool(
         runtime=runtime,
@@ -1815,7 +1815,7 @@ def test_task_tool_runtime_none_passes_groups_none(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", get_available_tools)
+    monkeypatch.setattr("harbor.tools.get_available_tools", get_available_tools)
     fallback_app_config = SimpleNamespace(models=[SimpleNamespace(name="default-model")])
     monkeypatch.setattr(task_tool_module, "get_app_config", lambda: fallback_app_config)
 
@@ -1856,7 +1856,7 @@ def test_task_tool_runtime_none_passes_groups_none(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     output = _run_task_tool(
         runtime=_make_runtime(),
@@ -1903,7 +1903,7 @@ def test_task_tool_inherit_model_resolves_app_config_off_loop(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", get_available_tools)
+    monkeypatch.setattr("harbor.tools.get_available_tools", get_available_tools)
     monkeypatch.setattr(task_tool_module, "get_app_config", record_get_app_config)
 
     output = _run_task_tool(
@@ -1940,7 +1940,7 @@ def test_task_tool_returns_timed_out_message(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     output = _run_task_tool(
         runtime=_make_runtime(),
@@ -1975,7 +1975,7 @@ def test_task_tool_surfaces_stop_reason_for_capped_run(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     output = _run_task_tool(
         runtime=_make_runtime(),
@@ -2044,7 +2044,7 @@ def test_pending_polls_do_not_exhaust_the_main_wait_budget(monkeypatch):
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
     monkeypatch.setattr(task_tool_module, "cleanup_background_task", lambda _task_id: None)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     output = _run_task_tool(
         runtime=_make_runtime(),
@@ -2093,7 +2093,7 @@ def test_task_tool_polling_safety_timeout(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     output = _run_task_tool(
         runtime=_make_runtime(),
@@ -2157,7 +2157,7 @@ def test_polling_timeout_races_with_completion(monkeypatch, completion_point):
     monkeypatch.setattr(task_tool_module, "request_cancel_background_task", cancel_requests.append)
     monkeypatch.setattr(task_tool_module, "_schedule_deferred_subagent_cleanup", MagicMock())
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", poll_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     output = _run_task_tool(
         runtime=_make_runtime(),
@@ -2203,7 +2203,7 @@ def test_cleanup_called_on_completed(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
     monkeypatch.setattr(
         task_tool_module,
         "cleanup_background_task",
@@ -2243,7 +2243,7 @@ def test_cleanup_called_on_failed(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
     monkeypatch.setattr(
         task_tool_module,
         "cleanup_background_task",
@@ -2286,7 +2286,7 @@ def test_cleanup_called_on_timed_out(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
     monkeypatch.setattr(
         task_tool_module,
         "cleanup_background_task",
@@ -2364,7 +2364,7 @@ def test_cleanup_not_called_on_polling_safety_timeout(monkeypatch):
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
     monkeypatch.setattr(task_tool_module, "run_on_isolated_subagent_loop", fake_run_on_isolated_subagent_loop)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
     monkeypatch.setattr(
         task_tool_module,
         "cleanup_background_task",
@@ -2415,7 +2415,7 @@ def test_polling_timeout_schedules_cleanup_without_queue_allowance(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
     monkeypatch.setattr(task_tool_module, "_cleanup_poll_budget", lambda timeout_seconds: 7)
     monkeypatch.setattr(
         task_tool_module,
@@ -2472,7 +2472,7 @@ def test_cleanup_scheduled_on_cancellation(monkeypatch):
     monkeypatch.setattr(task_tool_module, "get_background_task_result", get_result)
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", cancel_on_second_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
     monkeypatch.setattr(
         task_tool_module,
         "cleanup_background_task",
@@ -2521,7 +2521,7 @@ def test_task_started_emit_failure_stops_subagent_reports_usage_and_cleans_up(mo
     monkeypatch.setattr(task_tool_module, "cleanup_background_task", lambda execution_id: cleanup_calls.append(execution_id))
     monkeypatch.setattr(task_tool_module, "_report_subagent_usage", lambda runtime, result: reported.append(result))
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     with pytest.raises(RuntimeError, match="emit boom"):
         _run_task_tool(
@@ -2608,7 +2608,7 @@ def test_unexpected_poller_error_deferred_cleanup_survives_sync_invocation(monke
     monkeypatch.setattr(task_tool_module, "run_on_isolated_subagent_loop", transport_to_persistent_loop)
     monkeypatch.setattr(task_tool_module, "_report_subagent_usage", lambda runtime, r, **kwargs: reported.append(r))
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     try:
         with pytest.raises(RuntimeError, match="status emit boom"):
@@ -2703,7 +2703,7 @@ def test_unexpected_error_with_failing_status_accessor_preserves_exception_and_a
     monkeypatch.setattr(task_tool_module, "run_on_isolated_subagent_loop", transport_to_persistent_loop)
     monkeypatch.setattr(task_tool_module, "_report_subagent_usage", lambda runtime, r, **kwargs: reported.append(r))
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     try:
         # The ORIGINAL exception is the accessor failure from the polling
@@ -2784,7 +2784,7 @@ def test_unexpected_error_re_raised_promptly_via_short_grace(monkeypatch):
     # Real asyncio.sleep + a tiny grace window: the unwind must return within
     # the grace bound, not after max_poll_count * 5s.
     monkeypatch.setattr(task_tool_module, "_UNEXPECTED_EXIT_GRACE_SECONDS", 0.2)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     with pytest.raises(RuntimeError, match="status emit boom"):
         _run_task_tool(
@@ -2891,7 +2891,7 @@ def test_deferred_cleanup_drops_final_usage_when_parent_loop_closed(monkeypatch)
     monkeypatch.setattr(task_tool_module, "cleanup_background_task", lambda execution_id_arg: cleanup_calls.append(execution_id_arg))
     monkeypatch.setattr(task_tool_module, "run_on_isolated_subagent_loop", transport_to_persistent_loop)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     runtime = SimpleNamespace(
         state={
@@ -2956,7 +2956,7 @@ def test_deferred_final_usage_reported_on_parent_loop_with_real_recorder(monkeyp
     ``_report_subagent_usage`` → ``journal.record_external_llm_usage_records``)
     instead of stubbing ``_report_subagent_usage``: the journal captures the
     running loop of every call, so a cross-thread report would surface here as
-    a wrong-loop (or no-loop) entry — the exact hazard ``deerflow_loop_bound``
+    a wrong-loop (or no-loop) entry — the exact hazard ``harbor_loop_bound``
     exists to prevent."""
     config = _make_subagent_config()
     cleanup_calls: list[str] = []
@@ -3029,7 +3029,7 @@ def test_deferred_final_usage_reported_on_parent_loop_with_real_recorder(monkeyp
     monkeypatch.setattr(task_tool_module, "request_cancel_background_task", lambda execution_id_arg: cancel_calls.append(execution_id_arg))
     monkeypatch.setattr(task_tool_module, "cleanup_background_task", lambda execution_id_arg: cleanup_calls.append(execution_id_arg))
     monkeypatch.setattr(task_tool_module, "run_on_isolated_subagent_loop", transport_to_persistent_loop)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     runtime = SimpleNamespace(
         state={
@@ -3235,7 +3235,7 @@ async def test_unexpected_error_grace_wait_cancellation_is_honored(monkeypatch):
     monkeypatch.setattr(task_tool_module, "request_cancel_background_task", lambda execution_id_arg: cancel_calls.append(execution_id_arg))
     monkeypatch.setattr(task_tool_module, "_finalize_interrupted_subagent", absorbing_finalize)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     coroutine = getattr(task_tool_module.task_tool, "coroutine", None)
     assert coroutine is not None
@@ -3324,7 +3324,7 @@ def test_execute_async_failure_leaves_no_background_residue(monkeypatch):
         "run_on_isolated_subagent_loop",
         lambda coro: deferred_schedules.append(coro) or (_ for _ in ()).throw(AssertionError("deferred cleanup must not be scheduled")),
     )
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     with pytest.raises(RuntimeError, match="Timed out starting isolated subagent event loop"):
         _run_task_tool(
@@ -3390,7 +3390,7 @@ def test_cancelled_cleanup_stops_after_timeout(monkeypatch):
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", cancel_on_first_sleep)
     monkeypatch.setattr(task_tool_module, "run_on_isolated_subagent_loop", fake_run_on_isolated_subagent_loop)
     monkeypatch.setattr(task_tool_module, "_report_subagent_usage", fake_report_subagent_usage)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
     monkeypatch.setattr(
         task_tool_module,
         "cleanup_background_task",
@@ -3455,7 +3455,7 @@ def test_cancellation_wait_uses_subagent_polling_budget(monkeypatch):
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", cancel_then_continue)
     monkeypatch.setattr(task_tool_module.asyncio, "wait_for", fail_on_fixed_timeout)
     monkeypatch.setattr(task_tool_module, "_report_subagent_usage", fake_report_subagent_usage)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
     monkeypatch.setattr(
         task_tool_module,
         "cleanup_background_task",
@@ -3559,7 +3559,7 @@ def test_cancellation_calls_request_cancel(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", cancel_on_first_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
     monkeypatch.setattr(
         task_tool_module,
         "request_cancel_background_task",
@@ -3608,7 +3608,7 @@ def test_task_tool_returns_cancelled_message(monkeypatch):
     monkeypatch.setattr(task_tool_module, "get_background_task_result", lambda _: next(responses))
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
     monkeypatch.setattr(
         task_tool_module,
         "cleanup_background_task",
@@ -3646,7 +3646,7 @@ def test_task_tool_emits_completed_metadata(monkeypatch):
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
     monkeypatch.setattr(task_tool_module, "_report_subagent_usage", lambda *_: None)
     monkeypatch.setattr(task_tool_module, "cleanup_background_task", lambda _: None)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", MagicMock(return_value=[]))
+    monkeypatch.setattr("harbor.tools.get_available_tools", MagicMock(return_value=[]))
 
     message = _task_tool_message(
         _run_task_tool(
@@ -3678,7 +3678,7 @@ def test_task_tool_emits_disappeared_task_metadata(monkeypatch):
     monkeypatch.setattr(task_tool_module, "get_background_task_result", lambda _: None)
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module, "cleanup_background_task", lambda _: None)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", MagicMock(return_value=[]))
+    monkeypatch.setattr("harbor.tools.get_available_tools", MagicMock(return_value=[]))
 
     message = _task_tool_message(
         _run_task_tool(
@@ -3712,7 +3712,7 @@ def test_task_tool_bounds_large_result_metadata(monkeypatch):
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
     monkeypatch.setattr(task_tool_module, "_report_subagent_usage", lambda *_: None)
     monkeypatch.setattr(task_tool_module, "cleanup_background_task", lambda _: None)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", MagicMock(return_value=[]))
+    monkeypatch.setattr("harbor.tools.get_available_tools", MagicMock(return_value=[]))
 
     message = _task_tool_message(
         _run_task_tool(
@@ -3782,7 +3782,7 @@ def test_cancellation_reports_subagent_usage(monkeypatch):
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", cancel_on_third_sleep)
     monkeypatch.setattr(task_tool_module, "_report_subagent_usage", fake_report_subagent_usage)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
     monkeypatch.setattr(task_tool_module, "request_cancel_background_task", lambda _: None)
     monkeypatch.setattr(
         task_tool_module,
@@ -3840,7 +3840,7 @@ def test_terminal_events_include_usage(monkeypatch, status, expected_type):
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
     monkeypatch.setattr(task_tool_module, "_report_subagent_usage", lambda *_: None)
     monkeypatch.setattr(task_tool_module, "cleanup_background_task", lambda _: None)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", MagicMock(return_value=[]))
+    monkeypatch.setattr("harbor.tools.get_available_tools", MagicMock(return_value=[]))
 
     _run_task_tool(
         runtime=runtime,
@@ -3875,7 +3875,7 @@ def test_terminal_event_omits_usage_without_measured_tokens(monkeypatch, records
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
     monkeypatch.setattr(task_tool_module, "_report_subagent_usage", lambda *_: None)
     monkeypatch.setattr(task_tool_module, "cleanup_background_task", lambda _: None)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", MagicMock(return_value=[]))
+    monkeypatch.setattr("harbor.tools.get_available_tools", MagicMock(return_value=[]))
 
     command = _run_task_tool(
         runtime=runtime,
@@ -3972,7 +3972,7 @@ def _run_completed_task_tool(monkeypatch, *, result_text: str, tool_receipts: li
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     command = _run_task_tool(
         runtime=_make_runtime(),
@@ -3994,13 +3994,13 @@ def _run_completed_task_tool_with_criteria(monkeypatch, *, criteria: list[str], 
     # The checklist reads through the sandbox-native virtual path form.
     files = {"/mnt/user-data/outputs/report.md": "report body"}
     monkeypatch.setattr(
-        "deerflow.sandbox.tools.read_current_file_content",
+        "harbor.sandbox.tools.read_current_file_content",
         lambda _runtime, path: files[path] if path in files else (_ for _ in ()).throw(FileNotFoundError(path)),
     )
     # A bounded size is established before any read; fake the prober over the
     # same fake filesystem.
     monkeypatch.setattr(
-        "deerflow.subagents.acceptance_checks._probe_file_size",
+        "harbor.subagents.acceptance_checks._probe_file_size",
         lambda _runtime, path, _thread_data: len(files[path].encode("utf-8")) if path in files else (_ for _ in ()).throw(FileNotFoundError(path)),
     )
 
@@ -4021,7 +4021,7 @@ def _run_completed_task_tool_with_criteria(monkeypatch, *, criteria: list[str], 
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     command = _run_task_tool(
         runtime=_make_runtime(),
@@ -4081,7 +4081,7 @@ def test_task_tool_acceptance_check_failure_is_isolated(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     command = _run_task_tool(
         runtime=_make_runtime(),
@@ -4155,7 +4155,7 @@ def test_task_tool_failed_carries_receipts_without_verdict(monkeypatch):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     command = _run_task_tool(
         runtime=_make_runtime(),
@@ -4191,7 +4191,7 @@ def _capture_executor_call(monkeypatch, **call_kwargs):
     )
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     kwargs = {
         "runtime": _make_runtime(),
@@ -4226,7 +4226,7 @@ def test_task_tool_does_not_invent_missing_thread_incarnation(monkeypatch):
 def test_task_tool_rejects_stale_standalone_thread_incarnation(monkeypatch):
     runtime = _make_runtime()
     runtime.context["thread_incarnation"] = "incarnation-1"
-    runtime.context["__deerflow_thread_incarnation_metadata_guard"] = True
+    runtime.context["__harbor_thread_incarnation_metadata_guard"] = True
     runtime.config["metadata"]["thread_incarnation"] = "incarnation-2"
 
     with pytest.raises(RuntimeError, match="stale thread incarnation"):
@@ -4292,7 +4292,7 @@ def test_one_task_model_is_local_and_used_before_tool_assembly(monkeypatch, stat
     monkeypatch.setattr(task_tool_module, "get_background_task_result", lambda _: _make_result(status, result="done", error="stopped"))
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _: None)
     assemble = MagicMock(return_value=[])
-    monkeypatch.setattr("deerflow.tools.get_available_tools", assemble)
+    monkeypatch.setattr("harbor.tools.get_available_tools", assemble)
     _run_task_tool(runtime=runtime, prompt="calculate", subagent_type="general-purpose", tool_call_id="choice", model_name="child-B")
     assert seen["config"].model == "child-B"
     assert seen["config"] is not parent
@@ -4308,7 +4308,7 @@ def test_unknown_task_model_rejects_before_assembly(monkeypatch):
     monkeypatch.setattr(task_tool_module, "get_available_subagent_names", lambda **kwargs: ["general-purpose"])
     monkeypatch.setattr(task_tool_module, "get_subagent_config", lambda *args, **kwargs: _make_subagent_config())
     assemble = MagicMock()
-    monkeypatch.setattr("deerflow.tools.get_available_tools", assemble)
+    monkeypatch.setattr("harbor.tools.get_available_tools", assemble)
     message = _task_tool_message(_run_task_tool(runtime=runtime, prompt="calculate", subagent_type="general-purpose", tool_call_id="choice", model_name="unknown"))
     assert message.additional_kwargs[SUBAGENT_STATUS_KEY] == "failed"
     assert "not configured" in message.content
@@ -4333,7 +4333,7 @@ def test_parallel_task_choices_do_not_mutate_parent_or_shared_config(monkeypatch
     monkeypatch.setattr(task_tool_module, "get_subagent_config", lambda *args, **kwargs: shared)
     monkeypatch.setattr(task_tool_module, "get_background_task_result", lambda _: _make_result(FakeSubagentStatus.COMPLETED, result="done"))
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _: None)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     async def run_both():
         return await asyncio.gather(*(task_tool_module.task_tool.coroutine(runtime=runtime, prompt="calculate", subagent_type="general-purpose", tool_call_id=name, model_name=name) for name in ["B", "C"]))
@@ -4443,7 +4443,7 @@ def test_rejected_preflight_creates_no_executor_and_assembles_no_tools(monkeypat
     executor = MagicMock()
     assemble = MagicMock()
     monkeypatch.setattr(task_tool_module, "SubagentExecutor", executor)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", assemble)
+    monkeypatch.setattr("harbor.tools.get_available_tools", assemble)
 
     message = _task_tool_message(_run_task_tool(runtime=_make_runtime(), prompt="do work", subagent_type="general-purpose", tool_call_id="tc-rejected"))
 
@@ -4476,7 +4476,7 @@ def test_task_tool_binds_the_preflight_config_on_the_happy_path(monkeypatch):
     monkeypatch.setattr(task_tool_module, "get_background_task_result", lambda _: _make_result(FakeSubagentStatus.COMPLETED, result="done"))
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _: None)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
 
     message = _task_tool_message(_run_task_tool(runtime=runtime, description="happy path", prompt="do work", subagent_type="general-purpose", tool_call_id="tc-happy"))
 

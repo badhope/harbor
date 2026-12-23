@@ -1,24 +1,24 @@
 ---
 title: Create Your First Harness
-description: This tutorial shows you how to use the DeerFlow Harness programmatically — importing and using DeerFlow directly in your Python code rather than through the web interface.
+description: This tutorial shows you how to use the Harbor Harness programmatically — importing and using Harbor directly in your Python code rather than through the web interface.
 ---
 
 import { Callout, Steps } from "nextra/components";
 
 # Create Your First Harness
 
-This tutorial shows you how to use the DeerFlow Harness programmatically — importing and using DeerFlow directly in your Python code rather than through the web interface.
+This tutorial shows you how to use the Harbor Harness programmatically — importing and using Harbor directly in your Python code rather than through the web interface.
 
 ## Prerequisites
 
 - Python 3.12+
 - `uv` installed
-- DeerFlow repository cloned
+- Harbor repository cloned
 
 ## Install
 
 ```bash
-cd deer-flow/backend
+cd harbor/backend
 uv sync
 ```
 
@@ -36,18 +36,18 @@ models:
     api_key: $OPENAI_API_KEY
 
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: harbor.sandbox.local:LocalSandboxProvider
 
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.ddg_search.tools:web_search_tool
+    use: harbor.community.ddg_search.tools:web_search_tool
   - name: read_file
     group: file:read
-    use: deerflow.sandbox.tools:read_file_tool
+    use: harbor.sandbox.tools:read_file_tool
   - name: write_file
     group: file:write
-    use: deerflow.sandbox.tools:write_file_tool
+    use: harbor.sandbox.tools:write_file_tool
 ```
 
 ## Write the code
@@ -60,13 +60,13 @@ Create `my_agent.py` in the `backend/` directory:
 
 ```python
 import os
-from deerflow.client import DeerFlowClient
+from harbor.client import HarborClient
 
 os.environ["OPENAI_API_KEY"] = "sk-..."
 
 # The client loads config.yaml itself. To select a specific file,
-# set DEER_FLOW_CONFIG_PATH before constructing the client.
-client = DeerFlowClient()
+# set HARBOR_CONFIG_PATH before constructing the client.
+client = HarborClient()
 
 for event in client.stream(
     message="Write a Python fibonacci function with a docstring",

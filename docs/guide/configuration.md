@@ -74,7 +74,7 @@ revision when publishing delivery and terminal evidence, including in strict mod
 Unconfirmed publication is logged separately from the committed takeover; it does
 not undo the recovered Run or queue a new publication attempt.
 
-Operators can extend lead-agent, subagent, and DeerMem extraction prompts with
+Operators can extend lead-agent, subagent, and HarborMem extraction prompts with
 literal prepend/append configuration without editing source templates. See
 [prompt overlays](../../backend/docs/CONFIGURATION.md#prompt-overlays).
 
@@ -91,7 +91,7 @@ A warning identifies `retry_max_attempts` values overridden by admission.
 In `make setup`, **Google Gemini** uses the native Gemini SDK. Press Enter at
 the model prompt to use `gemini-3.8-flash` or enter a different Gemini model ID.
 The generated model profile uses `api_key: $GEMINI_API_KEY`. For Gemini 3.8
-Flash, DeerFlow omits sampling parameters and candidate count, and echoes
+Flash, Harbor omits sampling parameters and candidate count, and echoes
 Gemini's call ID with each tool result.
 
 For Google's official Gemini OpenAI-compatible endpoint, use the
@@ -108,16 +108,16 @@ streams simulate chunks from a non-streaming response, while no-tool streams sta
 Newline compatibility preserves literal escapes inside backtick and tilde code
 fences, including unclosed fences, in complete and streamed replies.
 
-1. **Clone the DeerFlow repository**
+1. **Clone the Harbor repository**
 
    ```bash
-   git clone https://github.com/bytedance/deer-flow.git
-   cd deer-flow
+   git clone https://github.com/badhope/harbor.git
+   cd harbor
    ```
 
 2. **Run the setup wizard**
 
-   From the project root directory (`deer-flow/`), run:
+   From the project root directory (`harbor/`), run:
 
    ```bash
    make setup
@@ -127,7 +127,7 @@ fences, including unclosed fences, in complete and streamed replies.
 
    The wizard also lets you configure an optional web search provider, or skip it for now.
 
-   [DeepSeek web search](../../backend/docs/CONFIGURATION.md#deepseek-web-search) uses `deerflow.community.deepseek.tools:web_search_tool`. Configure `DEEPSEEK_API_KEY` in the Gateway environment and replace the active `web_search` entry with the example in `config.example.yaml`. Set `thinking: true` for multi-step thinking search, independently of the main DeerFlow model. The default is `false`. Results include a generated answer and screened, deduplicated source links.
+   [DeepSeek web search](../../backend/docs/CONFIGURATION.md#deepseek-web-search) uses `harbor.community.deepseek.tools:web_search_tool`. Configure `DEEPSEEK_API_KEY` in the Gateway environment and replace the active `web_search` entry with the example in `config.example.yaml`. Set `thinking: true` for multi-step thinking search, independently of the main Harbor model. The default is `false`. Results include a generated answer and screened, deduplicated source links.
 
    Brave web search preserves valid entries in mixed result lists. Malformed response containers or lists containing no usable entries return a structured format error; missing, null, or empty results keep the existing "No results found" response. Format errors also log the malformed container's path and type, or the absence of usable result objects, without including search queries, credentials, or payload values.
 
@@ -161,7 +161,7 @@ fences, including unclosed fences, in complete and streamed replies.
 
    Browserless fetch and capture accept positive finite request timeouts in seconds. Invalid values fall back to 30 seconds. See [Browserless configuration](../../backend/docs/CONFIGURATION.md#delegated-fetch-backend-isolation).
 
-   Self-hosted Browserless, Crawl4AI, Firecrawl, and fastCRW fetch backends require outbound isolation from private, loopback, link-local, and cloud-metadata networks before setting `network_isolation_confirmed: true` on each tool. DeerFlow rejects private or unverifiable backends by default because those services handle redirects, DNS resolution, and subresources themselves. `allow_private_addresses` permits intentional internal target URLs and does not bypass the backend check. See [delegated fetch deployment](../../backend/docs/CONFIGURATION.md#delegated-fetch-backend-isolation); `make doctor` reports backend configurations that would be refused.
+   Self-hosted Browserless, Crawl4AI, Firecrawl, and fastCRW fetch backends require outbound isolation from private, loopback, link-local, and cloud-metadata networks before setting `network_isolation_confirmed: true` on each tool. Harbor rejects private or unverifiable backends by default because those services handle redirects, DNS resolution, and subresources themselves. `allow_private_addresses` permits intentional internal target URLs and does not bypass the backend check. See [delegated fetch deployment](../../backend/docs/CONFIGURATION.md#delegated-fetch-backend-isolation); `make doctor` reports backend configurations that would be refused.
 
    Crawl4AI `web_fetch` accepts an optional `max_chars` tool setting (positive integer, default 4096) for its output cap. A page cut at the cap ends with a note giving the kept and total length, so the agent knows the page goes on. Outputs above `tool_output.externalize_min_chars` are still externalized to a file.
 
@@ -180,7 +180,7 @@ fences, including unclosed fences, in complete and streamed replies.
    `make support-bundle`. The command prints reporter next steps, writes a
    `*-issue-summary.md` file to paste into the issue, a `*-issue-draft.md` file
    for AI-assisted issue filing, and an optional evidence zip under
-   `.deer-flow/support-bundles/`. If an AI assistant files the issue, start from
+   `.harbor/support-bundles/`. If an AI assistant files the issue, start from
    the draft and replace every REQUIRED placeholder instead of inventing missing
    facts. Attach the zip only if a maintainer asks for it, or if the summary
    alone is not enough. Maintainers and AI triage tools can start with
@@ -204,28 +204,28 @@ fences, including unclosed fences, in complete and streamed replies.
    For thread manifests, runtime path assignments in the checkout `.env`
    override shell exports, even when the assigned value is empty. For the
    bundle, relative paths resolve from the checkout. Simple references such as
-   `DEER_FLOW_HOME="$PWD/backend/.deer-flow"` use the checkout as `PWD`.
+   `HARBOR_HOME="$PWD/backend/.harbor"` use the checkout as `PWD`.
    Single-quoted references remain literal. If the checkout `.env` cannot be
    read or decoded as UTF-8, the bundle uses shell exports and default paths.
 
-   A nonempty `DEER_FLOW_HOME` is the only runtime root searched. With only
-   `DEER_FLOW_PROJECT_ROOT` set, the bundle searches the local launcher's
-   `backend/.deer-flow` first, then the configured project's `.deer-flow`.
+   A nonempty `HARBOR_HOME` is the only runtime root searched. With only
+   `HARBOR_PROJECT_ROOT` set, the bundle searches the local launcher's
+   `backend/.harbor` first, then the configured project's `.harbor`.
    When both values are empty or unset, it searches the checkout's
-   `.deer-flow` first, then `backend/.deer-flow`. For configured roots outside
-   the checkout, the report shows `{DEER_FLOW_HOME}` or
-   `{DEER_FLOW_PROJECT_ROOT}/.deer-flow` in place of the absolute directory.
+   `.harbor` first, then `backend/.harbor`. For configured roots outside
+   the checkout, the report shows `{HARBOR_HOME}` or
+   `{HARBOR_PROJECT_ROOT}/.harbor` in place of the absolute directory.
 
-   A standalone Gateway resolves a relative `DEER_FLOW_HOME` against its own
+   A standalone Gateway resolves a relative `HARBOR_HOME` against its own
    working directory, which the bundle does not share. When the Gateway reads
-   runtime paths from `backend/.env` or `DEER_FLOW_ENV_FILE`, export the
+   runtime paths from `backend/.env` or `HARBOR_ENV_FILE`, export the
    absolute path of the data directory it is using before collecting the
    bundle, and make sure the checkout `.env` does not override it.
 
-   > **Advanced / manual configuration**: If you prefer to edit `config.yaml` directly, run `make config` instead to copy the full template. Optional dependency auto-detection accepts UTF-8 configuration files with or without a byte-order mark (BOM). It checks an existing `DEER_FLOW_CONFIG_PATH` first, then `DEER_FLOW_PROJECT_ROOT/config.yaml`, before the checkout's default locations. Local startup also accepts the project-root configuration when the checkout has no `config.yaml`. See `config.example.yaml` for the complete reference including CLI-backed providers (Codex CLI, Claude Code OAuth), OpenRouter, Responses API, subagent runtime caps such as `subagents.max_total_per_run`, and more.
+   > **Advanced / manual configuration**: If you prefer to edit `config.yaml` directly, run `make config` instead to copy the full template. Optional dependency auto-detection accepts UTF-8 configuration files with or without a byte-order mark (BOM). It checks an existing `HARBOR_CONFIG_PATH` first, then `HARBOR_PROJECT_ROOT/config.yaml`, before the checkout's default locations. Local startup also accepts the project-root configuration when the checkout has no `config.yaml`. See `config.example.yaml` for the complete reference including CLI-backed providers (Codex CLI, Claude Code OAuth), OpenRouter, Responses API, subagent runtime caps such as `subagents.max_total_per_run`, and more.
 
    Optional per-model pricing must use one currency across all priced models.
-   DeerFlow disables Console cost estimates when currencies are mixed rather
+   Harbor disables Console cost estimates when currencies are mixed rather
    than presenting an invalid aggregate.
    When a provider reports a dated snapshot ID such as `gpt-4o-2024-08-06`,
    Console prices it at the configured `gpt-4o` entry unless that snapshot has
@@ -281,7 +281,7 @@ fences, including unclosed fences, in complete and streamed replies.
    and run from `backend/`:
 
    ```bash
-   DEER_FLOW_RUN_LIVE_TESTS=1 uv run --no-sync pytest tests/test_managed_deepseek_live.py -q
+   HARBOR_RUN_LIVE_TESTS=1 uv run --no-sync pytest tests/test_managed_deepseek_live.py -q
    ```
 
    These opt-in tests send short requests to DeepSeek and may incur charges;
@@ -299,7 +299,7 @@ fences, including unclosed fences, in complete and streamed replies.
    remain subject to the existing model authorization policy.
 
    The encrypted catalog and a generated local encryption key are stored in
-   `$DEER_FLOW_HOME/managed-models/` (default `.deer-flow/managed-models/`). Persist
+   `$HARBOR_HOME/managed-models/` (default `.harbor/managed-models/`). Persist
    and back up the **whole directory**, restrict filesystem access, and share it
    across Gateway workers/replicas that should use the same catalog. The local key
    is protected by filesystem permissions; encryption does not protect against
@@ -365,7 +365,7 @@ fences, including unclosed fences, in complete and streamed replies.
 
      - name: qwen3-32b-vllm
        display_name: Qwen3 32B (vLLM)
-       use: deerflow.models.vllm_provider:VllmChatModel
+       use: harbor.models.vllm_provider:VllmChatModel
        model: Qwen/Qwen3-32B
        api_key: $VLLM_API_KEY
        base_url: http://localhost:8000/v1
@@ -388,12 +388,12 @@ fences, including unclosed fences, in complete and streamed replies.
 
    When thinking is disabled on a legacy profile, blank `extra_body`, `thinking`, and nested `extra_body.thinking` keys in a `when_thinking_enabled` template are treated as absent during dialect inference. When thinking is enabled, template values are forwarded as configured.
 
-   Models whose provider contract differs from DeerFlow's generic thinking/effort assumptions can declare a per-model mapping-valued `reasoning:` block (thinking `unsupported`/`optional`/`required`, the accepted effort values with aliases and a default, the payload dialect, and the reasoning-history requirement). The setup wizard's Z.AI GLM-5.3-Flash profile uses it: thinking stays on for every foreground and background call, and the effort selector offers the model's own `low`/`high`/`max` levels. Ollama's existing boolean `reasoning: true` remains a native provider setting and is forwarded to ChatOllama. When migrating a profile to a custom effort `path`, remove any old `reasoning_effort` setting from the profile and thinking templates; configuration validation rejects the leftover key. The chat UI drops a remembered provider-specific effort when switching to a legacy model that does not advertise it. Profiles without the block keep their existing provider behavior. See `config.example.yaml` for the shape and the equivalent manual configuration.
+   Models whose provider contract differs from Harbor's generic thinking/effort assumptions can declare a per-model mapping-valued `reasoning:` block (thinking `unsupported`/`optional`/`required`, the accepted effort values with aliases and a default, the payload dialect, and the reasoning-history requirement). The setup wizard's Z.AI GLM-5.3-Flash profile uses it: thinking stays on for every foreground and background call, and the effort selector offers the model's own `low`/`high`/`max` levels. Ollama's existing boolean `reasoning: true` remains a native provider setting and is forwarded to ChatOllama. When migrating a profile to a custom effort `path`, remove any old `reasoning_effort` setting from the profile and thinking templates; configuration validation rejects the leftover key. The chat UI drops a remembered provider-specific effort when switching to a legacy model that does not advertise it. Profiles without the block keep their existing provider behavior. See `config.example.yaml` for the shape and the equivalent manual configuration.
 
-   For vLLM 0.19.0, use `deerflow.models.vllm_provider:VllmChatModel`. For Qwen-style reasoning models, DeerFlow toggles reasoning with `extra_body.chat_template_kwargs.enable_thinking` and preserves vLLM's non-standard `reasoning` field across multi-turn tool-call conversations. Legacy `thinking` configs are normalized automatically for backward compatibility, without modifying model defaults or caller-owned `extra_body` dictionaries; a reused dictionary can change the legacy switch between requests. If the endpoint reports a cumulative usage snapshot on every streaming chunk, set `cumulative_stream_usage: true` so DeerFlow converts those snapshots into per-chunk deltas; the option is disabled by default and leaves usage unchanged when a stable completion id is unavailable. Reasoning models may also require the server to be started with `--reasoning-parser ...`. If your local vLLM deployment accepts any non-empty API key, you can still set `VLLM_API_KEY` to a placeholder value.
+   For vLLM 0.19.0, use `harbor.models.vllm_provider:VllmChatModel`. For Qwen-style reasoning models, Harbor toggles reasoning with `extra_body.chat_template_kwargs.enable_thinking` and preserves vLLM's non-standard `reasoning` field across multi-turn tool-call conversations. Legacy `thinking` configs are normalized automatically for backward compatibility, without modifying model defaults or caller-owned `extra_body` dictionaries; a reused dictionary can change the legacy switch between requests. If the endpoint reports a cumulative usage snapshot on every streaming chunk, set `cumulative_stream_usage: true` so Harbor converts those snapshots into per-chunk deltas; the option is disabled by default and leaves usage unchanged when a stable completion id is unavailable. Reasoning models may also require the server to be started with `--reasoning-parser ...`. If your local vLLM deployment accepts any non-empty API key, you can still set `VLLM_API_KEY` to a placeholder value.
 
    When prompt caching is enabled for a model configured with
-   `deerflow.models.claude_provider:ClaudeChatModel`, DeerFlow preserves thinking
+   `harbor.models.claude_provider:ClaudeChatModel`, Harbor preserves thinking
    and redacted-thinking history without placing cache breakpoints directly on
    those blocks. Extended-thinking tool follow-ups can keep using prompt caching.
    The setup wizard's Anthropic preset, the Anthropic example in `config.example.yaml`,
@@ -405,14 +405,14 @@ fences, including unclosed fences, in complete and streamed replies.
    models:
      - name: gpt-5.4
        display_name: GPT-5.4 (Codex CLI)
-       use: deerflow.models.openai_codex_provider:CodexChatModel
+       use: harbor.models.openai_codex_provider:CodexChatModel
        model: gpt-5.4
        supports_thinking: true
        supports_reasoning_effort: true
 
      - name: claude-sonnet-4.6
        display_name: Claude Sonnet 4.6 (Claude Code OAuth)
-       use: deerflow.models.claude_provider:ClaudeChatModel
+       use: harbor.models.claude_provider:ClaudeChatModel
        model: claude-sonnet-4-6
        max_tokens: 4096
        supports_thinking: true
@@ -439,9 +439,9 @@ fences, including unclosed fences, in complete and streamed replies.
    - CLI credential JSON files accept UTF-8 with or without a BOM, independently of the host locale. `make doctor` accepts the same files when checking CLI authentication. Invalid text encoding is treated as an unreadable source; Claude Code can still try its default file after an invalid override.
    - ACP agent entries are separate from model providers — if you configure `acp_agents.codex`, point it at a Codex ACP adapter such as `npx -y @zed-industries/codex-acp`
    - The ACP agent `command` is resolved before the agent starts, so npm-installed launchers work on Windows too: `npx` or `mcode` is spawned as its `npx.cmd`/`mcode.cmd` shim instead of failing with a command-not-found error, and an absolute path such as `C:\Users\me\AppData\Roaming\npm\mcode` resolves to the `mcode.cmd` shim beside npm's extensionless shell script instead of failing with `WinError 193`. The lookup uses the `PATH` the agent subprocess will actually see (`acp_agents.<name>.env.PATH` when set, otherwise the Gateway's) and hands the spawn an absolute path, so a relative `PATH` entry cannot be re-interpreted inside the agent's own workspace. Relative launchers (for example `bin/mcode`) are resolved from the Gateway working directory. Install launchers outside writable task workspaces and use an absolute path if the Gateway working directory can vary. If a configured path fails to launch, check that the file exists and the Gateway account can execute it.
-   - Set `acp_agents.<name>.model` to an external agent's model ID to select it after session creation and before the prompt. DeerFlow uses an advertised `category: model` select option, or a select option with ID `model` if its category is omitted. For these options, the model must be an advertised choice and the agent must confirm it as the current selection before DeerFlow sends the prompt. If no model option is advertised, DeerFlow uses the legacy `session/set_model` interface. A rejected selection fails the invocation before the prompt; omitting `model` keeps the agent's default.
-   - Each ACP agent's `timeout_seconds` (default: 1800) is one shared budget for initialization, session creation, model selection, and the prompt, starting after the subprocess launches. On timeout, DeerFlow aborts the invocation and closes the subprocess before returning an error. Workspace/MCP preparation and subprocess cleanup are outside this budget. A transport timeout raised before the deadline is reported separately.
-   - If an ACP agent exits before answering (for example because it is not authenticated or a configured argument is wrong), DeerFlow reports its exit code within a few seconds instead of waiting for `timeout_seconds`, and records the exit status in the Gateway log. DeerFlow drains agent stderr continuously to keep the subprocess responsive.
+   - Set `acp_agents.<name>.model` to an external agent's model ID to select it after session creation and before the prompt. Harbor uses an advertised `category: model` select option, or a select option with ID `model` if its category is omitted. For these options, the model must be an advertised choice and the agent must confirm it as the current selection before Harbor sends the prompt. If no model option is advertised, Harbor uses the legacy `session/set_model` interface. A rejected selection fails the invocation before the prompt; omitting `model` keeps the agent's default.
+   - Each ACP agent's `timeout_seconds` (default: 1800) is one shared budget for initialization, session creation, model selection, and the prompt, starting after the subprocess launches. On timeout, Harbor aborts the invocation and closes the subprocess before returning an error. Workspace/MCP preparation and subprocess cleanup are outside this budget. A transport timeout raised before the deadline is reported separately.
+   - If an ACP agent exits before answering (for example because it is not authenticated or a configured argument is wrong), Harbor reports its exit code within a few seconds instead of waiting for `timeout_seconds`, and records the exit status in the Gateway log. Harbor drains agent stderr continuously to keep the subprocess responsive.
    - Keep Gateway launch configuration writable only by operators. ACP launchers run with the Gateway OS user, independently of the thread sandbox provider.
    - MiniMax Code speaks ACP directly. Install and authenticate it, then add it as an ACP agent:
 
@@ -459,9 +459,9 @@ fences, including unclosed fences, in complete and streamed replies.
        auto_approve_permissions: false
    ```
 
-   `mcode` must be on the Gateway process's `PATH`; installing it only on the Docker host does not make it available inside the Gateway container. DeerFlow invokes it through `invoke_acp_agent` in a per-thread ACP workspace and forwards enabled MCP servers. Keep `auto_approve_permissions: false` for untrusted tasks; enable it only when mcode must edit files or run commands and you trust the task.
+   `mcode` must be on the Gateway process's `PATH`; installing it only on the Docker host does not make it available inside the Gateway container. Harbor invokes it through `invoke_acp_agent` in a per-thread ACP workspace and forwards enabled MCP servers. Keep `auto_approve_permissions: false` for untrusted tasks; enable it only when mcode must edit files or run commands and you trust the task.
 
-   Pi can be used as an external coding agent through the community `pi-acp` adapter. The adapter launches the separate `pi` executable, so install both packages in the Gateway environment before starting DeerFlow. `pi-acp` currently requires Node.js 22+ and pi 0.81.0+:
+   Pi can be used as an external coding agent through the community `pi-acp` adapter. The adapter launches the separate `pi` executable, so install both packages in the Gateway environment before starting Harbor. `pi-acp` currently requires Node.js 22+ and pi 0.81.0+:
 
    ```bash
    npm install --global @earendil-works/pi-coding-agent
@@ -503,11 +503,11 @@ fences, including unclosed fences, in complete and streamed replies.
 
    </details>
 
-For an explicit backend dotenv file, export `DEER_FLOW_ENV_FILE` before startup,
-alongside `DEER_FLOW_CONFIG_PATH` if needed. For example, from `backend/`:
+For an explicit backend dotenv file, export `HARBOR_ENV_FILE` before startup,
+alongside `HARBOR_CONFIG_PATH` if needed. For example, from `backend/`:
 
 ```bash
-DEER_FLOW_ENV_FILE=/srv/deer-flow/stage.env DEER_FLOW_CONFIG_PATH=/srv/deer-flow/stage.yaml make gateway
+HARBOR_ENV_FILE=/srv/harbor/stage.env HARBOR_CONFIG_PATH=/srv/harbor/stage.yaml make gateway
 ```
 
 Relative dotenv paths use the backend process working directory; absolute paths
@@ -534,7 +534,7 @@ the exception type, without backend error details.
 
 ## Using Multiple Providers
 
-LangSmith and Langfuse attach as LangChain callbacks, so you can enable both and DeerFlow reports each run to both. If an enabled provider is missing required credentials or fails to initialize, DeerFlow fails fast and names it. Monocle uses a global OpenTelemetry provider rather than a callback; Langfuse shares that provider, so all three can run together. Because both span processors sit on the same shared provider, Monocle's exporters also see Langfuse's spans when both are enabled.
+LangSmith and Langfuse attach as LangChain callbacks, so you can enable both and Harbor reports each run to both. If an enabled provider is missing required credentials or fails to initialize, Harbor fails fast and names it. Monocle uses a global OpenTelemetry provider rather than a callback; Langfuse shares that provider, so all three can run together. Because both span processors sit on the same shared provider, Monocle's exporters also see Langfuse's spans when both are enabled.
 
 For Docker deployments, tracing is disabled by default. Set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` in your `.env` to enable it.
 
@@ -578,7 +578,7 @@ models:
     api_key: not-required
 ```
 
-For containerized DeerFlow, loopback refers to the container. Use a host-reachable
+For containerized Harbor, loopback refers to the container. Use a host-reachable
 endpoint such as `http://host.docker.internal:8000/v1` on Docker Desktop, and
 configure the server to listen on an interface reachable from that container.
 For Web setup, use **Custom OpenAI-compatible** with the same endpoint and model

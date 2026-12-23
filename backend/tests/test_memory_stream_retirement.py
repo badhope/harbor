@@ -8,9 +8,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from deerflow.runtime import MemoryStreamBridge, RunManager, RunStatus, StreamGap
-from deerflow.runtime.runs.store.memory import MemoryRunStore
-from deerflow.runtime.stream_bridge.base import END_SENTINEL, HEARTBEAT_SENTINEL
+from harbor.runtime import MemoryStreamBridge, RunManager, RunStatus, StreamGap
+from harbor.runtime.runs.store.memory import MemoryRunStore
+from harbor.runtime.stream_bridge.base import END_SENTINEL, HEARTBEAT_SENTINEL
 
 
 async def _finish(bridge, streams, pending=()):
@@ -250,7 +250,7 @@ async def test_delayed_cleanup_does_not_retire_a_replacement_stream(monkeypatch)
         delay_started.set()
         await release_delay.wait()
 
-    monkeypatch.setattr("deerflow.runtime.stream_bridge.memory.asyncio", SimpleNamespace(sleep=pause_cleanup))
+    monkeypatch.setattr("harbor.runtime.stream_bridge.memory.asyncio", SimpleNamespace(sleep=pause_cleanup))
     await bridge.publish(run_id, "messages", "old")
     delayed = asyncio.create_task(bridge.cleanup(run_id, delay=60))
     try:

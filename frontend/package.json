@@ -1,6 +1,6 @@
 {
-  "name": "deer-flow-frontend",
-  "version": "2.3.0-dev",
+  "name": "harbor-frontend",
+  "version": "0.0.1",
   "private": true,
   "type": "module",
   "scripts": {

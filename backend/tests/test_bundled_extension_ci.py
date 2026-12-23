@@ -15,7 +15,7 @@ MARKER = "bundled_extension"
 # The marked suites load the bundled examples into these host subtrees, so a
 # change there has to run them even though the core shards no longer do.
 PAYLOAD_PATHS = [
-    "examples/deerflow-extension-*/**",
+    "examples/harbor-extension-*/**",
     "backend/packages/**",
     "backend/app/gateway/**",
 ]

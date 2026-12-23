@@ -7,12 +7,12 @@ abort the graph with ``RecursionError``; the parsers fall back to the same
 "opaque" path they use for any unparsable input.
 """
 
-from deerflow.agents.middlewares.clarification_middleware import ClarificationMiddleware
-from deerflow.agents.middlewares.dangling_tool_call_middleware import (
+from harbor.agents.middlewares.clarification_middleware import ClarificationMiddleware
+from harbor.agents.middlewares.dangling_tool_call_middleware import (
     _normalize_tool_arguments,
     _parse_json_object,
 )
-from deerflow.agents.middlewares.loop_detection_middleware import (
+from harbor.agents.middlewares.loop_detection_middleware import (
     _hash_tool_calls,
     _normalize_tool_call_args,
 )

@@ -111,7 +111,7 @@ const computerUseEn = {
   missing: "Missing",
   notChecked: "Not checked",
   permissionsHint:
-    "This page does not probe permissions. On a macOS host, grant Accessibility and Screen Recording to the DeerFlow host process in System Settings › Privacy & Security, then ask the agent to run computer_setup_status to confirm.",
+    "This page does not probe permissions. On a macOS host, grant Accessibility and Screen Recording to the Harbor host process in System Settings › Privacy & Security, then ask the agent to run computer_setup_status to confirm.",
   installHeading: "Local driver installation",
   installDescription:
     "Downloads the pinned MIT cua-driver {version} wheel, verifies its size and SHA-256 digest, and installs it on the Gateway host. Nothing else is installed.",
@@ -131,7 +131,7 @@ const computerUseEn = {
     LOCAL_PRODUCTION:
       "The local driver is refused in production environments. Use a remote desktop runtime instead.",
     LOCAL_MULTI_USER:
-      "The local driver requires single-user local mode (DEER_FLOW_AUTH_DISABLED=1 outside production). Multi-user deployments use a remote desktop runtime.",
+      "The local driver requires single-user local mode (HARBOR_AUTH_DISABLED=1 outside production). Multi-user deployments use a remote desktop runtime.",
     MULTI_PROCESS:
       "Computer Use needs a single Gateway process. Set GATEWAY_WORKERS=1 and deployment.multi_instance to false.",
     LOCAL_UNSUPPORTED_PLATFORM: "This platform has no pinned cua-driver build.",
@@ -159,7 +159,7 @@ const computerUseEn = {
       "Computer Use sessions are process-local; run a single Gateway process.",
     LOCAL_PRODUCTION: "The local driver is refused in production environments.",
     LOCAL_MULTI_USER:
-      "The local driver requires single-user local mode (DEER_FLOW_AUTH_DISABLED=1 outside production).",
+      "The local driver requires single-user local mode (HARBOR_AUTH_DISABLED=1 outside production).",
     LOCAL_UNSUPPORTED_PLATFORM: "This platform has no pinned cua-driver build.",
     LOCAL_APPS_NOT_CONFIGURED:
       "List the applications the agent may control in computer_use.local_driver.apps.",
@@ -206,7 +206,7 @@ const computerUseZh: typeof computerUseEn = {
   missing: "未授权",
   notChecked: "未检测",
   permissionsHint:
-    "此页面不会检测权限。如果 Gateway 运行在 macOS 上，请在「系统设置 › 隐私与安全性」中为 DeerFlow 主机进程授予辅助功能和屏幕录制权限，然后让 Agent 运行 computer_setup_status 确认。",
+    "此页面不会检测权限。如果 Gateway 运行在 macOS 上，请在「系统设置 › 隐私与安全性」中为 Harbor 主机进程授予辅助功能和屏幕录制权限，然后让 Agent 运行 computer_setup_status 确认。",
   installHeading: "本机驱动安装",
   installDescription:
     "下载固定版本的 MIT cua-driver {version} wheel，校验文件大小和 SHA-256 摘要后安装到 Gateway 主机，不会安装其他内容。",
@@ -224,7 +224,7 @@ const computerUseZh: typeof computerUseEn = {
       "当前部署使用远程桌面运行时，不会在 Gateway 主机上安装任何内容。",
     LOCAL_PRODUCTION: "生产环境禁止使用本机驱动，请改用远程桌面运行时。",
     LOCAL_MULTI_USER:
-      "本机驱动仅支持单用户本地模式（非生产环境下设置 DEER_FLOW_AUTH_DISABLED=1）。多用户部署请使用远程桌面运行时。",
+      "本机驱动仅支持单用户本地模式（非生产环境下设置 HARBOR_AUTH_DISABLED=1）。多用户部署请使用远程桌面运行时。",
     MULTI_PROCESS:
       "桌面操作需要单个 Gateway 进程。请设置 GATEWAY_WORKERS=1，并将 deployment.multi_instance 设为 false。",
     LOCAL_UNSUPPORTED_PLATFORM: "当前平台没有固定版本的 cua-driver 构建。",
@@ -249,7 +249,7 @@ const computerUseZh: typeof computerUseEn = {
     MULTI_PROCESS: "桌面会话只存在于单个进程中，请只运行一个 Gateway 进程。",
     LOCAL_PRODUCTION: "生产环境禁止使用本机驱动。",
     LOCAL_MULTI_USER:
-      "本机驱动仅支持单用户本地模式（非生产环境下设置 DEER_FLOW_AUTH_DISABLED=1）。",
+      "本机驱动仅支持单用户本地模式（非生产环境下设置 HARBOR_AUTH_DISABLED=1）。",
     LOCAL_UNSUPPORTED_PLATFORM: "当前平台没有固定版本的 cua-driver 构建。",
     LOCAL_APPS_NOT_CONFIGURED:
       "请在 computer_use.local_driver.apps 中列出 Agent 可以操作的应用。",

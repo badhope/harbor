@@ -15,10 +15,10 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph.graph.message import add_messages
 from pydantic import Field
 
-from deerflow.agents.middlewares.summarization_middleware import DeerFlowSummarizationMiddleware, SummaryGenerationError
-from deerflow.config.pii_redaction_config import PiiRedactionConfig
-from deerflow.config.task_continuity_config import TaskContinuityConfig
-from deerflow.extensions import ExtensionRegistry
+from harbor.agents.middlewares.summarization_middleware import HarborSummarizationMiddleware, SummaryGenerationError
+from harbor.config.pii_redaction_config import PiiRedactionConfig
+from harbor.config.task_continuity_config import TaskContinuityConfig
+from harbor.extensions import ExtensionRegistry
 
 _RAW_BUDGET = 1200
 _OLD_MEMORY = "PREVIOUS_DURABLE_MEMORY: preserve the user's release requirements. " + "Already verified context. " * 8
@@ -117,7 +117,7 @@ def _raw_sections(prompt: str) -> list[tuple[str, str]]:
 
 
 def _middleware(model, *, raw_budget=_RAW_BUDGET, keep=("messages", 2), **kwargs):
-    return DeerFlowSummarizationMiddleware(
+    return HarborSummarizationMiddleware(
         model=model,
         trigger=("messages", 4),
         keep=keep,
@@ -212,7 +212,7 @@ async def test_superseded_durable_projections_never_reach_the_summary_model(asyn
 
 @pytest.mark.parametrize("content_blocks", [False, True], ids=["text", "content-blocks"])
 def test_retained_partition_drops_superseded_durable_projections(content_blocks):
-    from deerflow.agents.middlewares.durable_context_middleware import is_durable_context_refresh
+    from harbor.agents.middlewares.durable_context_middleware import is_durable_context_refresh
 
     obsolete = HumanMessage(
         content="<durable_context_update>\n## Task working notes\nRETIRED_NOTE</durable_context_update>",
@@ -251,7 +251,7 @@ def test_retained_partition_drops_superseded_durable_projections(content_blocks)
 
 
 async def _assert_failed_compaction_is_atomic(monkeypatch, model, *, asynchronous, manual, previous_summary=_OLD_MEMORY, raw_budget=_RAW_BUDGET):
-    from deerflow.agents.task_continuity import archive
+    from harbor.agents.task_continuity import archive
 
     state, _, _ = _history("many-turns")
     state.update(summary_text=previous_summary, task_history={"existing": "untouched"})
@@ -606,7 +606,7 @@ async def test_document_content_keeps_direct_text_without_recursing_into_nested_
 async def test_native_document_compaction_through_real_agent_graph(asynchronous):
     from langchain.agents import create_agent
 
-    from deerflow.agents.thread_state import ThreadState
+    from harbor.agents.thread_state import ThreadState
 
     summary_model = RecordingSummaryModel()
     lead_model = RecordingSummaryModel(output_text="Finished.")

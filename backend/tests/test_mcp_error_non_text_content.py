@@ -14,7 +14,7 @@ import pytest
 from langchain_core.tools import ToolException
 from mcp.types import BlobResourceContents, CallToolResult, EmbeddedResource, ImageContent, TextContent
 
-from deerflow.mcp.tools import _convert_call_tool_result
+from harbor.mcp.tools import _convert_call_tool_result
 
 PAYLOAD = base64.b64encode(b"\x89PNG\r\n\x1a\nbinary image payload").decode("ascii")
 

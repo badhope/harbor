@@ -9,9 +9,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from langchain_core.messages import ToolMessage
 
-from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
-from deerflow.agents.middlewares.tool_progress_middleware import ToolProgressMiddleware
-from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY, normalize_tool_message
+from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+from harbor.agents.middlewares.tool_progress_middleware import ToolProgressMiddleware
+from harbor.agents.middlewares.tool_result_meta import TOOL_META_KEY, normalize_tool_message
 
 
 def _msg(content: str, *, name: str = "web_fetch", artifact=None) -> ToolMessage:
@@ -54,7 +54,7 @@ def test_page_titles_cannot_establish_failure(title):
 
 @pytest.mark.parametrize("code", [None, True, "404", 200, 399, 600, [], {}])
 def test_malformed_or_non_error_transport_metadata_is_not_failure(code):
-    result = normalize_tool_message(_msg("# Access Denied", artifact={"deerflow_http_response": {"status_code": code}}))
+    result = normalize_tool_message(_msg("# Access Denied", artifact={"harbor_http_response": {"status_code": code}}))
     assert _meta(result)["status"] == "success"
 
 
@@ -77,14 +77,14 @@ _LEGIT_ESSAY = "<html><head><title>Not Found: a short history of the 404</title>
 
 def _render(html: str, code: str, status: str) -> ToolMessage:
     """Real producer and LangChain tool envelope; only network dependencies are faked."""
-    from deerflow.community.browserless import tools as browserless_tools
-    from deerflow.community.browserless.browserless_client import BrowserlessFetchResult
+    from harbor.community.browserless import tools as browserless_tools
+    from harbor.community.browserless.browserless_client import BrowserlessFetchResult
 
     client = MagicMock()
     client.fetch_html_with_status = AsyncMock(return_value=BrowserlessFetchResult(html=html, target_status_code=code, target_status=status))
     with (
         patch.object(browserless_tools, "_get_browserless_client", return_value=client),
-        patch("deerflow.utils.readability._readability_js_available", return_value=False),
+        patch("harbor.utils.readability._readability_js_available", return_value=False),
         patch.object(browserless_tools, "_get_tool_config", return_value=None),
         patch.object(browserless_tools, "validate_public_http_url", return_value=None),
         patch.object(browserless_tools, "_validate_backend_base_url", return_value=None),
@@ -115,7 +115,7 @@ def _through_chain(message: ToolMessage, *, progress=None):
 )
 def test_real_producer_preserves_http_failure_independently_of_title(html, code, category):
     message = _render(html, code, "diagnostic reason")
-    assert message.artifact["deerflow_http_response"]["status_code"] == int(code)
+    assert message.artifact["harbor_http_response"]["status_code"] == int(code)
     meta = _meta(_through_chain(message))
     assert meta["status"] == "error"
     assert meta["error_type"] == category
@@ -145,7 +145,7 @@ def test_structured_failure_warns_without_claiming_permanent_unavailability():
 
 @pytest.mark.parametrize("markdown", ["# 404 Not Found\nnginx/1.24.0\n", "# 503 Service Temporarily Unavailable\nnginx\n", "# 404 Ways to Cook Rice\nAn article about food.\n"])
 def test_crawl4ai_without_target_status_does_not_guess_from_markdown(markdown):
-    from deerflow.community.crawl4ai import tools as crawl4ai_tools
+    from harbor.community.crawl4ai import tools as crawl4ai_tools
 
     client = MagicMock()
     client.fetch_markdown = AsyncMock(return_value=markdown)

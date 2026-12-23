@@ -16,7 +16,7 @@ describe("memory API proxy", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response("{}", { status: 200 }));
     const request = new NextRequest(
-      "http://deer-flow.test/api/memory?agent_name=Research-Agent",
+      "http://harbor.test/api/memory?agent_name=Research-Agent",
       { method: "DELETE" },
     );
 
@@ -37,7 +37,7 @@ describe("memory API proxy", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response("{}", { status: 200 }));
     const request = new NextRequest(
-      "http://deer-flow.test/api/memory/import?agent_name=Research-Agent&mode=facts%2Bmetadata",
+      "http://harbor.test/api/memory/import?agent_name=Research-Agent&mode=facts%2Bmetadata",
       {
         method: "POST",
         body: JSON.stringify({ facts: [] }),
@@ -63,7 +63,7 @@ describe("memory API proxy", () => {
    * URL at module load, so the env is stubbed before a fresh import.
    */
   async function memoryTarget(internal: string, path?: string[]): Promise<URL> {
-    rs.stubEnv("DEER_FLOW_INTERNAL_GATEWAY_BASE_URL", internal);
+    rs.stubEnv("HARBOR_INTERNAL_GATEWAY_BASE_URL", internal);
     rs.stubEnv("NEXT_PUBLIC_BACKEND_BASE_URL", "http://public:9999");
     rs.resetModules();
     const fetchMock = rs
@@ -73,7 +73,7 @@ describe("memory API proxy", () => {
     if (path) {
       const { POST } = await import("@/app/api/memory/[...path]/route");
       await POST(
-        new NextRequest(`http://deer-flow.test/api/memory/${path.join("/")}`, {
+        new NextRequest(`http://harbor.test/api/memory/${path.join("/")}`, {
           method: "POST",
         }),
         { params: Promise.resolve({ path }) },
@@ -81,7 +81,7 @@ describe("memory API proxy", () => {
     } else {
       const { DELETE } = await import("@/app/api/memory/route");
       await DELETE(
-        new NextRequest("http://deer-flow.test/api/memory", {
+        new NextRequest("http://harbor.test/api/memory", {
           method: "DELETE",
         }),
       );
@@ -98,9 +98,9 @@ describe("memory API proxy", () => {
     ["http://internal:8001", undefined, "http://internal:8001/api/memory"],
     ["   ", undefined, "http://public:9999/api/memory"],
     [
-      "http://internal:8001/deerflow",
+      "http://internal:8001/harbor",
       ["import"],
-      "http://internal:8001/deerflow/api/memory/import",
+      "http://internal:8001/harbor/api/memory/import",
     ],
   ])(
     "resolves %p under the gateway base directory",

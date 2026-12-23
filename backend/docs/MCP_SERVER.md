@@ -1,6 +1,6 @@
 # MCP (Model Context Protocol) Configuration
 
-DeerFlow supports configurable MCP servers and skills to extend its capabilities, which are loaded from a dedicated `extensions_config.json` file in the project root directory.
+Harbor supports configurable MCP servers and skills to extend its capabilities, which are loaded from a dedicated `extensions_config.json` file in the project root directory.
 
 ## Setup
 
@@ -17,7 +17,7 @@ DeerFlow supports configurable MCP servers and skills to extend its capabilities
 ### Static headers for HTTP and SSE servers
 
 In `extensions_config.json`, an environment variable reference must occupy the
-entire header value. DeerFlow sends `"Bearer $MCP_DISCOVERY_TOKEN"` literally,
+entire header value. Harbor sends `"Bearer $MCP_DISCOVERY_TOKEN"` literally,
 which can cause a `401` during tool discovery.
 
 For bearer authentication, put the full header value in the backend environment.
@@ -28,7 +28,7 @@ MCP_DISCOVERY_AUTHORIZATION="Bearer <discovery-token>"
 ```
 
 Use `"Authorization": "$MCP_DISCOVERY_AUTHORIZATION"` in the server's `headers`
-and restart DeerFlow. Use a separate variable for each distinct credential.
+and restart Harbor. Use a separate variable for each distinct credential.
 
 ## Image results and model capabilities
 
@@ -64,7 +64,7 @@ this lets the provider see the placeholders and surrounding tool text.
 
 When an MCP tool returns `structuredContent` with an empty `content` list or
 only empty/whitespace text blocks (including embedded text resources),
-DeerFlow exposes the JSON result as model-visible text, over stdio, HTTP and
+Harbor exposes the JSON result as model-visible text, over stdio, HTTP and
 SSE. For stdio servers, file references in its string values follow the same
 `/mnt/user-data/...` translation as text results. The text is stored with the
 tool result, so the tool output budget applies to it like any other result.
@@ -112,7 +112,7 @@ sandbox/artifact API.
 
 ## Per-user stdio credentials
 
-A shared stdio server can authenticate each DeerFlow user through a child-process
+A shared stdio server can authenticate each Harbor user through a child-process
 variable configured in `user_auth.env_var`.
 
 ```json
@@ -135,7 +135,7 @@ variable configured in `user_auth.env_var`.
 }
 ```
 
-Use the authenticated DeerFlow storage user ID as each `users` key. Credential
+Use the authenticated Harbor storage user ID as each `users` key. Credential
 values support whole-string `$ENV_VAR` references. The mapping requires an ASCII
 environment-variable identifier and `on_missing: "deny"`. Code-loading variables
 such as `LD_PRELOAD`, `PYTHONPATH`, `PYTHONSTARTUP`, and `NODE_OPTIONS` are rejected.
@@ -166,7 +166,7 @@ User-scoped stdio credentials cannot currently be combined with `task_toolsets`.
 ## OpenViking MCP Tools
 
 OpenViking's official server exposes a Streamable HTTP MCP endpoint at `/mcp`.
-DeerFlow connects to it through the same generic MCP client used for other HTTP
+Harbor connects to it through the same generic MCP client used for other HTTP
 servers:
 
 ```json
@@ -188,13 +188,13 @@ Set `OPENVIKING_API_KEY` to a normal owner-bound OpenViking **USER API key**.
 The key determines the OpenViking account and user. Do not use a root/admin
 key, trusted mode, or add `X-OpenViking-Account`, `X-OpenViking-User`, or
 `X-OpenViking-Actor-Peer` headers for this personal single-owner setup.
-`X-API-Key` is used here because DeerFlow expands a whole-string `$ENV_VAR`
+`X-API-Key` is used here because Harbor expands a whole-string `$ENV_VAR`
 value without storing a credential in the checked-in configuration.
 If `OPENVIKING_API_KEY` is missing or empty during initialization, OpenViking
-authentication fails and DeerFlow skips that MCP server, so no OpenViking tools
-appear. Changing only the environment variable does not invalidate DeerFlow's
+authentication fails and Harbor skips that MCP server, so no OpenViking tools
+appear. Changing only the environment variable does not invalidate Harbor's
 already-populated, file-signature-based MCP tool cache; after setting or fixing
-the key, restart DeerFlow, modify and re-save the extensions config, or call the
+the key, restart Harbor, modify and re-save the extensions config, or call the
 MCP cache-reset endpoint at `POST /api/mcp/cache/reset`. In a multi-worker
 deployment whose workers share the writable extensions-config directory, that
 endpoint publishes a shared generation so every worker refreshes before its
@@ -202,22 +202,22 @@ next MCP lookup. The response reports `scope: shared_config` to identify that
 transport (it reaches only workers mounting that directory), or `scope: process`
 if no config path can be resolved.
 
-OpenViking owns the tool schemas and behavior. DeerFlow performs the standard
+OpenViking owns the tool schemas and behavior. Harbor performs the standard
 MCP initialization and discovery flow, prefixes the discovered names with
 `openviking_` by default, and routes calls back through the generic MCP client.
-For capability parity with other official OpenViking harnesses, DeerFlow exposes
+For capability parity with other official OpenViking harnesses, Harbor exposes
 the native `forget` tool with the other discovered tools. `forget` permanently
 deletes a `viking://` URI and should be called only after explicit user
-confirmation; DeerFlow does not enforce that confirmation.
+confirmation; Harbor does not enforce that confirmation.
 
 Operators who do not want agents to call `forget` can block its default visible
-name with DeerFlow's existing guardrail configuration:
+name with Harbor's existing guardrail configuration:
 
 ```yaml
 guardrails:
   enabled: true
   provider:
-    use: deerflow.guardrails.builtin:AllowlistProvider
+    use: harbor.guardrails.builtin:AllowlistProvider
     config:
       denied_tools: ["openviking_forget"]
 ```
@@ -238,9 +238,9 @@ container, such as `http://openviking:1933/mcp` for a shared Compose network or
 
 The `parallel-search` entry in `extensions_config.example.json` is disabled by
 default. To opt in, copy that entry into `mcpServers` in your root
-`extensions_config.json`, set `"enabled": true`, and restart DeerFlow. It connects
+`extensions_config.json`, set `"enabled": true`, and restart Harbor. It connects
 to `https://search.parallel.ai/mcp` over HTTP and adds Parallel's search and fetch
-tools. With DeerFlow's default tool-name prefix, the agent sees
+tools. With Harbor's default tool-name prefix, the agent sees
 `parallel-search_web_search` and `parallel-search_web_fetch`. Existing search
 providers and defaults stay unchanged.
 
@@ -251,7 +251,7 @@ conversation, so enable it only if you are comfortable sending that data to
 Parallel.
 
 Access is anonymous by default: no API key or authentication headers are needed.
-Keep `"User-Agent": "deer-flow"` in the entry's `headers`. This stable,
+Keep `"User-Agent": "harbor"` in the entry's `headers`. This stable,
 project-wide identity lets Parallel measure aggregate usage from this
 integration to understand adoption and support it; it does not identify an
 individual user or installation. Preserve it on search and fetch HTTP requests
@@ -263,17 +263,17 @@ For higher rate limits, optionally add authorization to the `headers` field of t
 ```json
 {
   "headers": {
-    "User-Agent": "deer-flow",
+    "User-Agent": "harbor",
     "Authorization": "$PARALLEL_AUTHORIZATION"
   }
 }
 ```
 
-Set `PARALLEL_AUTHORIZATION` in the DeerFlow backend's environment to the full
-value `Bearer <your-parallel-api-key>`, then restart DeerFlow. Include `Bearer `
-in the environment variable because DeerFlow expands only whole-string
+Set `PARALLEL_AUTHORIZATION` in the Harbor backend's environment to the full
+value `Bearer <your-parallel-api-key>`, then restart Harbor. Include `Bearer `
+in the environment variable because Harbor expands only whole-string
 `$ENV_VAR` references, not `Bearer $ENV_VAR`. Keep the actual key out of committed
-files. Remove only `Authorization` and restart DeerFlow to return to anonymous
+files. Remove only `Authorization` and restart Harbor to return to anonymous
 access. See the
 [Parallel Search MCP documentation](https://docs.parallel.ai/integrations/mcp/search-mcp)
 for details.
@@ -327,7 +327,7 @@ agent-level allow/deny policy for hard restrictions. When deferred schemas are e
 
 ## Tool Name Prefixes
 
-DeerFlow prefixes discovered MCP tool names with `<server_name>_` by default.
+Harbor prefixes discovered MCP tool names with `<server_name>_` by default.
 This avoids collisions when two enabled servers expose tools with the same
 name. A server that already namespaces its own tools can opt out:
 
@@ -348,7 +348,7 @@ With this setting, a server tool named `semantic_scholar_search_papers` keeps
 that name instead of becoming
 `semantic-scholar_semantic_scholar_search_papers`. The default is `true` for
 backward compatibility. Disable it only when every resulting tool name remains
-unique across the enabled servers. Stdio tools continue to use DeerFlow's
+unique across the enabled servers. Stdio tools continue to use Harbor's
 persistent per-thread session pool regardless of this setting.
 
 Session reuse also requires the same owning event loop. Parallel synchronous
@@ -404,21 +404,21 @@ never returns the matching MCP response cannot stall the task poller. Other
 
 ## Filesystem MCP Servers
 
-DeerFlow already provides built-in file tools for thread-scoped workspace access.
-Do not add an MCP filesystem server for the same DeerFlow workspace. The
+Harbor already provides built-in file tools for thread-scoped workspace access.
+Do not add an MCP filesystem server for the same Harbor workspace. The
 overlapping file tools use different path semantics, which can make LLM tool
 selection and file access behavior unstable.
 
-DeerFlow does not currently adapt the MCP Roots mode for filesystem servers. In
-particular, it does not publish per-thread MCP roots or map DeerFlow sandbox
+Harbor does not currently adapt the MCP Roots mode for filesystem servers. In
+particular, it does not publish per-thread MCP roots or map Harbor sandbox
 paths such as `/mnt/user-data/...` to paths accepted by
-`@modelcontextprotocol/server-filesystem`. Use DeerFlow's built-in file tools
-for DeerFlow workspace files.
+`@modelcontextprotocol/server-filesystem`. Use Harbor's built-in file tools
+for Harbor workspace files.
 
 ## Durable Background Tasks with Ordinary MCP Tools
 
 An MCP server can expose a fast `submit` tool plus `status` and `cancel` tools
-for long-running work. DeerFlow keeps the remote task ID in SQL and polls it
+for long-running work. Harbor keeps the remote task ID in SQL and polls it
 outside the Agent run, so the model does not have to remember or repeatedly
 send that ID.
 
@@ -433,7 +433,7 @@ mcp_tasks:
 ```
 
 Then bind exact remote tool names in `extensions_config.json`. These names are
-the server's raw names, before DeerFlow adds any `<server_name>_` prefix:
+the server's raw names, before Harbor adds any `<server_name>_` prefix:
 
 ```json
 {
@@ -466,12 +466,12 @@ are never parsed as a task protocol:
   `running`, `input_required`, `completed`, `failed`, or `cancelled`. It may
   also return `result`, `result_artifact` (`uri` plus `mime_type`), `error`,
   `error_code`, `input_required`, and a finite positive
-  `poll_after_seconds`. DeerFlow caps that remote scheduling hint at 24 hours.
+  `poll_after_seconds`. Harbor caps that remote scheduling hint at 24 hours.
 - `cancel_report({"task_id":"remote-123"})` is idempotent and returns the
   actual terminal status: `cancelled`, `completed`, or `failed`.
 
 For the status tool, `isError: true` means that the status call itself failed;
-DeerFlow records a bounded snippet of its first text content block and retries
+Harbor records a bounded snippet of its first text content block and retries
 with capped exponential backoff. It does not infer that the remote task failed,
 because MCP tool errors do not distinguish transient from permanent conditions.
 A server must report a permanent remote-task failure through a normal tool
@@ -492,7 +492,7 @@ both SQLite and PostgreSQL.
 `error_code: "task_not_found"` is a permanent failure. Network and transport
 errors remain retryable with capped exponential backoff; the query API reports
 `tracking_degraded` after repeated failures. Oversized JSON results are not
-cut into invalid JSON: DeerFlow stores a text preview, marks
+cut into invalid JSON: Harbor stores a text preview, marks
 `result_truncated`, and preserves any external `result_artifact` reference.
 
 Only submit remains in the Agent's normal tool list. Status and cancel are
@@ -504,7 +504,7 @@ runtime-internal. Query the current thread through:
 Task toolsets require `database.backend: sqlite` or `postgres`; startup fails
 instead of falling back to a synchronous submit when persistence or the task
 runtime is disabled. Restart recovery also requires the remote service to keep
-the task alive and recognize its ID after DeerFlow reconnects. Status and cancellation calls renew their control lease while executing and saving their result; the lease duration is a crash-recovery window, not a tool-call timeout. See [control-call leases](mcp-control-leases.md) for ownership loss, cancellation cleanup, and SQLite claim serialization. A stdio server
+the task alive and recognize its ID after Harbor reconnects. Status and cancellation calls renew their control lease while executing and saving their result; the lease duration is a crash-recovery window, not a tool-call timeout. See [control-call leases](mcp-control-leases.md) for ownership loss, cancellation cleanup, and SQLite claim serialization. A stdio server
 must therefore persist its own tasks; multi-instance deployments should
 normally use an independently running HTTP/SSE service.
 
@@ -556,17 +556,17 @@ credentials can access the same remote task. If the background credential
 cannot access it and the status tool returns a normal structured
 `error_code: "task_not_found"` result, the task becomes permanently `failed`,
 not a retryable authentication error.
-Restart DeerFlow after changing
+Restart Harbor after changing
 `mcp_tasks`, `task_toolsets`, `mcpInterceptors`, or any connection,
 authentication, transport, or timeout setting on a task-enabled server.
-DeerFlow rejects task-tool reloads that no longer match the Gateway's startup
+Harbor rejects task-tool reloads that no longer match the Gateway's startup
 snapshot instead of discovering tools with new settings while the background
 poller still calls the old endpoint. Agent-facing description/routing changes
 and changes to servers without task toolsets remain hot-reloadable.
 
 ## OAuth Support (HTTP/SSE MCP Servers)
 
-For `http` and `sse` MCP servers, DeerFlow supports OAuth token acquisition and automatic token refresh.
+For `http` and `sse` MCP servers, Harbor supports OAuth token acquisition and automatic token refresh.
 
 - Supported grants: `client_credentials`, `refresh_token`
 - Configure per-server `oauth` block in `extensions_config.json`
@@ -601,8 +601,8 @@ Providers such as Auth0, Okta and Google rotate refresh tokens: every refresh
 returns a new one and invalidates the old one. With `database.backend: sqlite`
 or `postgres`, the Gateway keeps each `refresh_token` connection's latest access
 token and refresh token in the `mcp_oauth_tokens` table (migration
-`0047_mcp_oauth_tokens`), encrypted with `DEER_FLOW_CREDENTIALS_KEY` (see
-[CONFIGURATION.md](CONFIGURATION.md#credentials-encryption-key-deer_flow_credentials_key)):
+`0047_mcp_oauth_tokens`), encrypted with `HARBOR_CREDENTIALS_KEY` (see
+[CONFIGURATION.md](CONFIGURATION.md#credentials-encryption-key-harbor_credentials_key)):
 
 - A restart, a tool-cache reset, or a later run of a personal connection
   continues from the stored chain instead of the configured `refresh_token`.
@@ -638,16 +638,16 @@ token and refresh token in the `mcp_oauth_tokens` table (migration
   fails with an error that names the server and asks for a new refresh token.
   If the instance fell back to the seed because it could not decrypt the chain
   another instance stored, the error also says that every instance needs the
-  same `DEER_FLOW_CREDENTIALS_KEY`.
+  same `HARBOR_CREDENTIALS_KEY`.
 - `client_credentials` tokens are not stored; each process requests its own.
 - Tokens stay in process memory, as before, with `database.backend: memory`,
-  in the embedded `DeerFlowClient` (no Gateway), or when the credentials key
+  in the embedded `HarborClient` (no Gateway), or when the credentials key
   cannot be loaded. If the database cannot be read or written, the refresh
   fails instead of consuming a refresh token that nothing records; a still-valid
   access token keeps working.
 - A declared multi-instance deployment (`deployment.multi_instance: true`) with
   an enabled `refresh_token` OAuth server refuses to start without a shared
-  `DEER_FLOW_CREDENTIALS_KEY`. Personal OAuth connections are saved at runtime,
+  `HARBOR_CREDENTIALS_KEY`. Personal OAuth connections are saved at runtime,
   so that startup check cannot see them; set the variable on every
   multi-instance deployment that uses them.
 
@@ -780,14 +780,14 @@ the owners.
 
 ### Approve a definition
 
-Generate the digest in the Gateway environment with the same DeerFlow version
+Generate the digest in the Gateway environment with the same Harbor version
 and data root, after reviewing the stored agent:
 
 ```bash
 uv run --no-sync --project backend python - alice-user-id research-bot <<'PY'
 import sys
-from deerflow.config.agents_config import load_agent_config, load_agent_soul
-from deerflow.mcp.agent_auth import agent_definition_digest
+from harbor.config.agents_config import load_agent_config, load_agent_soul
+from harbor.mcp.agent_auth import agent_definition_digest
 
 owner, name = sys.argv[1:]
 config = load_agent_config(name, user_id=owner)
@@ -927,7 +927,7 @@ The caller supplies the values on each run request:
   See *Durable Background
   Tasks* above.
 
-Use `user_auth` instead when the credential belongs to a configured DeerFlow
+Use `user_auth` instead when the credential belongs to a configured Harbor
 user rather than to the individual request.
 
 ## Custom Tool Interceptors
@@ -962,7 +962,7 @@ needs logic (signing, exchanging the secret for another token, routing on the
 tool name):
 
 ```python
-from deerflow.runtime.secret_context import extract_request_secrets
+from harbor.runtime.secret_context import extract_request_secrets
 
 
 def build_auth_interceptor():
@@ -987,7 +987,7 @@ node injects the runtime into any tool parameter named `runtime`, which is how
 both the pooled stdio wrapper and `langchain-mcp-adapters`' HTTP/SSE tool
 receive it. When the call originates outside a tool node, fall back to
 `langgraph.runtime.get_runtime()` (see
-`deerflow/mcp/context_headers.py::_current_runtime`).
+`harbor/mcp/context_headers.py::_current_runtime`).
 
 Supply the credential on each run request through `config.context.secrets`:
 
@@ -1023,7 +1023,7 @@ Deployments that previously sent `metadata.auth_token` or `config.metadata.auth_
    logs, snapshots, exports, and backups.
 
 Current history APIs hide legacy `metadata.auth_token` and `config.metadata.auth_token` values, but hiding a response does not erase
-material already retained by those systems. Restarting or upgrading DeerFlow does
+material already retained by those systems. Restarting or upgrading Harbor does
 not rotate credentials or perform historical cleanup; operators must complete
 both actions explicitly.
 
@@ -1043,9 +1043,9 @@ string for this callback, which carries the one-time code and state.
       "url": "https://mcp.example.com/mcp",
       "user_oauth": {
         "issuer": "https://identity.example.com",
-        "client_id": "deerflow",
+        "client_id": "harbor",
         "client_secret": "$TICKETS_OAUTH_CLIENT_SECRET",
-        "redirect_uri": "https://deerflow.example.com/api/mcp/user-oauth/callback",
+        "redirect_uri": "https://harbor.example.com/api/mcp/user-oauth/callback",
         "scope": "tickets:read"
       }
     }
@@ -1113,7 +1113,7 @@ re-authenticates, or restarts the others.
 
 ## How It Works
 
-MCP servers expose tools that are automatically discovered and integrated into DeerFlow’s agent system at runtime. Once enabled, these tools become available to agents without additional code changes.
+MCP servers expose tools that are automatically discovered and integrated into Harbor’s agent system at runtime. Once enabled, these tools become available to agents without additional code changes.
 
 ## Example Capabilities
 

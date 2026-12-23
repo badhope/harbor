@@ -15,16 +15,16 @@ from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
-from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
-from deerflow.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
-from deerflow.agents.middlewares.model_response import last_ai_message
-from deerflow.agents.middlewares.pii_redaction_middleware import PiiRedactionMiddleware, redact_text
-from deerflow.agents.thread_state import ThreadState
-from deerflow.config.app_config import AppConfig, LlmCallConfig
-from deerflow.config.pii_redaction_config import PiiRedactionConfig
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.runtime.context_keys import CURRENT_RUN_PRE_EXISTING_MESSAGE_IDS_KEY
-from deerflow.runtime.serialization import serialize
+from harbor.agents.middlewares.durable_context_middleware import DurableContextMiddleware
+from harbor.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
+from harbor.agents.middlewares.model_response import last_ai_message
+from harbor.agents.middlewares.pii_redaction_middleware import PiiRedactionMiddleware, redact_text
+from harbor.agents.thread_state import ThreadState
+from harbor.config.app_config import AppConfig, LlmCallConfig
+from harbor.config.pii_redaction_config import PiiRedactionConfig
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.runtime.context_keys import CURRENT_RUN_PRE_EXISTING_MESSAGE_IDS_KEY
+from harbor.runtime.serialization import serialize
 
 
 class RecordingModel(FakeToolCallingModel):

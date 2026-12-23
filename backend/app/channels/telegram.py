@@ -1216,7 +1216,7 @@ class TelegramChannel(Channel):
         else:
             if not confirmation.replayed:
                 logger.info(
-                    "[Telegram] bound chat=%s user=%s to DeerFlow user=%s connection=%s",
+                    "[Telegram] bound chat=%s user=%s to Harbor user=%s connection=%s",
                     chat.id,
                     user.id,
                     confirmation.owner_user_id,
@@ -1294,7 +1294,7 @@ class TelegramChannel(Channel):
         message = update.effective_message
         if message is None or not self._check_user(update.effective_user.id):
             return
-        await message.reply_text("Welcome to DeerFlow! Send me a message to start a conversation.\nType /help for available commands.")
+        await message.reply_text("Welcome to Harbor! Send me a message to start a conversation.\nType /help for available commands.")
 
     async def _process_incoming_with_reply(
         self,
@@ -1408,7 +1408,7 @@ class TelegramChannel(Channel):
         user_id = str(update.effective_user.id)
         msg_id = str(update.message.message_id)
 
-        # topic_id determines which DeerFlow thread the message maps to.
+        # topic_id determines which Harbor thread the message maps to.
         # In private chats, use None so that all messages share a single
         # thread (the store key becomes "channel:chat_id").
         # In group chats, use the reply-to message id or the current

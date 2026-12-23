@@ -6,13 +6,13 @@ from typing import Any
 
 import pytest
 
-from deerflow.authz.provider import AuthzDecision
-from deerflow.config.app_config import AppConfig
-from deerflow.config.authorization_config import AuthorizationConfig
-from deerflow.config.model_config import ModelConfig
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.models import fallbacks as fallbacks_module
-from deerflow.models.fallbacks import ModelFallback, resolve_model_fallbacks
+from harbor.authz.provider import AuthzDecision
+from harbor.config.app_config import AppConfig
+from harbor.config.authorization_config import AuthorizationConfig
+from harbor.config.model_config import ModelConfig
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.models import fallbacks as fallbacks_module
+from harbor.models.fallbacks import ModelFallback, resolve_model_fallbacks
 
 
 def _model(name: str, *, fallbacks: list[str] | None = None) -> ModelConfig:
@@ -197,8 +197,8 @@ def test_policy_hash_follows_a_backup_setting_change(built_models: list[tuple[st
 
 
 def test_middleware_builder_carries_the_resolved_chain() -> None:
-    from deerflow.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
-    from deerflow.agents.middlewares.tool_error_handling_middleware import build_lead_runtime_middlewares
+    from harbor.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
+    from harbor.agents.middlewares.tool_error_handling_middleware import build_lead_runtime_middlewares
 
     fallback = ModelFallback(name="backup-a", model=object())
     middlewares = build_lead_runtime_middlewares(
@@ -227,8 +227,8 @@ def test_model_config_rejects_local_fallback_mistakes(fallbacks: list[str]) -> N
 
 
 def test_subagent_builder_names_the_primary_and_carries_the_chain() -> None:
-    from deerflow.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
-    from deerflow.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
+    from harbor.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
+    from harbor.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
 
     fallback = ModelFallback(name="backup-a", model=object())
     middlewares = build_subagent_runtime_middlewares(

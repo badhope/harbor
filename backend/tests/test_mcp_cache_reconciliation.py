@@ -43,20 +43,20 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-import deerflow.mcp.cache as cache_module
+import harbor.mcp.cache as cache_module
 from app.gateway.routers import mcp as mcp_router
 from app.gateway.routers.mcp import McpServerStateUpdateRequest
-from deerflow.config.extensions_config import ExtensionsConfig, atomic_write_extensions_config, extensions_config_write_lock, reset_extensions_config
-from deerflow.config.file_signature import get_config_signature
-from deerflow.mcp import session_pool as session_pool_module
-from deerflow.mcp.client import build_server_params, build_servers_config
-from deerflow.mcp.session_pool import (
+from harbor.config.extensions_config import ExtensionsConfig, atomic_write_extensions_config, extensions_config_write_lock, reset_extensions_config
+from harbor.config.file_signature import get_config_signature
+from harbor.mcp import session_pool as session_pool_module
+from harbor.mcp.client import build_server_params, build_servers_config
+from harbor.mcp.session_pool import (
     MCPSessionPool,
     StaleMCPBindingError,
     normalized_connection_fingerprint,
 )
-from deerflow.mcp.tasks.runtime import McpTaskConfigurationError, set_mcp_task_config_snapshot
-from deerflow.mcp.tools import ServerDiscoveryResult
+from harbor.mcp.tasks.runtime import McpTaskConfigurationError, set_mcp_task_config_snapshot
+from harbor.mcp.tools import ServerDiscoveryResult
 
 _MISSING = object()
 
@@ -226,7 +226,7 @@ def _install_discovery(
     The grouped fake honours ``server_names`` selection, so per-server reuse is
     exercised exactly as the initializer drives it.
     """
-    from deerflow.mcp import tools as tools_module
+    from harbor.mcp import tools as tools_module
 
     async def _run(*, extensions_config, server_names, session_pool):
         pool = session_pool if session_pool is not None else session_pool_module.get_session_pool()
@@ -304,7 +304,7 @@ def _entry(pool: MCPSessionPool, name: str, scope: str = "u:t", domain: str = "d
 
 async def _initialize(monkeypatch, cfg: Path, servers: dict, log: dict, **kwargs) -> list:
     _write_config(cfg, servers, **{k: v for k, v in kwargs.items() if k in {"skills", "interceptors"}})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
     _record_sessions(monkeypatch, log)
     hooks: dict = {}
     _install_discovery(monkeypatch, hooks=hooks)
@@ -605,7 +605,7 @@ async def test_path_switch_with_equivalent_config_keeps_bindings(reconciler, mon
     _write_config(cfg_b, {"A": _stdio("cmd-A")}, skills={"other": {"enabled": True}})
 
     binding_a = _binding(pool, "A")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg_b))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg_b))
 
     assert cache_module.refresh_mcp_cache_if_active() is False
     assert _binding(pool, "A") is binding_a
@@ -626,7 +626,7 @@ async def test_path_switch_with_changed_connection_retires_changed_server(reconc
     _write_config(cfg_b, {"A": _stdio("cmd-A2"), "B": _stdio("cmd-B")})
 
     binding_b = _binding(pool, "B")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg_b))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg_b))
 
     assert cache_module.refresh_mcp_cache_if_active() is True
     assert session_pool_module.get_session_pool() is pool
@@ -774,7 +774,7 @@ async def test_committed_reconciliation_failure_logs_once(reconciler, monkeypatc
         )
 
     assert exc_info.value.status_code == 500
-    assert exc_info.value.detail == "MCP configuration was saved, but local cache reconciliation failed; retry or restart DeerFlow before relying on the changed server."
+    assert exc_info.value.detail == "MCP configuration was saved, but local cache reconciliation failed; retry or restart Harbor before relying on the changed server."
     assert json.loads(cfg.read_text(encoding="utf-8"))["mcpServers"]["remote"]["enabled"] is True
     assert close_calls == [False]
     assert [(record.name, record.levelno, record.getMessage()) for record in caplog.records] == [
@@ -1162,7 +1162,7 @@ async def test_failed_first_discovery_leaves_a_reconcilable_residual(reconciler,
     session_pool_module._pool = pool
     log = _session_log()
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
     _record_sessions(monkeypatch, log)
     _install_discovery(monkeypatch, fail_after_bindings=True)
 
@@ -1194,7 +1194,7 @@ async def test_removed_server_without_published_tools_gets_a_tombstone(reconcile
     session_pool_module._pool = pool
     log = _session_log()
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
     _record_sessions(monkeypatch, log)
     _install_discovery(monkeypatch, fail_after_bindings=True)
 
@@ -1294,7 +1294,7 @@ async def test_superseded_discovery_result_is_fenced_during_flight(reconciler, m
     log = _session_log()
     _record_sessions(monkeypatch, log)
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     entered = asyncio.Event()
     release = asyncio.Event()
@@ -1335,7 +1335,7 @@ async def test_late_binding_seed_cannot_resurrect_a_superseded_revision(reconcil
     log = _session_log()
     _record_sessions(monkeypatch, log)
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     entered = asyncio.Event()
     release = asyncio.Event()
@@ -1376,7 +1376,7 @@ async def test_repeated_supersession_never_regresses_the_applied_state(reconcile
     log = _session_log()
     _record_sessions(monkeypatch, log)
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     entered = asyncio.Event()
     release = asyncio.Event()
@@ -1526,7 +1526,7 @@ async def test_cancelled_initializer_keeps_its_baseline_for_the_successor(reconc
     log = _session_log()
     _record_sessions(monkeypatch, log)
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     started = asyncio.Event()
     release = asyncio.Event()
@@ -1615,7 +1615,7 @@ async def test_cold_committed_handoff_adopts_preexisting_reset_marker_and_preser
     """
     cfg = tmp_path / "extensions_config.json"
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
     marker_path = _write_remote_marker(cfg, "preexisting-reset")
 
     pool = MCPSessionPool()
@@ -1672,7 +1672,7 @@ async def test_cold_committed_handoff_during_preclaim_init_adopts_reset_marker_a
     """
     cfg = tmp_path / "extensions_config.json"
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
     marker_path = _write_remote_marker(cfg, "preexisting-reset")
 
     pool = MCPSessionPool()
@@ -1759,7 +1759,7 @@ async def test_cold_committed_handoff_still_resets_on_subsequent_peer_reset_mark
     """Adopting a pre-existing marker must not swallow a newer peer reset."""
     cfg = tmp_path / "extensions_config.json"
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
     marker_1 = _write_remote_marker(cfg, "preexisting-reset")
 
     pool = MCPSessionPool()
@@ -1810,8 +1810,8 @@ async def test_stale_wrapper_cannot_open_a_session_after_reconciliation(reconcil
 @pytest.mark.asyncio
 @pytest.mark.parametrize("transition", ["enable", "disable", "rename", "case"])
 async def test_stdio_auth_policy_change_retires_open_sessions(reconciler, monkeypatch, tmp_path, transition):
-    from deerflow.mcp.lifecycle import _stdio_fingerprints
-    from deerflow.mcp.tools import _prepare_server_discovery
+    from harbor.mcp.lifecycle import _stdio_fingerprints
+    from harbor.mcp.tools import _prepare_server_discovery
 
     cfg = tmp_path / "extensions_config.json"
     auth = {"env_var": "SERVICE_TOKEN", "users": {"alice": "same-secret"}}
@@ -1819,7 +1819,7 @@ async def test_stdio_auth_policy_change_retires_open_sessions(reconciler, monkey
     if transition != "enable":
         previous["A"]["user_auth"] = auth
     _write_config(cfg, previous)
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
     pool = session_pool_module.get_session_pool()
     log = _session_log()
     _record_sessions(monkeypatch, log)
@@ -1923,14 +1923,14 @@ async def test_config_deleted_after_load_keeps_last_known_good_tools(reconciler,
 @pytest.mark.asyncio
 async def test_discovery_failure_does_not_lock_the_generation_claim(reconciler, monkeypatch, tmp_path):
     """A non-stale discovery error is surfaced but leaves the cache retryable."""
-    from deerflow.mcp import tools as tools_module
+    from harbor.mcp import tools as tools_module
 
     cfg = tmp_path / "extensions_config.json"
     pool = MCPSessionPool()
     session_pool_module._pool = pool
     log = _session_log()
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     async def _boom(**_kwargs):
         raise RuntimeError("discovery failed")
@@ -1951,13 +1951,13 @@ async def test_discovery_failure_does_not_lock_the_generation_claim(reconciler, 
 @pytest.mark.asyncio
 async def test_stale_binding_error_without_supersession_is_not_swallowed(reconciler, monkeypatch, tmp_path):
     """A binding conflict on a still-valid pool stays a real error."""
-    from deerflow.mcp import tools as tools_module
+    from harbor.mcp import tools as tools_module
 
     cfg = tmp_path / "extensions_config.json"
     pool = MCPSessionPool()
     session_pool_module._pool = pool
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     async def _conflict(**_kwargs):
         raise StaleMCPBindingError("A")
@@ -2026,7 +2026,7 @@ async def test_claimed_revision_reconciles_a_preexisting_stale_binding(reconcile
     assert log["created"]["cmd-A1"] == 1
 
     _write_config(cfg, {"A": _stdio("cmd-A2")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
     _install_discovery(monkeypatch)
 
     published = await asyncio.wait_for(cache_module.initialize_mcp_tools(), 5)
@@ -2060,7 +2060,7 @@ async def test_unpublished_deployment_cache_never_retires_personal_sessions(reco
     )
 
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     # No deployment cache, no applied baseline and no discovery: a deployment
     # config change is not a reason to touch the shared pool at all.
@@ -2202,7 +2202,7 @@ async def test_first_claim_tombstones_a_deployment_binding_the_config_dropped(re
 
     # The first revision this process ever claims declares B, not A.
     _write_config(cfg, {"B": _stdio("cmd-B1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
     _install_discovery(monkeypatch)
 
     assert cache_module._applied_mcp_revision is None
@@ -2241,7 +2241,7 @@ async def test_shared_reset_retires_a_durable_only_deployment_session(reconciler
     assert cache_module._applied_mcp_revision is None
 
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
     marker_path = _write_remote_marker(cfg, "reset-before-first-claim")
     _install_discovery(monkeypatch)
 
@@ -2278,7 +2278,7 @@ async def test_shared_reset_with_only_personal_state_is_adopted_without_a_reset(
     )
 
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
     marker_path = _write_remote_marker(cfg, "reset-with-personal-only-state")
     _install_discovery(monkeypatch)
 
@@ -2337,7 +2337,7 @@ async def test_first_claim_atomically_tombstones_a_concurrently_retained_server(
 
     monkeypatch.setattr(pool, "reconcile_bindings", _reconcile_with_racing_retainer)
     _write_config(cfg, {"B": _stdio("cmd-B1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
     _install_discovery(monkeypatch)
 
     published = await asyncio.wait_for(cache_module.initialize_mcp_tools(), 5)
@@ -2414,7 +2414,7 @@ async def test_rejected_revision_installs_no_epoch_and_no_tombstone(reconciler, 
     )
     for revised in revisions:
         _write_config(cfg, revised)
-        monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+        monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
         _install_discovery(monkeypatch)
 
         with pytest.raises(McpTaskConfigurationError):
@@ -2502,7 +2502,7 @@ async def test_rejected_revision_still_tears_down_the_pool_a_shared_reset_retire
     # A shared reset retires the pool, and the revision loaded right after it is
     # rejected by the frozen task snapshot.
     _write_config(cfg, {"A": _task_server("cmd-A2")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
     marker_path = _write_remote_marker(cfg, "reset-then-rejected-revision")
     _install_discovery(monkeypatch)
 
@@ -2551,7 +2551,7 @@ async def test_reader_waiting_for_discovery_still_cleans_a_retired_pool(reconcil
     _record_sessions(monkeypatch, log)
     servers = {"A": _stdio("cmd-A1")}
     _write_config(cfg, servers)
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     # A persistent session established before discovery starts.
     connection = build_servers_config(ExtensionsConfig.model_validate({"mcpServers": servers}))["A"]
@@ -2678,7 +2678,7 @@ def test_committed_cold_path_fences_binding_inserted_after_the_retained_check(re
 @pytest.mark.asyncio
 async def test_tombstone_only_change_advances_applied_tokens(reconciler, monkeypatch, tmp_path):
     """A history change that only moves a tombstone must advance the applied token map."""
-    from deerflow.mcp.lifecycle import LIFECYCLE_KEY, plan_mcp_lifecycle
+    from harbor.mcp.lifecycle import LIFECYCLE_KEY, plan_mcp_lifecycle
 
     cfg = tmp_path / "extensions_config.json"
     pool = MCPSessionPool()
@@ -2744,7 +2744,7 @@ def _seed_stdio_entry(pool, servers: dict, name: str):
 
 
 def _lifecycle_raw(servers: dict, tokens: dict) -> dict:
-    from deerflow.mcp.lifecycle import LIFECYCLE_KEY
+    from harbor.mcp.lifecycle import LIFECYCLE_KEY
 
     return {"mcpServers": servers, "skills": {}, LIFECYCLE_KEY: {"version": 1, "servers": tokens}}
 
@@ -2752,7 +2752,7 @@ def _lifecycle_raw(servers: dict, tokens: dict) -> dict:
 async def _initialize_with_ledger(monkeypatch, cfg, servers: dict, log: dict, tokens: dict):
     """Initialize against a config that already carries an explicit lifecycle ledger."""
     cfg.write_text(json.dumps(_lifecycle_raw(servers, tokens)), encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
     _record_sessions(monkeypatch, log)
     _install_discovery(monkeypatch, hooks={})
     return await cache_module.initialize_mcp_tools()
@@ -3045,15 +3045,15 @@ async def test_metadata_change_reuses_b_and_keeps_a_session(reconciler, monkeypa
 
 @pytest.fixture()
 def embedded_client(monkeypatch):
-    """A ``DeerFlowClient`` on the same shared config directory as the cache."""
-    from deerflow.client import DeerFlowClient
-    from deerflow.config.database_config import DatabaseConfig
+    """A ``HarborClient`` on the same shared config directory as the cache."""
+    from harbor.client import HarborClient
+    from harbor.config.database_config import DatabaseConfig
 
     config = SimpleNamespace(database=DatabaseConfig(backend="memory"))
-    monkeypatch.setattr("deerflow.client.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.client.get_app_config", lambda: config)
     reset_extensions_config()
     try:
-        yield DeerFlowClient()
+        yield HarborClient()
     finally:
         reset_extensions_config()
 
@@ -3151,7 +3151,7 @@ def test_update_mcp_config_does_not_publish_shared_reset(reconciler, embedded_cl
     """
     cfg = tmp_path / "extensions_config.json"
     _write_config(cfg, {"A": _stdio("cmd-A1"), "B": _stdio("cmd-B1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(cfg))
     marker_path = cache_module._cache_reset_marker_path(cfg)
     publications: list[bool] = []
     monkeypatch.setattr(cache_module, "publish_mcp_tools_cache_reset", lambda: publications.append(True))

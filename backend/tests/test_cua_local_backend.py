@@ -13,10 +13,10 @@ from types import ModuleType, SimpleNamespace
 import pytest
 import yaml
 
-from deerflow.community.cua import local_backend as local_backend_module
-from deerflow.community.cua.driver_calls import REQUIRED_DRIVER_TOOLS
-from deerflow.community.cua.installer import cua_driver_root
-from deerflow.community.cua.local_backend import (
+from harbor.community.cua import local_backend as local_backend_module
+from harbor.community.cua.driver_calls import REQUIRED_DRIVER_TOOLS
+from harbor.community.cua.installer import cua_driver_root
+from harbor.community.cua.local_backend import (
     CuaLocalDriverBackend,
     _build_manifest_payload,
     _parse_macos_lsappinfo,
@@ -26,13 +26,13 @@ from deerflow.community.cua.local_backend import (
     _resolve_pids_macos,
     _resolve_pids_windows,
 )
-from deerflow.computer.backend import ActionRequest, ObserveRequest
-from deerflow.computer.errors import ComputerError, ComputerErrorCode
-from deerflow.computer.session import ComputerScope, ComputerSessionKey, ComputerSessionManager, StoredObservation
-from deerflow.config import paths as paths_module
-from deerflow.config.computer_use_config import ComputerLocalAppGrant, ComputerLocalDriverConfig, ComputerUseConfig
-from deerflow.config.deployment_config import DeploymentConfig
-from deerflow.config.paths import Paths
+from harbor.computer.backend import ActionRequest, ObserveRequest
+from harbor.computer.errors import ComputerError, ComputerErrorCode
+from harbor.computer.session import ComputerScope, ComputerSessionKey, ComputerSessionManager, StoredObservation
+from harbor.config import paths as paths_module
+from harbor.config.computer_use_config import ComputerLocalAppGrant, ComputerLocalDriverConfig, ComputerUseConfig
+from harbor.config.deployment_config import DeploymentConfig
+from harbor.config.paths import Paths
 
 
 def _make_fake_sdk(*, fail_start: bool = False, tools: list[str] | None = None):
@@ -116,13 +116,13 @@ def _make_fake_sdk(*, fail_start: bool = False, tools: list[str] | None = None):
 
 @pytest.fixture(autouse=True)
 def _isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
-    monkeypatch.delenv("DEER_FLOW_ENV", raising=False)
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "1")
+    monkeypatch.delenv("HARBOR_ENV", raising=False)
     monkeypatch.delenv("ENVIRONMENT", raising=False)
     monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
     monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
-    monkeypatch.delenv("DEER_FLOW_MULTI_INSTANCE", raising=False)
+    monkeypatch.delenv("HARBOR_MULTI_INSTANCE", raising=False)
     monkeypatch.delenv("CUA_DRIVER_PERMISSION_MODE", raising=False)
     monkeypatch.delenv("CUA_DRIVER_DANGEROUSLY_BYPASS_APPROVALS", raising=False)
     monkeypatch.setattr(paths_module, "_paths", Paths(tmp_path / "home"))
@@ -146,8 +146,8 @@ def _local_config(*, multi_instance: bool = False):
 @pytest.mark.parametrize(
     "env_updates",
     [
-        {"DEER_FLOW_ENV": "production"},
-        {"DEER_FLOW_AUTH_DISABLED": "0"},
+        {"HARBOR_ENV": "production"},
+        {"HARBOR_AUTH_DISABLED": "0"},
         {"GATEWAY_WORKERS": "2"},
         {"CUA_DRIVER_PERMISSION_MODE": "unrestricted"},
         {"CUA_DRIVER_DANGEROUSLY_BYPASS_APPROVALS": "1"},
@@ -240,7 +240,7 @@ async def test_local_backend_manifest_options_lock_exclusivity_viewer_rejection_
     assert len(captured_options) == 1
     opts = captured_options[0]
     assert opts["binary_path"] == "/managed/cua-driver"
-    assert opts["host_bundle_id"] == "org.deerflow.gateway"
+    assert opts["host_bundle_id"] == "org.harbor.gateway"
     assert opts["permission_mode"] == "bounded"
     assert opts["approve_capability_manifest"] is True
     assert opts["approve_session_policy"] is False

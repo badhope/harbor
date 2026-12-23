@@ -1,10 +1,10 @@
-"""Boundary coverage for ``deerflow.utils.goal_objective``."""
+"""Boundary coverage for ``harbor.utils.goal_objective``."""
 
 from __future__ import annotations
 
 import pytest
 
-from deerflow.utils.goal_objective import MAX_GOAL_OBJECTIVE_CHARS, normalize_goal_objective
+from harbor.utils.goal_objective import MAX_GOAL_OBJECTIVE_CHARS, normalize_goal_objective
 
 
 def test_normalize_goal_objective_collapses_all_whitespace() -> None:

@@ -16,24 +16,24 @@ from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
-from deerflow.agents import thread_state as thread_state_module
-from deerflow.agents.lead_agent import agent as lead_agent_module
-from deerflow.agents.middlewares import delegation_ledger as delegation_ledger_module
-from deerflow.agents.middlewares import durable_context_middleware as durable_context_module
-from deerflow.agents.middlewares.artifact_capture_middleware import ArtifactCaptureMiddleware
-from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
-from deerflow.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
-from deerflow.agents.middlewares.summarization_middleware import DeerFlowSummarizationMiddleware
-from deerflow.agents.middlewares.system_message_coalescing_middleware import SystemMessageCoalescingMiddleware
-from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
-from deerflow.agents.thread_state import ThreadState, merge_delegations
-from deerflow.config.app_config import AppConfig
-from deerflow.config.model_config import ModelConfig
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.models.claude_provider import ClaudeChatModel
-from deerflow.runtime.context_keys import CURRENT_RUN_PRE_EXISTING_MESSAGE_IDS_KEY
-from deerflow.runtime.goal import build_goal_state
-from deerflow.subagents.status_contract import make_subagent_additional_kwargs
+from harbor.agents import thread_state as thread_state_module
+from harbor.agents.lead_agent import agent as lead_agent_module
+from harbor.agents.middlewares import delegation_ledger as delegation_ledger_module
+from harbor.agents.middlewares import durable_context_middleware as durable_context_module
+from harbor.agents.middlewares.artifact_capture_middleware import ArtifactCaptureMiddleware
+from harbor.agents.middlewares.durable_context_middleware import DurableContextMiddleware
+from harbor.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
+from harbor.agents.middlewares.summarization_middleware import HarborSummarizationMiddleware
+from harbor.agents.middlewares.system_message_coalescing_middleware import SystemMessageCoalescingMiddleware
+from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+from harbor.agents.thread_state import ThreadState, merge_delegations
+from harbor.config.app_config import AppConfig
+from harbor.config.model_config import ModelConfig
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.models.claude_provider import ClaudeChatModel
+from harbor.runtime.context_keys import CURRENT_RUN_PRE_EXISTING_MESSAGE_IDS_KEY
+from harbor.runtime.goal import build_goal_state
+from harbor.subagents.status_contract import make_subagent_additional_kwargs
 
 
 def _make_app_config() -> AppConfig:
@@ -1115,7 +1115,7 @@ class TestGraphIntegration:
             tools=[fake_task],
             middleware=[
                 DurableContextMiddleware(),
-                DeerFlowSummarizationMiddleware(
+                HarborSummarizationMiddleware(
                     model=summary_model,
                     trigger=("messages", 4),
                     keep=("messages", 2),
@@ -1172,7 +1172,7 @@ def test_mixed_acceptance_gaps_stay_actionable_in_data_after_real_compaction():
         tools=[fake_task],
         middleware=[
             DurableContextMiddleware(),
-            DeerFlowSummarizationMiddleware(
+            HarborSummarizationMiddleware(
                 model=FakeToolCallingModel(responses=[AIMessage(content="compressed summary without checklist")]),
                 trigger=("messages", 4),
                 keep=("messages", 2),
@@ -1295,7 +1295,7 @@ class TestSkillContextInjection:
             middleware=[
                 ToolErrorHandlingMiddleware(),
                 DurableContextMiddleware(),
-                DeerFlowSummarizationMiddleware(model=summary_model, trigger=("messages", 4), keep=("messages", 2), token_counter=len),
+                HarborSummarizationMiddleware(model=summary_model, trigger=("messages", 4), keep=("messages", 2), token_counter=len),
             ],
             state_schema=ThreadState,
             checkpointer=InMemorySaver(),
@@ -1573,8 +1573,8 @@ class TestActiveGoalInjection:
 
     def test_only_the_rendered_element_stays_raw_in_the_lead_chain_order(self):
         """A fetched page cannot plant a second goal element; the sanitizers leave the renderer's own intact."""
-        from deerflow.agents.middlewares.input_sanitization_middleware import InputSanitizationMiddleware
-        from deerflow.agents.middlewares.tool_result_sanitization_middleware import ToolResultSanitizationMiddleware
+        from harbor.agents.middlewares.input_sanitization_middleware import InputSanitizationMiddleware
+        from harbor.agents.middlewares.tool_result_sanitization_middleware import ToolResultSanitizationMiddleware
 
         @tool("web_fetch")
         def fake_web_fetch(url: str) -> str:
@@ -1622,7 +1622,7 @@ class TestActiveGoalInjection:
             middleware=[
                 ToolErrorHandlingMiddleware(),
                 DurableContextMiddleware(),
-                DeerFlowSummarizationMiddleware(model=summary_model, trigger=("messages", 4), keep=("messages", 2), token_counter=len),
+                HarborSummarizationMiddleware(model=summary_model, trigger=("messages", 4), keep=("messages", 2), token_counter=len),
             ],
             state_schema=ThreadState,
             checkpointer=InMemorySaver(),
@@ -1651,7 +1651,7 @@ class TestSummaryRecordWindowSplit:
             tools=[fake_task],
             middleware=[
                 DurableContextMiddleware(),
-                DeerFlowSummarizationMiddleware(
+                HarborSummarizationMiddleware(
                     model=summary_model,
                     trigger=("messages", 2),
                     keep=("messages", 1),
@@ -1772,9 +1772,9 @@ def test_durable_emission_does_not_rekey_captured_tool_messages():
     """
     from langgraph.prebuilt.tool_node import ToolCallRequest
 
-    from deerflow.agents.middlewares.artifact_capture_middleware import ArtifactCaptureMiddleware
-    from deerflow.agents.middlewares.artifact_resolution_middleware import ArtifactResolutionMiddleware
-    from deerflow.config.tool_artifact_config import ToolArtifactConfig
+    from harbor.agents.middlewares.artifact_capture_middleware import ArtifactCaptureMiddleware
+    from harbor.agents.middlewares.artifact_resolution_middleware import ArtifactResolutionMiddleware
+    from harbor.config.tool_artifact_config import ToolArtifactConfig
 
     paths = [f"/x/f{i}.pdf" for i in range(10)]
 

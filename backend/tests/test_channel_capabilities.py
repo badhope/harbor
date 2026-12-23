@@ -14,8 +14,8 @@ from app.channels.capabilities import (
     supports_proactive_notifications,
 )
 from app.channels.catalog import CHANNEL_DEFINITIONS
-from deerflow.persistence.user.im_notifications import IM_NOTIFICATION_PROVIDERS
-from deerflow.reflection import resolve_class
+from harbor.persistence.user.im_notifications import IM_NOTIFICATION_PROVIDERS
+from harbor.reflection import resolve_class
 
 _BACKEND_DIR = Path(__file__).resolve().parents[1]
 # Third-party modules the channel implementations import at module level.

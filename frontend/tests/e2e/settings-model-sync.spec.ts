@@ -46,7 +46,7 @@ for (const agent of [false, true]) {
       });
       await page.addInitScript(
         ({ threadId }) => {
-          const key = `deerflow.thread-model.${threadId}`;
+          const key = `harbor.thread-model.${threadId}`;
           if (localStorage.getItem(key) === null)
             localStorage.setItem(key, "thread-model");
         },
@@ -245,7 +245,7 @@ async function openModelSyncChat(
   if (hasRetiredThreadModel) {
     await page.addInitScript((threadId) => {
       localStorage.setItem(
-        `deerflow.thread-model.${threadId}`,
+        `harbor.thread-model.${threadId}`,
         "retired-model",
       );
     }, path.split("/").at(-1));
@@ -551,7 +551,7 @@ for (const source of ["account", "browser", "browser selection"] as const) {
     if (browserOnly) {
       const saved = await page.evaluate(() => {
         const settings = JSON.parse(
-          localStorage.getItem("deerflow.local-settings") ?? "{}",
+          localStorage.getItem("harbor.local-settings") ?? "{}",
         ) as { context?: { model_name?: string } };
         return settings.context?.model_name;
       });

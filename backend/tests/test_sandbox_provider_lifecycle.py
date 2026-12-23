@@ -16,17 +16,17 @@ from unittest.mock import Mock
 
 import pytest
 
-import deerflow.sandbox.sandbox_provider as sandbox_provider
-from deerflow.community.boxd_sandbox import BoxdSandboxProvider
-from deerflow.community.boxlite import BoxliteProvider
-from deerflow.community.e2b_sandbox import E2BSandboxProvider
-from deerflow.community.opensandbox import OpenSandboxProvider
-from deerflow.community.tenki import TenkiSandboxProvider
-from deerflow.community.vefaas_sandbox import VeFaaSSandboxProvider
-from deerflow.sandbox.local import LocalSandboxProvider
-from deerflow.sandbox.recovery import SandboxFailureEvidence, SandboxInstanceRef, supports_instance_recovery
-from deerflow.sandbox.sandbox import Sandbox
-from deerflow.sandbox.sandbox_provider import SandboxProvider
+import harbor.sandbox.sandbox_provider as sandbox_provider
+from harbor.community.boxd_sandbox import BoxdSandboxProvider
+from harbor.community.boxlite import BoxliteProvider
+from harbor.community.e2b_sandbox import E2BSandboxProvider
+from harbor.community.opensandbox import OpenSandboxProvider
+from harbor.community.tenki import TenkiSandboxProvider
+from harbor.community.vefaas_sandbox import VeFaaSSandboxProvider
+from harbor.sandbox.local import LocalSandboxProvider
+from harbor.sandbox.recovery import SandboxFailureEvidence, SandboxInstanceRef, supports_instance_recovery
+from harbor.sandbox.sandbox import Sandbox
+from harbor.sandbox.sandbox_provider import SandboxProvider
 
 
 @pytest.mark.anyio
@@ -321,7 +321,7 @@ def test_losing_cold_start_racer_shuts_down_its_orphan(monkeypatch):
 
 
 def test_failed_shutdown_remains_reachable_with_its_execution_manager():
-    from deerflow.sandbox.lease import get_sandbox_lease_manager
+    from harbor.sandbox.lease import get_sandbox_lease_manager
 
     provider = ShutdownSandboxProvider()
     provider.shutdown = Mock(side_effect=[RuntimeError("cleanup failed"), None])
@@ -342,7 +342,7 @@ def test_failed_shutdown_remains_reachable_with_its_execution_manager():
 
 
 def test_failed_shutdown_does_not_replace_a_concurrently_installed_provider():
-    from deerflow.sandbox.lease import discard_sandbox_lease_manager
+    from harbor.sandbox.lease import discard_sandbox_lease_manager
 
     old, replacement = ShutdownSandboxProvider(), ShutdownSandboxProvider()
 

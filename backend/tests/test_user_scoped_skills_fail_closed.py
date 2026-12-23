@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.config.extensions_config import ExtensionsConfig, reset_extensions_config
-from deerflow.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
+from harbor.config.extensions_config import ExtensionsConfig, reset_extensions_config
+from harbor.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
 
 _SKILL_MD = """---
 name: {name}
@@ -39,7 +39,7 @@ def user_skills_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (public / "SKILL.md").write_text(_SKILL_MD.format(name="demo"), encoding="utf-8")
     config_path = tmp_path / "extensions_config.json"
     config_path.write_text(json.dumps({"mcpServers": {}, "skills": {}}), encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(config_path))
     reset_extensions_config()
     return root
 
@@ -69,10 +69,10 @@ def test_user_scoped_custom_skill_with_per_user_state_degrades_when_the_config_c
     raising out of ``load_skills()``. Dropping the guard turns this red: the
     second read raises out of the listing.
     """
-    from deerflow.config.paths import Paths
+    from harbor.config.paths import Paths
 
     # Route the user custom root (and the per-user states file) into tmp.
-    monkeypatch.setattr("deerflow.config.paths._paths", Paths(base_dir=tmp_path / "home"))
+    monkeypatch.setattr("harbor.config.paths._paths", Paths(base_dir=tmp_path / "home"))
     custom_dir = tmp_path / "home" / "users" / "owner" / "skills" / "custom" / "my-tool"
     custom_dir.mkdir(parents=True)
     (custom_dir / "SKILL.md").write_text(_SKILL_MD.format(name="my-tool"), encoding="utf-8")

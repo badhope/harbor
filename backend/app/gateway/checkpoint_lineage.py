@@ -11,9 +11,9 @@ from typing import Any
 from fastapi import HTTPException
 
 from app.gateway.utils import sanitize_log_param
-from deerflow.runtime.checkpoint_classification import _snapshot_versions, has_duration_stamps_without_marker, is_duration_only_checkpoint
-from deerflow.runtime.checkpoint_classification import channel_versions_match as channel_versions_match
-from deerflow.runtime.checkpoint_state import CheckpointStateUnavailable
+from harbor.runtime.checkpoint_classification import _snapshot_versions, has_duration_stamps_without_marker, is_duration_only_checkpoint
+from harbor.runtime.checkpoint_classification import channel_versions_match as channel_versions_match
+from harbor.runtime.checkpoint_state import CheckpointStateUnavailable
 
 logger = logging.getLogger(__name__)
 

@@ -79,7 +79,7 @@ export function MobileNav({
 
   const renderLink = (link: MobileNavLink) => {
     const linkClassName =
-      "flex min-h-11 items-center justify-between rounded-lg px-2.5 text-sm font-medium text-[var(--df-text-soft)] transition-colors hover:bg-[var(--df-muted)] hover:text-[var(--df-ink)]";
+      "flex min-h-11 items-center justify-between rounded-lg px-2.5 text-sm font-medium text-[var(--harbor-text-soft)] transition-colors hover:bg-[var(--harbor-muted)] hover:text-[var(--harbor-ink)]";
     if (link.external) {
       return (
         <a
@@ -92,7 +92,7 @@ export function MobileNav({
         >
           <span>{link.label}</span>
           <ArrowUpRight
-            className="size-3.5 text-[var(--df-muted-fg)]"
+            className="size-3.5 text-[var(--harbor-muted-fg)]"
             aria-hidden="true"
           />
         </a>
@@ -117,7 +117,7 @@ export function MobileNav({
           variant="ghost"
           size="icon"
           aria-label="Open menu"
-          className="h-9 w-9 rounded-full text-[var(--df-muted-fg)] hover:bg-[var(--df-muted)] hover:text-[var(--df-ink)]"
+          className="h-9 w-9 rounded-full text-[var(--harbor-muted-fg)] hover:bg-[var(--harbor-muted)] hover:text-[var(--harbor-ink)]"
         >
           <MenuIcon className="size-5" aria-hidden="true" />
         </Button>
@@ -126,7 +126,7 @@ export function MobileNav({
         ref={contentRef}
         side="right"
         lang={activeLocale}
-        className="w-72 overflow-y-auto border-l border-[var(--df-border)] bg-[var(--df-bg)] text-[var(--df-ink)] sm:w-80"
+        className="w-72 overflow-y-auto border-l border-[var(--harbor-border)] bg-[var(--harbor-bg)] text-[var(--harbor-ink)] sm:w-80"
         aria-describedby={undefined}
         onClick={(event) => {
           // A result at the current hash emits neither pathname nor hashchange.
@@ -159,17 +159,17 @@ export function MobileNav({
           }, 0);
         }}
       >
-        <SheetHeader className="border-b border-[var(--df-border)] pb-3">
-          <SheetTitle className="font-landing-serif flex items-center gap-2 text-xl font-medium tracking-[-0.02em] text-[var(--df-ink)]">
+        <SheetHeader className="border-b border-[var(--harbor-border)] pb-3">
+          <SheetTitle className="font-landing-serif flex items-center gap-2 text-xl font-medium tracking-[-0.02em] text-[var(--harbor-ink)]">
             <svg
               viewBox="0 0 24 24"
               fill="none"
               aria-hidden="true"
-              className="size-5 shrink-0 text-[var(--df-ink)]"
+              className="size-5 shrink-0 text-[var(--harbor-ink)]"
             >
               <path
                 d="M4.5 18.5C7.2 16.5 9.6 16.5 12 18C14.4 19.5 16.8 19.5 19.5 17.5"
-                stroke="var(--df-accent)"
+                stroke="var(--harbor-accent)"
                 strokeWidth="1.75"
                 strokeLinecap="round"
               />
@@ -180,9 +180,9 @@ export function MobileNav({
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
-              <circle cx="12" cy="5.25" r="1.35" fill="var(--df-accent)" />
+              <circle cx="12" cy="5.25" r="1.35" fill="var(--harbor-accent)" />
             </svg>
-            <span>DeerFlow</span>
+            <span>Harbor</span>
           </SheetTitle>
         </SheetHeader>
         {search && (
@@ -195,7 +195,7 @@ export function MobileNav({
           {groups && groups.length > 0 ? (
             groups.map((group) => (
               <div key={group.title} className="flex flex-col gap-1">
-                <p className="px-2.5 font-mono text-[10px] font-medium tracking-[0.18em] text-[var(--df-muted-fg)] uppercase">
+                <p className="px-2.5 font-mono text-[10px] font-medium tracking-[0.18em] text-[var(--harbor-muted-fg)] uppercase">
                   {group.title}
                 </p>
                 <div className="flex flex-col">
@@ -208,17 +208,17 @@ export function MobileNav({
           )}
 
           {showActions && (
-            <div className="mt-2 flex flex-col gap-3 border-t border-[var(--df-border)] pt-4">
+            <div className="mt-2 flex flex-col gap-3 border-t border-[var(--harbor-border)] pt-4">
               <div className="flex items-center justify-between gap-2">
                 <LanguageSwitch locale={activeLocale} />
                 <ThemeToggle locale={activeLocale} />
               </div>
               <a
-                href="https://github.com/bytedance/deer-flow"
+                href="https://github.com/badhope/harbor"
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setOpen(false)}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[var(--df-border-strong)] bg-[var(--df-panel)] px-4 text-sm font-medium text-[var(--df-ink)] transition-colors hover:bg-[var(--df-muted)]"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-sm font-medium text-[var(--harbor-ink)] transition-colors hover:bg-[var(--harbor-muted)]"
               >
                 <GitHubLogoIcon className="size-4" aria-hidden="true" />
                 <span>{githubLabel}</span>
@@ -226,7 +226,7 @@ export function MobileNav({
               <Link
                 href="/workspace"
                 onClick={() => setOpen(false)}
-                className="inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--df-cta)] px-4 text-sm font-medium text-[var(--df-cta-fg)] transition-colors hover:bg-[var(--df-cta-hover)]"
+                className="inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--harbor-cta)] px-4 text-sm font-medium text-[var(--harbor-cta-fg)] transition-colors hover:bg-[var(--harbor-cta-hover)]"
               >
                 {getStartedLabel}
               </Link>

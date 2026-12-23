@@ -13,14 +13,14 @@ from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.types import Overwrite
 
-from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY, normalize_tool_message, tool_result_for_model
-from deerflow.sandbox.exceptions import SandboxCapacityExceededError, SandboxNotFoundError
-from deerflow.sandbox.lease import SANDBOX_LEASE_OWNER_CONTEXT_KEY, get_sandbox_lease_manager
-from deerflow.sandbox.recovery import SandboxInstanceRef
-from deerflow.sandbox.sandbox import Sandbox
-from deerflow.sandbox.sandbox_provider import SandboxProvider, reset_sandbox_provider, set_sandbox_provider
-from deerflow.sandbox.search import GrepMatch
-from deerflow.sandbox.tools import (
+from harbor.agents.middlewares.tool_result_meta import TOOL_META_KEY, normalize_tool_message, tool_result_for_model
+from harbor.sandbox.exceptions import SandboxCapacityExceededError, SandboxNotFoundError
+from harbor.sandbox.lease import SANDBOX_LEASE_OWNER_CONTEXT_KEY, get_sandbox_lease_manager
+from harbor.sandbox.recovery import SandboxInstanceRef
+from harbor.sandbox.sandbox import Sandbox
+from harbor.sandbox.sandbox_provider import SandboxProvider, reset_sandbox_provider, set_sandbox_provider
+from harbor.sandbox.search import GrepMatch
+from harbor.sandbox.tools import (
     _run_sync_tool_after_async_sandbox_init,
     bash_tool,
     ensure_sandbox_initialized,
@@ -580,8 +580,8 @@ async def test_cancelled_async_tool_drains_worker_before_execution_lease_cleanup
         async def _safe_config():
             return None
 
-        monkeypatch.setattr("deerflow.sandbox.tools.authorize_sandbox_execution_async", _allow_sandbox)
-        monkeypatch.setattr("deerflow.sandbox.tools.safe_app_config_async", _safe_config)
+        monkeypatch.setattr("harbor.sandbox.tools.authorize_sandbox_execution_async", _allow_sandbox)
+        monkeypatch.setattr("harbor.sandbox.tools.safe_app_config_async", _safe_config)
 
         def _blocking_tool(inner_runtime: ToolRuntime) -> str:
             worker_started.set()
@@ -680,7 +680,7 @@ async def test_checkpoint_without_owner_acquires_and_cleans_its_exact_client(asy
 
 @pytest.mark.anyio
 async def test_async_tool_worker_uses_the_client_admitted_for_this_operation():
-    from deerflow.sandbox.tools import _run_sync_tool_after_async_sandbox_init
+    from harbor.sandbox.tools import _run_sync_tool_after_async_sandbox_init
 
     class InstanceProvider(_RecordingProvider):
         supports_instance_recovery = True

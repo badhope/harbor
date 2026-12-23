@@ -7,7 +7,7 @@ promotion-compatibility tests (shim identity, lazy imports, wire format) sit
 alongside them and name their own backend.
 
 Redis coverage is opt-in and self-skipping, mirroring the stream-bridge
-integration tier: point at a server with ``DEER_FLOW_TEST_REDIS_URL`` (defaults
+integration tier: point at a server with ``HARBOR_TEST_REDIS_URL`` (defaults
 to redis://localhost:6379/15 — DB 15 to avoid clobbering real data). There is no
 fake-redis tier on purpose — the redis backend's exclusion lives in Lua scripts
 that a hand-rolled fake would not execute, so a fake would pin the mock rather
@@ -28,9 +28,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from deerflow.config.sandbox_config import SandboxOwnershipConfig
-from deerflow.config.stream_bridge_config import StreamBridgeConfig
-from deerflow.sandbox.ownership import (
+from harbor.config.sandbox_config import SandboxOwnershipConfig
+from harbor.config.stream_bridge_config import StreamBridgeConfig
+from harbor.sandbox.ownership import (
     MemoryOwnershipStore,
     OwnershipBackendError,
     RenewOutcome,
@@ -40,7 +40,7 @@ from deerflow.sandbox.ownership import (
     resolve_ownership_config,
 )
 
-REDIS_TEST_URL = os.environ.get("DEER_FLOW_TEST_REDIS_URL", "redis://localhost:6379/15")
+REDIS_TEST_URL = os.environ.get("HARBOR_TEST_REDIS_URL", "redis://localhost:6379/15")
 
 
 def _redis_available() -> bool:
@@ -69,7 +69,7 @@ class _StoreFactory:
         self.kind = kind
         self.ttl = ttl_seconds
         self._shared_leases: dict = {}
-        self._key_prefix = f"deerflow:test:{uuid.uuid4().hex}"
+        self._key_prefix = f"harbor:test:{uuid.uuid4().hex}"
         self._made: list = []
 
     def make(self, owner_id: str, *, ttl_seconds: float | None = None):
@@ -80,7 +80,7 @@ class _StoreFactory:
             # talking to one backend, as redis clients naturally do.
             store._leases = self._shared_leases
         else:
-            from deerflow.sandbox.ownership.redis import RedisOwnershipStore
+            from harbor.sandbox.ownership.redis import RedisOwnershipStore
 
             store = RedisOwnershipStore(
                 owner_id=owner_id,
@@ -333,7 +333,7 @@ def test_owner_reports_an_unreadable_lease_as_a_backend_error(value):
     reconcile one container at a time. A decode or attribute error escaping
     instead aborts the sweep for every other container.
     """
-    from deerflow.sandbox.ownership.redis import RedisOwnershipStore
+    from harbor.sandbox.ownership.redis import RedisOwnershipStore
 
     client = MagicMock()
     client.get.return_value = value
@@ -350,7 +350,7 @@ def test_owner_reports_a_decode_error_from_get_as_a_backend_error():
     error still has to surface as ``OwnershipBackendError`` so callers fail
     closed instead of letting ``UnicodeDecodeError`` escape.
     """
-    from deerflow.sandbox.ownership.redis import RedisOwnershipStore
+    from harbor.sandbox.ownership.redis import RedisOwnershipStore
 
     client = MagicMock()
     client.get.side_effect = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
@@ -393,7 +393,7 @@ def test_cluster_factory_uses_all_seeds_credentials_and_bounded_primary_reads(mo
 
     monkeypatch.setattr(NodesManager, "initialize", partial_topology)
     monkeypatch.setattr(RedisCluster, "command", lambda self: {})
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_OWNERSHIP_REDIS_URL", "rediss://operator:p%40ss@seed-a:7000/0")
+    monkeypatch.setenv("HARBOR_SANDBOX_OWNERSHIP_REDIS_URL", "rediss://operator:p%40ss@seed-a:7000/0")
     config = SandboxOwnershipConfig(type="redis", redis_mode="cluster", redis_cluster_nodes=["seed-b:7001", "[::1]:7002"])
     store = make_sandbox_ownership_store(config)
     try:
@@ -442,7 +442,7 @@ def test_invalid_cluster_configuration_is_rejected(settings):
 
 
 def test_cluster_requires_an_explicit_seed_url(monkeypatch):
-    for variable in ("DEER_FLOW_SANDBOX_OWNERSHIP_REDIS_URL", "DEER_FLOW_STREAM_BRIDGE_REDIS_URL", "REDIS_URL"):
+    for variable in ("HARBOR_SANDBOX_OWNERSHIP_REDIS_URL", "HARBOR_STREAM_BRIDGE_REDIS_URL", "REDIS_URL"):
         monkeypatch.delenv(variable, raising=False)
     config = SandboxOwnershipConfig(type="redis", redis_mode="cluster")
     with pytest.raises(ValueError, match="seed redis_url"):
@@ -458,7 +458,7 @@ def test_ownership_across_two_cluster_primaries():
     from redis import RedisCluster
 
     seed = os.environ["TEST_REDIS_CLUSTER_URL"]
-    prefix = f"deerflow:test:{uuid.uuid4().hex}"
+    prefix = f"harbor:test:{uuid.uuid4().hex}"
     config = SandboxOwnershipConfig(type="redis", redis_mode="cluster", redis_url=seed, key_prefix=prefix)
     with ExitStack() as stack:
         topology = stack.enter_context(RedisCluster.from_url(seed))
@@ -578,7 +578,7 @@ def test_redis_lease_timing_allows_operational_ttl():
     ],
 )
 def test_redis_store_rounds_validated_ttl_up_near_range_boundaries(renewal_interval_seconds, expected_ttl_milliseconds):
-    from deerflow.sandbox.ownership.redis import RedisOwnershipStore
+    from harbor.sandbox.ownership.redis import RedisOwnershipStore
 
     config = SandboxOwnershipConfig(
         type="redis",
@@ -619,7 +619,7 @@ def test_stream_bridge_redis_env_implies_redis_ownership(monkeypatch):
     Defaulting it to memory ownership would leave #4206 open on exactly the
     deployments that hit it.
     """
-    monkeypatch.setenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", "redis://somewhere:6379/0")
+    monkeypatch.setenv("HARBOR_STREAM_BRIDGE_REDIS_URL", "redis://somewhere:6379/0")
     resolved = resolve_ownership_config(None)
     assert resolved.type == "redis"
     assert resolved.redis_url == "redis://somewhere:6379/0"
@@ -633,8 +633,8 @@ def test_stream_bridge_redis_in_config_yaml_implies_redis_ownership(monkeypatch)
     configures the bridge in config.yaml — i.e. exactly the multi-instance
     deployments this inference exists for.
     """
-    monkeypatch.delenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", raising=False)
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
+    monkeypatch.delenv("HARBOR_STREAM_BRIDGE_REDIS_URL", raising=False)
+    monkeypatch.delenv("HARBOR_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
 
     resolved = resolve_ownership_config(None, stream_bridge=StreamBridgeConfig(type="redis", redis_url="redis://in-yaml:6379/0"))
 
@@ -644,8 +644,8 @@ def test_stream_bridge_redis_in_config_yaml_implies_redis_ownership(monkeypatch)
 
 def test_memory_stream_bridge_does_not_imply_redis_ownership(monkeypatch):
     """The other direction: a single-process bridge must not force redis."""
-    monkeypatch.delenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", raising=False)
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
+    monkeypatch.delenv("HARBOR_STREAM_BRIDGE_REDIS_URL", raising=False)
+    monkeypatch.delenv("HARBOR_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
 
     resolved = resolve_ownership_config(None, stream_bridge=StreamBridgeConfig(type="memory"))
 
@@ -653,14 +653,14 @@ def test_memory_stream_bridge_does_not_imply_redis_ownership(monkeypatch):
 
 
 def test_explicit_config_wins_over_env(monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", "redis://somewhere:6379/0")
+    monkeypatch.setenv("HARBOR_STREAM_BRIDGE_REDIS_URL", "redis://somewhere:6379/0")
     resolved = resolve_ownership_config(SandboxOwnershipConfig(type="memory"))
     assert resolved.type == "memory"
 
 
 def test_no_env_defaults_to_memory(monkeypatch):
-    monkeypatch.delenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", raising=False)
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
+    monkeypatch.delenv("HARBOR_STREAM_BRIDGE_REDIS_URL", raising=False)
+    monkeypatch.delenv("HARBOR_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
     assert resolve_ownership_config(None).type == "memory"
 
 
@@ -675,13 +675,13 @@ def test_redis_backend_error_is_wrapped_not_leaked():
     in the dev group. Gating it on a live Redis would mean the fail-closed
     contract was never exercised in CI, which is the one place it matters.
     """
-    from deerflow.sandbox.ownership.redis import RedisOwnershipStore
+    from harbor.sandbox.ownership.redis import RedisOwnershipStore
 
     store = RedisOwnershipStore(
         owner_id="A",
         redis_url="redis://127.0.0.1:1/0",  # nothing listening
         ttl_seconds=60,
-        key_prefix=f"deerflow:test:{uuid.uuid4().hex}",
+        key_prefix=f"harbor:test:{uuid.uuid4().hex}",
     )
     with pytest.raises(OwnershipBackendError):
         store.claim("s1")
@@ -755,18 +755,18 @@ def test_concurrent_claims_serialize_to_one_winner(stores):
 @pytest.mark.integration
 @requires_redis
 def test_redis_store_declares_cross_process_support():
-    from deerflow.sandbox.ownership.redis import RedisOwnershipStore
+    from harbor.sandbox.ownership.redis import RedisOwnershipStore
 
-    store = RedisOwnershipStore(owner_id="A", redis_url=REDIS_TEST_URL, ttl_seconds=60, key_prefix=f"deerflow:test:{uuid.uuid4().hex}")
+    store = RedisOwnershipStore(owner_id="A", redis_url=REDIS_TEST_URL, ttl_seconds=60, key_prefix=f"harbor:test:{uuid.uuid4().hex}")
     try:
         assert store.supports_cross_process is True
     finally:
         store.close()
 
 
-# ── Promotion to deerflow.sandbox.ownership (RFC #9270 PR 2a.2) ──────────────
+# ── Promotion to harbor.sandbox.ownership (RFC #9270 PR 2a.2) ──────────────
 #
-# The canonical home is ``deerflow.sandbox.ownership``; the community paths stay
+# The canonical home is ``harbor.sandbox.ownership``; the community paths stay
 # as thin re-export shims. These tests pin the compatibility guarantees of that
 # move: object identity through the shims, lazy redis loading on both paths, and
 # the rolling-upgrade wire bytes (keys, values, TTLs, Lua) that old and new
@@ -781,14 +781,14 @@ def test_legacy_ownership_paths_reexport_the_canonical_symbols() -> None:
     submodule is imported lazily on purpose here: ``redis`` is pinned in the dev
     group, and this suite already imports it at collection time.
     """
-    import deerflow.community.aio_sandbox.ownership as legacy
-    import deerflow.community.aio_sandbox.ownership.base as legacy_base
-    import deerflow.community.aio_sandbox.ownership.factory as legacy_factory
-    import deerflow.community.aio_sandbox.ownership.memory as legacy_memory
-    import deerflow.sandbox.ownership as canonical
-    import deerflow.sandbox.ownership.base as canonical_base
-    import deerflow.sandbox.ownership.factory as canonical_factory
-    import deerflow.sandbox.ownership.memory as canonical_memory
+    import harbor.community.aio_sandbox.ownership as legacy
+    import harbor.community.aio_sandbox.ownership.base as legacy_base
+    import harbor.community.aio_sandbox.ownership.factory as legacy_factory
+    import harbor.community.aio_sandbox.ownership.memory as legacy_memory
+    import harbor.sandbox.ownership as canonical
+    import harbor.sandbox.ownership.base as canonical_base
+    import harbor.sandbox.ownership.factory as canonical_factory
+    import harbor.sandbox.ownership.memory as canonical_memory
 
     assert legacy.__all__ == canonical.__all__
     for name in canonical.__all__:
@@ -801,7 +801,7 @@ def test_legacy_ownership_paths_reexport_the_canonical_symbols() -> None:
     assert legacy.memory is legacy_memory
     # Importing only the aio_sandbox package must still bind the ownership shim
     # as an attribute, as the provider's old relative import used to do.
-    import deerflow.community.aio_sandbox as aio_package
+    import harbor.community.aio_sandbox as aio_package
 
     assert aio_package.ownership is legacy
     for name in legacy_base.__all__:
@@ -811,12 +811,12 @@ def test_legacy_ownership_paths_reexport_the_canonical_symbols() -> None:
     for name in legacy_memory.__all__:
         assert getattr(legacy_memory, name) is getattr(canonical_memory, name), name
 
-    from deerflow.community.aio_sandbox.ownership.redis import OwnershipBackendError as LegacyRedisError
-    from deerflow.community.aio_sandbox.ownership.redis import RedisOwnershipStore as LegacyRedisStore
-    from deerflow.community.aio_sandbox.ownership.redis import RenewOutcome as LegacyRedisOutcome
-    from deerflow.community.aio_sandbox.ownership.redis import make_ownership_redis_client as legacy_client_factory
-    from deerflow.sandbox.ownership.redis import RedisOwnershipStore as CanonicalRedisStore
-    from deerflow.sandbox.ownership.redis import make_ownership_redis_client as canonical_client_factory
+    from harbor.community.aio_sandbox.ownership.redis import OwnershipBackendError as LegacyRedisError
+    from harbor.community.aio_sandbox.ownership.redis import RedisOwnershipStore as LegacyRedisStore
+    from harbor.community.aio_sandbox.ownership.redis import RenewOutcome as LegacyRedisOutcome
+    from harbor.community.aio_sandbox.ownership.redis import make_ownership_redis_client as legacy_client_factory
+    from harbor.sandbox.ownership.redis import RedisOwnershipStore as CanonicalRedisStore
+    from harbor.sandbox.ownership.redis import make_ownership_redis_client as canonical_client_factory
 
     assert LegacyRedisStore is CanonicalRedisStore
     assert legacy_client_factory is canonical_client_factory
@@ -824,8 +824,8 @@ def test_legacy_ownership_paths_reexport_the_canonical_symbols() -> None:
     # code may take the store and the enum from the same module.
     assert LegacyRedisError is canonical_base.OwnershipBackendError
     assert LegacyRedisOutcome is canonical_base.RenewOutcome
-    from deerflow.community.aio_sandbox.ownership.memory import RenewOutcome as LegacyMemoryOutcome
-    from deerflow.community.aio_sandbox.ownership.memory import SandboxOwnershipStore as LegacyMemoryStoreBase
+    from harbor.community.aio_sandbox.ownership.memory import RenewOutcome as LegacyMemoryOutcome
+    from harbor.community.aio_sandbox.ownership.memory import SandboxOwnershipStore as LegacyMemoryStoreBase
 
     assert LegacyMemoryOutcome is canonical_base.RenewOutcome
     assert LegacyMemoryStoreBase is canonical_base.SandboxOwnershipStore
@@ -835,8 +835,8 @@ def test_legacy_ownership_paths_reexport_the_canonical_symbols() -> None:
     from redis.cluster import ClusterNode, RedisCluster
     from redis.exceptions import RedisClusterException, RedisError
 
-    import deerflow.community.aio_sandbox.ownership.redis as legacy_redis
-    from deerflow.config.sandbox_config import parse_cluster_node, validate_cluster_redis_url
+    import harbor.community.aio_sandbox.ownership.redis as legacy_redis
+    from harbor.config.sandbox_config import parse_cluster_node, validate_cluster_redis_url
 
     assert legacy_redis.Redis is redis_package.Redis
     assert legacy_redis.RedisCluster is RedisCluster
@@ -845,8 +845,8 @@ def test_legacy_ownership_paths_reexport_the_canonical_symbols() -> None:
     assert legacy_redis.RedisClusterException is RedisClusterException
     assert legacy_redis.parse_cluster_node is parse_cluster_node
     assert legacy_redis.validate_cluster_redis_url is validate_cluster_redis_url
-    from deerflow.community.aio_sandbox.ownership.factory import SandboxOwnershipConfig as LegacyFactoryConfig
-    from deerflow.community.aio_sandbox.ownership.factory import StreamBridgeConfig as LegacyFactoryBridgeConfig
+    from harbor.community.aio_sandbox.ownership.factory import SandboxOwnershipConfig as LegacyFactoryConfig
+    from harbor.community.aio_sandbox.ownership.factory import StreamBridgeConfig as LegacyFactoryBridgeConfig
 
     assert LegacyFactoryConfig is SandboxOwnershipConfig
     assert LegacyFactoryBridgeConfig is StreamBridgeConfig
@@ -860,8 +860,8 @@ def test_legacy_ownership_package_binds_redis_after_a_factory_build(monkeypatch)
     the shim restores the attribute via PEP 562. Drive the real factory
     with the client constructor replaced at the canonical module boundary.
     """
-    import deerflow.community.aio_sandbox.ownership as legacy
-    import deerflow.sandbox.ownership.redis as canonical_redis
+    import harbor.community.aio_sandbox.ownership as legacy
+    import harbor.sandbox.ownership.redis as canonical_redis
 
     # Earlier tests may have imported the legacy redis submodule explicitly,
     # whose package-dict binding shadows __getattr__ for this whole process.
@@ -883,7 +883,7 @@ def test_legacy_ownership_package_binds_redis_after_a_factory_build(monkeypatch)
 
 # Runs in a fresh interpreter: this suite imports redis at collection time
 # (_redis_available), so an in-process sys.modules block would be a cached no-op.
-# The child resolves deerflow through PYTHONPATH / the editable install (not the
+# The child resolves harbor through PYTHONPATH / the editable install (not the
 # parent's runtime sys.path); the __file__ assertion below pins it to the same
 # tree the suite runs against.
 _LAZY_REDIS_PROBE = """
@@ -894,30 +894,30 @@ import warnings
 # phase decides otherwise.
 warnings.simplefilter("error", DeprecationWarning)
 
-import deerflow
+import harbor
 
-# The child must exercise the same deerflow tree as the parent suite, not an
+# The child must exercise the same harbor tree as the parent suite, not an
 # editable install of a different checkout.
-assert deerflow.__file__ == sys.argv[1], deerflow.__file__
+assert harbor.__file__ == sys.argv[1], harbor.__file__
 
 assert "redis" not in sys.modules
 sys.modules["redis"] = None  # a None entry makes any redis import raise ImportError
 
 # Importing the sandbox package itself must not pull in the promoted modules.
-import deerflow.sandbox
+import harbor.sandbox
 
-for name in ("deerflow.sandbox.ownership", "deerflow.sandbox.warm_pool"):
+for name in ("harbor.sandbox.ownership", "harbor.sandbox.warm_pool"):
     assert name not in sys.modules, name
 
-import deerflow.sandbox.ownership as canonical
-import deerflow.sandbox.ownership.factory as canonical_factory
-import deerflow.community.aio_sandbox.ownership as legacy
-import deerflow.community.aio_sandbox.ownership.factory as legacy_factory
+import harbor.sandbox.ownership as canonical
+import harbor.sandbox.ownership.factory as canonical_factory
+import harbor.community.aio_sandbox.ownership as legacy
+import harbor.community.aio_sandbox.ownership.factory as legacy_factory
 
-for name in ("deerflow.sandbox.ownership.redis", "deerflow.community.aio_sandbox.ownership.redis"):
+for name in ("harbor.sandbox.ownership.redis", "harbor.community.aio_sandbox.ownership.redis"):
     assert name not in sys.modules, name
 
-from deerflow.config.sandbox_config import SandboxOwnershipConfig
+from harbor.config.sandbox_config import SandboxOwnershipConfig
 
 store = canonical.make_sandbox_ownership_store(SandboxOwnershipConfig(type="memory"), owner_id="A")
 assert store.take("s1") is True
@@ -931,7 +931,7 @@ assert not hasattr(canonical, "redis")
 assert getattr(canonical, "redis", None) is None
 assert not hasattr(legacy, "redis")
 assert getattr(legacy, "redis", None) is None
-for name in ("deerflow.sandbox.ownership.redis", "deerflow.community.aio_sandbox.ownership.redis"):
+for name in ("harbor.sandbox.ownership.redis", "harbor.community.aio_sandbox.ownership.redis"):
     assert name not in sys.modules, name
 
 # Once the canonical redis submodule has loaded (as a successful redis store
@@ -940,8 +940,8 @@ for name in ("deerflow.sandbox.ownership.redis", "deerflow.community.aio_sandbox
 # the parent-package binding the import machinery would have produced.
 import types
 
-canonical_redis_stub = types.ModuleType("deerflow.sandbox.ownership.redis")
-sys.modules["deerflow.sandbox.ownership.redis"] = canonical_redis_stub
+canonical_redis_stub = types.ModuleType("harbor.sandbox.ownership.redis")
+sys.modules["harbor.sandbox.ownership.redis"] = canonical_redis_stub
 canonical.redis = canonical_redis_stub
 try:
     assert canonical.redis is canonical_redis_stub
@@ -961,7 +961,7 @@ try:
     # only attribute access gates on initialization.
     assert "redis" in dir(legacy)
 finally:
-    del sys.modules["deerflow.sandbox.ownership.redis"]
+    del sys.modules["harbor.sandbox.ownership.redis"]
     canonical.__dict__.pop("redis", None)
     legacy.__dict__.pop("redis", None)
 assert not hasattr(legacy, "redis")
@@ -974,7 +974,7 @@ except ImportError as exc:
 else:
     raise AssertionError("redis ownership store built without the redis package")
 
-for module in ("deerflow.sandbox.ownership.redis", "deerflow.community.aio_sandbox.ownership.redis"):
+for module in ("harbor.sandbox.ownership.redis", "harbor.community.aio_sandbox.ownership.redis"):
     try:
         __import__(module)
     except ImportError as exc:
@@ -985,8 +985,8 @@ for module in ("deerflow.sandbox.ownership.redis", "deerflow.community.aio_sandb
     else:
         raise AssertionError(module + " imported without the redis package")
 
-import deerflow.sandbox.warm_pool as warm_pool
-import deerflow.community.warm_pool_lifecycle as warm_pool_shim
+import harbor.sandbox.warm_pool as warm_pool
+import harbor.community.warm_pool_lifecycle as warm_pool_shim
 
 assert warm_pool_shim.WarmPoolLifecycleMixin is warm_pool.WarmPoolLifecycleMixin
 print("LAZY-REDIS-OK")
@@ -999,9 +999,9 @@ def test_ownership_and_warm_pool_imports_stay_redis_lazy() -> None:
     CI has no naturally redis-less environment (the dev group pins redis), so
     this subprocess probe is the only guard of the lazy-import invariant.
     """
-    import deerflow
+    import harbor
 
-    result = subprocess.run([sys.executable, "-c", _LAZY_REDIS_PROBE, deerflow.__file__], capture_output=True, text=True, timeout=120)
+    result = subprocess.run([sys.executable, "-c", _LAZY_REDIS_PROBE, harbor.__file__], capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "LAZY-REDIS-OK" in result.stdout
 
@@ -1012,14 +1012,14 @@ def test_ownership_and_warm_pool_imports_stay_redis_lazy() -> None:
 _INSTALLED_REDIS_PROBE = """
 import sys
 
-import deerflow
+import harbor
 
-assert deerflow.__file__ == sys.argv[1], deerflow.__file__
+assert harbor.__file__ == sys.argv[1], harbor.__file__
 assert "redis" not in sys.modules
 
-import deerflow.community.aio_sandbox.ownership as legacy
-import deerflow.sandbox.ownership as canonical
-from deerflow.config.sandbox_config import SandboxOwnershipConfig
+import harbor.community.aio_sandbox.ownership as legacy
+import harbor.sandbox.ownership as canonical
+from harbor.config.sandbox_config import SandboxOwnershipConfig
 
 store = legacy.make_sandbox_ownership_store(SandboxOwnershipConfig(type="memory"), owner_id="A")
 assert store.take("s1") is True
@@ -1030,13 +1030,13 @@ assert getattr(legacy, "redis", None) is None
 assert not hasattr(canonical, "redis")
 assert getattr(canonical, "redis", None) is None
 assert "redis" not in sys.modules
-assert "deerflow.sandbox.ownership.redis" not in sys.modules
-assert "deerflow.community.aio_sandbox.ownership.redis" not in sys.modules
+assert "harbor.sandbox.ownership.redis" not in sys.modules
+assert "harbor.community.aio_sandbox.ownership.redis" not in sys.modules
 assert "redis" not in dir(legacy)
 
 # Explicit submodule imports still work with redis installed, and bind the
 # legacy shim module on the package (the import machinery shadows the hook).
-import deerflow.community.aio_sandbox.ownership.redis as legacy_redis
+import harbor.community.aio_sandbox.ownership.redis as legacy_redis
 
 assert legacy.redis is legacy_redis
 assert legacy_redis.RedisOwnershipStore is canonical.redis.RedisOwnershipStore
@@ -1052,9 +1052,9 @@ def test_ownership_attribute_probes_do_not_load_installed_redis() -> None:
     Complements the sentinel probe above: that one proves the absent-extra
     behavior, this one pins the installed-extra half of the same invariant.
     """
-    import deerflow
+    import harbor
 
-    result = subprocess.run([sys.executable, "-c", _INSTALLED_REDIS_PROBE, deerflow.__file__], capture_output=True, text=True, timeout=120)
+    result = subprocess.run([sys.executable, "-c", _INSTALLED_REDIS_PROBE, harbor.__file__], capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "INSTALLED-REDIS-PROBE-OK" in result.stdout
 
@@ -1148,8 +1148,8 @@ def test_redis_store_wire_bytes_match_the_rolling_upgrade_contract() -> None:
     re-export the same objects, so comparing the two paths alone would be
     tautological.
     """
-    from deerflow.community.aio_sandbox.ownership.redis import RedisOwnershipStore as LegacyStore
-    from deerflow.sandbox.ownership.redis import RedisOwnershipStore as CanonicalStore
+    from harbor.community.aio_sandbox.ownership.redis import RedisOwnershipStore as LegacyStore
+    from harbor.sandbox.ownership.redis import RedisOwnershipStore as CanonicalStore
 
     def drive(store_cls) -> list:
         client = _RecordingRedisClient()
@@ -1167,17 +1167,17 @@ def test_redis_store_wire_bytes_match_the_rolling_upgrade_contract() -> None:
     assert legacy_calls == canonical_calls
 
     assert canonical_calls == [
-        (_GOLDEN_TAKE_SCRIPT, ("deerflow:sandbox:owner:s1",), ("owner-1", 1)),
-        (_GOLDEN_CLAIM_SCRIPT, ("deerflow:sandbox:owner:s1",), ("owner-1", 1, "0")),
-        (_GOLDEN_CLAIM_SCRIPT, ("deerflow:sandbox:owner:s1",), ("owner-1", 1, "1")),
-        (_GOLDEN_RENEW_SCRIPT, ("deerflow:sandbox:owner:s1",), ("owner-1", 1)),
-        (_GOLDEN_RELEASE_SCRIPT, ("deerflow:sandbox:owner:s1",), ("owner-1",)),
+        (_GOLDEN_TAKE_SCRIPT, ("harbor:sandbox:owner:s1",), ("owner-1", 1)),
+        (_GOLDEN_CLAIM_SCRIPT, ("harbor:sandbox:owner:s1",), ("owner-1", 1, "0")),
+        (_GOLDEN_CLAIM_SCRIPT, ("harbor:sandbox:owner:s1",), ("owner-1", 1, "1")),
+        (_GOLDEN_RENEW_SCRIPT, ("harbor:sandbox:owner:s1",), ("owner-1", 1)),
+        (_GOLDEN_RELEASE_SCRIPT, ("harbor:sandbox:owner:s1",), ("owner-1",)),
     ]
 
 
 def test_redis_store_key_and_value_formats_are_stable() -> None:
     """The key prefix rtrim and the 4-char ``own:``/``del:`` strip are wire format."""
-    from deerflow.sandbox.ownership.redis import RedisOwnershipStore
+    from harbor.sandbox.ownership.redis import RedisOwnershipStore
 
     client = MagicMock()
     store = RedisOwnershipStore(owner_id="A", redis_url="redis://unused", ttl_seconds=60, key_prefix="custom:prefix:", client=client)
@@ -1193,10 +1193,10 @@ def test_redis_store_key_and_value_formats_are_stable() -> None:
 @requires_redis
 def test_legacy_and_canonical_stores_interoperate_on_one_redis() -> None:
     """Rolling upgrade: leases written through one import path work through the other."""
-    from deerflow.community.aio_sandbox.ownership.redis import RedisOwnershipStore as LegacyStore
-    from deerflow.sandbox.ownership.redis import RedisOwnershipStore as CanonicalStore
+    from harbor.community.aio_sandbox.ownership.redis import RedisOwnershipStore as LegacyStore
+    from harbor.sandbox.ownership.redis import RedisOwnershipStore as CanonicalStore
 
-    prefix = f"deerflow:test:{uuid.uuid4().hex}"
+    prefix = f"harbor:test:{uuid.uuid4().hex}"
     made: list = []
     try:
         legacy = LegacyStore(owner_id="A", redis_url=REDIS_TEST_URL, ttl_seconds=60, key_prefix=prefix)

@@ -27,15 +27,15 @@ import pytest
 
 from app.channels import manager as mgr
 from app.channels.message_bus import INBOUND_FILE_CLEANUP_KEY, INBOUND_FILE_CONTENT_KEY, InboundMessage
-from deerflow.config import paths as paths_mod
-from deerflow.uploads.manager import get_uploads_dir
+from harbor.config import paths as paths_mod
+from harbor.uploads.manager import get_uploads_dir
 
 pytestmark = pytest.mark.asyncio
 
 
 @pytest.fixture
 def isolated_uploads(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
     # Rebuild the cached Paths against the tmp home so uploads resolve under it.
     monkeypatch.setattr(paths_mod, "_paths", None)
 

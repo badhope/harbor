@@ -16,16 +16,16 @@ import pytest
 from agent_sandbox import Sandbox as SandboxClient
 from support.shell import require_script_bash
 
-from deerflow.runtime.secret_context import ACTIVE_SECRETS_CONTEXT_KEY
-from deerflow.sandbox.command_scope import command_owner
-from deerflow.sandbox.lease import run_sync_lifecycle_operation
+from harbor.runtime.secret_context import ACTIVE_SECRETS_CONTEXT_KEY
+from harbor.sandbox.command_scope import command_owner
+from harbor.sandbox.lease import run_sync_lifecycle_operation
 
 
 @pytest.mark.parametrize("mode", ["plain", "active-skill-env", "lark-cli"])
 def test_independent_subagent_commands_enter_distinct_sessions_concurrently(monkeypatch, tmp_path, mode):
-    aio = importlib.import_module("deerflow.community.aio_sandbox.aio_sandbox")
-    tools = importlib.import_module("deerflow.sandbox.tools")
-    app_config = importlib.import_module("deerflow.config.app_config")
+    aio = importlib.import_module("harbor.community.aio_sandbox.aio_sandbox")
+    tools = importlib.import_module("harbor.sandbox.tools")
+    app_config = importlib.import_module("harbor.config.app_config")
     native_bash = require_script_bash()
     shim_bin = tmp_path / "bin"
     shim_bin.mkdir()
@@ -201,7 +201,7 @@ class _ObservedScopeLock:
 
 @pytest.fixture
 def paused_env_command(monkeypatch, request):
-    aio = importlib.import_module("deerflow.community.aio_sandbox.aio_sandbox")
+    aio = importlib.import_module("harbor.community.aio_sandbox.aio_sandbox")
     entered = threading.Event()
     resume = threading.Event()
     client_closed = threading.Event()

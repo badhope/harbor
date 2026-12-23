@@ -2,7 +2,7 @@
 
 ``SkillStorage.load_skills()`` rescans disk and re-reads ``extensions_config.json``
 on every call, so the only state that can go stale between Gateway replicas is
-the prompt layer in ``deerflow.agents.lead_agent.prompt``: the global
+the prompt layer in ``harbor.agents.lead_agent.prompt``: the global
 enabled-skills cache, the per-``(app_config, user_id)`` cache and the rendered
 ``<skill_system>`` LRU. Every skill mutation handled by one replica therefore
 publishes ``.<extensions config>.skills-cache-reset.json`` beside the shared
@@ -31,20 +31,20 @@ from _router_auth_helpers import make_authed_test_app
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import deerflow.config.shared_reset_marker as shared_reset_marker_module
+import harbor.config.shared_reset_marker as shared_reset_marker_module
 from app.gateway.auth.models import User
 from app.gateway.deps import get_config
 from app.gateway.routers import skills as skills_router
-from deerflow.agents.lead_agent import prompt as prompt_module
-from deerflow.config.authorization_config import AuthorizationConfig
-from deerflow.config.extensions_config import ExtensionsConfig, reset_extensions_config
-from deerflow.config.file_signature import get_config_signature
-from deerflow.config.paths import Paths
-from deerflow.config.shared_reset_marker import SharedResetChange, SharedResetMarkerTracker
-from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
-from deerflow.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
-from deerflow.skills.types import Skill
-from deerflow.tools import skill_manage_tool as skill_manage_module
+from harbor.agents.lead_agent import prompt as prompt_module
+from harbor.config.authorization_config import AuthorizationConfig
+from harbor.config.extensions_config import ExtensionsConfig, reset_extensions_config
+from harbor.config.file_signature import get_config_signature
+from harbor.config.paths import Paths
+from harbor.config.shared_reset_marker import SharedResetChange, SharedResetMarkerTracker
+from harbor.skills.storage.local_skill_storage import LocalSkillStorage
+from harbor.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
+from harbor.skills.types import Skill
+from harbor.tools import skill_manage_tool as skill_manage_module
 
 _PROCESS_MESSAGE = "Skill caches invalidated; subsequent runs in this Gateway process will rescan the latest skills."
 
@@ -78,7 +78,7 @@ def shared_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     config_path = tmp_path / "shared" / "extensions_config.json"
     config_path.parent.mkdir()
     config_path.write_text(json.dumps({"mcpServers": {}, "skills": {}}), encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(config_path))
     reset_extensions_config()
     clock = _Clock()
     monkeypatch.setattr(prompt_module, "_skills_cache_reset_tracker", SharedResetMarkerTracker(prompt_module.SKILLS_CACHE_RESET_MARKER, clock=clock))
@@ -106,7 +106,7 @@ def _write_public_skill(root: Path, name: str, description: str) -> None:
 
 def _skills_config(skills_root: Path) -> SimpleNamespace:
     return SimpleNamespace(
-        skills=SimpleNamespace(container_path="/mnt/skills", use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage", get_skills_path=lambda: skills_root),
+        skills=SimpleNamespace(container_path="/mnt/skills", use="harbor.skills.storage.local_skill_storage:LocalSkillStorage", get_skills_path=lambda: skills_root),
         skill_evolution=SimpleNamespace(enabled=False, moderation_model_name=None),
     )
 
@@ -121,7 +121,7 @@ def _install_prompt_storage(monkeypatch: pytest.MonkeyPatch, skills_root: Path) 
 @pytest.fixture()
 def user_skill_catalog(shared_config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> SimpleNamespace:
     paths = Paths(base_dir=tmp_path)
-    monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.config.paths.get_paths", lambda: paths)
 
     def write_skill(user_id: str, description: str) -> None:
         skill_dir = _user_custom_dir(tmp_path, user_id) / "changed-skill"
@@ -373,7 +373,7 @@ def _skill_content(name: str, description: str = "Demo skill") -> str:
 
 
 async def _allow_scan(*_args, **_kwargs):
-    from deerflow.skills.security_scanner import ScanResult
+    from harbor.skills.security_scanner import ScanResult
 
     return ScanResult(decision="allow", reason="ok")
 
@@ -390,12 +390,12 @@ def custom_skill_app(shared_config, monkeypatch: pytest.MonkeyPatch, tmp_path: P
     custom_dir.mkdir(parents=True)
     (custom_dir / "SKILL.md").write_text(_skill_content("demo-skill"), encoding="utf-8")
     config = SimpleNamespace(
-        skills=SimpleNamespace(get_skills_path=lambda: skills_root, container_path="/mnt/skills", use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage"),
+        skills=SimpleNamespace(get_skills_path=lambda: skills_root, container_path="/mnt/skills", use="harbor.skills.storage.local_skill_storage:LocalSkillStorage"),
         skill_evolution=SimpleNamespace(enabled=True, moderation_model_name=None),
     )
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
-    monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setattr("harbor.config.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
+    monkeypatch.setattr("harbor.config.paths._paths", None)
     monkeypatch.setattr(skills_router, "scan_skill_content", _allow_scan)
     monkeypatch.setattr(skills_router, "get_effective_user_id", lambda: "default")
     events: list[tuple[str, str | None]] = []
@@ -453,7 +453,7 @@ def test_archive_install_publishes_marker(shared_config, custom_skill_app, monke
         zf.writestr("install-skill/SKILL.md", _skill_content("install-skill"))
     storage = UserScopedSkillStorage("default", host_path=str(custom_skill_app.skills_root))
     monkeypatch.setattr(skills_router, "_get_user_skill_storage", lambda cfg: storage)
-    monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _allow_scan)
+    monkeypatch.setattr("harbor.skills.installer.scan_skill_content", _allow_scan)
     monkeypatch.setattr(skills_router, "resolve_thread_virtual_path", lambda thread_id, path: archive)
 
     with TestClient(custom_skill_app.app) as client:
@@ -518,7 +518,7 @@ def test_public_skill_toggle_publishes_global_marker(shared_config, monkeypatch)
 
 
 def test_custom_skill_toggle_publishes_user_scoped_marker(shared_config, monkeypatch) -> None:
-    from deerflow.skills.storage import user_scoped_skill_storage as uss_module
+    from harbor.skills.storage import user_scoped_skill_storage as uss_module
 
     enabled_state = {"value": True}
 
@@ -566,7 +566,7 @@ def test_custom_skill_toggle_publishes_user_scoped_marker(shared_config, monkeyp
 
 def _make_reload_app() -> FastAPI:
     config = SimpleNamespace(
-        skills=SimpleNamespace(get_skills_path=lambda: "/tmp/skills", container_path="/mnt/skills", use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage"),
+        skills=SimpleNamespace(get_skills_path=lambda: "/tmp/skills", container_path="/mnt/skills", use="harbor.skills.storage.local_skill_storage:LocalSkillStorage"),
         skill_evolution=SimpleNamespace(enabled=True, moderation_model_name=None),
     )
     app = make_authed_test_app(user_factory=_make_admin_user)
@@ -711,7 +711,7 @@ def test_install_marker_publication_failure_is_500_not_404(shared_config, custom
         zf.writestr("install-skill/SKILL.md", _skill_content("install-skill"))
     storage = UserScopedSkillStorage("default", host_path=str(custom_skill_app.skills_root))
     monkeypatch.setattr(skills_router, "_get_user_skill_storage", lambda cfg: storage)
-    monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _allow_scan)
+    monkeypatch.setattr("harbor.skills.installer.scan_skill_content", _allow_scan)
     monkeypatch.setattr(skills_router, "resolve_thread_virtual_path", lambda thread_id, path: archive)
 
     with TestClient(custom_skill_app.app) as client:
@@ -831,13 +831,13 @@ def agent_skill_tool(shared_config, monkeypatch: pytest.MonkeyPatch, tmp_path: P
     skills_root = tmp_path / "skills"
     skill_dir = _user_custom_dir(tmp_path, _AGENT_USER) / _AGENT_SKILL
     config = SimpleNamespace(
-        skills=SimpleNamespace(get_skills_path=lambda: skills_root, container_path="/mnt/skills", use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage"),
+        skills=SimpleNamespace(get_skills_path=lambda: skills_root, container_path="/mnt/skills", use="harbor.skills.storage.local_skill_storage:LocalSkillStorage"),
         skill_evolution=SimpleNamespace(enabled=True, moderation_model_name=None),
     )
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
-    monkeypatch.setattr("deerflow.skills.security_scanner.get_app_config", lambda: config)
-    monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setattr("harbor.config.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.skills.security_scanner.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
+    monkeypatch.setattr("harbor.config.paths._paths", None)
     monkeypatch.setattr(skill_manage_module, "scan_skill_content", _allow_scan)
     events: list[tuple[str, str | None]] = []
     publish_threads: list[int] = []
@@ -991,14 +991,14 @@ _CLIENT_SKILL = "demo-skill"
 
 @pytest.fixture()
 def embedded_client(custom_skill_app, monkeypatch: pytest.MonkeyPatch):
-    """A ``DeerFlowClient`` on the same config directory, paths and user.
+    """A ``HarborClient`` on the same config directory, paths and user.
 
     It reads the same user-scoped custom skill ``custom_skill_app`` puts on
     disk, so an SDK toggle is a real mutation of the state a peer process
     shares rather than a mock of it.
     """
-    from deerflow.client import DeerFlowClient
-    from deerflow.config.database_config import DatabaseConfig
+    from harbor.client import HarborClient
+    from harbor.config.database_config import DatabaseConfig
 
     config = custom_skill_app.config
     config.database = DatabaseConfig(backend="memory")
@@ -1006,9 +1006,9 @@ def embedded_client(custom_skill_app, monkeypatch: pytest.MonkeyPatch):
     config.tool_search = SimpleNamespace(enabled=False)
     config.models = []
     config.authorization = AuthorizationConfig(enabled=False)
-    monkeypatch.setattr("deerflow.client.get_app_config", lambda: config)
-    monkeypatch.setattr("deerflow.client.get_effective_user_id", lambda: _CLIENT_USER)
-    return DeerFlowClient()
+    monkeypatch.setattr("harbor.client.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.client.get_effective_user_id", lambda: _CLIENT_USER)
+    return HarborClient()
 
 
 def _prime_client_cache(config) -> None:
@@ -1111,12 +1111,12 @@ def test_update_skill_publication_failure_keeps_the_applied_toggle(shared_config
 
     monkeypatch.setattr(prompt_module, "publish_skills_cache_reset", _explode)
 
-    with caplog.at_level("WARNING", logger="deerflow.client"):
+    with caplog.at_level("WARNING", logger="harbor.client"):
         result = embedded_client.update_skill(_CLIENT_SKILL, enabled=False)
 
     assert result["enabled"] is False
     assert not _marker_path(shared_config).exists()
-    assert [record.message for record in caplog.records if record.name == "deerflow.client"] == ["Skill state changed, but the shared skill cache reset could not be published"]
+    assert [record.message for record in caplog.records if record.name == "harbor.client"] == ["Skill state changed, but the shared skill cache reset could not be published"]
 
 
 def test_update_skill_failed_local_invalidation_still_publishes_and_applies_own_reset(shared_config, embedded_client, monkeypatch: pytest.MonkeyPatch) -> None:

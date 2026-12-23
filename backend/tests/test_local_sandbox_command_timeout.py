@@ -22,9 +22,9 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.sandbox.local import local_sandbox
-from deerflow.sandbox.local.local_sandbox import LocalSandbox
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.sandbox.local import local_sandbox
+from harbor.sandbox.local.local_sandbox import LocalSandbox
 
 posix_only = pytest.mark.skipif(os.name == "nt", reason="POSIX process-group semantics")
 linux_proc_fd_only = pytest.mark.skipif(not Path("/proc/self/fd").exists(), reason="requires Linux /proc fd links")
@@ -212,12 +212,12 @@ def test_normal_command_output_exit_code_and_stderr():
 
 
 def test_sandbox_config_exposes_command_timeout_default():
-    cfg = SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider")
+    cfg = SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider")
     assert cfg.bash_command_timeout == 600
 
 
 def test_sandbox_config_exposes_health_check_skip_seconds_default():
-    cfg = SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider")
+    cfg = SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider")
     assert cfg.health_check_skip_seconds is None
 
 
@@ -225,7 +225,7 @@ def test_bash_tool_description_guides_backgrounding_long_lived_processes():
     """The bash tool description (seen by the model) must tell it to background
     long-lived processes like servers, so it doesn't block the turn in the
     foreground. This is the prompt-side half of the server-hang fix."""
-    from deerflow.sandbox.tools import bash_tool
+    from harbor.sandbox.tools import bash_tool
 
     description = bash_tool.description.lower()
     assert "background" in description
@@ -233,7 +233,7 @@ def test_bash_tool_description_guides_backgrounding_long_lived_processes():
 
 
 def test_bash_tool_description_identifies_the_execution_environment():
-    from deerflow.sandbox.tools import bash_tool
+    from harbor.sandbox.tools import bash_tool
 
     assert "configured isolated sandbox" in bash_tool.description
 

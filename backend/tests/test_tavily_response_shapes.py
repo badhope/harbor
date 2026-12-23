@@ -14,7 +14,7 @@ import httpx
 import pytest
 from tavily import AsyncTavilyClient
 
-_LOGGER_NAME = "deerflow.community.tavily.tools"
+_LOGGER_NAME = "harbor.community.tavily.tools"
 _FORMAT_ERROR = "Tavily returned an unexpected response format"
 _SEARCH_QUERY = "docs search"
 _FETCH_URL = "https://example.com/docs"
@@ -22,7 +22,7 @@ _FETCH_URL = "https://example.com/docs"
 
 @pytest.fixture(autouse=True)
 def app_config(monkeypatch):
-    from deerflow.community.tavily import tools
+    from harbor.community.tavily import tools
 
     config = SimpleNamespace(get_tool_config=lambda _: None)
     monkeypatch.setattr(tools, "get_app_config", lambda: config)
@@ -40,7 +40,7 @@ def _transport(payload, status_code=200):
 
 
 async def _invoke(monkeypatch, tool, arguments, payload, status_code=200):
-    from deerflow.community.tavily import tools
+    from harbor.community.tavily import tools
 
     transport, requests = _transport(payload, status_code)
     http_client = httpx.AsyncClient(transport=transport, base_url="https://api.tavily.test")
@@ -54,20 +54,20 @@ async def _invoke(monkeypatch, tool, arguments, payload, status_code=200):
 
 
 async def _invoke_search(monkeypatch, payload, status_code=200):
-    from deerflow.community.tavily.tools import web_search_tool
+    from harbor.community.tavily.tools import web_search_tool
 
     return await _invoke(monkeypatch, web_search_tool, {"query": _SEARCH_QUERY}, payload, status_code)
 
 
 async def _invoke_fetch(monkeypatch, payload, status_code=200):
-    from deerflow.community.tavily.tools import web_fetch_tool
+    from harbor.community.tavily.tools import web_fetch_tool
 
     return await _invoke(monkeypatch, web_fetch_tool, {"url": _FETCH_URL}, payload, status_code)
 
 
 async def _invoke_with_stubbed_client(monkeypatch, tool_name, method, payload, arguments):
     """Exercise a top-level shape the real SDK cannot return (it indexes the parsed body)."""
-    from deerflow.community.tavily import tools
+    from harbor.community.tavily import tools
 
     client = MagicMock(spec=AsyncTavilyClient)
     setattr(client, method, AsyncMock(return_value=payload))
@@ -272,7 +272,7 @@ async def test_fetch_valid_payload_keeps_existing_normalization(monkeypatch, cap
 
 @pytest.mark.anyio
 async def test_fetch_refuses_private_target_before_delegation(monkeypatch, caplog):
-    from deerflow.community.tavily.tools import web_fetch_tool
+    from harbor.community.tavily.tools import web_fetch_tool
 
     marker = "private-fetch-marker"
     caplog.set_level(logging.DEBUG, logger=_LOGGER_NAME)
@@ -285,7 +285,7 @@ async def test_fetch_refuses_private_target_before_delegation(monkeypatch, caplo
 
 @pytest.mark.anyio
 async def test_fetch_delegates_public_target_unchanged_without_dns(monkeypatch):
-    from deerflow.community.tavily.tools import web_fetch_tool
+    from harbor.community.tavily.tools import web_fetch_tool
 
     lookup = MagicMock(side_effect=AssertionError("unexpected DNS lookup"))
     monkeypatch.setattr("socket.getaddrinfo", lookup)

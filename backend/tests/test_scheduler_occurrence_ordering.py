@@ -20,15 +20,15 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.schema import CreateSchema, DropSchema
 
 from app.scheduler.service import ScheduledTaskService
-from deerflow.persistence.base import Base
-from deerflow.persistence.run import RunRepository
-from deerflow.persistence.run.model import RunChangeClockRow, RunRow
-from deerflow.persistence.scheduled_task_runs import ScheduledTaskRunRepository
-from deerflow.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
-from deerflow.persistence.scheduled_tasks import ScheduledTaskRepository
-from deerflow.persistence.scheduled_tasks.model import ScheduledTaskRow
-from deerflow.runtime.runs.manager import RunRecord
-from deerflow.runtime.runs.schemas import DisconnectMode, RunStatus
+from harbor.persistence.base import Base
+from harbor.persistence.run import RunRepository
+from harbor.persistence.run.model import RunChangeClockRow, RunRow
+from harbor.persistence.scheduled_task_runs import ScheduledTaskRunRepository
+from harbor.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
+from harbor.persistence.scheduled_tasks import ScheduledTaskRepository
+from harbor.persistence.scheduled_tasks.model import ScheduledTaskRow
+from harbor.runtime.runs.manager import RunRecord
+from harbor.runtime.runs.schemas import DisconnectMode, RunStatus
 
 pytestmark = pytest.mark.asyncio
 

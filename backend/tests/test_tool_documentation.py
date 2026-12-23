@@ -7,7 +7,7 @@ import pytest
 import yaml
 from pydantic import TypeAdapter
 
-from deerflow.config.tool_config import ToolConfig
+from harbor.config.tool_config import ToolConfig
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TOOL_GUIDES = (

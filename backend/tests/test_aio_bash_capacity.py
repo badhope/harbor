@@ -21,7 +21,7 @@ paused_env_command = _paused_env_command
 @pytest.mark.parametrize("cancel", [False, True])
 @pytest.mark.parametrize("direct", [False, True])
 def test_bash_capacity_waiter_is_cancellable_and_wakes_after_cleanup(paused_env_command, monkeypatch, cancel, direct):
-    from deerflow.sandbox.command_scope import CommandScopeCancelled, command_owner
+    from harbor.sandbox.command_scope import CommandScopeCancelled, command_owner
 
     case = paused_env_command
     slots = _ObservedScopeLock(case.sandbox._bash_slots)
@@ -87,7 +87,7 @@ def test_bash_capacity_waiter_is_cancellable_and_wakes_after_cleanup(paused_env_
 
 @pytest.mark.parametrize("capacity", [0, -1, True, 1.5, "2"])
 def test_invalid_bash_capacity_rejected_before_client_creation(capacity):
-    from deerflow.community.aio_sandbox.aio_sandbox import AioSandbox
+    from harbor.community.aio_sandbox.aio_sandbox import AioSandbox
 
     with pytest.raises(ValueError, match="max_bash_sessions"):
         AioSandbox("invalid", "http://sandbox.invalid", max_bash_sessions=capacity)
@@ -95,11 +95,11 @@ def test_invalid_bash_capacity_rejected_before_client_creation(capacity):
 
 @pytest.mark.parametrize("configured,expected", [(None, 50), ("1", 1), ("72", 72)])
 def test_provider_configures_bash_budget_independently_of_shell(monkeypatch, configured, expected):
-    from deerflow.community.aio_sandbox import aio_sandbox_provider as module
-    from deerflow.config.sandbox_config import SandboxConfig
+    from harbor.community.aio_sandbox import aio_sandbox_provider as module
+    from harbor.config.sandbox_config import SandboxConfig
 
     config = SimpleNamespace(
-        sandbox=SandboxConfig(use="deerflow.community.aio_sandbox:AioSandboxProvider", environment={} if configured is None else {"AIO_BASH_MAX_SESSIONS": configured}),
+        sandbox=SandboxConfig(use="harbor.community.aio_sandbox:AioSandboxProvider", environment={} if configured is None else {"AIO_BASH_MAX_SESSIONS": configured}),
         subagent_runtime=SimpleNamespace(max_running=64),
         stream_bridge=None,
     )
@@ -113,8 +113,8 @@ def test_provider_configures_bash_budget_independently_of_shell(monkeypatch, con
 
 @pytest.mark.parametrize("configured", ["0", "-1", "1.5", "invalid"])
 def test_provider_rejects_invalid_bash_budget(monkeypatch, configured):
-    from deerflow.community.aio_sandbox import aio_sandbox_provider as module
-    from deerflow.config.sandbox_config import SandboxConfig
+    from harbor.community.aio_sandbox import aio_sandbox_provider as module
+    from harbor.config.sandbox_config import SandboxConfig
 
     monkeypatch.setattr(module, "get_app_config", lambda: SimpleNamespace(sandbox=SandboxConfig(use="test", environment={"AIO_BASH_MAX_SESSIONS": configured})))
     with pytest.raises(ValueError, match="AIO_BASH_MAX_SESSIONS"):
@@ -123,7 +123,7 @@ def test_provider_rejects_invalid_bash_budget(monkeypatch, configured):
 
 @pytest.mark.parametrize("actual,compatible", [("1", False), ("50", True), ("72", True), ("invalid", False), ("0", False), (None, True)])
 def test_local_reuse_validates_persisted_bash_budget(actual, compatible):
-    from deerflow.community.aio_sandbox.local_backend import LocalContainerBackend, _parse_bash_capacity
+    from harbor.community.aio_sandbox.local_backend import LocalContainerBackend, _parse_bash_capacity
 
     backend = LocalContainerBackend.__new__(LocalContainerBackend)
     backend._environment = {"AIO_BASH_MAX_SESSIONS": "50"}
@@ -134,7 +134,7 @@ def test_local_reuse_validates_persisted_bash_budget(actual, compatible):
 
 @pytest.mark.parametrize("actual", [None, "50", 0, -1, True])
 def test_remote_unknown_capacity_is_not_assumed_or_replaced(actual):
-    from deerflow.community.aio_sandbox.remote_backend import RemoteSandboxBackend
+    from harbor.community.aio_sandbox.remote_backend import RemoteSandboxBackend
 
     backend = RemoteSandboxBackend("http://provisioner", max_bash_sessions=50)
     with pytest.raises(RuntimeError, match="max_bash_sessions"):
@@ -143,7 +143,7 @@ def test_remote_unknown_capacity_is_not_assumed_or_replaced(actual):
 
 @pytest.mark.parametrize("actual,replacement", [(1, True), (50, False), (72, False)])
 def test_remote_reuse_validates_attested_bash_budget(actual, replacement):
-    from deerflow.community.aio_sandbox.remote_backend import RemoteSandboxBackend
+    from harbor.community.aio_sandbox.remote_backend import RemoteSandboxBackend
 
     backend = RemoteSandboxBackend("http://provisioner", max_bash_sessions=50)
     assert backend._sandbox_info({"sandbox_url": "http://sandbox", "max_bash_sessions": actual}, "test").requires_replacement is replacement
@@ -201,8 +201,8 @@ def test_failed_bash_request_returns_capacity(paused_env_command, monkeypatch, f
 
 @pytest.mark.parametrize("reported", [1, 50, None])
 def test_remote_create_transmits_and_verifies_bash_budget(monkeypatch, reported):
-    from deerflow.community.aio_sandbox import remote_backend as module
-    from deerflow.community.aio_sandbox.backend import SandboxCreationError
+    from harbor.community.aio_sandbox import remote_backend as module
+    from harbor.community.aio_sandbox.backend import SandboxCreationError
 
     backend = module.RemoteSandboxBackend("http://provisioner", max_bash_sessions=50)
     monkeypatch.setattr(module, "user_should_see_legacy_skills", lambda _user: False)

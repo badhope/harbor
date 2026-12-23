@@ -6,8 +6,8 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
-from deerflow.config.extensions_config import McpServerConfig
-from deerflow.mcp import browser_oauth as oauth
+from harbor.config.extensions_config import McpServerConfig
+from harbor.mcp import browser_oauth as oauth
 
 
 @pytest.fixture
@@ -61,7 +61,7 @@ async def test_metadata_challenge_and_preregistered_client(monkeypatch, server, 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("status", "body", "expected"), [(400, {"error": "invalid_grant"}, oauth._InvalidGrant), (503, {}, oauth.BrowserOAuthError), (302, {}, oauth.BrowserOAuthError)])
 async def test_token_errors_and_redirects_have_distinct_local_outcomes(monkeypatch, server, status, body, expected):
-    from deerflow.mcp.oauth_store import DelegatedOAuthContext
+    from harbor.mcp.oauth_store import DelegatedOAuthContext
 
     ctx = DelegatedOAuthContext(server.user_oauth.issuer, server.url, "https://login.example/token")
     called = []
@@ -94,10 +94,10 @@ async def test_access_only_grant_survives_until_expired_or_rejected(server, tmp_
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
-    from deerflow.config.credentials_key import CredentialsCipher
-    from deerflow.mcp import oauth_store
-    from deerflow.persistence.base import Base
-    from deerflow.persistence.mcp_oauth_tokens import McpOAuthAttemptRow, McpOAuthTokenRow, SqlMcpOAuthTokenRepository
+    from harbor.config.credentials_key import CredentialsCipher
+    from harbor.mcp import oauth_store
+    from harbor.persistence.base import Base
+    from harbor.persistence.mcp_oauth_tokens import McpOAuthAttemptRow, McpOAuthTokenRow, SqlMcpOAuthTokenRepository
 
     engine = create_engine("sqlite:///" + str(tmp_path / "grants.db"))
     try:
@@ -122,7 +122,7 @@ async def test_access_only_grant_survives_until_expired_or_rejected(server, tmp_
 def test_registered_callback_only_allows_exact_route_and_https_or_loopback(server):
     from pydantic import ValidationError
 
-    from deerflow.config.extensions_config import MCP_USER_OAUTH_CALLBACK_PATH, McpUserOAuthConfig
+    from harbor.config.extensions_config import MCP_USER_OAUTH_CALLBACK_PATH, McpUserOAuthConfig
 
     entry = server.user_oauth.model_dump()
     for origin in ("http://localhost:8001", "http://127.0.0.1:8001", "http://[::1]:8001", "https://gateway.example"):

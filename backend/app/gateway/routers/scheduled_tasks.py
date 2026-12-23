@@ -30,19 +30,19 @@ from app.gateway.routers.auth import require_session_source
 from app.gateway.scheduled_task_errors import active_occurrence_error, active_occurrence_message, repository_error, scheduler_error
 from app.gateway.scheduled_task_validation import expected_schedule_for_update, prepare_resume_updates, validate_scheduled_task_create, validate_scheduled_task_update
 from app.scheduler.service import TASK_CHANGED_ERROR
-from deerflow.config.agents_config import AGENT_NAME_PATTERN, load_agent_config
-from deerflow.persistence.scheduled_tasks import ActiveScheduledTaskMutationConflict, ScheduledTaskQuotaExceeded
-from deerflow.persistence.scheduled_tasks.model import ScheduledTaskRunStatus
-from deerflow.scheduler.host_notes import RUN_ERROR_DELETED_WHILE_QUEUED, RUN_ERROR_PAUSED_WHILE_QUEUED
-from deerflow.scheduler.schedules import (
+from harbor.config.agents_config import AGENT_NAME_PATTERN, load_agent_config
+from harbor.persistence.scheduled_tasks import ActiveScheduledTaskMutationConflict, ScheduledTaskQuotaExceeded
+from harbor.persistence.scheduled_tasks.model import ScheduledTaskRunStatus
+from harbor.scheduler.host_notes import RUN_ERROR_DELETED_WHILE_QUEUED, RUN_ERROR_PAUSED_WHILE_QUEUED
+from harbor.scheduler.schedules import (
     next_run_at as compute_next_run_at,
 )
-from deerflow.scheduler.schedules import (
+from harbor.scheduler.schedules import (
     normalize_cron_expression,
     validate_timezone,
 )
-from deerflow.trace_context import get_current_trace_id
-from deerflow.utils.thread_id import ThreadId
+from harbor.trace_context import get_current_trace_id
+from harbor.utils.thread_id import ThreadId
 
 logger = logging.getLogger(__name__)
 

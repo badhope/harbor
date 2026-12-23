@@ -9,14 +9,14 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from deerflow.community.e2b_sandbox.capacity import (
+from harbor.community.e2b_sandbox.capacity import (
     CapacityBackendError,
     ReserveStatus,
     make_e2b_capacity_store,
 )
-from deerflow.config.sandbox_config import SandboxOwnershipConfig
+from harbor.config.sandbox_config import SandboxOwnershipConfig
 
-REDIS_URL = os.environ.get("DEER_FLOW_TEST_REDIS_URL", "redis://localhost:6379/15")
+REDIS_URL = os.environ.get("HARBOR_TEST_REDIS_URL", "redis://localhost:6379/15")
 pytestmark = pytest.mark.integration
 
 
@@ -36,7 +36,7 @@ def make_store(request):
             probe.close()
             pytest.skip(f"Redis not reachable at {url}")
 
-    prefix = f"deerflow:test:{uuid.uuid4().hex}"
+    prefix = f"harbor:test:{uuid.uuid4().hex}"
     config = SandboxOwnershipConfig(type="redis", redis_url=url, redis_mode=mode, key_prefix=prefix)
     stores = []
 

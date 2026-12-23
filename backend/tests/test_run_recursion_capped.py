@@ -20,18 +20,18 @@ from langgraph.errors import GraphRecursionError
 from langgraph.graph import END, START, StateGraph
 from pydantic import ConfigDict
 
-from deerflow.agents.thread_state import get_thread_state_schema
-from deerflow.config.app_config import AppConfig
-from deerflow.config.database_config import CheckpointChannelMode
-from deerflow.config.paths import Paths
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.goal import build_goal_state, read_thread_goal, write_thread_goal
-from deerflow.runtime.runs import worker
-from deerflow.runtime.runs.manager import RunManager
-from deerflow.runtime.runs.schemas import RunStatus
-from deerflow.runtime.runs.store.memory import MemoryRunStore
-from deerflow.runtime.user_context import get_effective_user_id, reset_current_user, set_current_user
+from harbor.agents.thread_state import get_thread_state_schema
+from harbor.config.app_config import AppConfig
+from harbor.config.database_config import CheckpointChannelMode
+from harbor.config.paths import Paths
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.runtime.events.store.memory import MemoryRunEventStore
+from harbor.runtime.goal import build_goal_state, read_thread_goal, write_thread_goal
+from harbor.runtime.runs import worker
+from harbor.runtime.runs.manager import RunManager
+from harbor.runtime.runs.schemas import RunStatus
+from harbor.runtime.runs.store.memory import MemoryRunStore
+from harbor.runtime.user_context import get_effective_user_id, reset_current_user, set_current_user
 
 
 class _ToolLoopModel(BaseChatModel):
@@ -74,8 +74,8 @@ async def _run_at_limit(tmp_path: Path, *, with_goal: bool, checkpoint_mode: Che
     token = set_current_user(SimpleNamespace(id="recursion-cap-user", role="admin"))
     try:
         with (
-            patch("deerflow.config.paths._paths", paths),
-            patch.dict("os.environ", {"DEER_FLOW_HOME": str(tmp_path), "LANGSMITH_TRACING": "false", "LANGCHAIN_TRACING_V2": "false"}),
+            patch("harbor.config.paths._paths", paths),
+            patch.dict("os.environ", {"HARBOR_HOME": str(tmp_path), "LANGSMITH_TRACING": "false", "LANGCHAIN_TRACING_V2": "false"}),
             patch.object(worker, "create_goal_evaluator_model", lambda **kwargs: evaluator_calls.append(kwargs)),
         ):
             record = await manager.create("recursion-cap-thread", user_id="recursion-cap-user")
@@ -97,7 +97,7 @@ async def _run_at_limit(tmp_path: Path, *, with_goal: bool, checkpoint_mode: Che
                 exit_calls.append(True)
 
             graph = create_agent(model=model, tools=[write_part], middleware=[record_exit] if finish_on_call else [], state_schema=state_schema, context_schema=dict, checkpointer=saver)
-            app_config = AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
+            app_config = AppConfig(sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"))
             app_config.title.enabled = True
             app_config.memory.enabled = app_config.memory.injection_enabled = False
             if with_goal:

@@ -16,12 +16,12 @@ import pytest
 from sqlalchemy import update
 
 from app.scheduler.service import ScheduledTaskService
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-from deerflow.persistence.scheduled_task_runs import ScheduledTaskRunRepository
-from deerflow.persistence.scheduled_tasks import ScheduledTaskRepository
-from deerflow.persistence.scheduled_tasks.model import ScheduledTaskRow
-from deerflow.scheduler.schedules import UNSCHEDULABLE_ERROR_PREFIX, next_run_at, stored_next_run_at
+from harbor.config.database_config import DatabaseConfig
+from harbor.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+from harbor.persistence.scheduled_task_runs import ScheduledTaskRunRepository
+from harbor.persistence.scheduled_tasks import ScheduledTaskRepository
+from harbor.persistence.scheduled_tasks.model import ScheduledTaskRow
+from harbor.scheduler.schedules import UNSCHEDULABLE_ERROR_PREFIX, next_run_at, stored_next_run_at
 
 pytestmark = pytest.mark.asyncio
 

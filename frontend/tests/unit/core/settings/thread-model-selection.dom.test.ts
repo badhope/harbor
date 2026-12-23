@@ -62,7 +62,7 @@ it("keeps effort across chats but resets it on a different model with the same e
 });
 
 it("keeps legacy choices only while the thread model supports them", () => {
-  localStorage.setItem("deerflow.thread-reasoning-effort.legacy-chat", "high");
+  localStorage.setItem("harbor.thread-reasoning-effort.legacy-chat", "high");
   reconcileThreadEffort("legacy-chat", agentModel);
   expect(getThreadEffortOverride("legacy-chat")).toBe("high");
   reconcileThreadEffort("legacy-chat", {
@@ -133,6 +133,6 @@ it("persists only the selected conversation without editing account preferences"
   expect(getBaseSettingsSnapshot()).toBe(before);
   expect(getThreadModelSnapshot("unrelated-test-thread")).toBeUndefined();
   expect(
-    localStorage.getItem("deerflow.thread-model.selection-test-thread"),
+    localStorage.getItem("harbor.thread-model.selection-test-thread"),
   ).toBe("model-B");
 });

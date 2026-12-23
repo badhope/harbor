@@ -55,8 +55,8 @@ const jetbrainsMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "DeerFlow",
-  description: "A LangChain-based framework for building super agents.",
+  title: "Harbor · 内容港",
+  description: "Harbor 内容港：面向内容运营与自动发布的智能体平台。",
 };
 
 export default function RootLayout({

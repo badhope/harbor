@@ -10,8 +10,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.client import StreamEvent
-from deerflow.tui import cli
+from harbor.client import StreamEvent
+from harbor.tui import cli
 
 
 class _FakeClient:
@@ -49,8 +49,8 @@ def test_piped_message_preserves_indentation_and_trims_trailing_whitespace(monke
     from langchain_core.messages import AIMessage
     from langgraph.checkpoint.memory import InMemorySaver
 
-    from deerflow.agents.middlewares.input_sanitization_middleware import frame_untrusted_text
-    from deerflow.config import app_config
+    from harbor.agents.middlewares.input_sanitization_middleware import frame_untrusted_text
+    from harbor.config import app_config
 
     prompts = []
 
@@ -59,11 +59,11 @@ def test_piped_message_preserves_indentation_and_trims_trailing_whitespace(monke
             prompts.append(messages[-1].content)
             return super()._generate(messages, *args, **kwargs)
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(prepare_hermetic_extras(tmp_path)))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(prepare_hermetic_extras(tmp_path)))
     config = app_config.AppConfig(
         models=[{"name": "offline", "model": "offline", "use": "langchain_openai:ChatOpenAI"}],
-        sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+        sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"},
         skills={"path": str(tmp_path / "skills")},
         memory={"enabled": False, "injection_enabled": False},
         database={"backend": "memory"},
@@ -71,8 +71,8 @@ def test_piped_message_preserves_indentation_and_trims_trailing_whitespace(monke
     # The skills loader also reads the config from a background thread.
     monkeypatch.setattr(app_config, "_app_config", config)
     monkeypatch.setattr(app_config, "_app_config_is_custom", True)
-    monkeypatch.setattr("deerflow.runtime.checkpointer.provider.get_checkpointer", InMemorySaver)
-    monkeypatch.setattr("deerflow.client.create_chat_model", lambda **kwargs: RecordingModel(responses=[AIMessage(content="ok")]))
+    monkeypatch.setattr("harbor.runtime.checkpointer.provider.get_checkpointer", InMemorySaver)
+    monkeypatch.setattr("harbor.client.create_chat_model", lambda **kwargs: RecordingModel(responses=[AIMessage(content="ok")]))
     monkeypatch.setattr(cli.sys, "stdin", StringIO("  - apple\n  - banana\n\n   \n"))
     assert cli.main([mode]) == 0
     assert prompts == [frame_untrusted_text("  - apple\n  - banana")]
@@ -130,7 +130,7 @@ def test_main_headless_help_returns_2_and_prints_usage(monkeypatch, capsys):
     monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: True)
     rc = cli.main(["--cli"])
     assert rc == 2
-    assert "deerflow" in capsys.readouterr().err
+    assert "harbor" in capsys.readouterr().err
 
 
 # --------------------------------------------------------------------------- #
@@ -318,7 +318,7 @@ def _fallback_events():
         _ai(
             "m2",
             "The configured LLM provider rejected the request because authentication or access is invalid.",
-            deerflow_error_fallback=True,
+            harbor_error_fallback=True,
             error_type="AuthenticationError",
             error_reason="auth",
         ),
@@ -354,7 +354,7 @@ def test_print_still_writes_fallback_text_to_stdout(run_headless, capsys):
 
 @pytest.mark.parametrize("mode", ["--print", "--json"])
 def test_headless_detects_fallback_flag_sent_as_metadata_only_followup(mode, run_headless):
-    events = [_ai("m1", "partial answer"), _ai("m1", "", deerflow_error_fallback=True, error_reason="Model returned an empty terminal response")]
+    events = [_ai("m1", "partial answer"), _ai("m1", "", harbor_error_fallback=True, error_reason="Model returned an empty terminal response")]
     assert run_headless([mode, "hello"], events) == 1
 
 
@@ -396,12 +396,12 @@ def test_print_outputs_only_last_ai_message(run_headless, capsys):
 @pytest.mark.parametrize("mode", ["--print", "--json"])
 def test_headless_recovered_run_is_not_a_failure(mode, run_headless):
     # A fallback earlier in the thread does not fail a run whose final answer succeeded.
-    events = [_ai("m1", "oops", deerflow_error_fallback=True, error_reason="auth"), _ai("m2", "real answer")]
+    events = [_ai("m1", "oops", harbor_error_fallback=True, error_reason="auth"), _ai("m2", "real answer")]
     assert run_headless([mode, "hello"], events) == 0
 
 
 # --------------------------------------------------------------------------- #
-# Thread discovery: `deerflow threads list` reuses the embedded client's
+# Thread discovery: `harbor threads list` reuses the embedded client's
 # paginated thread listing, so a script can find an id for --resume.
 # --------------------------------------------------------------------------- #
 
@@ -452,7 +452,7 @@ def test_main_help_advertises_thread_listing(capsys):
 
     assert exc.value.code == 0
     help_text = " ".join(capsys.readouterr().out.split())
-    assert "deerflow threads list" in help_text
+    assert "harbor threads list" in help_text
     assert "--resume=THREAD" in help_text
 
 
@@ -516,8 +516,8 @@ def test_main_chat_subcommand_keeps_threads_words_as_a_message(monkeypatch, caps
 def test_main_threads_list_reads_a_real_session_and_checkpointer(monkeypatch, capsys):
     from _thread_checkpoint_helpers import make_saver, put_thread
 
-    from deerflow.client import DeerFlowClient
-    from deerflow.tui.session import Session
+    from harbor.client import HarborClient
+    from harbor.tui.session import Session
 
     with make_saver("sqlite") as saver:
         put_thread(saver, "thread-created-first", ["2023-01-01T10:00:00Z"], title="First")
@@ -525,7 +525,7 @@ def test_main_threads_list_reads_a_real_session_and_checkpointer(monkeypatch, ca
         # The first-created thread is the most recently written one.
         put_thread(saver, "thread-created-first", ["2023-01-03T10:00:00Z"], title="First")
         # list_threads only needs the checkpointer; __init__ would load config.
-        client = DeerFlowClient.__new__(DeerFlowClient)
+        client = HarborClient.__new__(HarborClient)
         client._checkpointer = saver
         monkeypatch.setattr(cli, "_make_session", lambda: Session(client=client))
 
@@ -552,8 +552,8 @@ def test_main_resume_does_not_treat_a_failed_exact_lookup_as_a_miss(monkeypatch,
     from _thread_checkpoint_helpers import make_saver, put_thread
     from langgraph.checkpoint.base import empty_checkpoint
 
-    from deerflow.client import DeerFlowClient
-    from deerflow.tui.session import Session
+    from harbor.client import HarborClient
+    from harbor.tui.session import Session
 
     streamed_threads = []
 
@@ -576,7 +576,7 @@ def test_main_resume_does_not_treat_a_failed_exact_lookup_as_a_miss(monkeypatch,
             return original_get(config)
 
         monkeypatch.setattr(saver, "get_tuple", get_tuple)
-        client = DeerFlowClient.__new__(DeerFlowClient)
+        client = HarborClient.__new__(HarborClient)
         client._checkpointer = saver
         monkeypatch.setattr(client, "stream", stream)
         monkeypatch.setattr(cli, "_make_session", lambda: Session(client=client))

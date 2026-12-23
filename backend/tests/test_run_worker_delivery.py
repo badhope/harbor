@@ -10,20 +10,20 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, Interrupt, interrupt
 
-from deerflow.config.app_config import AppConfig
-from deerflow.config.paths import Paths
-from deerflow.config.run_ownership_config import RunOwnershipConfig
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.config.tool_output_config import ToolOutputConfig
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.runs.manager import RunManager
-from deerflow.runtime.runs.schemas import RunStatus
-from deerflow.runtime.runs.store.memory import MemoryRunStore
-from deerflow.runtime.runs.worker import RunContext, _delivery_content_with_outputs, run_agent
-from deerflow.runtime.user_context import get_effective_user_id
-from deerflow.sandbox.exceptions import SandboxCapacityExceededError, SandboxCommandError
-from deerflow.workspace_changes import WorkspaceChangeLimits, capture_workspace_snapshot
-from deerflow.workspace_changes.api import get_workspace_changes_response
+from harbor.config.app_config import AppConfig
+from harbor.config.paths import Paths
+from harbor.config.run_ownership_config import RunOwnershipConfig
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.config.tool_output_config import ToolOutputConfig
+from harbor.runtime.events.store.memory import MemoryRunEventStore
+from harbor.runtime.runs.manager import RunManager
+from harbor.runtime.runs.schemas import RunStatus
+from harbor.runtime.runs.store.memory import MemoryRunStore
+from harbor.runtime.runs.worker import RunContext, _delivery_content_with_outputs, run_agent
+from harbor.runtime.user_context import get_effective_user_id
+from harbor.sandbox.exceptions import SandboxCapacityExceededError, SandboxCommandError
+from harbor.workspace_changes import WorkspaceChangeLimits, capture_workspace_snapshot
+from harbor.workspace_changes.api import get_workspace_changes_response
 
 
 def _make_bridge():
@@ -76,10 +76,10 @@ def test_delivery_verification_treats_presented_directory_as_covering_produced_f
 @pytest.mark.anyio
 @pytest.mark.parametrize("disappear_during", ["before-run", "after-run"])
 async def test_vanished_scratch_file_does_not_discard_run_file_changes(tmp_path, monkeypatch, disappear_during):
-    import deerflow.workspace_changes.scanner as scanner
+    import harbor.workspace_changes.scanner as scanner
 
     paths = Paths(base_dir=tmp_path)
-    monkeypatch.setattr("deerflow.workspace_changes.recorder.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.workspace_changes.recorder.get_paths", lambda: paths)
     user_id = get_effective_user_id()
     workspace = paths.sandbox_work_dir("thread-1", user_id=user_id)
     outputs = paths.sandbox_outputs_dir("thread-1", user_id=user_id)
@@ -208,7 +208,7 @@ async def test_changed_outputs_succeed_when_a_produced_output_is_presented(monke
     record = await run_manager.create("thread-1")
     store = MemoryRunEventStore()
     monkeypatch.setattr(
-        "deerflow.runtime.runs.worker._produced_output_paths",
+        "harbor.runtime.runs.worker._produced_output_paths",
         AsyncMock(return_value=["/mnt/user-data/outputs/report.md"]),
     )
 
@@ -263,7 +263,7 @@ async def test_changed_outputs_are_advisory_when_not_presented(monkeypatch):
     record = await run_manager.create("thread-1")
     store = MemoryRunEventStore()
     monkeypatch.setattr(
-        "deerflow.runtime.runs.worker._produced_output_paths",
+        "harbor.runtime.runs.worker._produced_output_paths",
         AsyncMock(return_value=["/mnt/user-data/outputs/report.md"]),
     )
 
@@ -313,7 +313,7 @@ async def test_goal_run_delivery_stays_required_when_not_presented(monkeypatch):
     record = await run_manager.create("thread-1")
     store = MemoryRunEventStore()
     monkeypatch.setattr(
-        "deerflow.runtime.runs.worker._produced_output_paths",
+        "harbor.runtime.runs.worker._produced_output_paths",
         AsyncMock(return_value=["/mnt/user-data/outputs/report.md"]),
     )
 
@@ -321,7 +321,7 @@ async def test_goal_run_delivery_stays_required_when_not_presented(monkeypatch):
         kwargs["verdict_callback"]({"continuation_count": 1}, {"satisfied": True}, None)
         return None
 
-    monkeypatch.setattr("deerflow.runtime.runs.worker._prepare_goal_continuation_input", prepare_continuation)
+    monkeypatch.setattr("harbor.runtime.runs.worker._prepare_goal_continuation_input", prepare_continuation)
 
     class ProseOnlyAgent:
         async def astream(self, graph_input, config=None, stream_mode=None, subgraphs=False):
@@ -356,7 +356,7 @@ async def test_active_goal_participation_keeps_delivery_required_without_a_verdi
     record = await run_manager.create("thread-1")
     store = MemoryRunEventStore()
     monkeypatch.setattr(
-        "deerflow.runtime.runs.worker._produced_output_paths",
+        "harbor.runtime.runs.worker._produced_output_paths",
         AsyncMock(return_value=["/mnt/user-data/outputs/report.md"]),
     )
 
@@ -364,7 +364,7 @@ async def test_active_goal_participation_keeps_delivery_required_without_a_verdi
         kwargs["participation_callback"]({"status": "active"})
         return None
 
-    monkeypatch.setattr("deerflow.runtime.runs.worker._prepare_goal_continuation_input", prepare_continuation)
+    monkeypatch.setattr("harbor.runtime.runs.worker._prepare_goal_continuation_input", prepare_continuation)
 
     class ProseOnlyAgent:
         async def astream(self, graph_input, config=None, stream_mode=None, subgraphs=False):
@@ -399,7 +399,7 @@ async def test_unpresented_outputs_publish_an_error_frame_before_end(monkeypatch
     record = await run_manager.create("thread-1")
     store = MemoryRunEventStore()
     monkeypatch.setattr(
-        "deerflow.runtime.runs.worker._produced_output_paths",
+        "harbor.runtime.runs.worker._produced_output_paths",
         AsyncMock(return_value=["/mnt/user-data/outputs/report.md"]),
     )
 
@@ -409,7 +409,7 @@ async def test_unpresented_outputs_publish_an_error_frame_before_end(monkeypatch
         kwargs["participation_callback"]({"status": "active"})
         return None
 
-    monkeypatch.setattr("deerflow.runtime.runs.worker._prepare_goal_continuation_input", prepare_continuation)
+    monkeypatch.setattr("harbor.runtime.runs.worker._prepare_goal_continuation_input", prepare_continuation)
 
     bridge = _RecordingBridge()
 
@@ -486,11 +486,11 @@ async def test_unpersisted_delivery_receipt_publishes_an_error_frame_before_end(
     record = await run_manager.create("thread-1")
     store = MemoryRunEventStore()
     monkeypatch.setattr(
-        "deerflow.runtime.runs.worker._produced_output_paths",
+        "harbor.runtime.runs.worker._produced_output_paths",
         AsyncMock(return_value=["/mnt/user-data/outputs/report.md"]),
     )
     monkeypatch.setattr(
-        "deerflow.runtime.runs.worker._persist_delivery_receipt",
+        "harbor.runtime.runs.worker._persist_delivery_receipt",
         AsyncMock(return_value=False),
     )
 
@@ -500,7 +500,7 @@ async def test_unpersisted_delivery_receipt_publishes_an_error_frame_before_end(
         kwargs["participation_callback"]({"status": "active"})
         return None
 
-    monkeypatch.setattr("deerflow.runtime.runs.worker._prepare_goal_continuation_input", prepare_continuation)
+    monkeypatch.setattr("harbor.runtime.runs.worker._prepare_goal_continuation_input", prepare_continuation)
 
     bridge = _RecordingBridge()
 
@@ -585,7 +585,7 @@ async def test_unconfirmed_delivery_terminal_status_defers_the_error_frame_until
     run_manager = RunManager(store=run_store)
     record = await run_manager.create("thread-1")
     monkeypatch.setattr(
-        "deerflow.runtime.runs.worker._produced_output_paths",
+        "harbor.runtime.runs.worker._produced_output_paths",
         AsyncMock(return_value=["/mnt/user-data/outputs/report.md"]),
     )
 
@@ -595,7 +595,7 @@ async def test_unconfirmed_delivery_terminal_status_defers_the_error_frame_until
         kwargs["participation_callback"]({"status": "active"})
         return None
 
-    monkeypatch.setattr("deerflow.runtime.runs.worker._prepare_goal_continuation_input", prepare_continuation)
+    monkeypatch.setattr("harbor.runtime.runs.worker._prepare_goal_continuation_input", prepare_continuation)
 
     class ProseOnlyAgent:
         async def astream(self, graph_input, config=None, stream_mode=None, subgraphs=False):
@@ -622,7 +622,7 @@ async def test_unconfirmed_delivery_terminal_status_defers_the_error_frame_until
 @pytest.mark.parametrize("terminal_outcome", ["success", "error", "cancelled"])
 async def test_truncated_snapshots_limit_output_delivery_verification(tmp_path, monkeypatch, modify_existing, terminal_outcome):
     paths = Paths(base_dir=tmp_path)
-    monkeypatch.setattr("deerflow.workspace_changes.recorder.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.workspace_changes.recorder.get_paths", lambda: paths)
     run_manager = RunManager()
     record = await run_manager.create("thread-1")
     store = MemoryRunEventStore()
@@ -638,7 +638,7 @@ async def test_truncated_snapshots_limit_output_delivery_verification(tmp_path, 
         snapshots.append(snapshot)
         return snapshot
 
-    monkeypatch.setattr("deerflow.runtime.runs.worker.capture_workspace_snapshot", capture_bounded_snapshot)
+    monkeypatch.setattr("harbor.runtime.runs.worker.capture_workspace_snapshot", capture_bounded_snapshot)
 
     class ProducingAgent:
         async def astream(self, graph_input, config=None, stream_mode=None, subgraphs=False):
@@ -693,7 +693,7 @@ async def test_truncated_snapshots_limit_output_delivery_verification(tmp_path, 
 @pytest.mark.parametrize("failure_stage", ["before", "after"])
 async def test_snapshot_capture_failure_does_not_claim_truncated_verification(tmp_path, monkeypatch, failure_stage):
     paths = Paths(base_dir=tmp_path)
-    monkeypatch.setattr("deerflow.workspace_changes.recorder.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.workspace_changes.recorder.get_paths", lambda: paths)
     run_manager = RunManager()
     record = await run_manager.create("thread-1")
     store = MemoryRunEventStore()
@@ -708,7 +708,7 @@ async def test_snapshot_capture_failure_does_not_claim_truncated_verification(tm
             raise OSError("Snapshot capture unavailable")
         return await capture_workspace_snapshot(*args, **kwargs)
 
-    monkeypatch.setattr("deerflow.runtime.runs.worker.capture_workspace_snapshot", capture_or_fail)
+    monkeypatch.setattr("harbor.runtime.runs.worker.capture_workspace_snapshot", capture_or_fail)
 
     class ProducingAgent:
         async def astream(self, graph_input, config=None, stream_mode=None, subgraphs=False):
@@ -740,7 +740,7 @@ async def test_externalized_tool_results_do_not_trigger_delivery_verification(tm
     process feedback for the model, not deliverables: a run that only produced
     those files must succeed without any present_files call."""
     paths = Paths(base_dir=tmp_path)
-    monkeypatch.setattr("deerflow.workspace_changes.recorder.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.workspace_changes.recorder.get_paths", lambda: paths)
     run_manager = RunManager()
     record = await run_manager.create("thread-1")
     store = MemoryRunEventStore()
@@ -776,7 +776,7 @@ async def test_custom_tool_output_storage_subdir_does_not_trigger_delivery_verif
     """A custom tool_output.storage_subdir is honoured by the exclusion, not
     only the default .tool-results name."""
     paths = Paths(base_dir=tmp_path)
-    monkeypatch.setattr("deerflow.workspace_changes.recorder.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.workspace_changes.recorder.get_paths", lambda: paths)
     run_manager = RunManager()
     record = await run_manager.create("thread-1")
     store = MemoryRunEventStore()
@@ -809,7 +809,7 @@ async def test_changed_outputs_succeed_when_one_of_multiple_outputs_is_presented
     record = await run_manager.create("thread-1")
     store = MemoryRunEventStore()
     monkeypatch.setattr(
-        "deerflow.runtime.runs.worker._produced_output_paths",
+        "harbor.runtime.runs.worker._produced_output_paths",
         AsyncMock(
             return_value=[
                 "/mnt/user-data/outputs/report.md",
@@ -860,7 +860,7 @@ async def test_changed_outputs_are_advisory_when_present_files_only_presents_an_
     record = await run_manager.create("thread-1")
     store = MemoryRunEventStore()
     monkeypatch.setattr(
-        "deerflow.runtime.runs.worker._produced_output_paths",
+        "harbor.runtime.runs.worker._produced_output_paths",
         AsyncMock(return_value=["/mnt/user-data/outputs/report.md"]),
     )
 
@@ -979,7 +979,7 @@ async def test_delivery_event_is_singleton_across_goal_continuations(monkeypatch
             return {"messages": []}
         return None
 
-    monkeypatch.setattr("deerflow.runtime.runs.worker._prepare_goal_continuation_input", prepare_continuation)
+    monkeypatch.setattr("harbor.runtime.runs.worker._prepare_goal_continuation_input", prepare_continuation)
 
     await run_agent(
         _make_bridge(),
@@ -1206,7 +1206,7 @@ async def test_produced_artifact_delivery_keeps_an_advisory_run_successful_when_
     run_manager = RunManager(store=run_store)
     record = await run_manager.create("thread-1")
     monkeypatch.setattr(
-        "deerflow.runtime.runs.worker._produced_output_paths",
+        "harbor.runtime.runs.worker._produced_output_paths",
         AsyncMock(return_value=["/mnt/user-data/outputs/report.md"]),
     )
 
@@ -1255,7 +1255,7 @@ async def test_required_delivery_receipt_failure_still_fails_a_goal_run(monkeypa
     run_manager = RunManager(store=run_store)
     record = await run_manager.create("thread-1")
     monkeypatch.setattr(
-        "deerflow.runtime.runs.worker._produced_output_paths",
+        "harbor.runtime.runs.worker._produced_output_paths",
         AsyncMock(return_value=["/mnt/user-data/outputs/report.md"]),
     )
 
@@ -1263,7 +1263,7 @@ async def test_required_delivery_receipt_failure_still_fails_a_goal_run(monkeypa
         kwargs["participation_callback"]({"status": "active"})
         return None
 
-    monkeypatch.setattr("deerflow.runtime.runs.worker._prepare_goal_continuation_input", prepare_continuation)
+    monkeypatch.setattr("harbor.runtime.runs.worker._prepare_goal_continuation_input", prepare_continuation)
 
     class PresentingAgent:
         async def astream(self, graph_input, config=None, stream_mode=None, subgraphs=False):
@@ -1305,7 +1305,7 @@ async def test_delivery_event_emitted_when_checkpoint_preflight_fails(monkeypatc
     record = await run_manager.create("thread-1")
     store = MemoryRunEventStore()
     compatibility_check = AsyncMock(side_effect=RuntimeError("incompatible checkpoint"))
-    monkeypatch.setattr("deerflow.runtime.runs.worker.aensure_checkpoint_mode_compatible", compatibility_check)
+    monkeypatch.setattr("harbor.runtime.runs.worker.aensure_checkpoint_mode_compatible", compatibility_check)
 
     def unexpected_agent_factory(**kwargs):
         raise AssertionError("agent must not be built after preflight failure")
@@ -1368,7 +1368,7 @@ async def test_pending_snapshot_failure_cannot_complete_run_successfully():
     run_store = MemoryRunStore()
     run_manager = RunManager(store=run_store)
     record = await run_manager.create("thread-snapshot-failure")
-    app_config = AppConfig.model_validate({"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}})
+    app_config = AppConfig.model_validate({"sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"}})
     app_config.hitl_approval.enabled = True
 
     class SnapshotFailureAgent:
@@ -1404,7 +1404,7 @@ async def test_paused_metadata_is_not_written_after_ownership_loss():
         run_ownership_config=RunOwnershipConfig(heartbeat_enabled=True, lease_seconds=30, grace_seconds=0),
     )
     record = await run_manager.create_or_reject("thread-paused-ownership")
-    app_config = AppConfig.model_validate({"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}})
+    app_config = AppConfig.model_validate({"sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"}})
     app_config.hitl_approval.enabled = True
     original_finalize = run_store.finalize_if_not_cancelled
 
@@ -1456,7 +1456,7 @@ async def test_paused_metadata_is_not_written_after_ownership_loss():
 async def test_run_worker_preserves_hard_stop_when_finishing_fails(monkeypatch, caplog, stop_reason, failure):
     from langgraph.errors import GraphRecursionError
 
-    from deerflow.sandbox.exceptions import SandboxNotFoundError
+    from harbor.sandbox.exceptions import SandboxNotFoundError
 
     run_store = MemoryRunStore()
     run_manager = RunManager(store=run_store)
@@ -1478,7 +1478,7 @@ async def test_run_worker_preserves_hard_stop_when_finishing_fails(monkeypatch, 
         async def astream(self, graph_input, config=None, stream_mode=None, subgraphs=False):
             config["configurable"]["__pregel_runtime"].context["stop_reason"] = stop_reason
             if provider_fallback:
-                yield {"messages": [AIMessage(content="Provider unavailable.", additional_kwargs={"deerflow_error_fallback": True})]}
+                yield {"messages": [AIMessage(content="Provider unavailable.", additional_kwargs={"harbor_error_fallback": True})]}
                 return
             yield {"messages": [AIMessage(content="The guard stopped the run.")]}
             if failure == "stream":
@@ -1486,7 +1486,7 @@ async def test_run_worker_preserves_hard_stop_when_finishing_fails(monkeypatch, 
             if failure == "recursion_limit":
                 raise GraphRecursionError("step limit reached after the guard stopped the run")
 
-    monkeypatch.setattr("deerflow.sandbox.lease.cancel_sandbox_execution_lease_async", stop_sandbox)
+    monkeypatch.setattr("harbor.sandbox.lease.cancel_sandbox_execution_lease_async", stop_sandbox)
     await run_agent(
         _make_bridge(),
         run_manager,
@@ -1516,7 +1516,7 @@ async def test_generic_interrupt_is_waiting_even_when_hitl_is_disabled(stream_mo
     run_store = MemoryRunStore()
     run_manager = RunManager(store=run_store)
     record = await run_manager.create("thread-generic-pause" if stream_modes is None else "thread-generic-pause-messages")
-    app_config = AppConfig.model_validate({"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}})
+    app_config = AppConfig.model_validate({"sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"}})
 
     class GenericPausedAgent:
         async def astream(self, graph_input, config=None, stream_mode=None, subgraphs=False):
@@ -1553,12 +1553,12 @@ async def test_approval_pause_bypasses_terminal_goal_delivery_and_batch_completi
     from langgraph.checkpoint.memory import InMemorySaver
 
     from app.subagent_batches.continuation import BatchContinuations
-    from deerflow.agents.thread_state import ThreadState
-    from deerflow.extensions.registry import ExtensionRegistry
-    from deerflow.runtime.goal import build_goal_state, read_thread_goal, write_thread_goal
+    from harbor.agents.thread_state import ThreadState
+    from harbor.extensions.registry import ExtensionRegistry
+    from harbor.runtime.goal import build_goal_state, read_thread_goal, write_thread_goal
 
     paths = Paths(base_dir=tmp_path)
-    monkeypatch.setattr("deerflow.workspace_changes.recorder.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.workspace_changes.recorder.get_paths", lambda: paths)
     user_id = get_effective_user_id()
     thread_id = f"thread-approval-pause-{mode}"
     checkpointer = InMemorySaver()
@@ -1627,7 +1627,7 @@ async def test_approval_pause_bypasses_terminal_goal_delivery_and_batch_completi
     with registry.attributed_to("test:hitl-pause"):
         registry.task_lifecycle(recorder)
 
-    app_config = AppConfig.model_validate({"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}})
+    app_config = AppConfig.model_validate({"sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"}})
     app_config.hitl_approval.enabled = True
     app_config.title.enabled = app_config.memory.enabled = app_config.memory.injection_enabled = False
 
@@ -1673,7 +1673,7 @@ async def test_approval_pause_bypasses_terminal_goal_delivery_and_batch_completi
 async def test_disabled_hitl_does_not_materialize_pending_approval_snapshot(mode, stream_mode):
     from langgraph.checkpoint.memory import InMemorySaver
 
-    from deerflow.agents.thread_state import ThreadState
+    from harbor.agents.thread_state import ThreadState
 
     checkpointer = InMemorySaver()
     run_manager = RunManager()
@@ -1707,7 +1707,7 @@ async def test_disabled_hitl_does_not_materialize_pending_approval_snapshot(mode
             return await compiled.aget_state(config)
 
     graph = SnapshotTrackingGraph()
-    app_config = AppConfig.model_validate({"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}})
+    app_config = AppConfig.model_validate({"sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"}})
     app_config.hitl_approval.enabled = False
     app_config.title.enabled = app_config.memory.enabled = app_config.memory.injection_enabled = False
 
@@ -1736,7 +1736,7 @@ async def test_delivery_failure_run_end_mirrors_the_error_status(monkeypatch):
     record = await run_manager.create("thread-1")
     store = MemoryRunEventStore()
     monkeypatch.setattr(
-        "deerflow.runtime.runs.worker._produced_output_paths",
+        "harbor.runtime.runs.worker._produced_output_paths",
         AsyncMock(return_value=["/mnt/user-data/outputs/report.md"]),
     )
 
@@ -1744,7 +1744,7 @@ async def test_delivery_failure_run_end_mirrors_the_error_status(monkeypatch):
         kwargs["verdict_callback"]({"continuation_count": 1}, {"satisfied": True}, None)
         return None
 
-    monkeypatch.setattr("deerflow.runtime.runs.worker._prepare_goal_continuation_input", prepare_continuation)
+    monkeypatch.setattr("harbor.runtime.runs.worker._prepare_goal_continuation_input", prepare_continuation)
 
     class ProseOnlyAgent:
         async def astream(self, graph_input, config=None, stream_mode=None, subgraphs=False):

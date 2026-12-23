@@ -6,7 +6,7 @@ name: Bundled Extension Tests
 # whenever an example, the extension contract, the host they load into or the
 # bundled tests change.
 #
-# The filter is deliberately bounded: the marked modules import `deerflow.*`
+# The filter is deliberately bounded: the marked modules import `harbor.*`
 # (packages) and `app.gateway.*`, so only the Gateway subtree is listed rather
 # than all of `backend/app`. Test files are listed one by one instead of
 # `backend/tests/**`, and `test_bundled_extension_ci.py` fails when a module
@@ -16,7 +16,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
-      - 'examples/deerflow-extension-*/**'
+      - 'examples/harbor-extension-*/**'
       - 'backend/packages/**'
       - 'backend/app/gateway/**'
       - 'backend/tests/conftest.py'
@@ -30,7 +30,7 @@ on:
   push:
     branches: [main, "*-dev"]
     paths:
-      - 'examples/deerflow-extension-*/**'
+      - 'examples/harbor-extension-*/**'
       - 'backend/packages/**'
       - 'backend/app/gateway/**'
       - 'backend/tests/conftest.py'

@@ -8,8 +8,8 @@ import pytest
 from fastapi import FastAPI
 
 from app.gateway import deps
-from deerflow.config.app_config import AppConfig
-from deerflow.config.paths import Paths
+from harbor.config.app_config import AppConfig
+from harbor.config.paths import Paths
 
 
 class _ReachedNextStartupCheck(Exception):
@@ -19,17 +19,17 @@ class _ReachedNextStartupCheck(Exception):
 @pytest.fixture
 def volume_paths(tmp_path, monkeypatch):
     paths = Paths(base_dir=tmp_path)
-    monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.config.paths.get_paths", lambda: paths)
     return paths
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("backend", [None, "file", "db"], ids=["default-file", "explicit-file", "database"])
 async def test_lifespan_probes_only_file_storage_off_loop(volume_paths, monkeypatch, backend):
-    for name in ("GATEWAY_WORKERS", "WEB_CONCURRENCY", "DEER_FLOW_MULTI_INSTANCE"):
+    for name in ("GATEWAY_WORKERS", "WEB_CONCURRENCY", "HARBOR_MULTI_INSTANCE"):
         monkeypatch.delenv(name, raising=False)
     paths = volume_paths
-    config = AppConfig(sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"}, database={"backend": "sqlite"})
+    config = AppConfig(sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"}, database={"backend": "sqlite"})
     if backend is not None:
         config.agent_storage.backend = backend
     loop_thread = threading.get_ident()

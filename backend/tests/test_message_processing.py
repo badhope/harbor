@@ -4,17 +4,17 @@ Covers:
   - load_patterns (bundled defaults, caching, custom dir override, missing file)
   - detect_correction / detect_reinforcement (backward-compatible signature,
     patterns override, last-6 window)
-  - DeerMem._prepare_update (3-tuple, returns None when missing a role)
-  - DeerMemConfig.patterns_dir default
+  - HarborMem._prepare_update (3-tuple, returns None when missing a role)
+  - HarborMemConfig.patterns_dir default
 """
 
 import re
 
 from langchain_core.messages import AIMessage, HumanMessage
 
-from deerflow.agents.memory.backends.deermem.deer_mem import DeerMem
-from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-from deerflow.agents.memory.backends.deermem.deermem.core.message_processing import (
+from harbor.agents.memory.backends.harbormem.harbor_mem import HarborMem
+from harbor.agents.memory.backends.harbormem.harbormem.config import HarborMemConfig
+from harbor.agents.memory.backends.harbormem.harbormem.core.message_processing import (
     detect_correction,
     detect_reinforcement,
     filter_messages_for_memory,
@@ -97,23 +97,23 @@ def test_detect_window_is_last_six():
 
 
 # ---------------------------------------------------------------------------
-# DeerMem._prepare_update (3-tuple, signal detection with externalized patterns)
+# HarborMem._prepare_update (3-tuple, signal detection with externalized patterns)
 # ---------------------------------------------------------------------------
 
 
-def _make_deermem(tmp_path) -> DeerMem:
-    return DeerMem(backend_config={"storage_path": str(tmp_path)})
+def _make_harbormem(tmp_path) -> HarborMem:
+    return HarborMem(backend_config={"storage_path": str(tmp_path)})
 
 
 def test_prepare_update_missing_role_returns_none(tmp_path):
-    m = _make_deermem(tmp_path)
+    m = _make_harbormem(tmp_path)
     assert m._prepare_update([_human("only human")]) is None
     assert m._prepare_update([_ai("only ai")]) is None
     assert m._prepare_update([]) is None
 
 
 def test_prepare_update_returns_signals_with_correction(tmp_path):
-    m = _make_deermem(tmp_path)
+    m = _make_harbormem(tmp_path)
     r = m._prepare_update([_human("That's wrong, use uv"), _ai("ok")])
     assert r is not None and len(r) == 2
     filtered, signals = r
@@ -127,7 +127,7 @@ def test_prepare_update_returns_signals_with_correction(tmp_path):
 
 
 def test_config_patterns_dir_default():
-    assert DeerMemConfig().patterns_dir is None
+    assert HarborMemConfig().patterns_dir is None
 
 
 def test_filter_messages_backward_compat():

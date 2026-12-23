@@ -9,8 +9,8 @@ from support.producer_process import CONTEXT, ProducerActors, proceed, receive
 
 
 async def actor(uri, schema, job, identity, pipe):
-    from deerflow.runtime.events.producer import HistorySeedAuthority, RunEventProducerRejected, producer_scope
-    from deerflow.runtime.events.store.db import DbRunEventStore
+    from harbor.runtime.events.producer import HistorySeedAuthority, RunEventProducerRejected, producer_scope
+    from harbor.runtime.events.store.db import DbRunEventStore
 
     engine = create_async_engine(uri, connect_args={"server_settings": {"search_path": schema, "statement_timeout": "10000", "lock_timeout": "8000"}})
     sf = async_sessionmaker(engine, expire_on_commit=False)
@@ -37,7 +37,7 @@ async def actor(uri, schema, job, identity, pipe):
         elif job == "metadata_locked":
             from sqlalchemy import select
 
-            from deerflow.persistence.thread_meta.model import ThreadMetaRow
+            from harbor.persistence.thread_meta.model import ThreadMetaRow
 
             async with sf() as session, session.begin():
                 await session.scalar(select(ThreadMetaRow).where(ThreadMetaRow.thread_id == "thread").with_for_update())
@@ -45,8 +45,8 @@ async def actor(uri, schema, job, identity, pipe):
                 await proceed(pipe)
             pipe.send({"stage": "done", "released": True})
         elif job == "admission":
-            from deerflow.persistence.run.sql import RunRepository
-            from deerflow.runtime import ConflictError, RunManager
+            from harbor.persistence.run.sql import RunRepository
+            from harbor.runtime import ConflictError, RunManager
 
             manager = RunManager(store=RunRepository(sf), worker_id="other-host")
             try:

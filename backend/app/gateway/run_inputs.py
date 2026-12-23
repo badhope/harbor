@@ -15,10 +15,10 @@ from starlette.datastructures import UploadFile
 
 from app.gateway.authz import require_permission
 from app.gateway.deps import get_agent_runs, get_config, get_current_user, get_run_manager
-from deerflow.config.app_config import AppConfig
-from deerflow.runtime.runs.inputs import InputCancelled, InputConflict, RunInputs
-from deerflow.runtime.runs.schemas import RunStatus
-from deerflow.utils.file_io import await_drained
+from harbor.config.app_config import AppConfig
+from harbor.runtime.runs.inputs import InputCancelled, InputConflict, RunInputs
+from harbor.runtime.runs.schemas import RunStatus
+from harbor.utils.file_io import await_drained
 
 logger = logging.getLogger(__name__)
 
@@ -110,10 +110,10 @@ async def submit_run_input(
         raise HTTPException(404, "Run not found")
     if get_agent_runs(request) is None:
         raise HTTPException(503, "Run inputs require an authenticated session")
-    from deerflow_extension_api.agent_runs import AgentRunError
+    from harbor_extension_api.agent_runs import AgentRunError
 
     from app.gateway.coordination_workers import managed_task, worker_context, worker_error
-    from deerflow.persistence.coordination.sql import TaskConflict, TaskNotFound
+    from harbor.persistence.coordination.sql import TaskConflict, TaskNotFound
 
     if task_id := await managed_task(request, thread_id):
         if files:
@@ -142,7 +142,7 @@ async def submit_run_input(
         stage = {"id": stage_id, "files": metadata}
     try:
         from app.gateway.services import _CONTEXT_CONFIGURABLE_KEYS
-        from deerflow.runtime.run_origin import admit_origin
+        from harbor.runtime.run_origin import admit_origin
 
         context = {key: value for key, value in body.context.items() if key in _CONTEXT_CONFIGURABLE_KEYS and key not in ("agent_name", "is_bootstrap")}
         if isinstance(body.context.get("locale"), str):
@@ -195,7 +195,7 @@ def _worker_input_receipt(item, run_id, request_id, consuming_run=None, cancelle
     return {
         "id": request_id,
         "target_run_id": run_id,
-        "message_id": str(uuid5(NAMESPACE_URL, f"deerflow-input:{run_id}:{request_id}")),
+        "message_id": str(uuid5(NAMESPACE_URL, f"harbor-input:{run_id}:{request_id}")),
         "mode": "queue",
         "text": item["content"],
         "created_at": item["created_at"],
@@ -209,7 +209,7 @@ async def list_thread_inputs(thread_id: str, request: Request):
     if user_id is None:
         raise HTTPException(401, "Authentication required")
     from app.gateway.coordination_workers import managed_task
-    from deerflow.persistence.coordination.sql import TaskNotFound
+    from harbor.persistence.coordination.sql import TaskNotFound
 
     if task_id := await managed_task(request, thread_id):
         try:
@@ -251,12 +251,12 @@ class QueuedInputPaused(InputConflict):
 
 async def thread_awaiting_reply(request: Request, thread_id: str, *, worker_run_id: str | None = None) -> bool:
     from app.gateway.services import build_thread_checkpoint_state_accessor
-    from deerflow.agents.human_input import extract_unanswered_human_input_request
+    from harbor.agents.human_input import extract_unanswered_human_input_request
 
     accessor, config = await build_thread_checkpoint_state_accessor(request, thread_id=thread_id, fail_closed=True)
     snapshot = await accessor.aget(config)
     if worker_run_id is not None:
-        from deerflow.persistence.coordination.workers import WORKER_CHECKPOINT_RUN
+        from harbor.persistence.coordination.workers import WORKER_CHECKPOINT_RUN
 
         if (snapshot.metadata or {}).get(WORKER_CHECKPOINT_RUN) != worker_run_id:
             return False
@@ -321,7 +321,7 @@ async def dispatch_queued_inputs(inputs: RunInputs, *, agent_runs, thread_id: st
 
 
 async def dispatch_one_input(thread_id, run_id, input_id, request, *, retry=False):
-    from deerflow_extension_api.agent_runs import AgentRun
+    from harbor_extension_api.agent_runs import AgentRun
 
     from app.gateway.routers.thread_runs import create_run, get_run
     from app.gateway.services import BusyThreadConflict, ModelNotConfigured
@@ -370,14 +370,14 @@ async def _prepare_dispatch(inputs: RunInputs, entry: dict, source: dict, reques
     from app.gateway.services import resolve_thread_assistant_id
 
     thread_id, run_id, input_id = source["thread_id"], inputs.run_id, entry["id"]
-    message_id = str(uuid5(NAMESPACE_URL, f"deerflow-dispatch:{inputs.run_id}:{input_id}"))
+    message_id = str(uuid5(NAMESPACE_URL, f"harbor-dispatch:{inputs.run_id}:{input_id}"))
     context = entry.get("context", {})
     source_config = (source.get("kwargs") or {}).get("config") or {}
     limit = source_config.get("recursion_limit")
     config = {"recursion_limit": limit} if type(limit) is int else None
     # Carry only the parent's admitted retrieval scope, never its files,
     # credentials or framework markers. Normal admission rechecks access.
-    from deerflow.knowledge_scope import KNOWLEDGE_SCOPE_KEY
+    from harbor.knowledge_scope import KNOWLEDGE_SCOPE_KEY
 
     scope = None
     for message in ((source.get("kwargs") or {}).get("input") or {}).get("messages", []):
@@ -419,7 +419,7 @@ async def change_run_input(thread_id: str, run_id: str, input_id: str, request: 
             handle = get_agent_runs(request)
             if handle is None:
                 raise HTTPException(503, "Run inputs require an authenticated session")
-            from deerflow.runtime.run_origin import admit_origin
+            from harbor.runtime.run_origin import admit_origin
 
             if admit_origin(getattr(request.state, "run_origin", None)) is not None:
                 raise HTTPException(403, "An unapplied input requires an explicit user retry")

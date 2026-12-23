@@ -17,7 +17,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.schema import CreateSchema, DropSchema
 
-from deerflow.persistence.postgres_schema import dsn_with_search_path
+from harbor.persistence.postgres_schema import dsn_with_search_path
 
 ROOT = Path(__file__).resolve().parents[2]
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="Tests SIGKILL recovery in separate Gateway processes")
@@ -47,7 +47,7 @@ def database(request, tmp_path):
         engine = create_engine(make_url(dsn_with_search_path(uri, schema)).set(drivername="postgresql+psycopg"))
     else:
         config = {"backend": "sqlite", "sqlite_dir": str(tmp_path / "db")}
-        engine = create_engine(f"sqlite:///{tmp_path}/db/deerflow.db")
+        engine = create_engine(f"sqlite:///{tmp_path}/db/harbor.db")
 
     def read(statement, **params):
         with engine.connect() as connection:
@@ -72,14 +72,14 @@ def _gateway(root, client, port, generation):
     env = {key: os.environ[key] for key in ("PATH", "HOME", "TMPDIR", "LANG") if key in os.environ}
     env.update(
         PYTHONPATH=os.pathsep.join(str(ROOT / path) for path in ("backend/packages/harness", "backend/packages/extension-api", "backend", "backend/tests")),
-        DEER_FLOW_HOME=str(root / "home"),
-        DEER_FLOW_PROJECT_ROOT=str(ROOT),
-        DEER_FLOW_CONFIG_PATH=str(root / "config.yaml"),
-        DEER_FLOW_EXTENSIONS_CONFIG_PATH=str(root / "extensions.json"),
-        DEER_FLOW_ENV_FILE=str(root / "empty.env"),
+        HARBOR_HOME=str(root / "home"),
+        HARBOR_PROJECT_ROOT=str(ROOT),
+        HARBOR_CONFIG_PATH=str(root / "config.yaml"),
+        HARBOR_EXTENSIONS_CONFIG_PATH=str(root / "extensions.json"),
+        HARBOR_ENV_FILE=str(root / "empty.env"),
         BATCH_OWNER_PROBE_DIR=str(root),
         AUTH_JWT_SECRET="local-batch-owner-test-secret-1234567890",
-        DEER_FLOW_AUTH_DISABLED="0",
+        HARBOR_AUTH_DISABLED="0",
         NO_PROXY="127.0.0.1,localhost",
         GATEWAY_WORKERS="1",
         WEB_CONCURRENCY="1",
@@ -111,7 +111,7 @@ def test_batch_revalidates_owner_at_execution(tmp_path, database, dispatch, chan
     database_config, read = database
     config = {
         "models": [{"name": "owner-probe", "use": "support.batch_owner:OwnerModel", "model": "offline", "supports_tool_calling": True}],
-        "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+        "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
         "database": database_config,
         "tools": [{"name": name, "group": "probe", "use": "support.batch_owner:" + name} for name in ("owner_normal", "owner_admin")],
         "tool_groups": [{"name": "probe"}],
@@ -122,7 +122,7 @@ def test_batch_revalidates_owner_at_execution(tmp_path, database, dispatch, chan
         "hitl_approval": {"enabled": False},
         "subagent_batches": {"enabled": True, "poll_interval_seconds": 0.1, "lease_seconds": 10, "default_max_running_items": 1, "max_attempts": 3 if dispatch == "restart" else 1},
         "subagent_runtime": {"max_running": 1},
-        "authorization": {"enabled": True, "provider": {"use": "deerflow.authz.rbac:RbacAuthorizationProvider", "config": {"roles": {"admin": {}, "user": {"tools": {"deny": ["owner_admin"]}}}}}},
+        "authorization": {"enabled": True, "provider": {"use": "harbor.authz.rbac:RbacAuthorizationProvider", "config": {"roles": {"admin": {}, "user": {"tools": {"deny": ["owner_admin"]}}}}}},
     }
     (tmp_path / "config.yaml").write_text(json.dumps(config), encoding="utf-8")
     (tmp_path / "extensions.json").write_text("{}", encoding="utf-8")

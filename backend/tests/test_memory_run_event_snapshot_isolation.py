@@ -2,7 +2,7 @@
 
 import pytest
 
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
+from harbor.runtime.events.store.memory import MemoryRunEventStore
 
 
 @pytest.mark.asyncio

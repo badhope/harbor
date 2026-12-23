@@ -37,7 +37,7 @@ from support.vefaas_sandbox import (
     make_vefaas_app_config as _make_app_config,
 )
 
-from deerflow.community.vefaas_sandbox import (
+from harbor.community.vefaas_sandbox import (
     VeFaaSApiError,
     VeFaaSClient,
     VeFaaSPrecacheTicket,
@@ -48,10 +48,10 @@ from deerflow.community.vefaas_sandbox import (
     VeFaaSSnapshotRecord,
     sign_v4_headers,
 )
-from deerflow.community.vefaas_sandbox import provider as provider_mod
-from deerflow.sandbox.identity import derive_sandbox_scope_token
-from deerflow.sandbox.ownership import MemoryOwnershipStore, OwnershipBackendError, RenewOutcome
-from deerflow.utils.provider_credentials import REDACTION_MARKER
+from harbor.community.vefaas_sandbox import provider as provider_mod
+from harbor.sandbox.identity import derive_sandbox_scope_token
+from harbor.sandbox.ownership import MemoryOwnershipStore, OwnershipBackendError, RenewOutcome
+from harbor.utils.provider_credentials import REDACTION_MARKER
 
 # ── 1. SigV4 Signing ─────────────────────────────────────────────────────
 
@@ -425,7 +425,7 @@ class TestVeFaaSSandboxProviderLifecycle:
             provider.release(sandbox_id)
             assert provider.get(sandbox_id) is None
 
-            from deerflow.config.paths import get_paths
+            from harbor.config.paths import get_paths
 
             mirrored = get_paths().sandbox_outputs_dir("thread-1", user_id="user-a") / "report.txt"
             assert mirrored.read_bytes() == b"hello-vefaas"
@@ -470,7 +470,7 @@ class TestVeFaaSSandboxProviderLifecycle:
                 "vefaas": {
                     "tos_mount": {
                         "enabled": True,
-                        "bucket": "deerflow-prod-bucket",
+                        "bucket": "harbor-prod-bucket",
                         "prefix": "user-data",
                         "local_mount_path": "/mnt/user-data",
                     }
@@ -483,7 +483,7 @@ class TestVeFaaSSandboxProviderLifecycle:
             tos = create_payload["InstanceTosMountConfig"]
             assert tos["Enable"] is True
             mount = tos["TosMountPoints"][0]
-            assert mount["BucketName"] == "deerflow-prod-bucket"
+            assert mount["BucketName"] == "harbor-prod-bucket"
             assert mount["BucketPath"] == f"/user-data/{sandbox_id}"
             assert "alice" not in mount["BucketPath"]
             assert mount["LocalMountPath"] == "/mnt/user-data"
@@ -1157,7 +1157,7 @@ class TestVeFaaSSandboxProviderLifecycle:
 
     @pytest.mark.parametrize("retire_first", [False, True], ids=["active", "retired"])
     def test_shutdown_leaves_an_in_progress_output_mirror_retryable(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, retire_first: bool) -> None:
-        from deerflow.config.paths import get_paths
+        from harbor.config.paths import get_paths
 
         provider, server, aio_instances = _install_provider(monkeypatch, tmp_path)
         provider._client_override = None
@@ -1216,7 +1216,7 @@ class TestVeFaaSSandboxProviderLifecycle:
     )
     @pytest.mark.parametrize("reverse", [False, True])
     def test_release_skips_ambiguous_remote_output_names(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture, names: tuple[str, ...], reverse: bool) -> None:
-        from deerflow.config.paths import get_paths
+        from harbor.config.paths import get_paths
 
         provider, _server, aio_instances = _install_provider(monkeypatch, tmp_path)
         try:
@@ -1241,7 +1241,7 @@ class TestVeFaaSSandboxProviderLifecycle:
             provider.shutdown()
 
     def test_release_preflight_covers_output_names_beyond_the_file_cap(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        from deerflow.config.paths import get_paths
+        from harbor.config.paths import get_paths
 
         provider, _server, aio_instances = _install_provider(monkeypatch, tmp_path)
         try:
@@ -1274,7 +1274,7 @@ class TestVeFaaSSandboxProviderLifecycle:
         ],
     )
     def test_release_preserves_an_existing_host_output_alias(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, names: tuple[str, str]) -> None:
-        from deerflow.config.paths import get_paths
+        from harbor.config.paths import get_paths
 
         provider, _server, aio_instances = _install_provider(monkeypatch, tmp_path)
         try:
@@ -1297,7 +1297,7 @@ class TestVeFaaSSandboxProviderLifecycle:
             provider.shutdown()
 
     def test_release_rejects_an_alias_planted_during_download(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        from deerflow.config.paths import get_paths
+        from harbor.config.paths import get_paths
 
         provider, _server, aio_instances = _install_provider(monkeypatch, tmp_path)
         try:
@@ -1320,7 +1320,7 @@ class TestVeFaaSSandboxProviderLifecycle:
             provider.shutdown()
 
     def test_release_keeps_distinct_remote_output_names_in_the_same_directory(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        from deerflow.config.paths import get_paths
+        from harbor.config.paths import get_paths
 
         provider, _server, aio_instances = _install_provider(monkeypatch, tmp_path)
         try:
@@ -1390,7 +1390,7 @@ class TestVeFaaSSandboxProviderLifecycle:
         assert provider._pending_destroys == {}
 
     def test_adoption_verifies_initialization_and_restores_uploads_when_uninitialized(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        from deerflow.config.paths import get_paths
+        from harbor.config.paths import get_paths
 
         # Case A: uninitialized Running sandbox (worker crashed after CreateSandbox) restores host uploads & writes init marker.
         server_a = _FakeVeFaaSServer()
@@ -1545,8 +1545,8 @@ class TestVeFaaSSandboxProviderLifecycle:
             provider_b.shutdown()
 
     def test_concurrent_second_worker_does_not_restore_over_live_files(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        from deerflow.config.paths import get_paths
-        from deerflow.sandbox.ownership import MemoryOwnershipStore
+        from harbor.config.paths import get_paths
+        from harbor.sandbox.ownership import MemoryOwnershipStore
 
         def _make_shared_remote_ctor(remote_files: dict[str, bytes], marker_holder: dict[str, bytes | None]) -> Callable[..., Any]:
             class _SharedRemoteAioSandbox(_FakeAioSandbox):
@@ -2064,7 +2064,7 @@ class TestVeFaaSPauseResumeLifecycle:
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
     ) -> None:
-        from deerflow.config.paths import get_paths
+        from harbor.config.paths import get_paths
 
         server = _FakeVeFaaSServer()
         server.pause_status_sequence = ["Pausing", "Paused"]
@@ -2107,7 +2107,7 @@ class TestVeFaaSPauseResumeLifecycle:
             assert "KillSandbox" not in actions
 
             # Turn 2: acquire discovers Paused sandbox, calls ResumeSandbox, preserves state.
-            tars_before_resume = {path for path in persisted_files if path.startswith("/tmp/deerflow-vefaas-")}
+            tars_before_resume = {path for path in persisted_files if path.startswith("/tmp/harbor-vefaas-")}
             resumed_sid = provider.acquire("t-pause", user_id="u1")
             assert resumed_sid == sid
             resumed_tracked = provider._sandboxes[sid]
@@ -2122,7 +2122,7 @@ class TestVeFaaSPauseResumeLifecycle:
             create_reqs = [payload for action, payload, _ in server.requests if action == "CreateSandbox"]
             assert len(create_reqs) == 1
             assert persisted_files["live-state"] == b"turn-1-data"
-            tars_after_resume = {path for path in persisted_files if path.startswith("/tmp/deerflow-vefaas-")}
+            tars_after_resume = {path for path in persisted_files if path.startswith("/tmp/harbor-vefaas-")}
             assert tars_after_resume == tars_before_resume
             assert provider_mod._BOOTSTRAP_COMMAND not in resumed_tracked.sandbox.commands
         finally:
@@ -4296,7 +4296,7 @@ class TestVeFaaSImagePrecache:
         )
 
         # Populate host thread dirs (new upload + stale workspace) and a post-snapshot shared skill.
-        from deerflow.config.paths import get_paths
+        from harbor.config.paths import get_paths
 
         paths = get_paths()
         uploads_dir = paths.sandbox_uploads_dir("t-snap-sync", user_id="u-snap-sync")
@@ -4317,7 +4317,7 @@ class TestVeFaaSImagePrecache:
         class _SnapshotRestoredAio(_FakeAioSandbox):
             def __init__(self, **kwargs: Any) -> None:
                 super().__init__(**kwargs)
-                # Simulate a disk/full snapshot that preserved /tmp/.deerflow-vefaas-initialized.
+                # Simulate a disk/full snapshot that preserved /tmp/.harbor-vefaas-initialized.
                 self.uploaded_files[provider_mod._INIT_MARKER_PATH] = f"{sid}\n".encode()
 
         monkeypatch.setattr(provider_mod, "AioSandbox", lambda **kwargs: created_aio.append(inst := _SnapshotRestoredAio(**kwargs)) or inst)
@@ -4350,15 +4350,15 @@ class TestPrewarmIntegration:
     async def test_prewarm_claims_single_vefaas_sandbox_and_releases_to_warm_pool(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         from langchain_core.messages import HumanMessage
 
-        from deerflow.sandbox import prewarm
-        from deerflow.sandbox.lease import (
+        from harbor.sandbox import prewarm
+        from harbor.sandbox.lease import (
             ensure_sandbox_lease_owner,
             get_sandbox_lease_manager,
             register_sandbox_prewarm_cleanup,
             release_sandbox_execution_lease_async,
         )
-        from deerflow.sandbox.sandbox_provider import reset_sandbox_provider, set_sandbox_provider
-        from deerflow.sandbox.tools import ensure_sandbox_initialized_async
+        from harbor.sandbox.sandbox_provider import reset_sandbox_provider, set_sandbox_provider
+        from harbor.sandbox.tools import ensure_sandbox_initialized_async
 
         provider, server, _aio = _install_provider(
             monkeypatch,
@@ -4378,7 +4378,7 @@ class TestPrewarmIntegration:
             rt = SimpleNamespace(context=context, state={})
 
             prewarm.start_sandbox_prewarm({"messages": [HumanMessage(content="```sh\npytest tests\n```")]}, rt)
-            handle = context["__deerflow_sandbox_prewarm"]
+            handle = context["__harbor_sandbox_prewarm"]
             expected_sid = derive_sandbox_scope_token(user_id="u-prewarm", thread_id="t-prewarm")
             assert await handle.task == expected_sid
 
@@ -4399,14 +4399,14 @@ class TestPrewarmIntegration:
     async def test_unused_vefaas_prewarm_releases_to_warm_pool_and_frees_budget(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         from langchain_core.messages import HumanMessage
 
-        from deerflow.sandbox import prewarm
-        from deerflow.sandbox.lease import (
+        from harbor.sandbox import prewarm
+        from harbor.sandbox.lease import (
             ensure_sandbox_lease_owner,
             get_sandbox_lease_manager,
             register_sandbox_prewarm_cleanup,
             release_sandbox_execution_lease_async,
         )
-        from deerflow.sandbox.sandbox_provider import reset_sandbox_provider, set_sandbox_provider
+        from harbor.sandbox.sandbox_provider import reset_sandbox_provider, set_sandbox_provider
 
         provider, server, _aio = _install_provider(
             monkeypatch,
@@ -4426,7 +4426,7 @@ class TestPrewarmIntegration:
             rt = SimpleNamespace(context=context, state={})
 
             prewarm.start_sandbox_prewarm({"messages": [HumanMessage(content="```python\nprint(1)\n```")]}, rt)
-            handle = context["__deerflow_sandbox_prewarm"]
+            handle = context["__harbor_sandbox_prewarm"]
             expected_sid = derive_sandbox_scope_token(user_id="u-unused", thread_id="t-unused")
             assert await handle.task == expected_sid
             assert handle.claimed is False
@@ -4447,14 +4447,14 @@ class TestPrewarmIntegration:
     async def test_vefaas_explicit_skill_policy_uses_eager_sync_not_prewarm(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         from langchain_core.messages import HumanMessage
 
-        from deerflow.sandbox.lease import (
+        from harbor.sandbox.lease import (
             ensure_sandbox_lease_owner,
             register_sandbox_prewarm_cleanup,
             release_sandbox_execution_lease_async,
         )
-        from deerflow.sandbox.middleware import SandboxMiddleware
-        from deerflow.sandbox.sandbox_provider import reset_sandbox_provider, set_sandbox_provider
-        from deerflow.skills.projection import SkillProjectionPaths
+        from harbor.sandbox.middleware import SandboxMiddleware
+        from harbor.sandbox.sandbox_provider import reset_sandbox_provider, set_sandbox_provider
+        from harbor.skills.projection import SkillProjectionPaths
 
         provider, server, _aio = _install_provider(
             monkeypatch,
@@ -4509,7 +4509,7 @@ class TestPrewarmIntegration:
             state.update(updates)
             await middleware.abefore_model(state, rt)
             # Eager path already populated state["sandbox"], so speculative prewarm is skipped.
-            assert "__deerflow_sandbox_prewarm" not in context
+            assert "__harbor_sandbox_prewarm" not in context
             assert sum(1 for a, _, _ in server.requests if a == "CreateSandbox") == 1
         finally:
             await release_sandbox_execution_lease_async(context)

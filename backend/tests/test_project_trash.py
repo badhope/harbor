@@ -22,10 +22,10 @@ from types import SimpleNamespace
 import pytest
 from support.symlinks import symlink_or_skip
 
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
-from deerflow.persistence.projects import ProjectDocumentRepository, ProjectRepository
-from deerflow.projects.documents import add_staged_document, converted_markdown_path, original_file_path, stage_document_bytes
-from deerflow.projects.trash import make_purge_file_remover, restore_document, run_trash_retention_sweep
+from harbor.persistence.engine import close_engine, get_session_factory, init_engine
+from harbor.persistence.projects import ProjectDocumentRepository, ProjectRepository
+from harbor.projects.documents import add_staged_document, converted_markdown_path, original_file_path, stage_document_bytes
+from harbor.projects.trash import make_purge_file_remover, restore_document, run_trash_retention_sweep
 
 pytestmark = pytest.mark.anyio
 
@@ -34,9 +34,9 @@ _USER = "u1"
 
 @pytest.fixture
 async def env(tmp_path, monkeypatch):
-    import deerflow.config.paths as paths_mod
+    import harbor.config.paths as paths_mod
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(paths_mod, "_paths", None)
     await init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path / 'test.db'}", sqlite_dir=str(tmp_path))
     sf = get_session_factory()
@@ -61,7 +61,7 @@ async def _trash(env: SimpleNamespace, row: dict, *, user_id: str = _USER) -> di
 async def _set_column(document_id: str, **values) -> None:
     from sqlalchemy import update as sa_update
 
-    from deerflow.persistence.projects.model import ProjectDocumentRow
+    from harbor.persistence.projects.model import ProjectDocumentRow
 
     sf = get_session_factory()
     async with sf() as session:
@@ -568,7 +568,7 @@ class TestRetentionSweep:
         assert documents_dir.is_dir()
 
     @pytest.mark.parametrize("sweep_user", [_USER, None], ids=["lazy", "startup"])
-    @pytest.mark.parametrize("linked", [".deer-flow", "users", f"users/{_USER}", f"users/{_USER}/projects"])
+    @pytest.mark.parametrize("linked", [".harbor", "users", f"users/{_USER}", f"users/{_USER}/projects"])
     async def test_symlinked_storage_ancestor_keeps_referenced_originals(self, env, monkeypatch, tmp_path, linked, sweep_user):
         """§8.3: a row protects its namespace even when the data root, the
         users tree or a user's projects tree is a symlink. Protected
@@ -576,14 +576,14 @@ class TestRetentionSweep:
         file past the guard is still collected through the link."""
         target = tmp_path / "elsewhere"
         target.mkdir()
-        if linked == ".deer-flow":
-            # Without DEER_FLOW_HOME the data root is the unresolved
-            # ``<project root>/.deer-flow``.
+        if linked == ".harbor":
+            # Without HARBOR_HOME the data root is the unresolved
+            # ``<project root>/.harbor``.
             checkout = tmp_path / "checkout"
             checkout.mkdir()
-            monkeypatch.delenv("DEER_FLOW_HOME")
-            monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(checkout))
-            link = checkout / ".deer-flow"
+            monkeypatch.delenv("HARBOR_HOME")
+            monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(checkout))
+            link = checkout / ".harbor"
         else:
             link = env.paths.base_dir / linked
             link.parent.mkdir(parents=True, exist_ok=True)
@@ -685,7 +685,7 @@ class TestStartupSweep:
         from fastapi import FastAPI
 
         from app.gateway.app import _run_startup_trash_sweep
-        from deerflow.config.projects_config import ProjectsConfig
+        from harbor.config.projects_config import ProjectsConfig
 
         p1 = await env.projects.create(name="P1", user_id=_USER)
         p2 = await env.projects.create(name="P2", user_id="u2")
@@ -708,7 +708,7 @@ class TestStartupSweep:
         """A sweep failure is logged and never blocks gateway readiness."""
         from fastapi import FastAPI
 
-        import deerflow.projects.trash as trash_mod
+        import harbor.projects.trash as trash_mod
         from app.gateway.app import _run_startup_trash_sweep
 
         async def failing(*args, **kwargs):
@@ -742,7 +742,7 @@ class TestStartupSweep:
         from fastapi import FastAPI
 
         import app.gateway.app as gateway_app
-        import deerflow.projects.trash as trash_mod
+        import harbor.projects.trash as trash_mod
 
         started = asyncio.Event()
         observed_cancel = asyncio.Event()
@@ -777,7 +777,7 @@ class TestStartupSweep:
         from fastapi import FastAPI
 
         import app.gateway.app as gateway_app
-        import deerflow.projects.trash as trash_mod
+        import harbor.projects.trash as trash_mod
 
         started = asyncio.Event()
         gate = asyncio.Event()

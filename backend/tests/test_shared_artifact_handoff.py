@@ -10,7 +10,7 @@ from langchain_core.messages import ToolMessage
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from support.symlinks import symlink_or_skip
 
-from deerflow.config.paths import Paths
+from harbor.config.paths import Paths
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="descriptor-confined artifact snapshots require POSIX")
 
@@ -31,14 +31,14 @@ def _source(paths: Paths, thread_id: str, user_id: str, content: bytes) -> str:
 
 
 def _invoke(runtime, origin: str, digest: str, path: str = "/mnt/user-data/outputs/alpha.json"):
-    from deerflow.tools.artifact_handoff import present_shared_artifact
+    from harbor.tools.artifact_handoff import present_shared_artifact
 
     return present_shared_artifact.func(runtime=runtime, origin_thread_id=origin, path=path, sha256=digest, tool_call_id="test-call")
 
 
 def test_source_bound_artifact_is_published_without_overwriting_source(tmp_path, monkeypatch):
     paths = Paths(tmp_path)
-    monkeypatch.setattr("deerflow.tools.artifact_handoff.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.tools.artifact_handoff.get_paths", lambda: paths)
     content = b'{"revenue":450,"profit":210,"teams":3}'
     digest = _source(paths, "worker", "user", content)
     destination = paths.sandbox_outputs_dir("main", user_id="user")
@@ -56,7 +56,7 @@ def test_source_bound_artifact_is_published_without_overwriting_source(tmp_path,
 
 def test_wrong_hash_preserves_existing_destination(tmp_path, monkeypatch):
     paths = Paths(tmp_path)
-    monkeypatch.setattr("deerflow.tools.artifact_handoff.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.tools.artifact_handoff.get_paths", lambda: paths)
     _source(paths, "worker", "user", b"new revision")
     destination = paths.sandbox_outputs_dir("main", user_id="user")
     destination.mkdir(parents=True)
@@ -71,7 +71,7 @@ def test_wrong_hash_preserves_existing_destination(tmp_path, monkeypatch):
 
 def test_changed_source_revision_is_not_accepted(tmp_path, monkeypatch):
     paths = Paths(tmp_path)
-    monkeypatch.setattr("deerflow.tools.artifact_handoff.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.tools.artifact_handoff.get_paths", lambda: paths)
     _source(paths, "worker", "user", b"new revision")
 
     result = _invoke(_runtime(paths, "main", "user"), "worker", "0" * 64)
@@ -82,7 +82,7 @@ def test_changed_source_revision_is_not_accepted(tmp_path, monkeypatch):
 
 def test_source_path_cannot_escape_outputs(tmp_path, monkeypatch):
     paths = Paths(tmp_path)
-    monkeypatch.setattr("deerflow.tools.artifact_handoff.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.tools.artifact_handoff.get_paths", lambda: paths)
     destination = paths.sandbox_outputs_dir("main", user_id="user")
     destination.mkdir(parents=True)
 
@@ -97,7 +97,7 @@ def test_symlinked_source_is_rejected(tmp_path, monkeypatch):
     if not hasattr(os, "O_NOFOLLOW"):
         pytest.skip("requires O_NOFOLLOW")
     paths = Paths(tmp_path)
-    monkeypatch.setattr("deerflow.tools.artifact_handoff.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.tools.artifact_handoff.get_paths", lambda: paths)
     _source(paths, "worker", "user", b"content")
     source = paths.sandbox_outputs_dir("worker", user_id="user") / "alpha.json"
     source.unlink()
@@ -112,7 +112,7 @@ def test_symlinked_source_is_rejected(tmp_path, monkeypatch):
 
 def test_symlinked_source_outputs_root_cannot_read_another_user(tmp_path, monkeypatch):
     paths = Paths(tmp_path)
-    monkeypatch.setattr("deerflow.tools.artifact_handoff.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.tools.artifact_handoff.get_paths", lambda: paths)
     content = b"other user's private bytes"
     digest = _source(paths, "worker", "other", content)
     source_root = paths.sandbox_outputs_dir("worker", user_id="user")
@@ -130,7 +130,7 @@ def test_symlinked_source_outputs_root_cannot_read_another_user(tmp_path, monkey
 
 def test_symlinked_destination_outputs_root_cannot_write_another_user(tmp_path, monkeypatch):
     paths = Paths(tmp_path)
-    monkeypatch.setattr("deerflow.tools.artifact_handoff.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.tools.artifact_handoff.get_paths", lambda: paths)
     digest = _source(paths, "worker", "user", b"source bytes")
     other_destination = paths.sandbox_outputs_dir("main", user_id="other")
     other_destination.mkdir(parents=True)
@@ -147,7 +147,7 @@ def test_symlinked_destination_outputs_root_cannot_write_another_user(tmp_path, 
 
 def test_invalid_thread_and_hash_are_rejected(tmp_path, monkeypatch):
     paths = Paths(tmp_path)
-    monkeypatch.setattr("deerflow.tools.artifact_handoff.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.tools.artifact_handoff.get_paths", lambda: paths)
 
     for origin, digest in [("../worker", "0" * 64), ("worker", "not-a-hash")]:
         result = _invoke(_runtime(paths, "main", "user"), origin, digest)
@@ -157,7 +157,7 @@ def test_invalid_thread_and_hash_are_rejected(tmp_path, monkeypatch):
 
 def test_concurrent_handoffs_of_identical_bytes_both_succeed(tmp_path, monkeypatch):
     paths = Paths(tmp_path)
-    monkeypatch.setattr("deerflow.tools.artifact_handoff.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.tools.artifact_handoff.get_paths", lambda: paths)
     digest = _source(paths, "worker", "user", b"identical bytes")
     runtime = _runtime(paths, "main", "user")
     first_linked = threading.Event()
@@ -223,7 +223,7 @@ def test_concurrent_handoffs_of_identical_bytes_both_succeed(tmp_path, monkeypat
 
 
 def test_shared_artifact_schema_exposes_source_contract():
-    from deerflow.tools.artifact_handoff import present_shared_artifact
+    from harbor.tools.artifact_handoff import present_shared_artifact
 
     parameters = convert_to_openai_tool(present_shared_artifact)["function"]["parameters"]
     assert set(parameters["properties"]) == {"origin_thread_id", "path", "sha256"}
@@ -231,8 +231,8 @@ def test_shared_artifact_schema_exposes_source_contract():
 
 
 def test_shared_artifact_is_registered_as_a_builtin_tool():
-    from deerflow.tools.artifact_handoff import present_shared_artifact
-    from deerflow.tools.tools import BUILTIN_TOOLS
+    from harbor.tools.artifact_handoff import present_shared_artifact
+    from harbor.tools.tools import BUILTIN_TOOLS
 
     assert present_shared_artifact in BUILTIN_TOOLS
 
@@ -243,13 +243,13 @@ def test_shared_artifact_runs_through_real_agent_graph(tmp_path, monkeypatch):
     from langchain_core.messages import AIMessage, HumanMessage
     from langgraph.runtime import Runtime
 
-    from deerflow.agents.factory import create_deerflow_agent
-    from deerflow.agents.middlewares.thread_data_middleware import ThreadDataMiddleware
-    from deerflow.agents.thread_state import ThreadState
-    from deerflow.tools.artifact_handoff import present_shared_artifact
+    from harbor.agents.factory import create_harbor_agent
+    from harbor.agents.middlewares.thread_data_middleware import ThreadDataMiddleware
+    from harbor.agents.thread_state import ThreadState
+    from harbor.tools.artifact_handoff import present_shared_artifact
 
     paths = Paths(tmp_path)
-    monkeypatch.setattr("deerflow.tools.artifact_handoff.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.tools.artifact_handoff.get_paths", lambda: paths)
     content = b'{"revenue":450}'
     digest = _source(paths, "worker", "user", content)
     model = FakeToolCallingModel(
@@ -261,7 +261,7 @@ def test_shared_artifact_runs_through_real_agent_graph(tmp_path, monkeypatch):
             AIMessage(content="Presented the shared file."),
         ]
     )
-    graph = create_deerflow_agent(
+    graph = create_harbor_agent(
         model,
         tools=[present_shared_artifact],
         middleware=[ThreadDataMiddleware(base_dir=str(tmp_path), lazy_init=True)],

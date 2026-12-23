@@ -50,11 +50,11 @@ def test_missing_checkout_reports_actionable_error_without_calling_npx(
     tmp_path: Path,
 ) -> None:
     if any(
-        (parent / "deer-flow.code-workspace").is_file()
+        (parent / "harbor.code-workspace").is_file()
         for parent in (tmp_path, *tmp_path.parents)
     ):
         pytest.skip(
-            "This regression requires a temporary directory outside a DeerFlow checkout"
+            "This regression requires a temporary directory outside a Harbor checkout"
         )
     workspace = tmp_path / "workspace"
     workspace.mkdir()
@@ -65,14 +65,14 @@ def test_missing_checkout_reports_actionable_error_without_calling_npx(
 
     assert result.returncode == 1
     assert result.stdout == ""
-    assert "Could not find a DeerFlow checkout" in result.stderr
+    assert "Could not find a Harbor checkout" in result.stderr
     assert "skills/custom" in result.stderr
     assert "Install .skill" in result.stderr
     assert not log.exists()
 
 
 def test_npx_failure_preserves_status_and_output(tmp_path: Path) -> None:
-    (tmp_path / "deer-flow.code-workspace").touch()
+    (tmp_path / "harbor.code-workspace").touch()
     bin_dir = _install_fake_npx(
         tmp_path,
         'printf "registry unavailable\\n"\nprintf "upstream timed out\\n" >&2\nexit 23',
@@ -92,7 +92,7 @@ def test_npx_failure_preserves_status_and_output(tmp_path: Path) -> None:
 
 
 def test_successful_install_links_skill_into_checkout(tmp_path: Path) -> None:
-    (tmp_path / "deer-flow.code-workspace").touch()
+    (tmp_path / "harbor.code-workspace").touch()
     bin_dir = _install_fake_npx(
         tmp_path,
         'printf "%s\\n" "$@" > "$NPX_TEST_LOG"\nmkdir -p "$HOME/.agents/skills/example-skill"',

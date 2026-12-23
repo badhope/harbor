@@ -8,10 +8,10 @@ const meta: MetaRecord = {
     title: "Introduction",
   },
   harness: {
-    title: "DeerFlow Harness",
+    title: "Harbor Harness",
   },
   application: {
-    title: "DeerFlow App",
+    title: "Harbor App",
   },
   tutorials: {
     title: "Tutorials",

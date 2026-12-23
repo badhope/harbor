@@ -6,7 +6,7 @@ from dataclasses import FrozenInstanceError, dataclass, replace
 from types import MappingProxyType, SimpleNamespace
 
 import pytest
-from deerflow_extension_api.plugins import ModelTool, PluginContribution
+from harbor_extension_api.plugins import ModelTool, PluginContribution
 from langchain_core.messages import (
     AIMessage,
     HumanMessage,
@@ -18,23 +18,23 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
 
-from deerflow.agents.middlewares.tool_output_budget_middleware import (
+from harbor.agents.middlewares.tool_output_budget_middleware import (
     ToolOutputBudgetMiddleware,
 )
-from deerflow.agents.thread_state import get_thread_state_schema
-from deerflow.config.tool_output_config import ToolOutputConfig
-from deerflow.extensions.plugin_tools import build_plugin_tools
-from deerflow.extensions.registry import ExtensionRegistry
-from deerflow.knowledge import (
+from harbor.agents.thread_state import get_thread_state_schema
+from harbor.config.tool_output_config import ToolOutputConfig
+from harbor.extensions.plugin_tools import build_plugin_tools
+from harbor.extensions.registry import ExtensionRegistry
+from harbor.knowledge import (
     KnowledgeSource,
     RetrievalHit,
     RetrievalResult,
     format_result,
     sources_from_messages,
 )
-from deerflow.runtime.checkpoint_mode import inject_checkpoint_mode
-from deerflow.runtime.checkpoint_state import CheckpointStateAccessor
-from deerflow.runtime.serialization import serialize_channel_values_for_api
+from harbor.runtime.checkpoint_mode import inject_checkpoint_mode
+from harbor.runtime.checkpoint_state import CheckpointStateAccessor
+from harbor.runtime.serialization import serialize_channel_values_for_api
 
 
 @pytest.fixture
@@ -109,7 +109,7 @@ def test_group_filter_and_name_collision_fail_closed(installed):
 
 def test_built_tools_carry_host_recorded_plugin_provenance(installed):
     """The tag is written at construction, from registry-validated values."""
-    from deerflow.tools.tool_provenance import get_plugin_source, is_plugin_tool, resolve_tool_provenance
+    from harbor.tools.tool_provenance import get_plugin_source, is_plugin_tool, resolve_tool_provenance
 
     loaded, plugin, _ = installed
     (tool,) = build_plugin_tools(loaded)
@@ -130,9 +130,9 @@ def test_built_tools_carry_host_recorded_plugin_provenance(installed):
 def test_assembly_keeps_ordinary_and_unaffected_plugin_tools_on_collision(installed, monkeypatch, caplog, source):
     from langchain_core.tools import Tool
 
-    from deerflow.config.extensions_config import ExtensionsConfig
-    from deerflow.extensions.plugin_tools import plugin_tool_name
-    from deerflow.tools import tools as assembly
+    from harbor.config.extensions_config import ExtensionsConfig
+    from harbor.extensions.plugin_tools import plugin_tool_name
+    from harbor.tools import tools as assembly
 
     loaded, plugin, _ = installed
     name = plugin_tool_name(plugin.namespace, "search")
@@ -153,8 +153,8 @@ def test_assembly_keeps_ordinary_and_unaffected_plugin_tools_on_collision(instal
     monkeypatch.setattr(assembly, "resolve_variable", lambda *args: ordinary)
     mcp_config = ExtensionsConfig.model_validate({"mcpServers": {"test": {"type": "http", "url": "https://example.com/mcp"}}})
     monkeypatch.setattr(ExtensionsConfig, "from_file", lambda: mcp_config)
-    monkeypatch.setattr("deerflow.mcp.cache.get_cached_mcp_tools", lambda: [ordinary])
-    monkeypatch.setattr("deerflow.tools.builtins.invoke_acp_agent_tool.build_invoke_acp_agent_tool", lambda agents: ordinary)
+    monkeypatch.setattr("harbor.mcp.cache.get_cached_mcp_tools", lambda: [ordinary])
+    monkeypatch.setattr("harbor.tools.builtins.invoke_acp_agent_tool.build_invoke_acp_agent_tool", lambda agents: ordinary)
 
     result = assembly.get_available_tools(app_config=config, extensions=registry.build(), include_mcp=source == "mcp", include_upload_tool=False)
     # Model-bound built-ins are assembled independently of BUILTIN_TOOLS.
@@ -175,7 +175,7 @@ def test_assembly_keeps_ordinary_and_unaffected_plugin_tools_on_collision(instal
 async def test_model_tool_receives_run_control_from_host_runtime(installed):
     from unittest.mock import Mock
 
-    from deerflow_extension_api import AGENT_RUNS_CONTEXT_KEY
+    from harbor_extension_api import AGENT_RUNS_CONTEXT_KEY
 
     loaded, plugin, calls = installed
     (tool,) = build_plugin_tools(loaded)
@@ -236,7 +236,7 @@ async def test_opt_in_mode_rejects_legacy_tuple_through_real_tool_node(installed
 @pytest.mark.asyncio
 @pytest.mark.parametrize("artifact", [None, {"rows": [{"label": "故障", "score": 0.9}]}])
 async def test_typed_result_separates_content_from_artifact_and_preserves_identity(installed, artifact):
-    from deerflow_extension_api import PluginToolResult
+    from harbor_extension_api import PluginToolResult
 
     _, plugin, _ = installed
     contexts = []
@@ -256,7 +256,7 @@ async def test_typed_result_separates_content_from_artifact_and_preserves_identi
 
 @pytest.mark.asyncio
 async def test_artifact_is_independent_json_snapshot(installed):
-    from deerflow_extension_api import PluginToolResult
+    from harbor_extension_api import PluginToolResult
 
     _, plugin, _ = installed
     rows = [{"label": "original"}]
@@ -275,7 +275,7 @@ async def test_artifact_is_independent_json_snapshot(installed):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("kind", ["plain", "tuple", "bad-content", "list-artifact", "nan", "object", "int-key", "bool-key", "null-key", "float-key", "key-collision", "nested-key", "list-key", "tuple-key"])
 async def test_opt_in_invalid_result_is_sanitized_without_artifact(installed, kind):
-    from deerflow_extension_api import PluginToolResult
+    from harbor_extension_api import PluginToolResult
 
     _, plugin, _ = installed
     values = {
@@ -308,7 +308,7 @@ async def test_opt_in_invalid_result_is_sanitized_without_artifact(installed, ki
 @pytest.mark.asyncio
 @pytest.mark.parametrize("over_limit", [False, True])
 async def test_artifact_mode_combines_utf8_content_and_artifact_budget(installed, over_limit):
-    from deerflow_extension_api import PluginToolResult
+    from harbor_extension_api import PluginToolResult
 
     _, plugin, _ = installed
     artifact = {"value": "中" * 1000}
@@ -346,7 +346,7 @@ async def test_default_mode_keeps_legacy_json_encoding(installed, value):
 
 @pytest.mark.asyncio
 async def test_default_mode_cannot_serialize_typed_artifact_result(installed):
-    from deerflow_extension_api import PluginToolResult
+    from harbor_extension_api import PluginToolResult
 
     _, plugin, _ = installed
     result = PluginToolResult("visible", {"sensitive": "secret"})
@@ -390,7 +390,7 @@ async def test_artifact_mode_propagates_caller_cancellation(installed):
 
 
 def test_new_contract_keeps_old_positional_signature_and_is_frozen(installed):
-    from deerflow_extension_api import PluginToolResult
+    from harbor_extension_api import PluginToolResult
 
     _, plugin, _ = installed
     old = plugin.tools[0]
@@ -441,7 +441,7 @@ def _artifact_request(tool, query, *, call_id):
 @pytest.mark.parametrize("mode", ["full", "delta"])
 @pytest.mark.parametrize("limit", [120, 10000])
 async def test_plugin_artifact_survives_budget_sqlite_reopen_and_later_turn(tmp_path, installed, mode, limit):
-    from deerflow_extension_api import PluginToolResult
+    from harbor_extension_api import PluginToolResult
 
     _, plugin, _ = installed
     source = KnowledgeSource(provider="plugin-test", title="Synthetic captured guide", excerpt=_GUIDE_EXCERPT)
@@ -469,7 +469,7 @@ async def test_plugin_artifact_survives_budget_sqlite_reopen_and_later_turn(tmp_
         assert isinstance(message.content, str) and len(message.content) <= limit
         if limit == 120:
             assert len(message.content) < len(full_content)
-            assert message.additional_kwargs["deerflow_tool_transforms"][-1]["kind"] == "truncated"
+            assert message.additional_kwargs["harbor_tool_transforms"][-1]["kind"] == "truncated"
             # Truncation must not leave a dangling citation in the artifact.
             assert message.artifact["knowledge_sources"] == []
         else:
@@ -513,7 +513,7 @@ async def test_plugin_artifact_survives_budget_sqlite_reopen_and_later_turn(tmp_
 @pytest.mark.parametrize("limit", [120, 10000])
 async def test_shared_knowledge_sources_from_plugin_survive_budget_and_replay(tmp_path, installed, mode, limit):
     """Budget truncation must not fabricate or lose plugin citations across checkpoint replay."""
-    from deerflow_extension_api import PluginToolResult
+    from harbor_extension_api import PluginToolResult
 
     _, plugin, _ = installed
     source = KnowledgeSource(provider="plugin-test", title="Synthetic captured guide", excerpt=_GUIDE_EXCERPT)

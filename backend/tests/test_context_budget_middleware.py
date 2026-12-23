@@ -5,12 +5,12 @@ from functools import partial
 from types import SimpleNamespace
 
 import pytest
-from deerflow_extension_api import ContentKind, provenance_kwargs
+from harbor_extension_api import ContentKind, provenance_kwargs
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.messages.utils import count_tokens_approximately
 from langchain_core.tools import tool
 
-from deerflow.agents.middlewares.context_budget_middleware import ContextBudgetMiddleware
+from harbor.agents.middlewares.context_budget_middleware import ContextBudgetMiddleware
 
 
 def _tool_pair(size: int = 4000) -> list:
@@ -321,9 +321,9 @@ def test_hidden_save_command_starts_a_new_turn() -> None:
 
 
 def _inject_transient_hint(messages: list, kind: str) -> list:
-    from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
-    from deerflow.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
-    from deerflow.agents.middlewares.tool_progress_middleware import ToolProgressMiddleware
+    from harbor.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
+    from harbor.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
+    from harbor.agents.middlewares.tool_progress_middleware import ToolProgressMiddleware
 
     request = SimpleNamespace(
         messages=list(messages),
@@ -337,7 +337,7 @@ def _inject_transient_hint(messages: list, kind: str) -> list:
     if kind == "loop_warning":
         return LoopDetectionMiddleware()._inject_warnings(request, ["Tool web_fetch was called repeatedly."]).messages
     if kind == "budget_warning":
-        from deerflow.config.token_budget_config import TokenBudgetConfig
+        from harbor.config.token_budget_config import TokenBudgetConfig
 
         return TokenBudgetMiddleware(TokenBudgetConfig())._inject_warnings(request, ["80% of run token budget used."]).messages
     raise AssertionError(f"unexpected hint kind: {kind}")
@@ -345,7 +345,7 @@ def _inject_transient_hint(messages: list, kind: str) -> list:
 
 @pytest.mark.parametrize("hint_name", ["progress_hint", "loop_warning", "budget_warning"])
 def test_transient_framework_hints_at_tail_do_not_move_the_turn_boundary(hint_name: str) -> None:
-    from deerflow.agents.middlewares.context_window import trim_messages_to_budget
+    from harbor.agents.middlewares.context_window import trim_messages_to_budget
 
     messages: list = [SystemMessage(content="sys")]
     for index in range(3):
@@ -372,7 +372,7 @@ def test_transient_framework_hints_at_tail_do_not_move_the_turn_boundary(hint_na
 
 
 def test_caller_message_using_a_hint_name_still_starts_a_new_turn_after_sanitization() -> None:
-    from deerflow.agents.middlewares.input_sanitization_middleware import InputSanitizationMiddleware
+    from harbor.agents.middlewares.input_sanitization_middleware import InputSanitizationMiddleware
 
     sanitizer = InputSanitizationMiddleware()
     caller = sanitizer._sanitize_message(HumanMessage(content="follow up question", name="progress_hint"))
@@ -464,7 +464,7 @@ def test_usage_metadata_scaling_trims_singleton_history_without_tool_calls() -> 
 
 
 def test_long_history_skips_recounts_but_keeps_the_first_fitting_calibrated_suffix(monkeypatch) -> None:
-    from deerflow.agents.middlewares import context_window
+    from harbor.agents.middlewares import context_window
 
     history = []
     for i in range(128):
@@ -493,7 +493,7 @@ def test_long_history_skips_recounts_but_keeps_the_first_fitting_calibrated_suff
 
 
 def test_first_drop_that_fits_needs_no_unscaled_pass(monkeypatch) -> None:
-    from deerflow.agents.middlewares import context_window
+    from harbor.agents.middlewares import context_window
 
     messages = [HumanMessage("old" * 100), AIMessage("previous answer"), HumanMessage("latest")]
     budget = count_tokens_approximately(messages[1:], use_usage_metadata_scaling=True)
@@ -550,7 +550,7 @@ def test_partial_subclass_can_override_the_builtin_count() -> None:
 def test_plain_callable_counter_does_not_crash_when_request_carries_tools() -> None:
     # Reviewer: _count_tools routed tool-schema counting through the injected
     # token_counter using langchain-core's tools= keyword. The repo convention
-    # is a plain callable (DeerFlowSummarizationMiddleware(token_counter=len)
+    # is a plain callable (HarborSummarizationMiddleware(token_counter=len)
     # in 40+ tests); such callables accept no keywords and raised
     # TypeError: len() takes no keyword arguments on the first request that
     # carried tools. Tool-schema counting now always uses count_tokens_approximately,
@@ -586,7 +586,7 @@ def test_plain_callable_counter_does_not_crash_when_request_carries_tools() -> N
 
 
 def test_message_units_groups_invalid_and_raw_tool_calls_with_tool_results() -> None:
-    from deerflow.agents.middlewares.context_window import message_units
+    from harbor.agents.middlewares.context_window import message_units
 
     invalid_ai = AIMessage(
         content="",
@@ -616,7 +616,7 @@ def test_message_units_groups_invalid_and_raw_tool_calls_with_tool_results() -> 
 
 
 def test_dangling_repair_and_context_budget_do_not_leave_orphan_tool_message_for_invalid_tool_calls() -> None:
-    from deerflow.agents.middlewares.dangling_tool_call_middleware import DanglingToolCallMiddleware
+    from harbor.agents.middlewares.dangling_tool_call_middleware import DanglingToolCallMiddleware
 
     class _Request:
         def __init__(self, messages: list) -> None:
@@ -668,7 +668,7 @@ def test_dangling_repair_and_context_budget_do_not_leave_orphan_tool_message_for
 
 
 def test_overflow_trim_drops_raw_tool_call_and_tool_result_together() -> None:
-    from deerflow.agents.middlewares.context_window import trim_messages_to_budget
+    from harbor.agents.middlewares.context_window import trim_messages_to_budget
 
     sys_msg = SystemMessage(content="sys")
     raw_ai = AIMessage.model_construct(

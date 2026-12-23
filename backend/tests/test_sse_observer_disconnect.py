@@ -17,7 +17,7 @@ import anyio
 import pytest
 
 from app.gateway.services import sse_consumer
-from deerflow.runtime import END_SENTINEL, HEARTBEAT_SENTINEL, DisconnectMode, RunRecord, RunStatus, StreamBridge
+from harbor.runtime import END_SENTINEL, HEARTBEAT_SENTINEL, DisconnectMode, RunRecord, RunStatus, StreamBridge
 
 
 def _running_record() -> RunRecord:
@@ -154,7 +154,7 @@ class _RouteRunManager(_CancelRecorder):
 
 def _route_req():
     req = _StubRequest()
-    req._deerflow_test_bypass_auth = True
+    req._harbor_test_bypass_auth = True
     req.state = SimpleNamespace()
     return req
 

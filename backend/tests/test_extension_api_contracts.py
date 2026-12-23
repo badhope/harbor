@@ -17,7 +17,7 @@ from collections.abc import Sequence
 from typing import Any, Protocol
 
 import pytest
-from deerflow_extension_api import (
+from harbor_extension_api import (
     API_VERSION,
     AgentBuildContext,
     AgentScope,
@@ -53,7 +53,7 @@ from deerflow_extension_api import (
     lookup_capability,
     require_capability,
 )
-from deerflow_extension_api.runtime_bridge import (
+from harbor_extension_api.runtime_bridge import (
     EXTENSION_TASK_STORE_KEY,
     task_store_from_runtime,
 )
@@ -323,7 +323,7 @@ def test_system_model_request_normalizes_messages_into_an_immutable_sequence():
 
 
 def test_gateway_contribution_points_are_part_of_the_public_surface():
-    import deerflow_extension_api
+    import harbor_extension_api
 
     for name in (
         "CapabilityLookup",
@@ -341,11 +341,11 @@ def test_gateway_contribution_points_are_part_of_the_public_surface():
         "RunEventPage",
         "RunPage",
     ):
-        assert name in deerflow_extension_api.__all__
-        assert hasattr(deerflow_extension_api, name)
+        assert name in harbor_extension_api.__all__
+        assert hasattr(harbor_extension_api, name)
     assert callable(ExtensionRegistry.service)
     assert callable(ExtensionRegistry.routers)
-    assert not hasattr(deerflow_extension_api, "RouterContributor")
+    assert not hasattr(harbor_extension_api, "RouterContributor")
 
 
 def test_run_evidence_pages_are_immutable_and_empty_by_default():
@@ -393,8 +393,8 @@ def test_extension_decorator_stamps_api_requirement():
     def install(registry, config):
         return None
 
-    assert install.__deerflow_api__ == "0.1"
-    assert install.__deerflow_name__ == "demo"
+    assert install.__harbor_api__ == "0.1"
+    assert install.__harbor_name__ == "demo"
 
 
 def test_task_outcome_members():
@@ -411,16 +411,16 @@ def test_registry_and_install_alias_are_part_of_the_public_surface():
     them to the harness release cadence and advertise host-only machinery."""
     import typing
 
-    import deerflow_extension_api
+    import harbor_extension_api
 
-    assert "ExtensionRegistry" in deerflow_extension_api.__all__
-    assert "ExtensionInstall" in deerflow_extension_api.__all__
+    assert "ExtensionRegistry" in harbor_extension_api.__all__
+    assert "ExtensionInstall" in harbor_extension_api.__all__
     parameters, return_type = typing.get_args(ExtensionInstall)
     assert parameters[0] is ExtensionRegistry, "install()'s first argument must be the public registry contract"
 
 
 def test_distribution_marks_the_contract_package_as_typed():
-    marker = importlib.resources.files("deerflow_extension_api").joinpath("py.typed")
+    marker = importlib.resources.files("harbor_extension_api").joinpath("py.typed")
     assert marker.is_file()
 
 
@@ -449,10 +449,10 @@ def test_harness_pins_the_contract_package_exactly():
 
     pyproject = Path(__file__).parent.parent / "packages" / "harness" / "pyproject.toml"
     dependencies = tomllib.loads(pyproject.read_text())["project"]["dependencies"]
-    requirement = next(Requirement(dep) for dep in dependencies if Requirement(dep).name == "deerflow-extension-api")
+    requirement = next(Requirement(dep) for dep in dependencies if Requirement(dep).name == "harbor-extension-api")
 
-    expected = f"=={version('deerflow-extension-api')}"
-    assert str(requirement.specifier) == expected, f"the host must pin deerflow-extension-api exactly ({expected}); a range lets pip resolve a contract newer than the host implements"
+    expected = f"=={version('harbor-extension-api')}"
+    assert str(requirement.specifier) == expected, f"the host must pin harbor-extension-api exactly ({expected}); a range lets pip resolve a contract newer than the host implements"
 
 
 def test_runtime_api_version_matches_the_installed_contract_package():
@@ -460,11 +460,11 @@ def test_runtime_api_version_matches_the_installed_contract_package():
     from importlib.metadata import version
 
     assert API_VERSION == "0.2.16"
-    assert API_VERSION == version("deerflow-extension-api")
+    assert API_VERSION == version("harbor-extension-api")
 
 
 def test_registry_protocol_run_event_store_defaults_to_false():
-    from deerflow_extension_api import ExtensionRegistry, RunEventStoreFactory
+    from harbor_extension_api import ExtensionRegistry, RunEventStoreFactory
 
     class _Minimal(ExtensionRegistry):
         pass
@@ -475,7 +475,7 @@ def test_registry_protocol_run_event_store_defaults_to_false():
 
 def test_standalone_registry_gets_no_run_event_store_default():
     """The default reaches only subclasses: a structural registry written against an earlier contract stops matching."""
-    from deerflow_extension_api import ExtensionRegistry
+    from harbor_extension_api import ExtensionRegistry
 
     earlier_methods = {name: (lambda self, *args: None) for name in vars(ExtensionRegistry) if not name.startswith("_") and name != "run_event_store"}
     standalone = type("Standalone", (), earlier_methods)()
@@ -594,7 +594,7 @@ def test_registry_double_works_with_only_the_contract_package_and_stdlib():
     script = """
 import sys
 sys.path.insert(0, sys.argv[1])
-from deerflow_extension_api import DocumentConverterRegistry, RunEventStoreRegistry, TestRegistry, require_capability
+from harbor_extension_api import DocumentConverterRegistry, RunEventStoreRegistry, TestRegistry, require_capability
 registry = TestRegistry(run_event_stores=True, document_converters=True)
 require_capability(registry, RunEventStoreRegistry).run_event_store("demo", str)
 require_capability(registry, DocumentConverterRegistry).document_converter("demo", [".hwp"], str)

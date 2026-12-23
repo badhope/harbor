@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
-from deerflow.skills.storage.skill_storage import SkillStorage
+from harbor.skills.storage.local_skill_storage import LocalSkillStorage
+from harbor.skills.storage.skill_storage import SkillStorage
 
 RESERVED_DEVICE_NAMES = ["nul", "con", "prn", "aux", "com1", "com9", "lpt1", "lpt9"]
 
@@ -78,7 +78,7 @@ class TestArchiveInstallRejectsDeviceNames:
         async def _skip_scan(*_args, **_kwargs):
             return []
 
-        monkeypatch.setattr("deerflow.skills.installer._scan_skill_archive_contents_or_raise", _skip_scan)
+        monkeypatch.setattr("harbor.skills.installer._scan_skill_archive_contents_or_raise", _skip_scan)
         storage = LocalSkillStorage(host_path=str(tmp_path / "skills"))
         archive = _build_archive(tmp_path, "nul")
 

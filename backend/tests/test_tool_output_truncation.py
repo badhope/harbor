@@ -10,7 +10,7 @@ import re
 
 import pytest
 
-from deerflow.sandbox.tools import _truncate_bash_output, _truncate_ls_output, _truncate_read_file_output
+from harbor.sandbox.tools import _truncate_bash_output, _truncate_ls_output, _truncate_read_file_output
 
 
 def _head_and_marker(result: str) -> tuple[str, str]:

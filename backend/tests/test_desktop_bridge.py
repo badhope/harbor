@@ -21,11 +21,11 @@ import pytest
 import yaml
 from support.shell import require_script_bash
 
-from deerflow.community.cua.driver_calls import ALLOWED_DRIVER_TOOLS
-from deerflow.community.cua.installer import PINNED_CUA_DRIVER_VERSION, PINNED_WHEELS
-from deerflow.community.cua.remote_backend import CuaRemoteBackend
-from deerflow.computer.backend import ActionRequest, HumanInputEvent, ObserveRequest
-from deerflow.computer.errors import ComputerError, ComputerErrorCode
+from harbor.community.cua.driver_calls import ALLOWED_DRIVER_TOOLS
+from harbor.community.cua.installer import PINNED_CUA_DRIVER_VERSION, PINNED_WHEELS
+from harbor.community.cua.remote_backend import CuaRemoteBackend
+from harbor.computer.backend import ActionRequest, HumanInputEvent, ObserveRequest
+from harbor.computer.errors import ComputerError, ComputerErrorCode
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BRIDGE_DIR = REPO_ROOT / "docker" / "desktop-bridge"
@@ -160,7 +160,7 @@ async def test_bearer_token_guards_mcp_and_health_reports_the_driver(bridge_modu
 
 
 @pytest.mark.asyncio
-async def test_only_deerflow_tools_and_arguments_reach_the_driver(bridge_module):
+async def test_only_harbor_tools_and_arguments_reach_the_driver(bridge_module):
     driver = FakeDriver()
     async with _client(bridge_module, driver) as client:
         listed = (await _rpc(client, "tools/list")).json()["result"]["tools"]

@@ -35,13 +35,13 @@ def graph_factory(factory, answer, schema=MessagesState):
 async def batch_host(runtime, repo, monkeypatch, request):
     from app.gateway import services
     from app.subagent_batches.continuation import BatchContinuations
-    from deerflow.config.subagent_batches_config import SubagentBatchesConfig
-    from deerflow.config.subagent_runtime_config import SubagentRuntimeConfig
-    from deerflow.persistence.engine import get_session_factory
-    from deerflow.persistence.run.sql import RunRepository
-    from deerflow.runtime import RunManager
-    from deerflow.subagents.batch_runtime import BatchSubmitRequest
-    from deerflow.subagents.batch_service import SubagentBatchService
+    from harbor.config.subagent_batches_config import SubagentBatchesConfig
+    from harbor.config.subagent_runtime_config import SubagentRuntimeConfig
+    from harbor.persistence.engine import get_session_factory
+    from harbor.persistence.run.sql import RunRepository
+    from harbor.runtime import RunManager
+    from harbor.subagents.batch_runtime import BatchSubmitRequest
+    from harbor.subagents.batch_service import SubagentBatchService
 
     settings = getattr(request, "param", {})
     runs, state, request, _, _ = runtime
@@ -118,7 +118,7 @@ async def test_followup_runs_once_and_reconciles_an_unknown_admission(batch_host
     assert second == first
     record = await state.run_manager.get(first["run_id"])
     assert record.kwargs["config"]["recursion_limit"] == 99
-    assert record.metadata["deerflow_origin"]["kind"] == "subagent_batch"
+    assert record.metadata["harbor_origin"]["kind"] == "subagent_batch"
     assert await repo.finish_continuation(batch["id"], lease_owner="continuation-worker", status="dispatched", run_id=first["run_id"])
 
 
@@ -156,7 +156,7 @@ async def test_batch_followup_controls_fence_a_launch_already_in_flight(batch_ho
             await controller.source_finished(SimpleNamespace(run_id=batch["run_id"], thread_id=batch["thread_id"], status="error", stop_reason=None))
         else:
             from app.gateway.routers.threads import ThreadGoalRequest, set_thread_goal
-            from deerflow.runtime.user_context import reset_current_user, set_current_user
+            from harbor.runtime.user_context import reset_current_user, set_current_user
 
             request = batch_host[-1]
             token = set_current_user(request.state.user)
@@ -176,7 +176,7 @@ async def test_batch_followup_controls_fence_a_launch_already_in_flight(batch_ho
 @pytest.mark.parametrize("terminal_status", ["success", "error"])
 async def test_followup_waits_for_committed_source_success(batch_host, monkeypatch, terminal_status):
     from app.gateway import services
-    from deerflow.runtime.runs.schemas import RunStatus
+    from harbor.runtime.runs.schemas import RunStatus
 
     controller, previous, repo, runs, state, _ = batch_host
     thread_id, owner = previous["thread_id"], previous["user_id"]
@@ -302,19 +302,19 @@ async def test_resumed_native_batch_preserves_admitted_scope_in_followup(batch_h
     from test_batch_task_tool import tool_module
 
     from app.gateway import services
-    from deerflow.config.app_config import AppConfig, set_app_config
-    from deerflow.config.subagent_batches_config import SubagentBatchesConfig
-    from deerflow.config.subagent_runtime_config import SubagentRuntimeConfig
-    from deerflow.knowledge_scope import KNOWLEDGE_SCOPE_KEY, KNOWLEDGE_SCOPE_RUNTIME_KEY
-    from deerflow.subagents.batch_service import SubagentBatchService
+    from harbor.config.app_config import AppConfig, set_app_config
+    from harbor.config.subagent_batches_config import SubagentBatchesConfig
+    from harbor.config.subagent_runtime_config import SubagentRuntimeConfig
+    from harbor.knowledge_scope import KNOWLEDGE_SCOPE_KEY, KNOWLEDGE_SCOPE_RUNTIME_KEY
+    from harbor.subagents.batch_service import SubagentBatchService
 
     controller, _, repo, runs, state, request = batch_host
     set_app_config(
         AppConfig.model_validate(
             {
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
                 "knowledge_base": {"enabled": True},
-                "tools": [{"name": "knowledge_search", "group": "knowledge", "use": "deerflow.community.ragflow.tools:knowledge_search_tool"}],
+                "tools": [{"name": "knowledge_search", "group": "knowledge", "use": "harbor.community.ragflow.tools:knowledge_search_tool"}],
             }
         )
     )
@@ -363,7 +363,7 @@ async def test_followup_waits_for_an_actual_answer_without_a_goal(batch_host, mo
     from langchain_core.messages import ToolMessage
 
     from app.gateway import services
-    from deerflow.agents.human_input import extract_unanswered_human_input_request
+    from harbor.agents.human_input import extract_unanswered_human_input_request
 
     controller, batch, repo, runs, state, _ = batch_host
     factory = services.resolve_agent_factory("lead_agent")
@@ -416,9 +416,9 @@ async def test_followup_waits_for_an_actual_answer_without_a_goal(batch_host, mo
 async def test_source_completion_preserves_existing_hard_stop_policy(batch_host, status, reason, cancelled):
     from types import SimpleNamespace
 
-    from deerflow.config.subagent_batches_config import SubagentBatchesConfig
-    from deerflow.config.subagent_runtime_config import SubagentRuntimeConfig
-    from deerflow.subagents.batch_service import SubagentBatchService
+    from harbor.config.subagent_batches_config import SubagentBatchesConfig
+    from harbor.config.subagent_runtime_config import SubagentRuntimeConfig
+    from harbor.subagents.batch_service import SubagentBatchService
 
     controller, batch, repo, _, state, _ = batch_host
     state.subagent_batch_service = SubagentBatchService(repository=repo, config=SubagentBatchesConfig(), runtime_config=SubagentRuntimeConfig(), cancel_continuation=controller.cancel)
@@ -430,7 +430,7 @@ async def test_source_completion_preserves_existing_hard_stop_policy(batch_host,
 @pytest.mark.asyncio
 async def test_source_rollback_cancels_running_and_pending_batch_items(batch_host, monkeypatch):
     from app.gateway import services
-    from deerflow.runtime.runs.manager import CancelOutcome
+    from harbor.runtime.runs.manager import CancelOutcome
 
     controller, completed, repo, runs, state, _ = batch_host
     thread_id, owner = completed["thread_id"], completed["user_id"]
@@ -524,9 +524,9 @@ async def test_source_error_preserves_accepted_items_and_suppresses_followups(ba
 @pytest.mark.parametrize("ending", ["assistant-reply", "tool-only", "empty-reply", "thinking-only"])
 async def test_worker_wakes_the_same_waiting_goal_and_accounts_once(batch_host, monkeypatch, ending):
     from app.gateway import services
-    from deerflow.agents.thread_state import ThreadState
-    from deerflow.runtime.goal import build_goal_state, write_thread_goal
-    from deerflow.subagents.batch_runtime import BatchSubmitRequest
+    from harbor.agents.thread_state import ThreadState
+    from harbor.runtime.goal import build_goal_state, write_thread_goal
+    from harbor.subagents.batch_runtime import BatchSubmitRequest
 
     tool_only = ending != "assistant-reply"
     controller, batch, repo, runs, state, _ = batch_host
@@ -577,8 +577,8 @@ async def test_worker_wakes_the_same_waiting_goal_and_accounts_once(batch_host, 
         return {"satisfied": True, "blocker": "none", "reason": "The controlled work finished"}
 
     monkeypatch.setattr(services, "resolve_agent_factory", lambda _: graph_factory(factory, answer, ThreadState))
-    monkeypatch.setattr("deerflow.runtime.runs.worker.create_goal_evaluator_model", lambda **_: None)
-    monkeypatch.setattr("deerflow.runtime.runs.worker.evaluate_goal_completion", evaluated)
+    monkeypatch.setattr("harbor.runtime.runs.worker.create_goal_evaluator_model", lambda **_: None)
+    monkeypatch.setattr("harbor.runtime.runs.worker.evaluate_goal_completion", evaluated)
     launched = await controller.dispatch(batch)
     assert launched["status"] == "dispatched"
     assert (await runs.wait(thread_id=batch["thread_id"], run_id=launched["run_id"], timeout=5)).status == "success"
@@ -623,11 +623,11 @@ async def test_worker_wakes_the_same_waiting_goal_and_accounts_once(batch_host, 
 async def test_cancel_batch_tool_requires_runs_cancel_for_followups(batch_host, monkeypatch):
     from types import SimpleNamespace
 
-    from deerflow_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY, AgentRunError
+    from harbor_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY, AgentRunError
     from test_batch_task_tool import tool_module
 
     from app.gateway import services
-    from deerflow.subagents.batch_runtime import BatchSubmitRequest
+    from harbor.subagents.batch_runtime import BatchSubmitRequest
 
     controller, batch, repo, runs, state, request = batch_host
     monkeypatch.setattr(tool_module, "get_subagent_batch_submitter", lambda: state.subagent_batch_service)
@@ -768,7 +768,7 @@ async def test_batch_cancellation_failure_does_not_skip_remaining_batches(batch_
 async def test_source_suppression_failure_does_not_skip_goal_cleanup(batch_host, monkeypatch):
     from types import SimpleNamespace
 
-    from deerflow.runtime.goal import build_goal_state, write_thread_goal
+    from harbor.runtime.goal import build_goal_state, write_thread_goal
 
     controller, batch, repo, _, state, _ = batch_host
     thread_id, owner = batch["thread_id"], batch["user_id"]

@@ -48,13 +48,13 @@ uv run pytest tests/test_bench_context_snapshot.py -q
 This separate live experiment holds the worker in isolated mode and changes
 only the history the lead sees. It uses the same provider variables as above.
 Run it from a clean checkout. The endpoint receives the first 6,000 characters
-of six tracked DeerFlow subagent modules as previous review context.
+of six tracked Harbor subagent modules as previous review context.
 
 ```bash
 uv run python -m scripts.benchmark.context_snapshot.handoff --output-dir ../.handoff-run --repetitions 2
 ```
 
-Each pair stores a review target in a disposable DeerMem directory, replaces it
+Each pair stores a review target in a disposable HarborMem directory, replaces it
 and reads it back with a new manager. Both arms use the same two records and
 the same final request, which never names the target. The full arm keeps the
 history. The compact arm forces one production summarization with only the

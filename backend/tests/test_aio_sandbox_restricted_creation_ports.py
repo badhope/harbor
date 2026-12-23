@@ -15,9 +15,9 @@ from urllib.parse import urlparse
 
 import pytest
 
-from deerflow.community.aio_sandbox import backend as sandbox_backend
-from deerflow.community.aio_sandbox import local_backend
-from deerflow.utils import network
+from harbor.community.aio_sandbox import backend as sandbox_backend
+from harbor.community.aio_sandbox import local_backend
+from harbor.utils import network
 
 
 @dataclass
@@ -286,8 +286,8 @@ def restricted_backend(monkeypatch, request):
         lambda self: False,
     )
     monkeypatch.setattr(local_backend, "_resolve_docker_bind_host", lambda: "127.0.0.1")
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "localhost")
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_NETWORK", raising=False)
+    monkeypatch.setenv("HARBOR_SANDBOX_HOST", "localhost")
+    monkeypatch.delenv("HARBOR_SANDBOX_NETWORK", raising=False)
     backend = local_backend.LocalContainerBackend(
         image="offline-sandbox:unused",
         base_port=base_port,
@@ -570,7 +570,7 @@ def test_rollback_without_a_start_token_never_stops_by_name(restricted_backend, 
 def test_stopped_leftover_removal_requires_ownership_evidence(restricted_backend, caplog, state, owned, has_generation, start_token_label):
     backend, allocator, history, docker = restricted_backend(None)
     name = f"{backend._container_prefix}-sandbox"
-    labels = dict(backend._restricted_labels("sandbox", "sandbox")) if owned else {"deerflow.role": "sandbox"}
+    labels = dict(backend._restricted_labels("sandbox", "sandbox")) if owned else {"harbor.role": "sandbox"}
     if start_token_label is not None:
         labels[local_backend._START_TOKEN_LABEL] = start_token_label
     entry = {
@@ -781,7 +781,7 @@ def test_name_conflict_only_retains_a_port_from_this_attempts_proxy(restricted_b
             return docker._response(cmd, kwargs, stderr=conflict, returncode=1)
         if conflict_stage == "main" and cmd[1] == "run":
             entry = docker.record_main_container(cmd)
-            entry["Config"]["Labels"]["deerflow.sandbox_id"] = "peer"
+            entry["Config"]["Labels"]["harbor.sandbox_id"] = "peer"
             if inspection_fails:
                 docker.inspect_error = PermissionError("daemon unavailable after conflict")
         return docker.run(cmd, **kwargs)
@@ -870,7 +870,7 @@ def test_empty_url_destroy_keeps_unknown_port_until_fenced_absent_cleanup(restri
     port = history.allocated[0]
     main_command = list(next(cmd for cmd in docker.calls if cmd[:2] == ("docker", "run")))
     docker.record_main_container(main_command)
-    docker.containers[docker.proxy_names[0]]["Config"]["Labels"]["deerflow.network_policy_digest"] = "older-policy"
+    docker.containers[docker.proxy_names[0]]["Config"]["Labels"]["harbor.network_policy_digest"] = "older-policy"
     info = backend.discover("sandbox")
     assert info is not None and info.requires_replacement
     assert info.sandbox_url == ""

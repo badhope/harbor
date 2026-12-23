@@ -11,12 +11,12 @@ import pytest
 from langchain_core.messages import HumanMessage, ToolMessage
 from support.symlinks import symlink_or_skip
 
-from deerflow.community.aio_sandbox.aio_sandbox import AioSandbox
-from deerflow.config.paths import Paths
-from deerflow.sandbox.exceptions import RegexSearchTimeoutError
-from deerflow.sandbox.local.local_sandbox import LocalSandbox, PathMapping
-from deerflow.sandbox.search import DEFAULT_MAX_FILE_SIZE_BYTES, GrepMatch, find_glob_matches, find_grep_matches
-from deerflow.sandbox.tools import glob_tool, grep_tool, ls_tool
+from harbor.community.aio_sandbox.aio_sandbox import AioSandbox
+from harbor.config.paths import Paths
+from harbor.sandbox.exceptions import RegexSearchTimeoutError
+from harbor.sandbox.local.local_sandbox import LocalSandbox, PathMapping
+from harbor.sandbox.search import DEFAULT_MAX_FILE_SIZE_BYTES, GrepMatch, find_glob_matches, find_grep_matches
+from harbor.sandbox.tools import glob_tool, grep_tool, ls_tool
 
 
 def _make_runtime(tmp_path):
@@ -48,7 +48,7 @@ def test_glob_tool_returns_virtual_paths_and_ignores_common_dirs(tmp_path, monke
     (workspace / "node_modules").mkdir()
     (workspace / "node_modules" / "skip.py").write_text("ignored\n", encoding="utf-8")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = glob_tool.func(
         runtime=runtime,
@@ -75,7 +75,7 @@ def test_glob_tool_supports_skills_virtual_paths(tmp_path, monkeypatch) -> None:
             PathMapping(container_path="/mnt/skills", local_path=str(skills_dir), read_only=True),
         ],
     )
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
 
     result = glob_tool.func(
         runtime=runtime,
@@ -95,7 +95,7 @@ def test_grep_tool_filters_by_glob_and_skips_binary_files(tmp_path, monkeypatch)
     (workspace / "notes.txt").write_text("TODO in txt should be filtered\n", encoding="utf-8")
     (workspace / "image.bin").write_bytes(b"\0binary TODO")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = grep_tool.func(
         runtime=runtime,
@@ -116,8 +116,8 @@ def long_line_search(tmp_path, monkeypatch):
     runtime = _make_runtime(tmp_path)
     runtime.state["messages"] = []
     sandbox = LocalSandbox(id="local")
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda _: sandbox)
-    monkeypatch.setattr("deerflow.sandbox.tools.get_app_config", lambda: SimpleNamespace(get_tool_config=lambda name: None))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda _: sandbox)
+    monkeypatch.setattr("harbor.sandbox.tools.get_app_config", lambda: SimpleNamespace(get_tool_config=lambda name: None))
     workspace = tmp_path / "workspace"
     (workspace / "data.txt").write_text("retry\r\n" + "x" * 2000 + "\r\n" + "retry " + "中" * 1995 + "\nretry\n", encoding="utf-8", newline="")
     (workspace / "empty.txt").write_bytes(b"")
@@ -215,7 +215,7 @@ def test_grep_tool_preserves_local_override_signature(long_line_search, monkeypa
 
     search, _ = long_line_search
     sandbox = LegacySandbox(id="local")
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda _: sandbox)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda _: sandbox)
     assert "Found 2 matches" in search()
     assert sandbox.called
 
@@ -246,7 +246,7 @@ def test_grep_tool_accepts_single_file_path(tmp_path, monkeypatch) -> None:
     report = uploads / "report.md"
     report.write_text("Revenue grew 20%\n", encoding="utf-8")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = grep_tool.func(
         runtime=runtime,
@@ -275,7 +275,7 @@ def test_search_tools_do_not_report_a_truncated_empty_result_as_no_matches(monke
     """A remote search whose output hit its cap before any line survived the glob
     filter has no results to show, but it has not proven there are none."""
     sandbox = SimpleNamespace(glob=lambda *args, **kwargs: ([], True), grep=lambda *args, **kwargs: ([], True))
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
 
     result = tool.func(runtime=_remote_search_runtime(), description="scoped search", path="/mnt/user-data/workspace", **arguments)
 
@@ -287,7 +287,7 @@ def test_search_tools_do_not_report_a_truncated_empty_result_as_no_matches(monke
 @pytest.mark.parametrize(("tool", "arguments", "expected"), [(glob_tool, {"pattern": "*.py"}, "No files matched under"), (grep_tool, {"pattern": "needle"}, "No matches found under")])
 def test_search_tools_keep_the_no_match_message_for_a_complete_empty_result(monkeypatch, tool, arguments, expected) -> None:
     sandbox = SimpleNamespace(glob=lambda *args, **kwargs: ([], False), grep=lambda *args, **kwargs: ([], False))
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
 
     result = tool.func(runtime=_remote_search_runtime(), description="search", path="/mnt/user-data/workspace", **arguments)
 
@@ -299,9 +299,9 @@ def test_grep_tool_truncates_results(tmp_path, monkeypatch) -> None:
     workspace = tmp_path / "workspace"
     (workspace / "main.py").write_text("TODO one\nTODO two\nTODO three\n", encoding="utf-8")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
     # Prevent config.yaml tool config from overriding the caller-supplied max_results=2.
-    monkeypatch.setattr("deerflow.sandbox.tools.get_app_config", lambda: SimpleNamespace(get_tool_config=lambda name: None))
+    monkeypatch.setattr("harbor.sandbox.tools.get_app_config", lambda: SimpleNamespace(get_tool_config=lambda name: None))
 
     result = grep_tool.func(
         runtime=runtime,
@@ -326,7 +326,7 @@ def test_glob_tool_include_dirs_filters_nested_ignored_paths(tmp_path, monkeypat
     (workspace / "node_modules").mkdir()
     (workspace / "node_modules" / "lib").mkdir()
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = glob_tool.func(
         runtime=runtime,
@@ -345,7 +345,7 @@ def test_grep_tool_literal_mode(tmp_path, monkeypatch) -> None:
     workspace = tmp_path / "workspace"
     (workspace / "file.py").write_text("price = (a+b)\nresult = a+b\n", encoding="utf-8")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     # literal=True should treat (a+b) as a plain string, not a regex group
     result = grep_tool.func(
@@ -365,7 +365,7 @@ def test_grep_tool_case_sensitive(tmp_path, monkeypatch) -> None:
     workspace = tmp_path / "workspace"
     (workspace / "file.py").write_text("TODO: fix\ntodo: also fix\n", encoding="utf-8")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = grep_tool.func(
         runtime=runtime,
@@ -382,7 +382,7 @@ def test_grep_tool_case_sensitive(tmp_path, monkeypatch) -> None:
 def test_grep_tool_invalid_regex_returns_error(tmp_path, monkeypatch) -> None:
     runtime = _make_runtime(tmp_path)
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = grep_tool.func(
         runtime=runtime,
@@ -403,7 +403,7 @@ def test_regex_grep_stops_a_backtracking_pattern_without_holding_the_gil(tmp_pat
     script = """
 import sys, threading, time
 from pathlib import Path
-from deerflow.sandbox import search
+from harbor.sandbox import search
 search.REGEX_SEARCH_BUDGET_SECONDS = 1.0
 gaps, beating, done = [], threading.Event(), threading.Event()
 def heartbeat():
@@ -444,7 +444,7 @@ print(outcome, elapsed, max(gaps))
 def test_regex_grep_budget_covers_the_whole_search(tmp_path, monkeypatch) -> None:
     target = tmp_path / "data.txt"
     target.write_text(("a" * 28 + "!\n") * 50, encoding="utf-8")
-    monkeypatch.setattr("deerflow.sandbox.search.REGEX_SEARCH_BUDGET_SECONDS", 0.5)
+    monkeypatch.setattr("harbor.sandbox.search.REGEX_SEARCH_BUDGET_SECONDS", 0.5)
 
     # Each line takes well under the budget, and all of them together far more.
     with pytest.raises(RegexSearchTimeoutError, match="Regex search stopped after 0.5 seconds"):
@@ -454,8 +454,8 @@ def test_regex_grep_budget_covers_the_whole_search(tmp_path, monkeypatch) -> Non
 def test_grep_tool_reports_a_regex_search_out_of_budget(tmp_path, monkeypatch) -> None:
     runtime = _make_runtime(tmp_path)
     (tmp_path / "workspace" / "data.txt").write_text(("a" * 28 + "!\n") * 10, encoding="utf-8")
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
-    monkeypatch.setattr("deerflow.sandbox.search.REGEX_SEARCH_BUDGET_SECONDS", 0.2)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.search.REGEX_SEARCH_BUDGET_SECONDS", 0.2)
 
     result = grep_tool.func(
         runtime=runtime,
@@ -589,7 +589,7 @@ def _patched_find_sandbox(monkeypatch, paths, *, status=0, seen=None, missing_gl
     """
     from agent_sandbox.core.api_error import ApiError
 
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
 
     def exec_command(**kwargs):
@@ -611,7 +611,7 @@ def test_aio_sandbox_glob_matches_looks_past_a_filtered_tail() -> None:
     """``_glob_matches`` counts only *eligible* matches toward the cap. A tail of
     entries the filters reject (ignored, out of root, pattern miss) after two
     matches leaves the result complete, because the scan continues past them."""
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="https://sandbox.example")
     entries = [e.path for e in _filtered_tail_entries(second_eligible=False)]
 
@@ -630,7 +630,7 @@ def test_aio_sandbox_glob_matches_looks_past_a_filtered_tail() -> None:
 
 def test_aio_sandbox_glob_matches_reports_a_match_after_a_filtered_tail() -> None:
     """An eligible match beyond that filtered tail still reports truncation."""
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="https://sandbox.example")
     entries = [e.path for e in _filtered_tail_entries(second_eligible=True)]
 
@@ -648,7 +648,7 @@ def test_aio_sandbox_glob_matches_reports_a_match_after_a_filtered_tail() -> Non
 
 
 def test_aio_sandbox_grep_invalid_regex_raises() -> None:
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
 
     import re
@@ -661,7 +661,7 @@ def test_aio_sandbox_grep_invalid_regex_raises() -> None:
 
 
 def test_aio_sandbox_glob_parses_json(monkeypatch) -> None:
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(
         sandbox._client.file,
@@ -687,7 +687,7 @@ def test_aio_sandbox_glob_drops_directories_before_the_cap(monkeypatch) -> None:
     """The file API reports directories among matches; a files-only glob drops
     them before counting toward max_results, so a directory cannot consume a
     result slot or claim truncation."""
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     seen: dict = {}
 
@@ -717,10 +717,10 @@ def test_aio_sandbox_glob_drops_directories_before_the_cap(monkeypatch) -> None:
 
 
 def test_aio_sandbox_glob_walks_a_basename_pattern_recursively(monkeypatch) -> None:
-    """A basename-only pattern matches at any depth in DeerFlow's contract, but
+    """A basename-only pattern matches at any depth in Harbor's contract, but
     the endpoint anchors its pattern at the requested root, so the request must
     ask for ``**/`` while the client keeps filtering with the caller's pattern."""
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     seen: dict = {}
 
@@ -751,7 +751,7 @@ def test_aio_sandbox_glob_walks_a_basename_pattern_recursively(monkeypatch) -> N
 
 def test_aio_sandbox_glob_keeps_an_anchored_pattern_as_written(monkeypatch) -> None:
     """A pattern that already carries a directory component is not prefixed."""
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     seen: dict = {}
 
@@ -776,7 +776,7 @@ def test_aio_sandbox_glob_keeps_an_anchored_pattern_as_written(monkeypatch) -> N
 def test_aio_sandbox_glob_translates_a_bare_double_star(monkeypatch) -> None:
     """``**`` matches every file at any depth locally, but the endpoint returns
     nothing for that spelling; the request asks for ``**/*`` instead."""
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     seen: dict = {}
 
@@ -808,7 +808,7 @@ def test_aio_sandbox_glob_matches_a_non_canonical_root(monkeypatch) -> None:
     """The caller may spell the root with ``//``; the server returns canonical
     entry paths, so the scope check must normalize the root instead of
     dropping every entry."""
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(
         sandbox._client.file,
@@ -830,7 +830,7 @@ def test_aio_sandbox_glob_matches_a_non_canonical_root(monkeypatch) -> None:
 def test_aio_sandbox_grep_matches_a_non_canonical_root(monkeypatch) -> None:
     """grep scopes returned files the same way, so ``/.`` in the root must not
     turn every match into an out-of-scope result."""
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(
         sandbox._client.file,
@@ -850,7 +850,7 @@ def test_aio_sandbox_grep_matches_a_non_canonical_root(monkeypatch) -> None:
 
 
 def test_aio_sandbox_glob_reports_server_truncation(monkeypatch) -> None:
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(
         sandbox._client.file,
@@ -1011,7 +1011,7 @@ def test_aio_pattern_name_glob(pattern, expected) -> None:
     """The server-side coarse filter is the pattern's basename. ``find -name``
     tests only the basename, so this is always a superset of the anchored
     ``path_matches`` semantics and never drops a match the local walk keeps."""
-    from deerflow.community.aio_sandbox.aio_sandbox import _pattern_name_glob
+    from harbor.community.aio_sandbox.aio_sandbox import _pattern_name_glob
 
     assert _pattern_name_glob(pattern) == expected
 
@@ -1032,7 +1032,7 @@ def test_aio_sandbox_glob_include_dirs_keeps_hidden_directory_contents(monkeypat
 
 
 def test_aio_sandbox_grep_parses_json(monkeypatch) -> None:
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(
         sandbox._client.file,
@@ -1061,7 +1061,7 @@ def test_aio_sandbox_grep_forwards_an_explicit_glob_to_the_server(monkeypatch) -
     """The file API applies its own filter before returning matches, so an
     explicit glob must reach the server; the basename is the coarse filter and
     the client still enforces the directory scope."""
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     seen: dict = {}
 
@@ -1086,7 +1086,7 @@ def test_aio_sandbox_grep_forwards_an_explicit_glob_to_the_server(monkeypatch) -
 
 
 def test_aio_sandbox_grep_does_not_send_include_without_a_glob(monkeypatch) -> None:
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     seen: dict = {}
 
@@ -1102,7 +1102,7 @@ def test_aio_sandbox_grep_does_not_send_include_without_a_glob(monkeypatch) -> N
 
 
 def test_aio_sandbox_grep_accepts_single_file_path(monkeypatch) -> None:
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(
         sandbox._client.file,
@@ -1152,7 +1152,7 @@ _NON_ROOT_POSIX = pytest.mark.skipif(
 @_NON_ROOT_POSIX
 def test_local_list_dir_propagates_permission_error(tmp_path) -> None:
     """Permission-denied roots must not look like an empty successful listing."""
-    from deerflow.sandbox.local.list_dir import list_dir
+    from harbor.sandbox.local.list_dir import list_dir
 
     locked = tmp_path / "locked"
     locked.mkdir()
@@ -1193,7 +1193,7 @@ def test_ls_tool_permission_error_names_denied_entry(tmp_path, monkeypatch) -> N
     locked = workspace / "locked"
     locked.mkdir()
     (locked / "secret.txt").write_text("hidden\n", encoding="utf-8")
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda _: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda _: LocalSandbox(id="local"))
     locked.chmod(0o000)
     try:
         result = ls_tool.func(runtime=runtime, description="list locked", path="/mnt/user-data/workspace/locked")
@@ -1213,7 +1213,7 @@ def test_glob_tool_permission_error_names_denied_subdirectory(tmp_path, monkeypa
     locked = workspace / "locked"
     locked.mkdir()
     (locked / "secret.py").write_text("x = 1\n", encoding="utf-8")
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda _: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda _: LocalSandbox(id="local"))
     locked.chmod(0o000)
     try:
         result = glob_tool.func(
@@ -1260,9 +1260,9 @@ def test_glob_tool_honors_smaller_requested_max_results(tmp_path, monkeypatch) -
     (workspace / "b.py").write_text("print('b')\n", encoding="utf-8")
     (workspace / "c.py").write_text("print('c')\n", encoding="utf-8")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
     monkeypatch.setattr(
-        "deerflow.sandbox.tools.get_app_config",
+        "harbor.sandbox.tools.get_app_config",
         lambda: SimpleNamespace(get_tool_config=lambda name: SimpleNamespace(model_extra={"max_results": 50})),
     )
 
@@ -1289,7 +1289,7 @@ def test_aio_sandbox_glob_include_dirs_enforces_root_boundary(monkeypatch) -> No
 
 
 def test_aio_sandbox_grep_drops_matches_outside_requested_root(monkeypatch) -> None:
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(
         sandbox._client.file,
@@ -1337,7 +1337,7 @@ def test_aio_sandbox_grep_exactly_full_is_not_truncated(monkeypatch) -> None:
     exactly that many was reported as cut off even though every line was seen.
     It now scans one eligible match past the cap, as the ``glob`` branches do.
     """
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(sandbox._client.file, "grep_files", _grep_files_returning(2))
 
@@ -1349,7 +1349,7 @@ def test_aio_sandbox_grep_exactly_full_is_not_truncated(monkeypatch) -> None:
 
 def test_aio_sandbox_grep_reports_a_dropped_match_as_truncated(monkeypatch) -> None:
     """The counterpart: a match past the cap still reports truncated."""
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(sandbox._client.file, "grep_files", _grep_files_returning(3))
 
@@ -1371,7 +1371,7 @@ def test_ls_tool_masks_user_data_host_paths(tmp_path, monkeypatch) -> None:
     (workspace / "report.txt").write_text("hello\n", encoding="utf-8")
     (workspace / "subdir").mkdir()
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = ls_tool.func(
         runtime=runtime,
@@ -1399,7 +1399,7 @@ def test_ls_tool_masks_skills_host_paths(tmp_path, monkeypatch) -> None:
             PathMapping(container_path="/mnt/skills", local_path=str(skills_dir), read_only=True),
         ],
     )
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
 
     result = ls_tool.func(
         runtime=runtime,
@@ -1418,7 +1418,7 @@ def test_ls_tool_returns_empty_for_empty_directory(tmp_path, monkeypatch) -> Non
     """ls_tool should return '(empty)' for an empty directory."""
     runtime = _make_runtime(tmp_path)
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = ls_tool.func(
         runtime=runtime,
@@ -1440,12 +1440,12 @@ def test_ls_tool_skills_path_uses_sandbox_mapping_user_id_not_contextvar(tmp_pat
     making /mnt/skills/custom appear empty. The fix delegates resolution to the
     sandbox's PathMapping which always uses the acquire-time user_id.
     """
-    from deerflow.runtime.user_context import reset_current_user, set_current_user
+    from harbor.runtime.user_context import reset_current_user, set_current_user
 
     # Create two user-specific custom skill directories:
     # - user-abc: has a skill "my-skill"
     # - default: empty (the fallback when contextvar is unset)
-    base_dir = tmp_path / ".deer-flow"
+    base_dir = tmp_path / ".harbor"
     user_abc_custom = base_dir / "users" / "user-abc" / "skills" / "custom"
     user_abc_custom.mkdir(parents=True)
     (user_abc_custom / "my-skill").mkdir()
@@ -1462,7 +1462,7 @@ def test_ls_tool_skills_path_uses_sandbox_mapping_user_id_not_contextvar(tmp_pat
             PathMapping(container_path="/mnt/skills/custom", local_path=str(user_abc_custom), read_only=True),
         ],
     )
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
 
     # Listing a category root descends into the skills below it, so the
     # disabled-skill gate now resolves each one's enabled state. That lookup
@@ -1474,7 +1474,7 @@ def test_ls_tool_skills_path_uses_sandbox_mapping_user_id_not_contextvar(tmp_pat
         skills=SimpleNamespace(
             get_skills_path=lambda: skills_root,
             container_path="/mnt/skills",
-            use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage",
+            use="harbor.skills.storage.local_skill_storage:LocalSkillStorage",
         ),
         skill_evolution=SimpleNamespace(enabled=False),
     )
@@ -1484,8 +1484,8 @@ def test_ls_tool_skills_path_uses_sandbox_mapping_user_id_not_contextvar(tmp_pat
     # After the fix, the sandbox PathMapping resolves to user-abc_custom (has my-skill)
     token = set_current_user(SimpleNamespace(id="default"))  # contextvar says "default"
     try:
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
-            with patch("deerflow.config.get_app_config", return_value=app_config):
+        with patch("harbor.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+            with patch("harbor.config.get_app_config", return_value=app_config):
                 result = ls_tool.func(
                     runtime=_make_runtime(tmp_path),
                     description="list custom skills",
@@ -1506,7 +1506,7 @@ def test_ls_tool_filters_upload_staging_files(tmp_path, monkeypatch) -> None:
     (uploads / ".upload-active.part").write_text("partial\n", encoding="utf-8")
     (uploads / ".upload-note.txt").write_text("intentional\n", encoding="utf-8")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = ls_tool.func(
         runtime=runtime,
@@ -1528,7 +1528,7 @@ def test_ls_tool_lists_user_data_root(tmp_path, monkeypatch, path) -> None:
     (tmp_path / "workspace" / "src").mkdir()
     (tmp_path / "workspace" / "src" / "deep.py").write_text("x = 1\n", encoding="utf-8")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = ls_tool.func(runtime=runtime, description="list user data", path=path)
 
@@ -1555,7 +1555,7 @@ def test_ls_tool_on_user_data_root_lists_only_allowed_dirs(tmp_path, monkeypatch
     _plant_outside_allowed_dirs(tmp_path)
     symlink_or_skip(tmp_path / "workspace" / "alias.txt", tmp_path / "private.txt")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = ls_tool.func(runtime=runtime, description="list user data", path=path)
 
@@ -1577,7 +1577,7 @@ def test_search_tools_reject_user_data_root(tmp_path, monkeypatch, tool, argumen
     runtime = _make_runtime(tmp_path)
     _plant_outside_allowed_dirs(tmp_path)
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = tool.func(runtime=runtime, description="search user data", path=path, **arguments)
 
@@ -1600,13 +1600,13 @@ def _make_skills_sandbox(tmp_path, monkeypatch, *, disabled: str):
         json.dumps({"mcpServers": {}, "skills": {disabled: {"enabled": False}, "open-skill": {"enabled": True}}}),
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(ext))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(ext))
 
     sandbox = LocalSandbox(
         id="local",
         path_mappings=[PathMapping(container_path="/mnt/skills", local_path=str(skills_dir), read_only=True)],
     )
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
     return sandbox
 
 
@@ -1670,7 +1670,7 @@ def test_glob_tool_drops_disabled_skill_reported_under_a_provider_alias(tmp_path
     runtime = _make_runtime(tmp_path)
     runtime.state["sandbox"] = {"sandbox_id": "e2b-fake"}
     _make_skills_sandbox(tmp_path, monkeypatch, disabled="secret-skill")
-    monkeypatch.setattr("deerflow.sandbox.tools._get_skills_container_path", lambda: "/home/user/skills")
+    monkeypatch.setattr("harbor.sandbox.tools._get_skills_container_path", lambda: "/home/user/skills")
 
     class _AliasSandbox:
         def glob(self, path, pattern, *, include_dirs=False, max_results=200):
@@ -1685,7 +1685,7 @@ def test_glob_tool_drops_disabled_skill_reported_under_a_provider_alias(tmp_path
                 return "/home/user/skills/" + path[len(prefix) :]
             return path
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: _AliasSandbox())
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: _AliasSandbox())
 
     result = glob_tool.func(
         runtime=runtime,
@@ -1716,7 +1716,7 @@ def test_glob_tool_drops_disabled_skill_reported_under_a_non_canonical_skills_ro
         def resolve_access_control_path(self, path):
             return path
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: _SpellingSandbox())
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: _SpellingSandbox())
 
     result = glob_tool.func(
         runtime=runtime,
@@ -1734,7 +1734,7 @@ def test_ls_tool_drops_disabled_skill_reported_under_a_provider_alias(tmp_path, 
     runtime = _make_runtime(tmp_path)
     runtime.state["sandbox"] = {"sandbox_id": "e2b-fake"}
     _make_skills_sandbox(tmp_path, monkeypatch, disabled="secret-skill")
-    monkeypatch.setattr("deerflow.sandbox.tools._get_skills_container_path", lambda: "/home/user/skills")
+    monkeypatch.setattr("harbor.sandbox.tools._get_skills_container_path", lambda: "/home/user/skills")
 
     class _AliasSandbox:
         def list_dir(self, path):
@@ -1749,7 +1749,7 @@ def test_ls_tool_drops_disabled_skill_reported_under_a_provider_alias(tmp_path, 
                 return "/home/user/skills/" + path[len(prefix) :]
             return path
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: _AliasSandbox())
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: _AliasSandbox())
 
     result = ls_tool.func(
         runtime=runtime,
@@ -1766,7 +1766,7 @@ def test_grep_tool_drops_disabled_skill_reported_under_a_provider_alias(tmp_path
     runtime = _make_runtime(tmp_path)
     runtime.state["sandbox"] = {"sandbox_id": "e2b-fake"}
     _make_skills_sandbox(tmp_path, monkeypatch, disabled="secret-skill")
-    monkeypatch.setattr("deerflow.sandbox.tools._get_skills_container_path", lambda: "/home/user/skills")
+    monkeypatch.setattr("harbor.sandbox.tools._get_skills_container_path", lambda: "/home/user/skills")
 
     class _AliasSandbox:
         def grep(self, path, pattern, *, glob=None, literal=False, case_sensitive=False, max_results=100):
@@ -1789,7 +1789,7 @@ def test_grep_tool_drops_disabled_skill_reported_under_a_provider_alias(tmp_path
                 return "/home/user/skills/" + path[len(prefix) :]
             return path
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: _AliasSandbox())
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: _AliasSandbox())
 
     result = grep_tool.func(
         runtime=runtime,
@@ -1878,7 +1878,7 @@ def test_extract_skill_name_treats_category_dir_with_trailing_slash_as_root() ->
     """LocalSandbox.list_dir appends "/" to directories, so the gate sees
     "/mnt/skills/public/" — which must resolve to None (category root), not "".
     """
-    from deerflow.sandbox.tools import _extract_skill_name_from_skills_path as extract
+    from harbor.sandbox.tools import _extract_skill_name_from_skills_path as extract
 
     # Changed direction: trailing-slash category roots used to yield "".
     assert extract("/mnt/skills/public/") is None
@@ -1907,9 +1907,9 @@ def _make_custom_skills_sandbox(tmp_path, monkeypatch, *, user_id: str, disabled
     ``extensions_config.json`` — so the public fixture above does not exercise
     this branch of ``_is_disabled_skill_path``.
     """
-    from deerflow.skills.storage import reset_skill_storage
+    from harbor.skills.storage import reset_skill_storage
 
-    base_dir = tmp_path / ".deer-flow"
+    base_dir = tmp_path / ".harbor"
     user_skills = base_dir / "users" / user_id / "skills"
     user_custom = user_skills / "custom"
     for name, body in [(disabled, "SECRET_PROCEDURE = step-1-step-2\n"), ("open-custom", "PUBLIC_PROCEDURE = hello\n")]:
@@ -1928,7 +1928,7 @@ def _make_custom_skills_sandbox(tmp_path, monkeypatch, *, user_id: str, disabled
         skills=SimpleNamespace(
             get_skills_path=lambda: skills_root,
             container_path="/mnt/skills",
-            use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage",
+            use="harbor.skills.storage.local_skill_storage:LocalSkillStorage",
         ),
         skill_evolution=SimpleNamespace(enabled=False),
     )
@@ -1937,25 +1937,25 @@ def _make_custom_skills_sandbox(tmp_path, monkeypatch, *, user_id: str, disabled
         id=f"local:{user_id}:thread-1",
         path_mappings=[PathMapping(container_path="/mnt/skills/custom", local_path=str(user_custom), read_only=True)],
     )
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
     # The storage cache is keyed by user id, not by base_dir: a cached instance
     # from another test would read the wrong _skill_states.json.
     reset_skill_storage()
-    monkeypatch.setattr("deerflow.sandbox.tools.resolve_runtime_user_id", lambda runtime: user_id)
+    monkeypatch.setattr("harbor.sandbox.tools.resolve_runtime_user_id", lambda runtime: user_id)
     return base_dir, app_config
 
 
 def test_grep_tool_does_not_surface_disabled_custom_skill(tmp_path, monkeypatch) -> None:
     """CUSTOM skills resolve enabled state through the per-user _skill_states.json,
     not extensions_config.json — the store the public-skill tests never touch."""
-    from deerflow.skills.storage import reset_skill_storage
+    from harbor.skills.storage import reset_skill_storage
 
     runtime = _make_runtime(tmp_path)
     base_dir, app_config = _make_custom_skills_sandbox(tmp_path, monkeypatch, user_id="user-abc", disabled="secret-custom")
 
     try:
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
-            with patch("deerflow.config.get_app_config", return_value=app_config):
+        with patch("harbor.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+            with patch("harbor.config.get_app_config", return_value=app_config):
                 result = grep_tool.func(
                     runtime=runtime,
                     description="search custom skills",
@@ -1973,14 +1973,14 @@ def test_grep_tool_does_not_surface_disabled_custom_skill(tmp_path, monkeypatch)
 
 def test_ls_tool_does_not_surface_disabled_custom_skill(tmp_path, monkeypatch) -> None:
     """Same per-user store, via the descending ls listing."""
-    from deerflow.skills.storage import reset_skill_storage
+    from harbor.skills.storage import reset_skill_storage
 
     runtime = _make_runtime(tmp_path)
     base_dir, app_config = _make_custom_skills_sandbox(tmp_path, monkeypatch, user_id="user-abc", disabled="secret-custom")
 
     try:
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
-            with patch("deerflow.config.get_app_config", return_value=app_config):
+        with patch("harbor.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+            with patch("harbor.config.get_app_config", return_value=app_config):
                 result = ls_tool.func(
                     runtime=runtime,
                     description="list custom skills",

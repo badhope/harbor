@@ -9,21 +9,21 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.graph.message import add_messages
 
-from deerflow.agents.middlewares.durable_context_middleware import is_durable_context_data
-from deerflow.agents.middlewares.todo_middleware import (
+from harbor.agents.middlewares.durable_context_middleware import is_durable_context_data
+from harbor.agents.middlewares.todo_middleware import (
     TODO_REMINDER_MESSAGE_NAME,
     TodoMiddleware,
     _build_todo_cleared_notice,
     _build_todo_reminder,
     is_todo_reminder_message,
 )
-from deerflow.agents.middlewares.token_usage_middleware import (
+from harbor.agents.middlewares.token_usage_middleware import (
     TOKEN_USAGE_ATTRIBUTION_KEY,
     TokenUsageMiddleware,
     _build_todo_actions,
     _normalize_todos,
 )
-from deerflow.subagents.status_contract import SUBAGENT_TOKEN_USAGE_KEY
+from harbor.subagents.status_contract import SUBAGENT_TOKEN_USAGE_KEY
 
 
 def _make_runtime():
@@ -55,7 +55,7 @@ class TestTokenUsageMiddleware:
 
         with caplog.at_level(
             logging.INFO,
-            logger="deerflow.agents.middlewares.token_usage_middleware",
+            logger="harbor.agents.middlewares.token_usage_middleware",
         ):
             result = middleware.after_model({"messages": [message]}, _make_runtime())
 
@@ -78,7 +78,7 @@ class TestTokenUsageMiddleware:
 
         with caplog.at_level(
             logging.INFO,
-            logger="deerflow.agents.middlewares.token_usage_middleware",
+            logger="harbor.agents.middlewares.token_usage_middleware",
         ):
             result = middleware.after_model({"messages": [message]}, _make_runtime())
 
@@ -102,7 +102,7 @@ class TestTokenUsageMiddleware:
 
         with caplog.at_level(
             logging.INFO,
-            logger="deerflow.agents.middlewares.token_usage_middleware",
+            logger="harbor.agents.middlewares.token_usage_middleware",
         ):
             result = middleware.after_model({"messages": [message]}, _make_runtime())
 

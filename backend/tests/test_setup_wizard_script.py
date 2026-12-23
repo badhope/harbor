@@ -29,7 +29,7 @@ def wizard_checkout(tmp_path: Path) -> Path:
 
 
 def _run_wizard(checkout: Path, *args: str, answers: str | None = None) -> subprocess.CompletedProcess[str]:
-    env = {name: value for name, value in os.environ.items() if not name.startswith("DEER_FLOW_") and name not in {"PYTHONPATH", "PYTHONHOME"}}
+    env = {name: value for name, value in os.environ.items() if not name.startswith("HARBOR_") and name not in {"PYTHONPATH", "PYTHONHOME"}}
     command = [sys.executable]
     if answers is not None:
         # Select the numbered terminal UI and keep hidden key entry off the real tty.
@@ -65,7 +65,7 @@ def test_help_prints_usage_without_starting_the_wizard(wizard_checkout: Path):
 
     assert result.returncode == 0, result.stderr
     assert "usage:" in result.stdout
-    assert "Welcome to DeerFlow Setup!" not in result.stdout
+    assert "Welcome to Harbor Setup!" not in result.stdout
     assert "Non-interactive environment detected" not in result.stdout
 
 
@@ -74,7 +74,7 @@ def test_unknown_flag_exits_2_with_usage_error(wizard_checkout: Path):
 
     assert result.returncode == 2
     assert "unrecognized arguments: --verbos" in result.stderr
-    assert "Welcome to DeerFlow Setup!" not in result.stdout
+    assert "Welcome to Harbor Setup!" not in result.stdout
 
 
 def test_no_arguments_still_enters_the_wizard(wizard_checkout: Path):
@@ -88,8 +88,8 @@ def test_no_arguments_still_enters_the_wizard(wizard_checkout: Path):
 def _native_gemini_client(wizard_checkout, monkeypatch, model_input=""):
     from langchain_google_genai import ChatGoogleGenerativeAI
 
-    from deerflow.config.app_config import AppConfig
-    from deerflow.models.factory import create_chat_model
+    from harbor.config.app_config import AppConfig
+    from harbor.models.factory import create_chat_model
 
     shutil.copytree(REPO_ROOT / "scripts" / "wizard", wizard_checkout / "scripts" / "wizard")
     shutil.copyfile(REPO_ROOT / "config.example.yaml", wizard_checkout / "config.example.yaml")
@@ -111,7 +111,7 @@ def _native_gemini_client(wizard_checkout, monkeypatch, model_input=""):
     assert key == "wizard-gemini-key"
     extensions_path = wizard_checkout / "extensions_config.json"
     extensions_path.write_text("{}", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions_path))
     monkeypatch.setenv("GEMINI_API_KEY", key)
     monkeypatch.setenv("GOOGLE_API_KEY", "other-google-key")
     monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "false")
@@ -172,7 +172,7 @@ def test_native_gemini_serializes_str_replace_argument_contract(wizard_checkout,
     from jsonschema import Draft202012Validator
     from langchain_core.utils.function_calling import convert_to_openai_tool
 
-    from deerflow.sandbox.tools import read_file_tool, str_replace_tool
+    from harbor.sandbox.tools import read_file_tool, str_replace_tool
 
     client = _native_gemini_client(wizard_checkout, monkeypatch, model_input)
     requests = _capture_gemini_requests(monkeypatch, [{"text": "Done"}])

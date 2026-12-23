@@ -2,7 +2,7 @@
 
 import pytest
 
-from deerflow.community.search_filters import domain_list, matches_domain_scope, normalize_domain
+from harbor.community.search_filters import domain_list, matches_domain_scope, normalize_domain
 
 
 @pytest.mark.parametrize(

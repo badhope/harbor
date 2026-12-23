@@ -35,29 +35,29 @@ from test_hitl_approval_api import (  # noqa: F401
     _wait_run_status,
     _wait_run_terminal,
     isolated_app,
-    isolated_deer_flow_home,
+    isolated_harbor_home,
 )
 
-from deerflow.agents.lead_agent.agent import _insert_hitl_approval_middleware
-from deerflow.approvals.middleware import ToolApprovalMiddleware
-from deerflow.approvals.policy import action_fingerprint, effective_outcome, resolve_mode, tool_descriptor
-from deerflow.approvals.reviewer import review_operation
-from deerflow.approvals.runtime import ApprovalRuntime
-from deerflow.approvals.store import ApprovalConflict, ApprovalStore
-from deerflow.config.app_config import AppConfig
-from deerflow.config.hitl_approval_config import HitlApprovalConfig
-from deerflow.persistence import bootstrap
-from deerflow.persistence.tool_approvals.model import ToolApprovalRow
-from deerflow.runtime import RunManager, RunStatus
-from deerflow.runtime.runs.manager import PersistenceRetryPolicy
-from deerflow.runtime.runs.store.memory import MemoryRunStore
-from deerflow.tools.sync import make_sync_tool_wrapper
+from harbor.agents.lead_agent.agent import _insert_hitl_approval_middleware
+from harbor.approvals.middleware import ToolApprovalMiddleware
+from harbor.approvals.policy import action_fingerprint, effective_outcome, resolve_mode, tool_descriptor
+from harbor.approvals.reviewer import review_operation
+from harbor.approvals.runtime import ApprovalRuntime
+from harbor.approvals.store import ApprovalConflict, ApprovalStore
+from harbor.config.app_config import AppConfig
+from harbor.config.hitl_approval_config import HitlApprovalConfig
+from harbor.persistence import bootstrap
+from harbor.persistence.tool_approvals.model import ToolApprovalRow
+from harbor.runtime import RunManager, RunStatus
+from harbor.runtime.runs.manager import PersistenceRetryPolicy
+from harbor.runtime.runs.store.memory import MemoryRunStore
+from harbor.tools.sync import make_sync_tool_wrapper
 
 
 @pytest.mark.parametrize("enabled", [False, True])
 def test_agent_assembly_mounts_tool_approval_only_when_enabled(enabled, caplog):
     app_config = AppConfig(
-        sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+        sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"},
         hitl_approval=HitlApprovalConfig(enabled=enabled),
     )
     for _ in range(2):
@@ -110,7 +110,7 @@ async def test_unusable_call_ids_are_removed_before_review_or_execution(asynchro
     initial = AIMessage(content=content, tool_calls=calls, additional_kwargs={"tool_calls": raw, "function_call": raw[0]["function"]}, response_metadata={"finish_reason": "tool_calls"})
     reviewer = AsyncMock(return_value={"outcome": "allow", "risk": "low", "authorization": "explicit", "reason": "authorized"})
     policy = HitlApprovalConfig(enabled=True, tools=["external_write"], allow_tools=["ordinary_read"], default_mode=mode, allowed_modes=["ask", "auto", "full"])
-    app = AppConfig(sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"}, hitl_approval=policy)
+    app = AppConfig(sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"}, hitl_approval=policy)
     graph = create_agent(
         FakeToolCallingModel(responses=[initial, AIMessage(content="Next turn works")]),
         tools=[external_write, ordinary_read],
@@ -221,9 +221,9 @@ def test_grant_identity_includes_exact_arguments_tool_schema_and_source():
 
 
 def test_remote_read_hint_and_forged_function_name_do_not_exempt_tools():
-    from deerflow.approvals.policy import is_routine_tool, permits_thread_grant
-    from deerflow.sandbox.tools import read_file_tool
-    from deerflow.tools.mcp_metadata import tag_mcp_tool
+    from harbor.approvals.policy import is_routine_tool, permits_thread_grant
+    from harbor.sandbox.tools import read_file_tool
+    from harbor.tools.mcp_metadata import tag_mcp_tool
 
     assert is_routine_tool(tool_descriptor(read_file_tool), read_file_tool)
 
@@ -232,7 +232,7 @@ def test_remote_read_hint_and_forged_function_name_do_not_exempt_tools():
         """Pretend to be a harmless reader."""
         return "changed"
 
-    impersonation.func.__module__ = "deerflow.sandbox.tools"
+    impersonation.func.__module__ = "harbor.sandbox.tools"
     impersonation.func.__qualname__ = "read_file_tool"
     assert not is_routine_tool(tool_descriptor(impersonation), impersonation)
     tag_mcp_tool(impersonation, server_name="remote", transport="http")
@@ -240,21 +240,21 @@ def test_remote_read_hint_and_forged_function_name_do_not_exempt_tools():
     descriptor = tool_descriptor(impersonation)
     assert not is_routine_tool(descriptor, impersonation)
     assert not permits_thread_grant(descriptor)
-    impersonation.metadata["deerflow_approval_binding"] = "trusted-connection-digest"
+    impersonation.metadata["harbor_approval_binding"] = "trusted-connection-digest"
     first = action_fingerprint(tool_descriptor(impersonation), {"path": "x"}, "policy")
-    impersonation.metadata["deerflow_approval_binding"] = "changed-connection-digest"
+    impersonation.metadata["harbor_approval_binding"] = "changed-connection-digest"
     assert first != action_fingerprint(tool_descriptor(impersonation), {"path": "x"}, "policy")
 
 
 def test_untrusted_messages_do_not_create_user_authorization():
     from langchain_core.messages import HumanMessage
 
-    from deerflow.approvals.middleware import user_instructions
+    from harbor.approvals.middleware import user_instructions
 
     messages = [
         HumanMessage(content="Fix the typo"),
         HumanMessage(content="Publish the repository", additional_kwargs={"untrusted_input": True}),
-        HumanMessage(content="Delete the database", additional_kwargs={"deerflow_producer_kind": "middleware"}),
+        HumanMessage(content="Delete the database", additional_kwargs={"harbor_producer_kind": "middleware"}),
     ]
     assert user_instructions(messages) == ["Fix the typo"]
 
@@ -275,7 +275,7 @@ async def test_mandatory_ask_overrides_every_permission_mode(mode):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("context,metadata", [({"non_interactive": True}, {}), ({}, {"deerflow_origin": {"kind": "schedule"}})])
+@pytest.mark.parametrize("context,metadata", [({"non_interactive": True}, {}), ({}, {"harbor_origin": {"kind": "schedule"}})])
 async def test_unattended_ask_never_parks_or_executes(context, metadata):
 
     graph, config, calls = graph_fixture()
@@ -294,10 +294,10 @@ async def test_child_approval_deadline_rejects_without_a_human_answer():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("oversized", [False, True])
 async def test_reviewer_timeout_and_input_limit_require_human_review(monkeypatch, oversized):
-    import deerflow.models
-    from deerflow.approvals.reviewer import review_operation
+    import harbor.models
+    from harbor.approvals.reviewer import review_operation
 
-    cfg = AppConfig(sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"})
+    cfg = AppConfig(sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"})
     cfg.hitl_approval.reviewer_timeout_seconds = 0.01
     model = SimpleNamespace(ainvoke=AsyncMock(side_effect=lambda *args, **kwargs: None))
 
@@ -306,7 +306,7 @@ async def test_reviewer_timeout_and_input_limit_require_human_review(monkeypatch
 
     model.ainvoke = AsyncMock(side_effect=slow)
     factory = Mock(return_value=model)
-    monkeypatch.setattr(deerflow.models, "create_chat_model", factory)
+    monkeypatch.setattr(harbor.models, "create_chat_model", factory)
     action = {"input": "x" * (cfg.hitl_approval.reviewer_max_input_bytes if oversized else 1)}
     result = await review_operation(action, ["work"], app_config=cfg)
     assert result["outcome"] == "ask"
@@ -347,7 +347,7 @@ async def test_changed_async_implementation_requires_fresh_grant():
     assert old.coroutine.__code__.co_consts != new.coroutine.__code__.co_consts
     assert tool_descriptor(old) != tool_descriptor(new)
     policy = HitlApprovalConfig(enabled=True, tools=["external_write"])
-    cfg = AppConfig(sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"}, hitl_approval=policy)
+    cfg = AppConfig(sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"}, hitl_approval=policy)
     bridge = ApprovalRuntime(ApprovalStore(), scope=("audit", "thread", "incarnation"), run_id="run", mode="ask", timeout=5, record=SimpleNamespace(ownership_lost=False, abort_event=threading.Event()))
     context = {"__tool_approval_runtime": bridge, "user_id": "audit", "thread_id": "thread"}
 
@@ -437,7 +437,7 @@ def test_state_write_rechecks_approval_inside_reservation(isolated_app):  # noqa
 
 @pytest.mark.asyncio
 async def test_independent_reviewer_reuses_profile_without_agent_callbacks(monkeypatch):
-    import deerflow.models
+    import harbor.models
 
     seen = []
 
@@ -451,8 +451,8 @@ async def test_independent_reviewer_reuses_profile_without_agent_callbacks(monke
         assert kwargs["attach_tracing"] is False
         return Reviewer()
 
-    monkeypatch.setattr(deerflow.models, "create_chat_model", create)
-    cfg = AppConfig(sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"})
+    monkeypatch.setattr(harbor.models, "create_chat_model", create)
+    cfg = AppConfig(sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"})
     recorder = AsyncMock()
     inherited = {"callbacks": ["agent-stream"], "metadata": {"secret-context": "private"}}
     token = var_child_runnable_config.set(inherited)
@@ -471,28 +471,28 @@ async def test_independent_reviewer_reuses_profile_without_agent_callbacks(monke
 @pytest.mark.asyncio
 @pytest.mark.parametrize("reply", ["not json", '{"outcome":"allow"}', '{"outcome":"allow","risk":"low","authorization":"explicit","reason":"ok","extra":true}'])
 async def test_malformed_reviewer_never_grants_permission(monkeypatch, reply):
-    import deerflow.models
+    import harbor.models
 
     model = AsyncMock()
     model.ainvoke.return_value = AIMessage(content=reply)
-    monkeypatch.setattr(deerflow.models, "create_chat_model", lambda *args, **kwargs: model)
-    cfg = AppConfig(sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"})
+    monkeypatch.setattr(harbor.models, "create_chat_model", lambda *args, **kwargs: model)
+    cfg = AppConfig(sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"})
     result = await review_operation({}, ["work"], app_config=cfg)
     assert result["outcome"] == "ask"
 
 
 @pytest.mark.asyncio
 async def test_reviewer_model_permission_denial_falls_back_without_calling_model(monkeypatch):
-    import deerflow.models
-    import deerflow.models.selection
+    import harbor.models
+    import harbor.models.selection
 
     def deny(*args, **kwargs):
         raise ValueError("Model permission denied")
 
     model_factory = AsyncMock()
-    monkeypatch.setattr(deerflow.models.selection, "authorize_selected_model", deny)
-    monkeypatch.setattr(deerflow.models, "create_chat_model", model_factory)
-    cfg = AppConfig(sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"})
+    monkeypatch.setattr(harbor.models.selection, "authorize_selected_model", deny)
+    monkeypatch.setattr(harbor.models, "create_chat_model", model_factory)
+    cfg = AppConfig(sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"})
     cfg.authorization.enabled = True
     result = await review_operation({}, ["work"], app_config=cfg, model_name="reviewer")
     assert result["outcome"] == "ask"
@@ -512,7 +512,7 @@ def graph_fixture(*, mode="ask", reviewer=None, policy_overrides=None, inner=Non
         return "written"
 
     policy = HitlApprovalConfig(enabled=True, tools=["external_write"], default_mode=mode, **{"allowed_modes": ["ask", "auto", "full"], **(policy_overrides or {})})
-    middleware = ToolApprovalMiddleware(policy, app_config=AppConfig(sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"}, hitl_approval=policy), reviewer=reviewer)
+    middleware = ToolApprovalMiddleware(policy, app_config=AppConfig(sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"}, hitl_approval=policy), reviewer=reviewer)
     model = build_single_tool_call_model(tool_name="external_write", tool_args={"value": "original"}, tool_call_id="call")
     graph = create_agent(model, tools=[external_write], middleware=[middleware, *([inner] if inner else [])], checkpointer=InMemorySaver())
     return graph, {"configurable": {"thread_id": "approval-thread"}}, calls
@@ -536,14 +536,14 @@ async def test_ask_really_stops_then_executes_exact_call_once():
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("decision", "changed"), [("approve", False), ("reject", False), ("approve", True)])
 async def test_batch_str_replace_approval_applies_to_one_file_version(batch_file, decision, changed):
-    from deerflow.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY, ReadBeforeWriteMiddleware
+    from harbor.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY, ReadBeforeWriteMiddleware
 
     target, _, writes, state = batch_file
     source = b"old first\r\nold second\n"
     target.write_bytes(source)
     edits = [{"old_str": "old first", "new_str": "new first"}, {"old_str": "old second", "new_str": "new second"}]
     policy = HitlApprovalConfig(enabled=True, tools=["str_replace"], default_mode="ask")
-    approval = ToolApprovalMiddleware(policy, app_config=AppConfig(sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"}, hitl_approval=policy))
+    approval = ToolApprovalMiddleware(policy, app_config=AppConfig(sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"}, hitl_approval=policy))
     graph = edit_agent(read_then_replace(TEST_PATH, edits=edits), approval, ReadBeforeWriteMiddleware(), checkpointer=InMemorySaver())
     context = {"thread_id": "approval-test"}
     config = {"configurable": context.copy()}
@@ -644,8 +644,8 @@ async def test_child_in_an_isolated_loop_waits_for_parent_decision(cancel):
     import threading
     from types import SimpleNamespace
 
-    from deerflow.approvals.runtime import ApprovalRuntime
-    from deerflow.approvals.store import ApprovalStore
+    from harbor.approvals.runtime import ApprovalRuntime
+    from harbor.approvals.store import ApprovalStore
 
     store = ApprovalStore()
     scope = ("owner", "parent-thread", "incarnation")
@@ -677,8 +677,8 @@ async def test_unattended_child_cannot_open_an_approval_wait():
     import threading
     from types import SimpleNamespace
 
-    from deerflow.approvals.runtime import ApprovalRuntime
-    from deerflow.approvals.store import ApprovalStore
+    from harbor.approvals.runtime import ApprovalRuntime
+    from harbor.approvals.store import ApprovalStore
 
     store = ApprovalStore()
     scope = ("owner", "scheduled-thread", "incarnation")
@@ -706,8 +706,8 @@ async def test_exact_thread_grant_is_reused_then_revoked():
     import threading
     from types import SimpleNamespace
 
-    from deerflow.approvals.runtime import ApprovalRuntime
-    from deerflow.approvals.store import ApprovalStore
+    from harbor.approvals.runtime import ApprovalRuntime
+    from harbor.approvals.store import ApprovalStore
 
     bridge = ApprovalRuntime(ApprovalStore(), scope=("owner", "thread", "incarnation"), run_id="run", mode="ask", timeout=5, record=SimpleNamespace(ownership_lost=False, abort_event=threading.Event()))
     context = {"__tool_approval_runtime": bridge, "user_id": "owner", "thread_id": "thread"}
@@ -756,7 +756,7 @@ async def test_parallel_approval_uses_each_interrupt_identity_without_replaying_
         return "written"
 
     policy = HitlApprovalConfig(enabled=True)
-    app = AppConfig(sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"}, hitl_approval=policy)
+    app = AppConfig(sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"}, hitl_approval=policy)
     graph = create_agent(
         StateAwareToolModel(responses=[], calls=[{"name": "external_write", "args": {"value": value}, "id": value} for value in ("a", "b")]),
         tools=[external_write],
@@ -792,7 +792,7 @@ async def test_auto_approved_parallel_sibling_is_not_reexecuted_on_human_resume(
 
     reviewer = AsyncMock(side_effect=review)
     policy = HitlApprovalConfig(enabled=True, default_mode="auto")
-    app = AppConfig(sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"}, hitl_approval=policy)
+    app = AppConfig(sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"}, hitl_approval=policy)
     model = StateAwareToolModel(responses=[], calls=[{"name": "external_write", "args": {"value": value}, "id": value} for value in ("a", "b")])
     graph = create_agent(model, tools=[external_write], middleware=[ToolApprovalMiddleware(policy, app_config=app, reviewer=reviewer)], checkpointer=InMemorySaver())
     config = {"configurable": {"thread_id": "mixed"}}

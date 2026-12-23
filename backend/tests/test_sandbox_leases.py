@@ -7,17 +7,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.sandbox.exceptions import SandboxCapacityExceededError, SandboxNotFoundError
-from deerflow.sandbox.lease import (
+from harbor.sandbox.exceptions import SandboxCapacityExceededError, SandboxNotFoundError
+from harbor.sandbox.lease import (
     SandboxLeaseManager,
     acquire_sandbox_client_lease,
     discard_sandbox_lease_manager,
     get_sandbox_lease_manager,
 )
-from deerflow.sandbox.recovery import SandboxInstanceRef, SandboxRecoveryDrainRequired
-from deerflow.sandbox.sandbox import Sandbox
-from deerflow.sandbox.sandbox_provider import SandboxProvider
-from deerflow.sandbox.search import GrepMatch
+from harbor.sandbox.recovery import SandboxInstanceRef, SandboxRecoveryDrainRequired
+from harbor.sandbox.sandbox import Sandbox
+from harbor.sandbox.sandbox_provider import SandboxProvider
+from harbor.sandbox.search import GrepMatch
 
 
 class _LeaseSandbox(Sandbox):
@@ -102,7 +102,7 @@ class _InstanceProvider(_LeaseProvider):
 
 
 def test_tool_result_keeps_the_producing_instance_when_its_id_is_reused() -> None:
-    from deerflow.sandbox.lease import instance_lease_owner, sandbox_for_tool_result, sandbox_tool_lease_scope
+    from harbor.sandbox.lease import instance_lease_owner, sandbox_for_tool_result, sandbox_tool_lease_scope
 
     runtime = SimpleNamespace(context=None)
     provider = _InstanceProvider()
@@ -958,12 +958,12 @@ async def test_repeated_async_acquire_for_same_owner_does_not_reacquire_provider
 
 @pytest.fixture
 def deferred_skill_runtime(monkeypatch):
-    from deerflow.config.paths import SkillSandboxScope
-    from deerflow.sandbox import skill_view as skill_view_mod
-    from deerflow.sandbox import tools
-    from deerflow.sandbox.identity import SKILL_SANDBOX_SCOPE_KEY
-    from deerflow.sandbox.lease import ensure_sandbox_lease_owner
-    from deerflow.sandbox.skill_view import DEFERRED_SKILL_VIEW_KEY, DeferredSkillView
+    from harbor.config.paths import SkillSandboxScope
+    from harbor.sandbox import skill_view as skill_view_mod
+    from harbor.sandbox import tools
+    from harbor.sandbox.identity import SKILL_SANDBOX_SCOPE_KEY
+    from harbor.sandbox.lease import ensure_sandbox_lease_owner
+    from harbor.sandbox.skill_view import DEFERRED_SKILL_VIEW_KEY, DeferredSkillView
 
     provider = _LeaseProvider()
     monkeypatch.setattr(provider, "uses_thread_data_mounts", True)
@@ -1043,7 +1043,7 @@ async def test_cancelled_deferred_skill_sync_does_not_release_a_waiting_tools_le
             await first
         assert await asyncio.wait_for(second, 5) is provider.sandbox
         with monkeypatch.context() as patch:
-            from deerflow.sandbox import skill_view as skill_view_mod
+            from harbor.sandbox import skill_view as skill_view_mod
 
             def unexpected_lifecycle_call(*args, **kwargs):
                 pytest.fail("A bound skill sandbox should bypass initialization")
@@ -1256,7 +1256,7 @@ async def test_cancelled_async_acquire_logs_reconciliation_failure(caplog) -> No
     acquire_task = asyncio.create_task(manager.acquire_async("cancelled", "thread-1", user_id="user-1"))
     await acquire_started.wait()
 
-    with caplog.at_level("WARNING", logger="deerflow.sandbox.lease"):
+    with caplog.at_level("WARNING", logger="harbor.sandbox.lease"):
         acquire_task.cancel()
         allow_acquire_failure.set()
         with pytest.raises(asyncio.CancelledError):
@@ -1286,7 +1286,7 @@ async def test_cancelled_async_acquire_preserves_cancellation_when_rollback_fail
     acquire_task = asyncio.create_task(manager.acquire_async("cancelled", "thread-1", user_id="user-1"))
     await acquire_started.wait()
 
-    with caplog.at_level("WARNING", logger="deerflow.sandbox.lease"):
+    with caplog.at_level("WARNING", logger="harbor.sandbox.lease"):
         acquire_task.cancel()
         allow_acquire.set()
         with pytest.raises(asyncio.CancelledError):
@@ -1318,7 +1318,7 @@ async def test_cancelled_async_release_logs_reconciliation_failure(caplog) -> No
     release_task = asyncio.create_task(manager.release_async("cancelled"))
     assert await asyncio.to_thread(release_started.wait, 1)
 
-    with caplog.at_level("WARNING", logger="deerflow.sandbox.lease"):
+    with caplog.at_level("WARNING", logger="harbor.sandbox.lease"):
         release_task.cancel()
         allow_release_failure.set()
         with pytest.raises(asyncio.CancelledError):
@@ -1511,7 +1511,7 @@ async def test_cancelled_unbound_acquire_rolls_back_only_its_returned_generation
 
 @pytest.mark.anyio
 async def test_failed_admission_during_teardown_settles_its_unbound_generation():
-    from deerflow.sandbox.lease import SandboxClientTeardownInProgressError
+    from harbor.sandbox.lease import SandboxClientTeardownInProgressError
 
     provider = _InstanceProvider()
     manager = SandboxLeaseManager(provider)

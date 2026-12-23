@@ -77,7 +77,7 @@ managed-subagent writes and requires `subagents:write` from an admin token owner
 
 ## Embedded Python Client
 
-For a named agent, `DeerFlowClient` uses the saved `model` before the global
+For a named agent, `HarborClient` uses the saved `model` before the global
 default. An explicit constructor or per-call `model_name` takes precedence.
 An empty or removed saved model falls back to the global default, matching the Gateway.
 The agent's `model_settings` sampling overrides apply to the selected model,
@@ -102,7 +102,7 @@ of an already encoded frame.
 `chat()` and `stream()` preserve text appended by model middleware before the
 first state snapshot, emitting only the suffix after the streamed text.
 
-For `DeerFlowClient(agent_name="researcher")`, the named agent's `mcp_plugins`
+For `HarborClient(agent_name="researcher")`, the named agent's `mcp_plugins`
 selection applies to both the lead agent and its `task` / `batch_task`
 delegations: `null` inherits all enabled MCP plugins, `[]` selects none, and
 installation IDs select only those plugins. Call `client.reset_agent()` after
@@ -114,9 +114,9 @@ selects no groups, and a list selects those groups. Built-in tools and MCP plugi
 selection retain their own policies. Call `client.reset_agent()` after changing
 the saved group selection.
 
-`DeerFlowClient.stream()` includes `summary_text` in each `values` event. This is the current compacted context summary, or `None` when absent. Consumers can record changes without reading checkpoint internals; repeated snapshots may carry the same summary, and an initial snapshot may already contain one from an earlier turn.
+`HarborClient.stream()` includes `summary_text` in each `values` event. This is the current compacted context summary, or `None` when absent. Consumers can record changes without reading checkpoint internals; repeated snapshots may carry the same summary, and an initial snapshot may already contain one from an earlier turn.
 
-DeerFlow can be used as an embedded Python library without running the full HTTP services. The `DeerFlowClient` provides direct in-process access to all agent and Gateway capabilities, returning the same response schemas as the HTTP Gateway API.
+Harbor can be used as an embedded Python library without running the full HTTP services. The `HarborClient` provides direct in-process access to all agent and Gateway capabilities, returning the same response schemas as the HTTP Gateway API.
 
 The HTTP Gateway exposes `DELETE /api/threads/{thread_id}` to remove a thread's
 files, checkpoints, and metadata. If checkpoint deletion fails, the Gateway
@@ -135,7 +135,7 @@ the upgrade before transferring old data to a volume with different case behavio
 Restart sandboxes after migration to refresh their mounts.
 
 With `database.backend: memory`, the Gateway skips the upgrade because it has no
-persisted ownership records. To migrate these files offline, or for standalone deployments, run the helpers in `deerflow.persistence.thread_meta.directory_upgrade`
+persisted ownership records. To migrate these files offline, or for standalone deployments, run the helpers in `harbor.persistence.thread_meta.directory_upgrade`
 with writers stopped. Use `upgrade_user_thread_root(data_root, rows)` with all original
 `(thread_id, owner)` pairs for a user data volume. For a provisioner hostPath, including
 `THREADS_HOST_PATH`, use `upgrade_thread_bucket(host_path, thread_ids, user_data_only=True)`
@@ -144,7 +144,7 @@ on that volume so later runs leave new attachments in place. If the hostPath als
 as the legacy thread root, run the hostPath upgrade before running
 `migrate_user_isolation.py`. The importer skips that tree once the hostPath upgrade begins.
 
-An embedded `DeerFlowClient(config_path="custom/config.yaml")` keeps the process
+An embedded `HarborClient(config_path="custom/config.yaml")` keeps the process
 config singleton on that file, even after a working-directory change. Later edits
 to the file are still detected. Call `reload_app_config()` without a path to resume
 ambient config discovery, or `reset_app_config()` to clear the cached selection.
@@ -159,7 +159,7 @@ Deleting the complete thread removes the watermark and resets allocation.
 
 Thread IDs may be supplied by callers and do not have to be UUIDs. Explicit
 IDs must contain 1–64 ASCII letters, digits, hyphens, or underscores
-(`^[A-Za-z0-9_-]{1,64}$`). DeerFlow generates a UUID only when `thread_id` is
+(`^[A-Za-z0-9_-]{1,64}$`). Harbor generates a UUID only when `thread_id` is
 omitted or `None`; an explicitly supplied empty string is invalid.
 Concurrent `POST /api/threads` requests and automatic run metadata creation share
 same-ID admission in one Gateway, preserving the first thread's metadata and status.
@@ -169,14 +169,14 @@ Existing route-addressable threads created under older, looser rules remain
 readable and deletable, but cannot start new runs or create new filesystem or
 sandbox state. Legacy deletion skips local path cleanup when the ID is not
 safe under the canonical contract. For canonical legacy threads whose
-conversation exists only in LangGraph checkpoints, DeerFlow seeds an empty
+conversation exists only in LangGraph checkpoints, Harbor seeds an empty
 run-event feed from the checkpoint before the first new run so
 `/messages/page` keeps both the old and new turns.
 
 ```python
-from deerflow.client import DeerFlowClient
+from harbor.client import HarborClient
 
-client = DeerFlowClient()
+client = HarborClient()
 
 # Chat
 response = client.chat("Analyze this paper for me", thread_id="my-thread")
@@ -220,4 +220,4 @@ failures are logged without masking the upload outcome.
 
 The HTTP Gateway accepts `values`, `messages-tuple`, `updates`, `debug`, `tasks`, `checkpoints`, and `custom` stream modes. Unsupported modes such as `messages` and `events`, unsupported non-default run options such as webhooks, delayed execution, or `multitask_strategy="enqueue"`, and undeclared SDK options such as checkpoint durability overrides return `422` before execution instead of being silently ignored or downgraded.
 
-All dict-returning methods are validated against Gateway Pydantic response models in CI (`TestGatewayConformance`), ensuring the embedded client stays in sync with the HTTP API schemas. See `backend/packages/harness/deerflow/client.py` for full API documentation.
+All dict-returning methods are validated against Gateway Pydantic response models in CI (`TestGatewayConformance`), ensuring the embedded client stays in sync with the HTTP API schemas. See `backend/packages/harness/harbor/client.py` for full API documentation.

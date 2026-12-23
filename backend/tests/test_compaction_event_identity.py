@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from deerflow_extension_api import (
+from harbor_extension_api import (
     EXTENSION_TASK_STORE_KEY,
     CompactionEvent,
     ExtensionData,
@@ -24,13 +24,13 @@ from deerflow_extension_api import (
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
-from deerflow.agents.middlewares.summarization_middleware import DeerFlowSummarizationMiddleware
-from deerflow.extensions import notify
-from deerflow.extensions.registry import ExtensionRegistry
-from deerflow.runtime import context_compaction
-from deerflow.runtime.runs.manager import RunManager
-from deerflow.runtime.runs.schemas import RunStatus
-from deerflow.runtime.runs.worker import RunContext, run_agent
+from harbor.agents.middlewares.summarization_middleware import HarborSummarizationMiddleware
+from harbor.extensions import notify
+from harbor.extensions.registry import ExtensionRegistry
+from harbor.runtime import context_compaction
+from harbor.runtime.runs.manager import RunManager
+from harbor.runtime.runs.schemas import RunStatus
+from harbor.runtime.runs.worker import RunContext, run_agent
 
 
 class _CompactionRecorder:
@@ -78,12 +78,12 @@ def _messages() -> list:
     ]
 
 
-def _middleware(extensions) -> DeerFlowSummarizationMiddleware:
+def _middleware(extensions) -> HarborSummarizationMiddleware:
     model = MagicMock()
     model.invoke.return_value = SimpleNamespace(text="compressed summary")
     model.ainvoke = AsyncMock(return_value=SimpleNamespace(text="compressed summary"))
     model.with_config.return_value = model
-    return DeerFlowSummarizationMiddleware(
+    return HarborSummarizationMiddleware(
         model=model,
         trigger=("messages", 4),
         keep=("messages", 2),
@@ -163,7 +163,7 @@ class _CompactingLeadAgent:
     """Stands in for the lead graph: runs the real summarization middleware once
     against the runtime context ``run_agent`` hands the graph."""
 
-    def __init__(self, middleware: DeerFlowSummarizationMiddleware) -> None:
+    def __init__(self, middleware: HarborSummarizationMiddleware) -> None:
         self.middleware = middleware
         self.task_store: ExtensionData | None = None
 
@@ -311,7 +311,7 @@ class TestCompactionSourceHashing:
     def test_the_sources_are_not_hashed_when_nothing_observes(self):
         from dataclasses import replace
 
-        from deerflow.extensions import get_agent_build_extensions
+        from harbor.extensions import get_agent_build_extensions
 
         unobserved = replace(get_agent_build_extensions(), context_compaction_observers=())
         assert _middleware(unobserved)._freeze_compaction_sources(_messages()) == ()

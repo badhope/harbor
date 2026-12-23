@@ -2,9 +2,9 @@
 # Verify that every project version source agrees.
 #
 # Sources checked:
-#   deploy/helm/deer-flow/Chart.yaml             — version + appVersion
+#   deploy/helm/harbor/Chart.yaml             — version + appVersion
 #   backend/pyproject.toml                       — version
-#   backend/packages/harness/pyproject.toml      — deerflow-harness version
+#   backend/packages/harness/pyproject.toml      — harbor-harness version
 #   frontend/package.json                        — version
 #   backend/uv.lock                              — root + harness entries, via `uv lock --check`
 #
@@ -21,7 +21,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-CHART="$ROOT/deploy/helm/deer-flow/Chart.yaml"
+CHART="$ROOT/deploy/helm/harbor/Chart.yaml"
 PYPROJECT="$ROOT/backend/pyproject.toml"
 HARNESS_PYPROJECT="$ROOT/backend/packages/harness/pyproject.toml"
 PACKAGE="$ROOT/frontend/package.json"

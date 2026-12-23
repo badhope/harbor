@@ -42,12 +42,12 @@ class _TeardownFirstScopeLock:
 
 def test_local_sandbox_client_bypasses_environment_proxy():
     """Local sandbox API calls must not inherit HTTP_PROXY (#3441)."""
-    from deerflow.community.aio_sandbox.aio_sandbox import AioSandbox
+    from harbor.community.aio_sandbox.aio_sandbox import AioSandbox
 
     sentinel_httpx = MagicMock()
     with (
-        patch("deerflow.community.aio_sandbox.aio_sandbox.httpx.Client", return_value=sentinel_httpx) as client_cls,
-        patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient") as sdk_cls,
+        patch("harbor.community.aio_sandbox.aio_sandbox.httpx.Client", return_value=sentinel_httpx) as client_cls,
+        patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient") as sdk_cls,
     ):
         AioSandbox(id="test-sandbox", base_url="http://host.docker.internal:8080")
 
@@ -60,13 +60,13 @@ def test_local_sandbox_client_bypasses_environment_proxy():
 
 
 def test_local_sandbox_client_forwards_trusted_relay_headers():
-    from deerflow.community.aio_sandbox.aio_sandbox import AioSandbox
+    from harbor.community.aio_sandbox.aio_sandbox import AioSandbox
 
     sentinel_httpx = MagicMock()
-    headers = {"X-DeerFlow-Relay-Token": "secret-token"}
+    headers = {"X-Harbor-Relay-Token": "secret-token"}
     with (
-        patch("deerflow.community.aio_sandbox.aio_sandbox.httpx.Client", return_value=sentinel_httpx),
-        patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient") as sdk_cls,
+        patch("harbor.community.aio_sandbox.aio_sandbox.httpx.Client", return_value=sentinel_httpx),
+        patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient") as sdk_cls,
     ):
         AioSandbox(
             id="test-sandbox",
@@ -92,11 +92,11 @@ def test_local_sandbox_client_forwards_trusted_relay_headers():
 )
 def test_external_sandbox_client_keeps_environment_proxy_support(base_url: str):
     """Externally hosted sandbox URLs retain the SDK's default proxy behavior."""
-    from deerflow.community.aio_sandbox.aio_sandbox import AioSandbox
+    from harbor.community.aio_sandbox.aio_sandbox import AioSandbox
 
     with (
-        patch("deerflow.community.aio_sandbox.aio_sandbox.httpx.Client") as client_cls,
-        patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient") as sdk_cls,
+        patch("harbor.community.aio_sandbox.aio_sandbox.httpx.Client") as client_cls,
+        patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient") as sdk_cls,
     ):
         AioSandbox(id="test-sandbox", base_url=base_url)
 
@@ -107,8 +107,8 @@ def test_external_sandbox_client_keeps_environment_proxy_support(base_url: str):
 @pytest.fixture()
 def sandbox():
     """Create an AioSandbox with a mocked client."""
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
-        from deerflow.community.aio_sandbox.aio_sandbox import AioSandbox
+    with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+        from harbor.community.aio_sandbox.aio_sandbox import AioSandbox
 
         sb = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
         return sb
@@ -128,7 +128,7 @@ def test_sandbox_info_from_dict_keeps_missing_broker_attestation_unverified():
     """A legacy record without the field must rehydrate as unverified (None),
     never as attested non-broker — otherwise a future persistence path would
     silently undo the fail-closed contract (#6436 review)."""
-    from deerflow.community.aio_sandbox.sandbox_info import SandboxInfo
+    from harbor.community.aio_sandbox.sandbox_info import SandboxInfo
 
     info = SandboxInfo.from_dict({"sandbox_id": "s", "sandbox_url": "http://x"})
     assert info.lark_cli_broker is None
@@ -182,7 +182,7 @@ def _execute_with_open_session_stdin(command, env=None, *, shell="/bin/sh", term
 @pytest.mark.parametrize("execution_path", ["shell", "scope", "env"])
 def test_command_preserves_transport_stdin_and_explicit_input(sandbox, tmp_path, input_kind, execution_path):
     """Model the actual AIO transports: shell PTY versus bash.exec's open pipe."""
-    from deerflow.integrations.lark_broker import LARK_BROKER_URL_ENV
+    from harbor.integrations.lark_broker import LARK_BROKER_URL_ENV
 
     # The shim ignores terminal input, while explicit input is drained to EOF.
     reader = f"{shlex.quote(sys.executable)} -c 'import sys; print(\"tty\" if sys.stdin.isatty() else repr(sys.stdin.read()))'"
@@ -737,7 +737,7 @@ class TestShellFailureRecovery:
         ]
 
     def test_terminated_default_session_cleanup_failure_preserves_terminal_outcome(self, sandbox):
-        from deerflow.community.aio_sandbox.aio_sandbox import AioSandbox
+        from harbor.community.aio_sandbox.aio_sandbox import AioSandbox
 
         executions = 0
         sandbox._default_shell_corrupted = True
@@ -1951,7 +1951,7 @@ class TestScopedShellSessions:
         client.shell.create_session.assert_not_called()
 
     def test_release_command_scope_uses_bounded_cleanup(self, sandbox):
-        from deerflow.community.aio_sandbox.aio_sandbox import _ScopedShellSession
+        from harbor.community.aio_sandbox.aio_sandbox import _ScopedShellSession
 
         sandbox._scoped_shell_sessions["scope-a"] = _ScopedShellSession(session_id="session-a")
         sandbox._client.shell.cleanup_session = MagicMock()
@@ -2477,9 +2477,9 @@ class TestNoChangeTimeout:
         expected_hard_timeout,
         expected_request_timeout,
     ):
-        from deerflow.community.aio_sandbox.aio_sandbox import AioSandbox
+        from harbor.community.aio_sandbox.aio_sandbox import AioSandbox
 
-        with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+        with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
             configured_sandbox = AioSandbox(
                 id="configured-timeout-sandbox",
                 base_url="http://localhost:8080",
@@ -2498,9 +2498,9 @@ class TestNoChangeTimeout:
 
     @pytest.mark.parametrize("invalid_timeout", [float("nan"), float("inf"), float("-inf"), 0, -1])
     def test_default_command_timeout_must_be_positive_and_finite(self, invalid_timeout):
-        from deerflow.community.aio_sandbox.aio_sandbox import AioSandbox
+        from harbor.community.aio_sandbox.aio_sandbox import AioSandbox
 
-        with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+        with patch("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
             with pytest.raises(ValueError, match="default_command_timeout must be positive"):
                 AioSandbox(
                     id="invalid-timeout-sandbox",
@@ -2588,7 +2588,7 @@ class TestNoChangeTimeout:
         sandbox._client.shell.cleanup_session.assert_not_called()
 
     def test_hard_timeout_keeps_scoped_session(self, sandbox):
-        from deerflow.community.aio_sandbox.aio_sandbox import _ScopedShellSession
+        from harbor.community.aio_sandbox.aio_sandbox import _ScopedShellSession
 
         calls = []
         sandbox._scoped_shell_sessions["scope"] = _ScopedShellSession(session_id="scoped-session")
@@ -2758,15 +2758,15 @@ def aio_files(monkeypatch):
     """An ``AioSandbox`` whose real SDK client talks to ``_AioFileRoutes``, with the sandbox tools bound to it."""
     from agent_sandbox import Sandbox as RealSdkClient
 
-    import deerflow.community.aio_sandbox.aio_sandbox as aio_module
+    import harbor.community.aio_sandbox.aio_sandbox as aio_module
 
     routes = _AioFileRoutes()
     transport_client = httpx.Client(transport=httpx.MockTransport(routes), follow_redirects=True)
     monkeypatch.setattr(aio_module, "AioSandboxClient", lambda **kwargs: RealSdkClient(**{**kwargs, "httpx_client": transport_client}))
     sandbox = aio_module.AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
-    monkeypatch.setattr("deerflow.sandbox.tools.is_local_sandbox", lambda runtime: False)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
+    monkeypatch.setattr("harbor.sandbox.tools.is_local_sandbox", lambda runtime: False)
     try:
         yield sandbox, routes
     finally:
@@ -2854,7 +2854,7 @@ class TestReadFile:
         assert results == ["ok"]
 
     def test_an_oversized_file_raises_without_reading_the_rest(self, aio_files, monkeypatch):
-        import deerflow.community.aio_sandbox.aio_sandbox as aio_module
+        import harbor.community.aio_sandbox.aio_sandbox as aio_module
 
         sandbox, routes = aio_files
         monkeypatch.setattr(aio_module, "_MAX_DOWNLOAD_SIZE", 4 * 1024 * 1024)
@@ -2891,14 +2891,14 @@ class TestReadFile:
         assert sandbox.read_file("/mnt/user-data/workspace/root600.txt") == "Error: file not found or unreadable: /mnt/user-data/workspace/root600.txt"
 
     def test_read_file_marks_a_failed_read_as_failure_text(self, aio_files):
-        from deerflow.sandbox.read_failure import ReadFailureText
+        from harbor.sandbox.read_failure import ReadFailureText
 
         sandbox, routes = aio_files
 
         assert isinstance(sandbox.read_file("/mnt/user-data/workspace/missing.py"), ReadFailureText)
 
     def test_read_file_keeps_error_prefixed_content_unmarked(self, aio_files):
-        from deerflow.sandbox.read_failure import ReadFailureText
+        from harbor.sandbox.read_failure import ReadFailureText
 
         sandbox, routes = aio_files
         routes.files["/mnt/user-data/workspace/log.txt"] = b"Error: first entry\nsecond entry\n"
@@ -2909,7 +2909,7 @@ class TestReadFile:
         assert not isinstance(content, ReadFailureText)
 
     def test_read_file_marks_an_http_failure_as_failure_text(self, aio_files):
-        from deerflow.sandbox.read_failure import ReadFailureText
+        from harbor.sandbox.read_failure import ReadFailureText
 
         sandbox, routes = aio_files
         routes.statuses["/mnt/user-data/workspace/busy.txt"] = 503
@@ -2920,8 +2920,8 @@ class TestReadFile:
         assert isinstance(content, ReadFailureText)
 
     def test_read_file_marks_a_non_efbig_oserror_as_failure_text(self, aio_files, monkeypatch):
-        import deerflow.community.aio_sandbox.aio_sandbox as aio_module
-        from deerflow.sandbox.read_failure import ReadFailureText
+        import harbor.community.aio_sandbox.aio_sandbox as aio_module
+        from harbor.sandbox.read_failure import ReadFailureText
 
         sandbox, routes = aio_files
         routes.files["/mnt/user-data/workspace/broken.txt"] = b"content"
@@ -2933,7 +2933,7 @@ class TestReadFile:
         assert isinstance(content, ReadFailureText)
 
     def test_read_file_marks_a_transport_failure_as_failure_text(self, aio_files):
-        from deerflow.sandbox.read_failure import ReadFailureText
+        from harbor.sandbox.read_failure import ReadFailureText
 
         sandbox, routes = aio_files
         routes.failures["/mnt/user-data/workspace/down.txt"] = httpx.ConnectError
@@ -2948,13 +2948,13 @@ _AIO_PATH = "/mnt/user-data/outputs/f.txt"
 
 
 def _aio_str_replace(old_str: str, new_str: str, replace_all: bool = False, path: str = _AIO_PATH):
-    from deerflow.sandbox.tools import str_replace_tool
+    from harbor.sandbox.tools import str_replace_tool
 
     return str_replace_tool.func(runtime=_tool_runtime(), description="d", path=path, old_str=old_str, new_str=new_str, replace_all=replace_all)
 
 
 def _aio_ranged_read(start_line: int, end_line: int) -> str:
-    from deerflow.sandbox.tools import read_file_tool
+    from harbor.sandbox.tools import read_file_tool
 
     return read_file_tool.func(runtime=_tool_runtime(), path=_AIO_PATH, start_line=start_line, end_line=end_line)
 
@@ -3098,7 +3098,7 @@ class TestOversizedFileGate:
 
     @pytest.fixture()
     def huge_file(self, aio_files, monkeypatch):
-        import deerflow.community.aio_sandbox.aio_sandbox as aio_module
+        import harbor.community.aio_sandbox.aio_sandbox as aio_module
 
         sandbox, routes = aio_files
         monkeypatch.setattr(aio_module, "_MAX_DOWNLOAD_SIZE", 1024)
@@ -3110,11 +3110,11 @@ class TestOversizedFileGate:
         from langchain_core.messages import ToolMessage
         from langgraph.prebuilt.tool_node import ToolCallRequest
 
-        from deerflow.agents.middlewares.read_before_write_middleware import (
+        from harbor.agents.middlewares.read_before_write_middleware import (
             WRITE_BLOCK_KEY,
             ReadBeforeWriteMiddleware,
         )
-        from deerflow.sandbox.tools import str_replace_tool, write_file_tool
+        from harbor.sandbox.tools import str_replace_tool, write_file_tool
 
         tool = {"write_file": write_file_tool, "str_replace": str_replace_tool}[name]
         runtime = _tool_runtime()
@@ -3449,7 +3449,7 @@ class TestClose:
         assert sandbox._client is None
 
     def test_close_scoped_session_cleanup_uses_bounded_request(self, sandbox):
-        from deerflow.community.aio_sandbox.aio_sandbox import _ScopedShellSession
+        from harbor.community.aio_sandbox.aio_sandbox import _ScopedShellSession
 
         sandbox._scoped_shell_sessions["scope-a"] = _ScopedShellSession(session_id="session-a")
         cleanup_session = MagicMock()
@@ -3496,7 +3496,7 @@ def test_read_file_missing_file_returns_actionable_error(aio_files, caplog):
     the same read or "fixing" a nonexistent file."""
     sandbox, _ = aio_files
 
-    with caplog.at_level(logging.DEBUG, logger="deerflow.community.aio_sandbox.aio_sandbox"):
+    with caplog.at_level(logging.DEBUG, logger="harbor.community.aio_sandbox.aio_sandbox"):
         result = sandbox.read_file("/workspace/new_file.py")
 
     assert result == "Error: file not found or unreadable: /workspace/new_file.py"
@@ -3509,7 +3509,7 @@ def test_read_file_missing_file_does_not_log_error_noise(aio_files, caplog):
     error-level gateway log."""
     sandbox, _ = aio_files
 
-    with caplog.at_level(logging.DEBUG, logger="deerflow.community.aio_sandbox.aio_sandbox"):
+    with caplog.at_level(logging.DEBUG, logger="harbor.community.aio_sandbox.aio_sandbox"):
         sandbox.read_file("/workspace/new_file.py")
 
     assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
@@ -3528,7 +3528,7 @@ def test_read_file_unexpected_error_still_logged(aio_files, caplog):
     a missing file is downgraded to debug."""
     sandbox, routes = aio_files
     routes.failures["/workspace/a.txt"] = httpx.ConnectError
-    with caplog.at_level(logging.ERROR, logger="deerflow.community.aio_sandbox.aio_sandbox"):
+    with caplog.at_level(logging.ERROR, logger="harbor.community.aio_sandbox.aio_sandbox"):
         result = sandbox.read_file("/workspace/a.txt")
 
     assert result == "Error: connection reset"

@@ -21,15 +21,15 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from support.mcp_agent_auth import agent_auth_env as agent_auth_env
 from support.mcp_agent_auth import agent_mcp_transport as agent_mcp_transport
 
-from deerflow.config.agents_config import AgentConfig
-from deerflow.config.app_config import AppConfig, pop_current_app_config, push_current_app_config, reset_app_config, set_app_config
-from deerflow.config.extensions_config import McpServerConfig
-from deerflow.config.mcp_agent_auth_config import McpAgentCredentialBinding, McpAgentGrant, McpAgentGrantSubject, StoredMcpAgentGrant
-from deerflow.persistence import bootstrap
-from deerflow.persistence.base import Base
-from deerflow.persistence.mcp_agent_grants import McpAgentGrantRow, make_mcp_agent_grant_store
-from deerflow.persistence.mcp_agent_grants.file import FileMcpAgentGrantStore
-from deerflow.persistence.mcp_agent_grants.sql import SqlMcpAgentGrantStore
+from harbor.config.agents_config import AgentConfig
+from harbor.config.app_config import AppConfig, pop_current_app_config, push_current_app_config, reset_app_config, set_app_config
+from harbor.config.extensions_config import McpServerConfig
+from harbor.config.mcp_agent_auth_config import McpAgentCredentialBinding, McpAgentGrant, McpAgentGrantSubject, StoredMcpAgentGrant
+from harbor.persistence import bootstrap
+from harbor.persistence.base import Base
+from harbor.persistence.mcp_agent_grants import McpAgentGrantRow, make_mcp_agent_grant_store
+from harbor.persistence.mcp_agent_grants.file import FileMcpAgentGrantStore
+from harbor.persistence.mcp_agent_grants.sql import SqlMcpAgentGrantStore
 
 
 @pytest.mark.parametrize(
@@ -50,12 +50,12 @@ def test_agent_auth_rejects_competing_sources_and_unsupported_transports(options
 def real_subagents(monkeypatch):
     # conftest stubs this module to break collection-time import cycles.
     # Restore production execution, including its persistent loop and registry.
-    path = Path(__file__).parents[1] / "packages/harness/deerflow/subagents/executor.py"
+    path = Path(__file__).parents[1] / "packages/harness/harbor/subagents/executor.py"
     spec = importlib.util.spec_from_file_location("_mcp_auth_executor", path)
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, spec.name, module)
     spec.loader.exec_module(module)
-    for name in ("deerflow.tools.builtins.task_tool", "deerflow.subagents.batch_service"):
+    for name in ("harbor.tools.builtins.task_tool", "harbor.subagents.batch_service"):
         target = importlib.import_module(name)
         for attribute in ("SubagentExecutor", "SubagentStatus", "cleanup_background_task", "force_cleanup_background_task", "get_background_task_result", "request_cancel_background_task", "run_on_isolated_subagent_loop"):
             monkeypatch.setattr(target, attribute, getattr(module, attribute))
@@ -64,7 +64,7 @@ def real_subagents(monkeypatch):
 
 
 def test_admission_pins_the_approved_definition(agent_auth_env):
-    from deerflow.mcp.agent_auth import capture_agent_authority
+    from harbor.mcp.agent_auth import capture_agent_authority
 
     env = agent_auth_env
     authority = capture_agent_authority(env.config, user_id="alice", agent_config=env.agent)
@@ -79,7 +79,7 @@ def test_admission_pins_the_approved_definition(agent_auth_env):
 
 
 def test_owners_and_agent_names_both_bound_admission(agent_auth_env):
-    from deerflow.mcp.agent_auth import capture_agent_authority
+    from harbor.mcp.agent_auth import capture_agent_authority
 
     env = agent_auth_env
     assert capture_agent_authority(env.config, user_id="bob", agent_config=env.agent) is None
@@ -89,7 +89,7 @@ def test_owners_and_agent_names_both_bound_admission(agent_auth_env):
 
 @pytest.mark.asyncio
 async def test_agent_auth_uses_oauth_and_rechecks_revocation_with_a_cached_token(agent_auth_env, monkeypatch):
-    from deerflow.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, build_agent_auth_interceptor, capture_agent_authority
+    from harbor.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, build_agent_auth_interceptor, capture_agent_authority
 
     env = agent_auth_env
     authority = capture_agent_authority(env.config, user_id="alice", agent_config=env.agent)
@@ -129,7 +129,7 @@ async def test_agent_auth_uses_oauth_and_rechecks_revocation_with_a_cached_token
 @pytest.mark.asyncio
 @pytest.mark.parametrize("forged", [None, {"binding_id": "research-tickets"}, {"agent_name": "research-bot", "user_id": "alice"}])
 async def test_context_data_never_grants_an_agent_credential(agent_auth_env, forged):
-    from deerflow.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, build_agent_auth_interceptor
+    from harbor.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, build_agent_auth_interceptor
 
     interceptor = build_agent_auth_interceptor(agent_auth_env.config.extensions)
 
@@ -156,7 +156,7 @@ async def test_context_data_never_grants_an_agent_credential(agent_auth_env, for
     ],
 )
 def test_invalid_operator_grants_fail_configuration(agent_auth_env, updates):
-    from deerflow.config.mcp_agent_auth_config import McpAgentCredentialBinding
+    from harbor.config.mcp_agent_auth_config import McpAgentCredentialBinding
 
     binding = agent_auth_env.config.mcp_agent_auth["research-tickets"].model_dump()
     with pytest.raises(ValidationError):
@@ -171,7 +171,7 @@ def test_ambiguous_bindings_fail_configuration(agent_auth_env):
 
 
 def test_personal_file_cannot_claim_deployment_credentials(agent_auth_env):
-    from deerflow.mcp.user_config import load_user_mcp_config, user_mcp_config_path
+    from harbor.mcp.user_config import load_user_mcp_config, user_mcp_config_path
 
     path = user_mcp_config_path("alice")
     path.parent.mkdir(parents=True)
@@ -187,9 +187,9 @@ async def test_existing_tool_rejects_newly_enabled_protection(agent_auth_env, ag
     from langgraph.graph import END, START, MessagesState, StateGraph
     from langgraph.prebuilt import ToolNode
 
-    from deerflow.config.extensions_config import McpUserScopedAuthConfig
-    from deerflow.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, capture_agent_authority
-    from deerflow.mcp.tools import get_mcp_tools
+    from harbor.config.extensions_config import McpUserScopedAuthConfig
+    from harbor.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, capture_agent_authority
+    from harbor.mcp.tools import get_mcp_tools
 
     old = agent_auth_env.config.model_copy(deep=True)
     old.extensions.mcp_servers["tickets"].agent_auth = False
@@ -220,8 +220,8 @@ async def test_existing_tool_rejects_newly_enabled_protection(agent_auth_env, ag
 @pytest.mark.asyncio
 @pytest.mark.parametrize("live_destination_changed", [False, True])
 async def test_task_reference_rejects_changed_live_or_captured_destination(agent_auth_env, agent_mcp_transport, live_destination_changed):
-    from deerflow.mcp.agent_auth import capture_agent_authority
-    from deerflow.mcp.task_tool_caller import McpTaskConnectionUnavailableError, McpTaskToolCaller
+    from harbor.mcp.agent_auth import capture_agent_authority
+    from harbor.mcp.task_tool_caller import McpTaskConnectionUnavailableError, McpTaskToolCaller
 
     env = agent_auth_env
     reference = capture_agent_authority(env.config, user_id="alice", agent_config=env.agent).references[0].model_dump(mode="json")
@@ -238,8 +238,8 @@ async def test_task_reference_rejects_changed_live_or_captured_destination(agent
 
 @pytest.mark.asyncio
 async def test_task_reference_without_destination_fails_closed(agent_auth_env, agent_mcp_transport):
-    from deerflow.mcp.agent_auth import capture_agent_authority
-    from deerflow.mcp.task_tool_caller import McpTaskConnectionUnavailableError, McpTaskToolCaller
+    from harbor.mcp.agent_auth import capture_agent_authority
+    from harbor.mcp.task_tool_caller import McpTaskConnectionUnavailableError, McpTaskToolCaller
 
     env = agent_auth_env
     reference = capture_agent_authority(env.config, user_id="alice", agent_config=env.agent).references[0].model_dump(mode="json")
@@ -252,8 +252,8 @@ async def test_task_reference_without_destination_fails_closed(agent_auth_env, a
 
 @pytest.mark.asyncio
 async def test_concurrent_owners_never_share_tokens_and_secret_rotation_keeps_identity(agent_auth_env, agent_mcp_transport, caplog):
-    from deerflow.mcp.agent_auth import capture_agent_authority
-    from deerflow.mcp.task_tool_caller import McpTaskConnectionUnavailableError, McpTaskToolCaller
+    from harbor.mcp.agent_auth import capture_agent_authority
+    from harbor.mcp.task_tool_caller import McpTaskConnectionUnavailableError, McpTaskToolCaller
 
     env = agent_auth_env
     bob_dir = env.directory.parents[2] / "bob" / "agents" / env.agent.name
@@ -269,7 +269,7 @@ async def test_concurrent_owners_never_share_tokens_and_secret_rotation_keeps_id
     async def call(user):
         return await caller.call_tool(server_name="tickets", tool_name="search", arguments={}, user_id=user, thread_id="thread-" + user, agent_auth=references[user])
 
-    with caplog.at_level("INFO", logger="deerflow.mcp.agent_auth"):
+    with caplog.at_level("INFO", logger="harbor.mcp.agent_auth"):
         await asyncio.gather(call("alice"), call("bob"), call("alice"), call("bob"))
     assert sorted(agent_mcp_transport.token_clients) == ["research-client", "research-client-bob"]
     assert sorted(agent_mcp_transport.calls) == sorted([("search", "Bearer research-client-token")] * 2 + [("search", "Bearer research-client-bob-token")] * 2)
@@ -293,7 +293,7 @@ async def test_concurrent_owners_never_share_tokens_and_secret_rotation_keeps_id
 @pytest.mark.asyncio
 @pytest.mark.parametrize("revoke_during_fetch", [False, True])
 async def test_token_failure_and_concurrent_revocation_never_fall_back(agent_auth_env, monkeypatch, revoke_during_fetch):
-    from deerflow.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, build_agent_auth_interceptor, capture_agent_authority
+    from harbor.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, build_agent_auth_interceptor, capture_agent_authority
 
     env = agent_auth_env
     authority = capture_agent_authority(env.config, user_id="alice", agent_config=env.agent)
@@ -338,24 +338,24 @@ async def test_durable_task_keeps_agent_identity_after_restart_and_definition_ro
     from langgraph.prebuilt import ToolNode
 
     from app.mcp_tasks import McpTaskService
-    from deerflow.config.database_config import DatabaseConfig
-    from deerflow.config.extensions_config import McpTaskToolsetConfig, reset_extensions_config
-    from deerflow.mcp import agent_auth
-    from deerflow.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, agent_definition_digest, capture_agent_authority
-    from deerflow.mcp.task_tool_caller import McpTaskToolCaller
-    from deerflow.mcp.tasks import ORDINARY_MCP_TASK_DRIVER, McpTaskDriverRegistry, OrdinaryMcpTaskDriver
-    from deerflow.mcp.tasks.runtime import set_mcp_task_config_snapshot, set_mcp_task_submitter, validate_mcp_task_config_snapshot
-    from deerflow.mcp.tools import get_mcp_tools
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-    from deerflow.persistence.mcp_tasks import McpTaskRepository
-    from deerflow.persistence.thread_meta.model import ThreadMetaRow
+    from harbor.config.database_config import DatabaseConfig
+    from harbor.config.extensions_config import McpTaskToolsetConfig, reset_extensions_config
+    from harbor.mcp import agent_auth
+    from harbor.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, agent_definition_digest, capture_agent_authority
+    from harbor.mcp.task_tool_caller import McpTaskToolCaller
+    from harbor.mcp.tasks import ORDINARY_MCP_TASK_DRIVER, McpTaskDriverRegistry, OrdinaryMcpTaskDriver
+    from harbor.mcp.tasks.runtime import set_mcp_task_config_snapshot, set_mcp_task_submitter, validate_mcp_task_config_snapshot
+    from harbor.mcp.tools import get_mcp_tools
+    from harbor.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+    from harbor.persistence.mcp_tasks import McpTaskRepository
+    from harbor.persistence.thread_meta.model import ThreadMetaRow
 
     env = agent_auth_env
     server = env.config.extensions.mcp_servers["tickets"]
     server.task_toolsets = [McpTaskToolsetConfig(name="job", submit_tool="submit_job", status_tool="poll_job", cancel_tool="cancel_job")]
     config_path = tmp_path / "extensions_config.json"
     config_path.write_text(env.config.extensions.model_dump_json(by_alias=True), encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(config_path))
     reset_extensions_config()
     startup = env.config.extensions
     set_mcp_task_config_snapshot(startup)
@@ -426,9 +426,9 @@ def test_gateway_admits_owner_and_assembles_the_verified_snapshot(agent_auth_env
     from starlette.testclient import TestClient
 
     from app.gateway.app import create_app
-    from deerflow.config.agents_config import load_agent_config
-    from deerflow.config.extensions_config import reset_extensions_config
-    from deerflow.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, agent_definition_digest
+    from harbor.config.agents_config import load_agent_config
+    from harbor.config.extensions_config import reset_extensions_config
+    from harbor.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, agent_definition_digest
 
     env = agent_auth_env
     data = env.config.model_dump(mode="json", exclude={"extensions"})
@@ -445,8 +445,8 @@ def test_gateway_admits_owner_and_assembles_the_verified_snapshot(agent_auth_env
     extensions_path = tmp_path / "extensions_config.json"
     config_path.write_text(json.dumps(data), encoding="utf-8")
     extensions_path.write_text(env.config.extensions.model_dump_json(by_alias=True), encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions_path))
     monkeypatch.setenv("AUTH_JWT_SECRET", "isolated-agent-auth-test-secret-1234567890")
     monkeypatch.setattr("app.gateway.auth.config._auth_config", None)
     monkeypatch.setattr("app.gateway.deps._cached_local_provider", None)
@@ -466,7 +466,7 @@ def test_gateway_admits_owner_and_assembles_the_verified_snapshot(agent_auth_env
             mutate_definition.pop()()
         return Model(responses=[AIMessage(content="", tool_calls=[{"name": "tickets_search", "args": {}, "id": "call-search", "type": "tool_call"}]), AIMessage(content="done")])
 
-    monkeypatch.setattr("deerflow.agents.lead_agent.agent.create_chat_model", model_factory)
+    monkeypatch.setattr("harbor.agents.lead_agent.agent.create_chat_model", model_factory)
     try:
         with TestClient(create_app()) as client:
 
@@ -536,17 +536,17 @@ async def test_delegation_inherits_parent_identity_including_durable_recovery(ag
     from langgraph.graph import END, START, StateGraph
     from langgraph.prebuilt import ToolNode
 
-    from deerflow.agents.thread_state import ThreadState
-    from deerflow.config.database_config import DatabaseConfig
-    from deerflow.config.extensions_config import reset_extensions_config
-    from deerflow.config.model_config import ModelConfig
-    from deerflow.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, capture_agent_authority
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-    from deerflow.persistence.subagent_batches import SubagentBatchRepository, SubagentBatchRow
-    from deerflow.subagents.batch_runtime import set_subagent_batch_submitter
-    from deerflow.subagents.batch_service import SubagentBatchService
-    from deerflow.tools.builtins.batch_task_tool import batch_task
-    from deerflow.tools.builtins.task_tool import task_tool
+    from harbor.agents.thread_state import ThreadState
+    from harbor.config.database_config import DatabaseConfig
+    from harbor.config.extensions_config import reset_extensions_config
+    from harbor.config.model_config import ModelConfig
+    from harbor.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, capture_agent_authority
+    from harbor.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+    from harbor.persistence.subagent_batches import SubagentBatchRepository, SubagentBatchRow
+    from harbor.subagents.batch_runtime import set_subagent_batch_submitter
+    from harbor.subagents.batch_service import SubagentBatchService
+    from harbor.tools.builtins.batch_task_tool import batch_task
+    from harbor.tools.builtins.task_tool import task_tool
 
     env = agent_auth_env
     env.config.models = [ModelConfig(name="offline", use="langchain_openai:ChatOpenAI", model="offline", api_key="unused")]
@@ -563,7 +563,7 @@ async def test_delegation_inherits_parent_identity_including_durable_recovery(ag
     authority = capture_agent_authority(env.config, user_id="alice", agent_config=env.agent)
     config_path = tmp_path / "extensions_config.json"
     config_path.write_text(env.config.extensions.model_dump_json(by_alias=True), encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(config_path))
     reset_extensions_config()
     observed = []
 
@@ -638,7 +638,7 @@ async def test_delegation_inherits_parent_identity_including_durable_recovery(ag
 @pytest.fixture
 def runtime_env(agent_auth_env):
     """The shared agent_auth fixture, with its binding switched to runtime grants."""
-    from deerflow.mcp.agent_auth import agent_definition_digest
+    from harbor.mcp.agent_auth import agent_definition_digest
 
     data = agent_auth_env.config.model_dump()
     binding = data["mcp_agent_auth"]["research-tickets"]
@@ -650,7 +650,7 @@ def runtime_env(agent_auth_env):
 
     def approve(binding_id, grant, app_config=None):
         """Store ``grant`` as an administrator approves it for the binding's current identity."""
-        from deerflow.mcp.agent_auth import grant_subject
+        from harbor.mcp.agent_auth import grant_subject
 
         app_config = app_config or config
         store.put(binding_id, StoredMcpAgentGrant(**grant.model_dump(), approved_for=grant_subject(app_config, app_config.mcp_agent_auth[binding_id])))
@@ -685,13 +685,13 @@ def test_invalid_runtime_grants_are_rejected(grant):
 
 
 def test_runtime_binding_without_a_grant_admits_nobody(runtime_env):
-    from deerflow.mcp.agent_auth import capture_agent_authority
+    from harbor.mcp.agent_auth import capture_agent_authority
 
     assert capture_agent_authority(runtime_env.config, user_id="alice", agent_config=runtime_env.agent) is None
 
 
 def test_runtime_grant_applies_to_the_next_admission(runtime_env):
-    from deerflow.mcp.agent_auth import McpAgentAuthorizationError, capture_agent_authority
+    from harbor.mcp.agent_auth import McpAgentAuthorizationError, capture_agent_authority
 
     env = runtime_env
     env.approve("research-tickets", _grant(digests=["0" * 64]))
@@ -706,7 +706,7 @@ def test_runtime_grant_applies_to_the_next_admission(runtime_env):
 
 @pytest.mark.asyncio
 async def test_removing_a_runtime_owner_denies_the_next_call_with_a_cached_token(runtime_env, monkeypatch):
-    from deerflow.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, build_agent_auth_interceptor, capture_agent_authority
+    from harbor.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, build_agent_auth_interceptor, capture_agent_authority
 
     env = runtime_env
     env.approve("research-tickets", _grant(owners=["alice", "bob"], digests=[env.digest]))
@@ -742,8 +742,8 @@ async def test_removing_a_runtime_owner_denies_the_next_call_with_a_cached_token
 
 @pytest.mark.asyncio
 async def test_an_unavailable_grant_store_fails_closed(runtime_env, monkeypatch):
-    from deerflow.mcp import agent_auth
-    from deerflow.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, McpAgentAuthorizationError, build_agent_auth_interceptor, capture_agent_authority
+    from harbor.mcp import agent_auth
+    from harbor.mcp.agent_auth import AGENT_AUTH_CONTEXT_KEY, McpAgentAuthorizationError, build_agent_auth_interceptor, capture_agent_authority
 
     env = runtime_env
     env.approve("research-tickets", _grant(digests=[env.digest]))
@@ -753,7 +753,7 @@ async def test_an_unavailable_grant_store_fails_closed(runtime_env, monkeypatch)
         def get(self, binding_id):
             raise OSError("database is down")
 
-    monkeypatch.setattr("deerflow.persistence.mcp_agent_grants.make_mcp_agent_grant_store", lambda config: Broken())
+    monkeypatch.setattr("harbor.persistence.mcp_agent_grants.make_mcp_agent_grant_store", lambda config: Broken())
     with pytest.raises(McpAgentAuthorizationError, match="unavailable"):
         capture_agent_authority(env.config, user_id="alice", agent_config=env.agent)
 
@@ -767,7 +767,7 @@ async def test_an_unavailable_grant_store_fails_closed(runtime_env, monkeypatch)
 
 
 def test_overlapping_runtime_grants_fail_admission(runtime_env):
-    from deerflow.mcp.agent_auth import McpAgentAuthorizationError, capture_agent_authority
+    from harbor.mcp.agent_auth import McpAgentAuthorizationError, capture_agent_authority
 
     env = runtime_env
     data = env.config.model_dump()
@@ -815,7 +815,7 @@ def _change_oauth(**updates):
     ],
 )
 def test_a_runtime_grant_admits_only_for_the_identity_it_was_approved_for(runtime_env, change, in_force):
-    from deerflow.mcp.agent_auth import agent_definition_digest, capture_agent_authority
+    from harbor.mcp.agent_auth import agent_definition_digest, capture_agent_authority
 
     env = runtime_env
     other_digest = agent_definition_digest(AgentConfig(name="other-bot"), "")
@@ -835,8 +835,8 @@ def test_a_runtime_grant_admits_only_for_the_identity_it_was_approved_for(runtim
 @pytest.fixture(params=["file", "sqlite"])
 def store(request, tmp_path, monkeypatch):
     if request.param == "file":
-        monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-        monkeypatch.setattr("deerflow.config.paths._paths", None)
+        monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+        monkeypatch.setattr("harbor.config.paths._paths", None)
         yield FileMcpAgentGrantStore()
         return
     store = SqlMcpAgentGrantStore(f"sqlite:///{tmp_path}/grants.db")
@@ -861,8 +861,8 @@ def test_store_replaces_lists_and_deletes(store):
 
 
 def test_file_store_never_applies_a_grant_to_another_binding(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    monkeypatch.setattr("harbor.config.paths._paths", None)
     store = FileMcpAgentGrantStore()
     store.put("Tickets", _stored())
     # Simulate a case-insensitive filesystem resolving "tickets" to the same file.
@@ -877,8 +877,8 @@ def test_file_store_never_applies_a_grant_to_another_binding(tmp_path, monkeypat
 
 
 def test_file_store_treats_a_grant_removed_during_a_read_as_absent(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    monkeypatch.setattr("harbor.config.paths._paths", None)
     store = FileMcpAgentGrantStore()
     store.put("b1", _stored(owners=["alice"]))
     store.put("b2", _stored(owners=["bob"]))
@@ -970,7 +970,7 @@ async def test_admin_api_maintains_runtime_grants(api_env):
     assert response.owners == ["alice"] and response.definition_digests == [env.digest] and response.approval == "current"
     assert (await router.get_binding("research-tickets", admin)).owners == ["alice"]
 
-    from deerflow.mcp.agent_auth import capture_agent_authority
+    from harbor.mcp.agent_auth import capture_agent_authority
 
     assert capture_agent_authority(api_env.config, user_id="alice", agent_config=env.agent) is not None
     assert (await router.delete_grant("research-tickets", admin)).status_code == 204
@@ -979,7 +979,7 @@ async def test_admin_api_maintains_runtime_grants(api_env):
 
 @pytest.mark.asyncio
 async def test_admin_api_reports_and_replaces_a_stale_grant(api_env):
-    from deerflow.mcp.agent_auth import capture_agent_authority
+    from harbor.mcp.agent_auth import capture_agent_authority
 
     router, env = api_env.router, api_env.env
     admin = _request("admin")

@@ -7,8 +7,8 @@ import uuid
 from collections.abc import Mapping
 from contextlib import asynccontextmanager
 
-from deerflow_extension_api import AgentRunError
 from fastapi import HTTPException, Request
+from harbor_extension_api import AgentRunError
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.types import Overwrite
 
@@ -20,19 +20,19 @@ from app.gateway.persistent_writes import run_drained_write
 from app.gateway.services import build_checkpoint_state_mutation_accessor
 from app.gateway.share_snapshot import MAX_SHARE_FILE_BYTES, OUTPUT_PREFIX, artifact_path
 from app.gateway.utils import sanitize_log_param
-from deerflow.config.paths import get_paths
-from deerflow.persistence.thread_meta import ThreadMetaStore
-from deerflow.persistence.thread_shares.sql import ThreadShareRepository
-from deerflow.runtime import ConflictError, ThreadOperationKind
-from deerflow.runtime.checkpointer.seed import delete_thread_checkpoints
-from deerflow.runtime.context_keys import checkpoint_agent_binding_metadata
-from deerflow.runtime.events.store.db import DbRunEventStore
-from deerflow.runtime.goal import goal_thread_lock
-from deerflow.runtime.journal import build_branch_history_seed_events
-from deerflow.runtime.user_context import get_effective_user_id
-from deerflow.sandbox.artifact_snapshot import publish_snapshot
-from deerflow.utils.file_io import run_file_io
-from deerflow.utils.messages import IMPORTED_HISTORY_CHANNEL, IMPORTED_HISTORY_KEY, IMPORTED_HISTORY_UNRESOLVED
+from harbor.config.paths import get_paths
+from harbor.persistence.thread_meta import ThreadMetaStore
+from harbor.persistence.thread_shares.sql import ThreadShareRepository
+from harbor.runtime import ConflictError, ThreadOperationKind
+from harbor.runtime.checkpointer.seed import delete_thread_checkpoints
+from harbor.runtime.context_keys import checkpoint_agent_binding_metadata
+from harbor.runtime.events.store.db import DbRunEventStore
+from harbor.runtime.goal import goal_thread_lock
+from harbor.runtime.journal import build_branch_history_seed_events
+from harbor.runtime.user_context import get_effective_user_id
+from harbor.sandbox.artifact_snapshot import publish_snapshot
+from harbor.utils.file_io import run_file_io
+from harbor.utils.messages import IMPORTED_HISTORY_CHANNEL, IMPORTED_HISTORY_KEY, IMPORTED_HISTORY_UNRESOLVED
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +102,7 @@ async def fork_share(request: Request, repo: ThreadShareRepository, token: str, 
     if share["artifacts"] and not _ARTIFACT_IMPORT_SUPPORTED:
         raise AgentRunError(422, "Importing a share with artifacts requires POSIX")
     owner = get_effective_user_id()
-    thread_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"deerflow-share:{owner}:{share['share_id']}:{request_id}"))
+    thread_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"harbor-share:{owner}:{share['share_id']}:{request_id}"))
     threads = get_thread_store(request)
     async with goal_thread_lock(thread_id):
         existing = await threads.get(thread_id, user_id=owner)

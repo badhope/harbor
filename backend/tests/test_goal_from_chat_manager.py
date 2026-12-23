@@ -321,7 +321,7 @@ async def test_from_chat_switch_during_handoff_never_runs_in_new_thread(monkeypa
 
     manager, calls = _make_manager(monkeypatch, respond=respond)
     monkeypatch.delattr(manager, "_lookup_thread_id")
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
     await manager.store.set_thread_id("feishu", "C1", "t-1", user_id="U1")
     replies = _captured_replies(manager)
 
@@ -371,7 +371,7 @@ async def test_from_chat_reports_actual_run_admission(monkeypatch, tmp_path, cha
         return httpx.Response(200, json={"metadata": {}})
 
     manager, calls = _make_manager(monkeypatch, respond=respond)
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
     replies = _captured_replies(manager)
     msg = replace(_msg("/goal from-chat"), channel_name=channel, metadata={"message_id": "goal-1", "conversation_id": "C1"})
     assert await manager._claim_inbound(msg)

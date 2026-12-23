@@ -19,12 +19,12 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.graph import START, StateGraph
 from langgraph.prebuilt import ToolNode
 
-from deerflow.agents.thread_state import ThreadState
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.sandbox.local.local_sandbox import LocalSandbox
-from deerflow.sandbox.read_failure import ReadFailureText
-from deerflow.sandbox.read_file_contract import READ_FILE_EMPTY
-from deerflow.sandbox.tools import read_file_tool
+from harbor.agents.thread_state import ThreadState
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.sandbox.local.local_sandbox import LocalSandbox
+from harbor.sandbox.read_failure import ReadFailureText
+from harbor.sandbox.read_file_contract import READ_FILE_EMPTY
+from harbor.sandbox.tools import read_file_tool
 
 _FIVE_LINES = "line1\nline2\nline3\nline4\nline5"
 type _AsyncReadFixture = tuple[Callable[..., Awaitable[ToolMessage]], SandboxConfig, LocalSandbox]
@@ -48,15 +48,15 @@ def _remote_runtime(tmp_path: Path, monkeypatch, *, marks_read_failures: bool) -
     runtime = _local_runtime(tmp_path)
     runtime.state["sandbox"]["sandbox_id"] = "sb-remote"
     provider = SimpleNamespace(get=lambda _sandbox_id: SimpleNamespace(marks_read_failures=marks_read_failures))
-    monkeypatch.setattr("deerflow.sandbox.tools.get_sandbox_provider", lambda: provider)
+    monkeypatch.setattr("harbor.sandbox.tools.get_sandbox_provider", lambda: provider)
     return runtime
 
 
 def _read(tmp_path, monkeypatch, **kwargs) -> str:
     runtime = _local_runtime(tmp_path)
     (tmp_path / "uploads" / "five.txt").write_text(_FIVE_LINES, encoding="utf-8", newline="\n")
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox("t1"))
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox("t1"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
     return read_file_tool.func(
         runtime=runtime,
         description="read a line range",
@@ -88,7 +88,7 @@ def test_start_line_negative_returns_clean_error(tmp_path, monkeypatch) -> None:
 
 
 def test_start_line_greater_than_end_line_returns_clean_error(tmp_path, monkeypatch) -> None:
-    from deerflow.sandbox.read_file_contract import READ_FILE_EMPTY_RANGE
+    from harbor.sandbox.read_file_contract import READ_FILE_EMPTY_RANGE
 
     result = _read(tmp_path, monkeypatch, start_line=4, end_line=2)
     assert result == READ_FILE_EMPTY_RANGE
@@ -127,7 +127,7 @@ def test_end_line_past_eof_clamps_to_last_line(tmp_path, monkeypatch) -> None:
 def test_contract_constants_parity_with_localsandbox() -> None:
     """count_file_lines must agree with LocalSandbox line numbering and all no-content
     strings must remain in READ_FILE_NO_CONTENT_RESULTS."""
-    from deerflow.sandbox.read_file_contract import (
+    from harbor.sandbox.read_file_contract import (
         READ_FILE_INVALID_RANGE,
         READ_FILE_NO_CONTENT_RESULTS,
         count_file_lines,
@@ -148,7 +148,7 @@ def _model_read(tmp_path, monkeypatch, content, *, directory="uploads", **kwargs
     runtime = _local_runtime(tmp_path)
     runtime.tool_call_id = "read-1"
     (tmp_path / directory / "five.txt").write_bytes(content)
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox("t1"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox("t1"))
     return read_file_tool.func(runtime=runtime, path=f"/mnt/user-data/{directory}/five.txt", **kwargs)
 
 
@@ -164,7 +164,7 @@ def test_short_model_range_labels_original_source_lines(tmp_path, monkeypatch, d
     )
     assert result.content == ("Source lines (for exact edits, copy the text after the first ' | '):\n2 | source\u2028note\n3 | \n4 | 12 | literal payload")
     assert result.status == "success"
-    assert result.additional_kwargs["deerflow_tool_meta"]["status"] == "success"
+    assert result.additional_kwargs["harbor_tool_meta"]["status"] == "success"
 
 
 @pytest.mark.parametrize("start_line", [1, 2])
@@ -211,7 +211,7 @@ def test_short_model_range_uses_effective_start_and_actual_line_count(
 def test_numbered_display_does_not_change_output_when_it_exceeds_budget(tmp_path, monkeypatch, limit) -> None:
     content = ("a" * 48 + "\n" + "b" * 48 + "\n" + "c" * 106).encode()
     monkeypatch.setattr(
-        "deerflow.config.app_config.get_app_config",
+        "harbor.config.app_config.get_app_config",
         lambda: SimpleNamespace(sandbox=SimpleNamespace(read_file_output_max_chars=limit)),
     )
     model = _model_read(tmp_path, monkeypatch, content, start_line=1, end_line=3)
@@ -229,7 +229,7 @@ def test_numbered_display_does_not_change_output_when_it_exceeds_budget(tmp_path
 def test_model_range_preserves_in_band_read_failure_text(tmp_path, monkeypatch, content) -> None:
     runtime = _remote_runtime(tmp_path, monkeypatch, marks_read_failures=False)
     runtime.tool_call_id = "read-1"
-    monkeypatch.setattr("deerflow.sandbox.tools._read_file_from_sandbox", lambda *args, **kwargs: content)
+    monkeypatch.setattr("harbor.sandbox.tools._read_file_from_sandbox", lambda *args, **kwargs: content)
 
     result = read_file_tool.func(runtime=runtime, path="/mnt/user-data/uploads/five.txt", start_line=2, end_line=4)
 
@@ -241,7 +241,7 @@ def test_model_range_labels_genuine_error_prefixed_local_content(tmp_path, monke
     string from it is genuine content and receives the `N | ` labels."""
     runtime = _local_runtime(tmp_path)
     runtime.tool_call_id = "read-1"
-    monkeypatch.setattr("deerflow.sandbox.tools._read_file_from_sandbox", lambda *args, **kwargs: "Error: timeout\nretry after 60s")
+    monkeypatch.setattr("harbor.sandbox.tools._read_file_from_sandbox", lambda *args, **kwargs: "Error: timeout\nretry after 60s")
 
     result = read_file_tool.func(runtime=runtime, path="/mnt/user-data/uploads/five.txt", start_line=1, end_line=2)
 
@@ -253,7 +253,7 @@ def test_model_range_labels_genuine_error_prefixed_content_on_a_marking_provider
     ``Error:`` as plain text, so the labeled range display applies to it."""
     runtime = _remote_runtime(tmp_path, monkeypatch, marks_read_failures=True)
     runtime.tool_call_id = "read-1"
-    monkeypatch.setattr("deerflow.sandbox.tools._read_file_from_sandbox", lambda *args, **kwargs: "Error: timeout\nretry after 60s")
+    monkeypatch.setattr("harbor.sandbox.tools._read_file_from_sandbox", lambda *args, **kwargs: "Error: timeout\nretry after 60s")
 
     result = read_file_tool.func(runtime=runtime, path="/mnt/user-data/uploads/five.txt", start_line=1, end_line=2)
 
@@ -265,9 +265,9 @@ def async_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _AsyncReadFix
     runtime = _local_runtime(tmp_path)
     sandbox = LocalSandbox("local:t1")
     provider = SimpleNamespace(get=lambda _: sandbox, get_scoped=lambda *args, **kwargs: sandbox)
-    monkeypatch.setattr("deerflow.sandbox.tools.get_sandbox_provider", lambda: provider)
-    config = SimpleNamespace(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"), authorization=None)
-    monkeypatch.setattr("deerflow.config.app_config.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.sandbox.tools.get_sandbox_provider", lambda: provider)
+    config = SimpleNamespace(sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"), authorization=None)
+    monkeypatch.setattr("harbor.config.app_config.get_app_config", lambda: config)
     graph = StateGraph(ThreadState).add_node("tools", ToolNode([read_file_tool])).add_edge(START, "tools").compile()
 
     async def read(*, filename: str = "source.txt", **bounds: int) -> ToolMessage:
@@ -301,7 +301,7 @@ async def test_async_read_follows_small_budget_column_hints(tmp_path: Path, asyn
     for _ in expected:
         assert result.status == "success"
         assert len(result.content) <= config.read_file_output_max_chars
-        if result.additional_kwargs["deerflow_tool_meta"]["status"] == "success":
+        if result.additional_kwargs["harbor_tool_meta"]["status"] == "success":
             chunks.append(result.content)
             break
         body, separator, marker = result.content.rpartition("\n... [truncated:")
@@ -388,10 +388,10 @@ async def test_async_read_resumes_long_line_until_the_original_text_is_reassembl
         assert len(result.content) <= config.read_file_output_max_chars == 50_000
         body, separator, marker = result.content.rpartition("\n... [truncated:")
         if not separator:
-            assert result.additional_kwargs["deerflow_tool_meta"]["status"] == "success"
+            assert result.additional_kwargs["harbor_tool_meta"]["status"] == "success"
             chunks.append(result.content)
             break
-        assert result.additional_kwargs["deerflow_tool_meta"]["status"] == "partial_success"
+        assert result.additional_kwargs["harbor_tool_meta"]["status"] == "partial_success"
         if page == 0 and with_crlf_lines:
             displayed_prefix = "before\n" if original_bounds else prefix
             assert body.startswith(displayed_prefix)
@@ -441,7 +441,7 @@ async def test_async_read_reports_invalid_column_requests_as_errors(tmp_path: Pa
     result = await read(**bounds)
 
     assert result.status == "error"
-    assert result.additional_kwargs["deerflow_tool_meta"]["status"] == "error"
+    assert result.additional_kwargs["harbor_tool_meta"]["status"] == "error"
     assert error in result.content
 
 
@@ -471,6 +471,6 @@ async def test_async_read_column_preserves_file_and_provider_failures(tmp_path: 
     failed = await read(**bounds)
 
     assert all(result.status == "error" for result in (missing, binary, failed))
-    assert missing.additional_kwargs["deerflow_tool_meta"]["error_type"] == "not_found"
+    assert missing.additional_kwargs["harbor_tool_meta"]["error_type"] == "not_found"
     assert "binary file" in binary.content
     assert failed.content == "Error: provider read failed"

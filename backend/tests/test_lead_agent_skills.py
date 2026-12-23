@@ -1,9 +1,9 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from deerflow.agents.lead_agent.prompt import get_skills_prompt_section
-from deerflow.config.agents_config import AgentConfig
-from deerflow.skills.types import Skill
+from harbor.agents.lead_agent.prompt import get_skills_prompt_section
+from harbor.config.agents_config import AgentConfig
+from harbor.skills.types import Skill
 
 
 class NamedTool:
@@ -30,12 +30,12 @@ def _mock_skill_storages(monkeypatch, skills):
     from types import SimpleNamespace
 
     mock_storage = SimpleNamespace(load_skills=lambda *, enabled_only: skills)
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kwargs: mock_storage)
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda user_id, **kwargs: mock_storage)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kwargs: mock_storage)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda user_id, **kwargs: mock_storage)
     monkeypatch.setattr(
-        "deerflow.config.get_app_config",
+        "harbor.config.get_app_config",
         lambda: SimpleNamespace(
-            skills=SimpleNamespace(container_path="/mnt/skills", use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage", get_skills_path=lambda: Path("/tmp/skills")),
+            skills=SimpleNamespace(container_path="/mnt/skills", use="harbor.skills.storage.local_skill_storage:LocalSkillStorage", get_skills_path=lambda: Path("/tmp/skills")),
             skill_evolution=SimpleNamespace(enabled=False),
         ),
     )
@@ -43,7 +43,7 @@ def _mock_skill_storages(monkeypatch, skills):
 
 def test_get_skills_prompt_section_returns_empty_when_no_skills_match(monkeypatch):
     skills = [_make_skill("skill1"), _make_skill("skill2")]
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
     _mock_skill_storages(monkeypatch, skills)
 
     result = get_skills_prompt_section(available_skills={"non_existent_skill"})
@@ -52,7 +52,7 @@ def test_get_skills_prompt_section_returns_empty_when_no_skills_match(monkeypatc
 
 def test_get_skills_prompt_section_returns_empty_when_available_skills_empty(monkeypatch):
     skills = [_make_skill("skill1"), _make_skill("skill2")]
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
     _mock_skill_storages(monkeypatch, skills)
 
     result = get_skills_prompt_section(available_skills=set())
@@ -61,7 +61,7 @@ def test_get_skills_prompt_section_returns_empty_when_available_skills_empty(mon
 
 def test_get_skills_prompt_section_returns_skills(monkeypatch):
     skills = [_make_skill("skill1"), _make_skill("skill2")]
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
     _mock_skill_storages(monkeypatch, skills)
 
     result = get_skills_prompt_section(available_skills={"skill1"})
@@ -72,7 +72,7 @@ def test_get_skills_prompt_section_returns_skills(monkeypatch):
 
 def test_get_skills_prompt_section_returns_all_when_available_skills_is_none(monkeypatch):
     skills = [_make_skill("skill1"), _make_skill("skill2")]
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
     _mock_skill_storages(monkeypatch, skills)
 
     result = get_skills_prompt_section(available_skills=None)
@@ -85,16 +85,16 @@ def test_get_skills_prompt_section_no_arg_cold_cache_loads_enabled_skills(monkey
     enabled-skills list while the synchronously-loaded disabled section is populated."""
     import threading
 
-    from deerflow.agents.lead_agent import prompt as prompt_mod
+    from harbor.agents.lead_agent import prompt as prompt_mod
 
     skills = [_make_skill("skill1"), _make_skill("skill2", enabled=False)]
     mock_storage = SimpleNamespace(load_skills=lambda *, enabled_only: [s for s in skills if s.enabled or not enabled_only])
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kwargs: mock_storage)
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda user_id, **kwargs: mock_storage)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kwargs: mock_storage)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda user_id, **kwargs: mock_storage)
     monkeypatch.setattr(
-        "deerflow.config.get_app_config",
+        "harbor.config.get_app_config",
         lambda: SimpleNamespace(
-            skills=SimpleNamespace(container_path="/mnt/skills", use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage", get_skills_path=lambda: Path("/tmp/skills")),
+            skills=SimpleNamespace(container_path="/mnt/skills", use="harbor.skills.storage.local_skill_storage:LocalSkillStorage", get_skills_path=lambda: Path("/tmp/skills")),
             skill_evolution=SimpleNamespace(enabled=False),
         ),
     )
@@ -112,7 +112,7 @@ def test_get_skills_prompt_section_no_arg_cold_cache_loads_enabled_skills(monkey
 
 def test_get_skills_prompt_section_includes_slash_activation_guidance(monkeypatch):
     skills = [_make_skill("data-analysis")]
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
     _mock_skill_storages(monkeypatch, skills)
 
     result = get_skills_prompt_section(available_skills={"data-analysis"})
@@ -124,13 +124,13 @@ def test_get_skills_prompt_section_includes_slash_activation_guidance(monkeypatc
 
 def test_get_skills_prompt_section_includes_self_evolution_rules(monkeypatch):
     skills = [_make_skill("skill1")]
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kwargs: __import__("types").SimpleNamespace(load_skills=lambda *, enabled_only: skills))
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda user_id, **kwargs: __import__("types").SimpleNamespace(load_skills=lambda *, enabled_only: skills))
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kwargs: __import__("types").SimpleNamespace(load_skills=lambda *, enabled_only: skills))
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda user_id, **kwargs: __import__("types").SimpleNamespace(load_skills=lambda *, enabled_only: skills))
     monkeypatch.setattr(
-        "deerflow.config.get_app_config",
+        "harbor.config.get_app_config",
         lambda: SimpleNamespace(
-            skills=SimpleNamespace(container_path="/mnt/skills", use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage", get_skills_path=lambda: Path("/tmp/skills")),
+            skills=SimpleNamespace(container_path="/mnt/skills", use="harbor.skills.storage.local_skill_storage:LocalSkillStorage", get_skills_path=lambda: Path("/tmp/skills")),
             skill_evolution=SimpleNamespace(enabled=True),
         ),
     )
@@ -140,13 +140,13 @@ def test_get_skills_prompt_section_includes_self_evolution_rules(monkeypatch):
 
 
 def test_get_skills_prompt_section_includes_self_evolution_rules_without_skills(monkeypatch):
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt._get_enabled_skills", lambda: [])
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kwargs: __import__("types").SimpleNamespace(load_skills=lambda *, enabled_only: []))
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda user_id, **kwargs: __import__("types").SimpleNamespace(load_skills=lambda *, enabled_only: []))
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt._get_enabled_skills", lambda: [])
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kwargs: __import__("types").SimpleNamespace(load_skills=lambda *, enabled_only: []))
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda user_id, **kwargs: __import__("types").SimpleNamespace(load_skills=lambda *, enabled_only: []))
     monkeypatch.setattr(
-        "deerflow.config.get_app_config",
+        "harbor.config.get_app_config",
         lambda: SimpleNamespace(
-            skills=SimpleNamespace(container_path="/mnt/skills", use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage", get_skills_path=lambda: Path("/tmp/skills")),
+            skills=SimpleNamespace(container_path="/mnt/skills", use="harbor.skills.storage.local_skill_storage:LocalSkillStorage", get_skills_path=lambda: Path("/tmp/skills")),
             skill_evolution=SimpleNamespace(enabled=True),
         ),
     )
@@ -157,14 +157,14 @@ def test_get_skills_prompt_section_includes_self_evolution_rules_without_skills(
 
 def test_get_skills_prompt_section_cache_respects_skill_evolution_toggle(monkeypatch):
     skills = [_make_skill("skill1")]
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kwargs: __import__("types").SimpleNamespace(load_skills=lambda *, enabled_only: skills))
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda user_id, **kwargs: __import__("types").SimpleNamespace(load_skills=lambda *, enabled_only: skills))
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kwargs: __import__("types").SimpleNamespace(load_skills=lambda *, enabled_only: skills))
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda user_id, **kwargs: __import__("types").SimpleNamespace(load_skills=lambda *, enabled_only: skills))
     config = SimpleNamespace(
-        skills=SimpleNamespace(container_path="/mnt/skills", use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage", get_skills_path=lambda: Path("/tmp/skills")),
+        skills=SimpleNamespace(container_path="/mnt/skills", use="harbor.skills.storage.local_skill_storage:LocalSkillStorage", get_skills_path=lambda: Path("/tmp/skills")),
         skill_evolution=SimpleNamespace(enabled=True),
     )
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.config.get_app_config", lambda: config)
 
     enabled_result = get_skills_prompt_section(available_skills=None)
     assert "Skill Self-Evolution" in enabled_result
@@ -176,21 +176,21 @@ def test_get_skills_prompt_section_cache_respects_skill_evolution_toggle(monkeyp
 
 def test_get_skills_prompt_section_uses_explicit_config_for_enabled_skills(monkeypatch):
     explicit_config = SimpleNamespace(
-        skills=SimpleNamespace(container_path="/mnt/alt-skills", use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage", get_skills_path=lambda: Path("/tmp/alt-skills")),
+        skills=SimpleNamespace(container_path="/mnt/alt-skills", use="harbor.skills.storage.local_skill_storage:LocalSkillStorage", get_skills_path=lambda: Path("/tmp/alt-skills")),
         skill_evolution=SimpleNamespace(enabled=False),
     )
 
     def fail_get_app_config():
         raise AssertionError("ambient get_app_config() must not be used when app_config is explicit")
 
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt._get_enabled_skills", lambda: [_make_skill("global-skill")])
-    monkeypatch.setattr("deerflow.config.get_app_config", fail_get_app_config)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt._get_enabled_skills", lambda: [_make_skill("global-skill")])
+    monkeypatch.setattr("harbor.config.get_app_config", fail_get_app_config)
     monkeypatch.setattr(
-        "deerflow.agents.lead_agent.prompt.get_or_new_skill_storage",
+        "harbor.agents.lead_agent.prompt.get_or_new_skill_storage",
         lambda app_config=None, **kwargs: __import__("types").SimpleNamespace(load_skills=lambda *, enabled_only: [_make_skill("explicit-skill")] if app_config is explicit_config else []),
     )
     monkeypatch.setattr(
-        "deerflow.agents.lead_agent.prompt.get_or_new_user_skill_storage",
+        "harbor.agents.lead_agent.prompt.get_or_new_user_skill_storage",
         lambda user_id, app_config=None, **kwargs: __import__("types").SimpleNamespace(load_skills=lambda *, enabled_only: [_make_skill("explicit-skill")] if app_config is explicit_config else []),
     )
 
@@ -203,9 +203,9 @@ def test_get_skills_prompt_section_uses_explicit_config_for_enabled_skills(monke
 def test_get_skills_prompt_section_deferred_path_uses_skill_index(monkeypatch):
     """When skill_names is provided, renders <skill_index> instead of <available_skills>."""
     skills = [_make_skill("data-analysis"), _make_skill("deep-research")]
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
     monkeypatch.setattr(
-        "deerflow.config.get_app_config",
+        "harbor.config.get_app_config",
         lambda: SimpleNamespace(
             skills=SimpleNamespace(container_path="/mnt/skills"),
             skill_evolution=SimpleNamespace(enabled=False),
@@ -213,8 +213,8 @@ def test_get_skills_prompt_section_deferred_path_uses_skill_index(monkeypatch):
     )
     # Deferred path never touches storage, but patch defensively in case of fallback.
     _null_storage = SimpleNamespace(load_skills=lambda *, enabled_only: [])
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kw: _null_storage)
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda *a, **kw: _null_storage)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kw: _null_storage)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda *a, **kw: _null_storage)
 
     # Deferred path: skill_names provided
     result = get_skills_prompt_section(
@@ -233,9 +233,9 @@ def test_get_skills_prompt_section_deferred_path_uses_skill_index(monkeypatch):
 def test_get_skills_prompt_section_legacy_path_when_skill_names_none(monkeypatch):
     """When skill_names is None, falls back to legacy <available_skills> rendering."""
     skills = [_make_skill("data-analysis")]
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt._get_enabled_skills", lambda: skills)
     monkeypatch.setattr(
-        "deerflow.config.get_app_config",
+        "harbor.config.get_app_config",
         lambda: SimpleNamespace(
             skills=SimpleNamespace(container_path="/mnt/skills"),
             skill_evolution=SimpleNamespace(enabled=False),
@@ -243,8 +243,8 @@ def test_get_skills_prompt_section_legacy_path_when_skill_names_none(monkeypatch
     )
     # Legacy path loads ALL skills (enabled + disabled) from storage for the disabled-skills section.
     _storage = SimpleNamespace(load_skills=lambda *, enabled_only: skills)
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kw: _storage)
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda *a, **kw: _storage)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kw: _storage)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda *a, **kw: _storage)
 
     # Legacy path: skill_names not provided
     result = get_skills_prompt_section(available_skills=None)
@@ -258,13 +258,13 @@ def test_get_skills_prompt_section_legacy_path_when_skill_names_none(monkeypatch
 def test_make_lead_agent_empty_skills_passed_correctly(monkeypatch):
     from unittest.mock import MagicMock
 
-    from deerflow.agents.lead_agent import agent as lead_agent_module
+    from harbor.agents.lead_agent import agent as lead_agent_module
 
     # Mock dependencies
     monkeypatch.setattr(lead_agent_module, "get_app_config", lambda: MagicMock())
     monkeypatch.setattr(lead_agent_module, "_resolve_model_name", lambda x=None, **kwargs: "default-model")
     monkeypatch.setattr(lead_agent_module, "create_chat_model", lambda **kwargs: "model")
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
     monkeypatch.setattr(lead_agent_module, "_load_enabled_available_skills", lambda available_skills, *, app_config, user_id=None, skill_storage=None: [])
     monkeypatch.setattr(lead_agent_module, "build_middlewares", lambda *args, **kwargs: [])
     monkeypatch.setattr(lead_agent_module, "create_agent", lambda **kwargs: kwargs)
@@ -307,7 +307,7 @@ def test_make_lead_agent_empty_skills_passed_correctly(monkeypatch):
 def test_make_lead_agent_custom_skill_allowlist_does_not_activate_tool_policy(monkeypatch):
     from unittest.mock import MagicMock
 
-    from deerflow.agents.lead_agent import agent as lead_agent_module
+    from harbor.agents.lead_agent import agent as lead_agent_module
 
     monkeypatch.setattr(lead_agent_module, "_resolve_model_name", lambda x=None, **kwargs: "default-model")
     monkeypatch.setattr(lead_agent_module, "create_chat_model", lambda **kwargs: "model")
@@ -316,7 +316,7 @@ def test_make_lead_agent_custom_skill_allowlist_does_not_activate_tool_policy(mo
     monkeypatch.setattr(lead_agent_module, "create_agent", lambda **kwargs: kwargs)
     monkeypatch.setattr(lead_agent_module, "load_agent_config", lambda x, *, user_id=None: AgentConfig(name="test", skills=["restricted", "legacy"]))
     monkeypatch.setattr(lead_agent_module, "_load_enabled_available_skills", lambda available_skills, *, app_config, user_id=None, skill_storage=None: [_make_skill("restricted", ["read_file", "web_search"]), _make_skill("legacy", None)])
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [NamedTool("task"), NamedTool("bash"), NamedTool("read_file"), NamedTool("web_search")])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [NamedTool("task"), NamedTool("bash"), NamedTool("read_file"), NamedTool("web_search")])
 
     mock_app_config = MagicMock()
     # make_lead_agent freezes the delta snapshot frequency from the app config;
@@ -341,7 +341,7 @@ def test_make_lead_agent_custom_skill_allowlist_does_not_activate_tool_policy(mo
 def test_make_lead_agent_all_legacy_skills_preserve_all_tools(monkeypatch):
     from unittest.mock import MagicMock
 
-    from deerflow.agents.lead_agent import agent as lead_agent_module
+    from harbor.agents.lead_agent import agent as lead_agent_module
 
     monkeypatch.setattr(lead_agent_module, "_resolve_model_name", lambda x=None, **kwargs: "default-model")
     monkeypatch.setattr(lead_agent_module, "create_chat_model", lambda **kwargs: "model")
@@ -350,7 +350,7 @@ def test_make_lead_agent_all_legacy_skills_preserve_all_tools(monkeypatch):
     monkeypatch.setattr(lead_agent_module, "create_agent", lambda **kwargs: kwargs)
     monkeypatch.setattr(lead_agent_module, "load_agent_config", lambda x, *, user_id=None: AgentConfig(name="test", skills=None))
     monkeypatch.setattr(lead_agent_module, "_load_enabled_available_skills", lambda available_skills, *, app_config, user_id=None, skill_storage=None: [_make_skill("legacy", None)])
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [NamedTool("bash"), NamedTool("read_file")])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [NamedTool("bash"), NamedTool("read_file")])
 
     mock_app_config = MagicMock()
     # make_lead_agent freezes the delta snapshot frequency from the app config;
@@ -371,9 +371,9 @@ def test_make_lead_agent_passive_empty_skill_policy_preserves_mcp_and_other_tool
 
     from langchain_core.tools import tool
 
-    from deerflow.agents.lead_agent import agent as lead_agent_module
-    from deerflow.agents.lead_agent import prompt as prompt_module
-    from deerflow.tools.mcp_metadata import tag_mcp_tool
+    from harbor.agents.lead_agent import agent as lead_agent_module
+    from harbor.agents.lead_agent import prompt as prompt_module
+    from harbor.tools.mcp_metadata import tag_mcp_tool
 
     @tool
     def lightrag_query(query: str) -> str:
@@ -399,7 +399,7 @@ def test_make_lead_agent_passive_empty_skill_policy_preserves_mcp_and_other_tool
         lambda x, *, user_id=None: AgentConfig(name="test", skills=["example-safe-skill"]),
     )
     monkeypatch.setattr(
-        "deerflow.tools.get_available_tools",
+        "harbor.tools.get_available_tools",
         lambda **kwargs: [
             NamedTool("bash"),
             NamedTool("read_file"),
@@ -440,7 +440,7 @@ def test_default_lead_agent_does_not_apply_installed_skill_allowlists(monkeypatc
     """
     from unittest.mock import MagicMock
 
-    from deerflow.agents.lead_agent import agent as lead_agent_module
+    from harbor.agents.lead_agent import agent as lead_agent_module
 
     monkeypatch.setattr(lead_agent_module, "_resolve_model_name", lambda x=None, **kwargs: "default-model")
     monkeypatch.setattr(lead_agent_module, "create_chat_model", lambda **kwargs: "model")
@@ -453,7 +453,7 @@ def test_default_lead_agent_does_not_apply_installed_skill_allowlists(monkeypatc
         lambda available_skills, *, app_config, user_id=None, skill_storage=None: [_make_skill("skill-reviewer", ["review_skill_package"])],
     )
     monkeypatch.setattr(
-        "deerflow.tools.get_available_tools",
+        "harbor.tools.get_available_tools",
         lambda **kwargs: [NamedTool("bash"), NamedTool("browser_navigate"), NamedTool("review_skill_package")],
     )
 
@@ -480,8 +480,8 @@ def test_make_lead_agent_fails_closed_when_skill_policy_load_fails(monkeypatch):
 
     import pytest
 
-    from deerflow.agents.lead_agent import agent as lead_agent_module
-    from deerflow.agents.lead_agent import prompt as prompt_module
+    from harbor.agents.lead_agent import agent as lead_agent_module
+    from harbor.agents.lead_agent import prompt as prompt_module
 
     monkeypatch.setattr(lead_agent_module, "_resolve_model_name", lambda x=None, **kwargs: "default-model")
     monkeypatch.setattr(lead_agent_module, "create_chat_model", lambda **kwargs: "model")
@@ -526,7 +526,7 @@ def test_make_lead_agent_drops_update_agent_on_github_channel(monkeypatch):
     """
     from unittest.mock import MagicMock
 
-    from deerflow.agents.lead_agent import agent as lead_agent_module
+    from harbor.agents.lead_agent import agent as lead_agent_module
 
     monkeypatch.setattr(lead_agent_module, "_resolve_model_name", lambda x=None, **kwargs: "default-model")
     monkeypatch.setattr(lead_agent_module, "create_chat_model", lambda **kwargs: "model")
@@ -535,7 +535,7 @@ def test_make_lead_agent_drops_update_agent_on_github_channel(monkeypatch):
     monkeypatch.setattr(lead_agent_module, "create_agent", lambda **kwargs: kwargs)
     monkeypatch.setattr(lead_agent_module, "load_agent_config", lambda x, *, user_id=None: AgentConfig(name="test", skills=None))
     monkeypatch.setattr(lead_agent_module, "_load_enabled_available_skills", lambda available_skills, *, app_config, user_id=None, skill_storage=None: [_make_skill("legacy", None)])
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [NamedTool("bash"), NamedTool("read_file")])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [NamedTool("bash"), NamedTool("read_file")])
 
     mock_app_config = MagicMock()
     # make_lead_agent freezes the delta snapshot frequency from the app config;
@@ -565,7 +565,7 @@ def test_make_lead_agent_keeps_update_agent_on_non_webhook_channels(monkeypatch)
     """
     from unittest.mock import MagicMock
 
-    from deerflow.agents.lead_agent import agent as lead_agent_module
+    from harbor.agents.lead_agent import agent as lead_agent_module
 
     monkeypatch.setattr(lead_agent_module, "_resolve_model_name", lambda x=None, **kwargs: "default-model")
     monkeypatch.setattr(lead_agent_module, "create_chat_model", lambda **kwargs: "model")
@@ -574,7 +574,7 @@ def test_make_lead_agent_keeps_update_agent_on_non_webhook_channels(monkeypatch)
     monkeypatch.setattr(lead_agent_module, "create_agent", lambda **kwargs: kwargs)
     monkeypatch.setattr(lead_agent_module, "load_agent_config", lambda x, *, user_id=None: AgentConfig(name="test", skills=None))
     monkeypatch.setattr(lead_agent_module, "_load_enabled_available_skills", lambda available_skills, *, app_config, user_id=None, skill_storage=None: [_make_skill("legacy", None)])
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [NamedTool("bash")])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [NamedTool("bash")])
 
     mock_app_config = MagicMock()
     # make_lead_agent freezes the delta snapshot frequency from the app config;
@@ -595,9 +595,9 @@ def test_make_lead_agent_keeps_update_agent_on_non_webhook_channels(monkeypatch)
 def test_make_lead_agent_keeps_lead_skill_policy_empty_when_delegating(monkeypatch):
     from unittest.mock import MagicMock
 
-    from deerflow.agents.lead_agent import agent as lead_agent_module
-    from deerflow.config.app_config import LlmCallConfig
-    from deerflow.sandbox.middleware import SandboxMiddleware
+    from harbor.agents.lead_agent import agent as lead_agent_module
+    from harbor.config.app_config import LlmCallConfig
+    from harbor.sandbox.middleware import SandboxMiddleware
 
     monkeypatch.setattr(lead_agent_module, "_resolve_model_name", lambda x=None, **kwargs: "default-model")
     monkeypatch.setattr(lead_agent_module, "create_chat_model", lambda **kwargs: "model")
@@ -611,7 +611,7 @@ def test_make_lead_agent_keeps_lead_skill_policy_empty_when_delegating(monkeypat
             allowed_subagents=["specialist"],
         ),
     )
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [NamedTool("task"), NamedTool("bash")])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [NamedTool("task"), NamedTool("bash")])
 
     mock_app_config = MagicMock()
     mock_app_config.llm_call = LlmCallConfig()

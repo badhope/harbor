@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 describe("landing Hero", () => {
-  it("renders a single DeerFlow h1, verified entry-point links, and the 3-tier harness blueprint", () => {
+  it("renders a single Harbor h1, verified entry-point links, and the 3-tier harness blueprint", () => {
     rs.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(null, { status: 204 }),
     );
@@ -24,7 +24,7 @@ describe("landing Hero", () => {
 
     const headings = screen.getAllByRole("heading", { level: 1 });
     expect(headings).toHaveLength(1);
-    expect(headings[0]?.textContent).toContain("DeerFlow");
+    expect(headings[0]?.textContent).toContain("Harbor");
 
     const getStarted = screen.getByRole("link", { name: /get started/i });
     expect(getStarted.getAttribute("href")).toBe("/workspace");
@@ -39,12 +39,12 @@ describe("landing Hero", () => {
 
     const github = screen.getByRole("link", { name: /open source/i });
     expect(github.getAttribute("href")).toBe(
-      "https://github.com/bytedance/deer-flow",
+      "https://github.com/badhope/harbor",
     );
 
     const diagram = document.getElementById("architecture");
     expect(diagram).not.toBeNull();
-    expect(screen.queryByText("deerflow://")).toBeNull();
+    expect(screen.queryByText("harbor://")).toBeNull();
 
     // Tier 1: Entry & Triggers
     expect(screen.getByText("Web Workspace")).toBeTruthy();
@@ -219,7 +219,7 @@ describe("landing Hero", () => {
     render(<Hero locale="zh-CN" />);
 
     const heading = screen.getByRole("heading", { level: 1 });
-    expect(heading.textContent).toContain("DeerFlow");
+    expect(heading.textContent).toContain("Harbor");
     expect(heading.textContent).toContain("开源超级智能体引擎");
 
     expect(
@@ -306,6 +306,6 @@ describe("landing Hero", () => {
     expect(screen.queryByTestId("hero-github-metrics")).toBeNull();
     expect(
       screen.getByRole("link", { name: "Open Source" }).getAttribute("href"),
-    ).toBe("https://github.com/bytedance/deer-flow");
+    ).toBe("https://github.com/badhope/harbor");
   });
 });

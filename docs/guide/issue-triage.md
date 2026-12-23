@@ -11,7 +11,7 @@ Set `TRIAGE_LLM_API_KEY` or `OPENAI_API_KEY` in your environment, then run from 
 repository root:
 
 ```bash
-python scripts/score_issues.py --repo bytedance/deer-flow --limit 20 \
+python scripts/score_issues.py --repo badhope/harbor --limit 20 \
   --output-json results.json --output-md report.md
 python scripts/score_issues.py --input-json issues.json --output-md report.md
 ```
@@ -95,7 +95,7 @@ Reports are read-only by default. Preview eligible label operations with:
 
 ```bash
 python scripts/score_issues.py --input-json issues.json \
-  --repo bytedance/deer-flow --dry-run
+  --repo badhope/harbor --dry-run
 ```
 
 `--apply-labels` explicitly enables writes through `gh`. Only labels declared

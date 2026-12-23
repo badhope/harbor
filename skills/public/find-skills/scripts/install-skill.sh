@@ -22,11 +22,11 @@ if [[ -z "$SKILL_NAME" || "$SKILL_NAME" == "$FULL_SKILL_NAME" ]]; then
   exit 1
 fi
 
-# Find project root by looking for deer-flow.code-workspace
+# Find project root by looking for harbor.code-workspace
 find_project_root() {
   local dir="$PWD"
   while [[ "$dir" != "/" ]]; do
-    if [[ -f "$dir/deer-flow.code-workspace" ]]; then
+    if [[ -f "$dir/harbor.code-workspace" ]]; then
       echo "$dir"
       return 0
     fi
@@ -38,7 +38,7 @@ find_project_root() {
 
 if ! PROJECT_ROOT="$(find_project_root)"; then
   printf '%s\n' \
-    'Error: Could not find a DeerFlow checkout (deer-flow.code-workspace not found).' \
+    'Error: Could not find a Harbor checkout (harbor.code-workspace not found).' \
     "This installer only links skills into a checkout's skills/custom directory." \
     'In a sandbox or Web session, ask an administrator to install a .skill archive through Capability Center → Skills → My skills → Install .skill.' >&2
   exit 1

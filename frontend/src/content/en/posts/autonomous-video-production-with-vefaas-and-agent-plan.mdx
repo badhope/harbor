@@ -1,6 +1,6 @@
 ---
-title: End-to-End Autonomous Video Production with DeerFlow, BytePlus Agent Plan, and veFaaS Cloud Sandboxes
-description: How DeerFlow pairs Deep Research, a deterministic director skill (preflight.py + generate.py + stitch.sh), BytePlus Agent Plan (Seedream & Seedance 2.5), and serverless veFaaS sandboxes to go from reference images and a goal to a 1080p video with synchronized audio.
+title: End-to-End Autonomous Video Production with Harbor, BytePlus Agent Plan, and veFaaS Cloud Sandboxes
+description: How Harbor pairs Deep Research, a deterministic director skill (preflight.py + generate.py + stitch.sh), BytePlus Agent Plan (Seedream & Seedance 2.5), and serverless veFaaS sandboxes to go from reference images and a goal to a 1080p video with synchronized audio.
 date: 2026-12-15
 tags:
   - Agents
@@ -9,24 +9,24 @@ tags:
   - Multimodal
 ---
 
-## End-to-End Autonomous Video Production with DeerFlow, BytePlus Agent Plan, and veFaaS Cloud Sandboxes
+## End-to-End Autonomous Video Production with Harbor, BytePlus Agent Plan, and veFaaS Cloud Sandboxes
 
 Most AI video demos still rely on a human writing the shot list by hand and pasting prompts into a web UI. The moment you ask an agent to run the full pipeline — researching a topic, authoring a director script, validating timing and asset references, calling an external generator, and stitching clips inside an isolated cloud environment — free-form prompting breaks down fast.
 
-In DeerFlow 2.0, combining a **deterministic director skill** (`skills/public/video-generation`), **BytePlus Agent Plan** (one unified API key for LLM reasoning, Seedream reference images, and Seedance 2.5 video with synchronized audio), and **BytePlus veFaaS Cloud Sandboxes** turns that fragile manual workflow into an autonomous end-to-end loop. Given reference images and a single high-level goal, DeerFlow researches, plans, writes the production script, passes a deterministic preflight gate, renders draft and 1080p deliverables inside a remote serverless sandbox, and presents the finished video.
+In Harbor 2.0, combining a **deterministic director skill** (`skills/public/video-generation`), **BytePlus Agent Plan** (one unified API key for LLM reasoning, Seedream reference images, and Seedance 2.5 video with synchronized audio), and **BytePlus veFaaS Cloud Sandboxes** turns that fragile manual workflow into an autonomous end-to-end loop. Given reference images and a single high-level goal, Harbor researches, plans, writes the production script, passes a deterministic preflight gate, renders draft and 1080p deliverables inside a remote serverless sandbox, and presents the finished video.
 
 ## System Architecture
 
-Instead of bundling media binaries onto the Gateway host or hardcoding vendor logic into the core runtime, DeerFlow splits responsibilities across four clean layers:
+Instead of bundling media binaries onto the Gateway host or hardcoding vendor logic into the core runtime, Harbor splits responsibilities across four clean layers:
 
 | Layer | Component | Responsibility |
 | --- | --- | --- |
-| **Planning & Research** | DeerFlow 2.0 Lead Agent (`dola-seed-2.1-turbo`) | Plans milestones, runs Deep Research into `/mnt/user-data/outputs/*.md`, authors director prompts in `/mnt/user-data/workspace/*.txt`, and verifies generated outputs |
+| **Planning & Research** | Harbor 2.0 Lead Agent (`dola-seed-2.1-turbo`) | Plans milestones, runs Deep Research into `/mnt/user-data/outputs/*.md`, authors director prompts in `/mnt/user-data/workspace/*.txt`, and verifies generated outputs |
 | **Director Skill** | `skills/public/video-generation` | Provides commercial short-film templates (`templates/commercial-short-ad.md`), deterministic prompt linting (`scripts/preflight.py`), rendering (`scripts/generate.py`), and FFmpeg stitching (`scripts/stitch.sh`) |
-| **Unified Multimodal API** | [BytePlus Agent Plan](https://www.byteplus.com/en/activity/agentplan?utm_campaign=deer_flow&utm_content=deer_flow&utm_medium=devrel&utm_source=OWO&utm_term=deer_flow) | Powers LLM planning (`dola-seed-2.1-turbo`), reference keyframes (`dola-seedream-5.0-pro` / `5.5`), and native-audio video rendering (`dreamina-seedance-2.5` / `dreamina-seedance-2.5-flash`, `4`–`30`s per clip) through one OpenAI-compatible endpoint (`https://ark.ap-southeast.bytepluses.com/api/plan/v3`) and `$BYTEPLUS_AGENTPLAN_API_KEY` |
-| **Isolated Cloud Execution** | [BytePlus veFaaS Sandbox](https://www.byteplus.com/en/product/vefaas?utm_campaign=deer_flow&utm_content=deer_flow&utm_medium=devrel&utm_source=OWO&utm_term=deer_flow) | Executes bash, `preflight.py`, `generate.py`, and `ffmpeg` assembly inside serverless `all-in-one-sandbox` containers managed by `VeFaaSSandboxProvider` (SigV4 control plane + `AioSandbox` HTTP data plane) |
+| **Unified Multimodal API** | [BytePlus Agent Plan](https://www.byteplus.com/en/activity/agentplan?utm_campaign=harbor&utm_content=harbor&utm_medium=devrel&utm_source=OWO&utm_term=harbor) | Powers LLM planning (`dola-seed-2.1-turbo`), reference keyframes (`dola-seedream-5.0-pro` / `5.5`), and native-audio video rendering (`dreamina-seedance-2.5` / `dreamina-seedance-2.5-flash`, `4`–`30`s per clip) through one OpenAI-compatible endpoint (`https://ark.ap-southeast.bytepluses.com/api/plan/v3`) and `$BYTEPLUS_AGENTPLAN_API_KEY` |
+| **Isolated Cloud Execution** | [BytePlus veFaaS Sandbox](https://www.byteplus.com/en/product/vefaas?utm_campaign=harbor&utm_content=harbor&utm_medium=devrel&utm_source=OWO&utm_term=harbor) | Executes bash, `preflight.py`, `generate.py`, and `ffmpeg` assembly inside serverless `all-in-one-sandbox` containers managed by `VeFaaSSandboxProvider` (SigV4 control plane + `AioSandbox` HTTP data plane) |
 
-Because everything runs through `VeFaaSSandboxProvider`, media dependencies (`ffmpeg`, Python runtimes, and video downloads) stay off the DeerFlow Gateway host, while the Lead Agent sees the standard `/mnt/user-data/uploads`, `/mnt/user-data/workspace`, and `/mnt/user-data/outputs` layout.
+Because everything runs through `VeFaaSSandboxProvider`, media dependencies (`ffmpeg`, Python runtimes, and video downloads) stay off the Harbor Gateway host, while the Lead Agent sees the standard `/mnt/user-data/uploads`, `/mnt/user-data/workspace`, and `/mnt/user-data/outputs` layout.
 
 ## Why a Deterministic Director Gate Matters
 
@@ -51,21 +51,21 @@ We validated the full autonomous pipeline — no manual script editing, no local
 
 ### 1. 15-Second Technical Explainer (`2026 AI Agent Harness`)
 
-- **Inputs**: Two uploaded visual reference images (macro detail anchor + modular architectural diorama) and a single high-level goal asking DeerFlow to research 2026 AI agent harness engineering and turn the findings into a 15s 1080p video.
-- **Autonomous Execution**: Inside the veFaaS cloud sandbox, DeerFlow's Lead Agent completed Deep Research into `2026-ai-agent-harness-research.md`, synthesized the structured beat-synced prompt in `/mnt/user-data/workspace/agent_harness_15s.txt`, passed `scripts/preflight.py`, and rendered `/mnt/user-data/outputs/2026-ai-agent-harness-1080p.mp4` via `generate.py`.
+- **Inputs**: Two uploaded visual reference images (macro detail anchor + modular architectural diorama) and a single high-level goal asking Harbor to research 2026 AI agent harness engineering and turn the findings into a 15s 1080p video.
+- **Autonomous Execution**: Inside the veFaaS cloud sandbox, Harbor's Lead Agent completed Deep Research into `2026-ai-agent-harness-research.md`, synthesized the structured beat-synced prompt in `/mnt/user-data/workspace/agent_harness_15s.txt`, passed `scripts/preflight.py`, and rendered `/mnt/user-data/outputs/2026-ai-agent-harness-1080p.mp4` via `generate.py`.
 
 ![2026 AI Agent Harness: 2 input reference images (top) and 4 frames from the autonomous 15s 1080p Seedance 2.5 output (bottom)](/images/blog/agent-harness-15s-storyboard.jpg)
 
 ### 2. 30-Second EV Launch Commercial (`AURA GT-01`)
 
 - **Inputs**: Three visual-bible reference frames (exterior hero shot, cockpit detail macro, and rear tunnel lighting) and a goal prompt requesting a 30-second cinema-style electric vehicle launch commercial.
-- **Autonomous Execution**: Leveraging Seedance 2.5's 30-second single-clip capacity, DeerFlow autonomously drafted `/mnt/user-data/outputs/2026-ev-cinema-commercial-brief.md`, validated the 30-second shot list through `preflight.py`, and executed the full 1080p single-pass render into `/mnt/user-data/outputs/aura-gt01-cinema-30s-1080p.mp4` with native synchronized audio.
+- **Autonomous Execution**: Leveraging Seedance 2.5's 30-second single-clip capacity, Harbor autonomously drafted `/mnt/user-data/outputs/2026-ev-cinema-commercial-brief.md`, validated the 30-second shot list through `preflight.py`, and executed the full 1080p single-pass render into `/mnt/user-data/outputs/aura-gt01-cinema-30s-1080p.mp4` with native synchronized audio.
 
 ![AURA GT-01: 3 visual-bible reference frames (top) and 4 frames from the autonomous 30s 1080p Seedance 2.5 launch commercial (bottom)](/images/blog/aura-gt01-30s-storyboard.jpg)
 
 ## Production Lessons & Upstream Fixes
 
-Running real multi-minute research and video generation jobs inside serverless cloud sandboxes immediately surfaced control-plane edge cases that synthetic unit tests miss. During verification, we fixed three live `VeFaaSSandboxProvider` issues upstream in [PR #8984](https://github.com/bytedance/deer-flow/pull/8984):
+Running real multi-minute research and video generation jobs inside serverless cloud sandboxes immediately surfaced control-plane edge cases that synthetic unit tests miss. During verification, we fixed three live `VeFaaSSandboxProvider` issues upstream in [PR #8984](https://github.com/badhope/harbor/pull/8984):
 
 1. **Handling `Ready` alongside `Running`**: veFaaS `DescribeSandbox` can report `Ready` for a live sandbox instance; polling now accepts both `Running` and `Ready` cleanly instead of timing out healthy instances.
 2. **Idempotent `ResourceNotFound` handling during teardown**: Treating `ResourceNotFound` / not-found control-plane errors as clean absence prevents release and reconciliation loops from treating already-reaped instances as failure states.
@@ -87,7 +87,7 @@ Combine **BytePlus Agent Plan** with **BytePlus veFaaS Cloud Sandbox** in `confi
 models:
   - name: dola-seed-2.1-turbo-ap
     display_name: Dola-Seed-2.1-Turbo (BytePlus Agent Plan)
-    use: deerflow.models.patched_deepseek:PatchedChatDeepSeek
+    use: harbor.models.patched_deepseek:PatchedChatDeepSeek
     model: dola-seed-2.1-turbo
     api_base: https://ark.ap-southeast.bytepluses.com/api/plan/v3
     api_key: $BYTEPLUS_AGENTPLAN_API_KEY
@@ -106,7 +106,7 @@ models:
           type: disabled
 
 sandbox:
-  use: deerflow.community.vefaas_sandbox:VeFaaSSandboxProvider
+  use: harbor.community.vefaas_sandbox:VeFaaSSandboxProvider
   vefaas:
     region: ap-southeast-1
     endpoint: https://vefaas.ap-southeast-1.byteplusapi.com

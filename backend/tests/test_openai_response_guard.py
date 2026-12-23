@@ -8,15 +8,15 @@ import httpx
 import pytest
 from langchain_core.messages import HumanMessage, ToolMessage
 
-from deerflow.agents.middlewares.model_length_finish_reason_middleware import ModelLengthFinishReasonMiddleware
-from deerflow.config.app_config import AppConfig
-from deerflow.config.model_config import ModelConfig
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.models.factory import create_chat_model
-from deerflow.models.openai_response import GuardedChatOpenAI
-from deerflow.models.patched_deepseek import PatchedChatDeepSeek
-from deerflow.models.response_errors import STREAM_TRUNCATED_METADATA_KEY, EmptyModelResponseError
-from deerflow.subagents.status_contract import make_subagent_additional_kwargs
+from harbor.agents.middlewares.model_length_finish_reason_middleware import ModelLengthFinishReasonMiddleware
+from harbor.config.app_config import AppConfig
+from harbor.config.model_config import ModelConfig
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.models.factory import create_chat_model
+from harbor.models.openai_response import GuardedChatOpenAI
+from harbor.models.patched_deepseek import PatchedChatDeepSeek
+from harbor.models.response_errors import STREAM_TRUNCATED_METADATA_KEY, EmptyModelResponseError
+from harbor.subagents.status_contract import make_subagent_additional_kwargs
 
 
 def test_http_200_with_empty_choices_raises_retryable_response_error():
@@ -51,7 +51,7 @@ def test_http_200_with_empty_choices_raises_retryable_response_error():
         asyncio.run(http_async_client.aclose())
 
 
-# A streamed tool call that ends with no finish reason must not run (bytedance/deer-flow#8900).
+# A streamed tool call that ends with no finish reason must not run (badhope/harbor#8900).
 _ARGS = json.dumps({"path": "/mnt/user-data/workspace/billing.py", "content": 'RATES = {"basic": 12, "pro": 36}\n\ndef invoice(plan):\n    return RATES[plan]\n'})
 # Cut right after the first "}" inside the new content, as in the issue.
 _CUT_ARGS = _ARGS[: _ARGS.index("}") + 1]
@@ -213,7 +213,7 @@ def _responses_stream(*, cut: bool, response_id: str = "resp_1") -> bytes:
 async def test_str_replace_omits_only_root_oneof_on_openai_wire(use, responses, direct):
     from langchain_core.utils.function_calling import convert_to_openai_tool
 
-    from deerflow.sandbox.tools import str_replace_tool
+    from harbor.sandbox.tools import str_replace_tool
 
     tool = convert_to_openai_tool(str_replace_tool)
     original = json.loads(json.dumps(tool))
@@ -238,7 +238,7 @@ async def test_str_replace_omits_only_root_oneof_on_openai_wire(use, responses, 
             model = create_chat_model(
                 app_config=AppConfig(
                     models=[ModelConfig(name="test-model", model="test-model", use=use)],
-                    sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+                    sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
                 ),
                 attach_tracing=False,
                 api_key="sk-test",

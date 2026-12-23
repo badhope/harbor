@@ -10,10 +10,10 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage
 
 from app.gateway.routers import input_polish
-from deerflow.config.app_config import AppConfig
-from deerflow.config.model_config import ModelConfig
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.utils import oneshot_llm
+from harbor.config.app_config import AppConfig
+from harbor.config.model_config import ModelConfig
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.utils import oneshot_llm
 
 
 @pytest.fixture(autouse=True)
@@ -139,7 +139,7 @@ def test_polish_input_preserves_unicode_separators_in_fenced_json():
                         use_responses_api=False,
                     )
                 ],
-                sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+                sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
             )
             return await input_polish.polish_input.__wrapped__(input_polish.InputPolishRequest(text=draft), request=None, config=config)
 
@@ -344,7 +344,7 @@ def test_polish_input_rejects_length_capped_http_response() -> None:
                         use_responses_api=False,
                     )
                 ],
-                sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+                sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
             )
             return await input_polish.polish_input.__wrapped__(
                 input_polish.InputPolishRequest(text="Please polish this long draft."),
@@ -370,13 +370,13 @@ class TestInputPolishModelAuthorization:
         from app.gateway import authz
         from app.gateway.deps import get_config
         from app.gateway.routers import models
-        from deerflow.authz.rbac import RbacAuthorizationProvider
-        from deerflow.config.authorization_config import AuthorizationConfig
+        from harbor.authz.rbac import RbacAuthorizationProvider
+        from harbor.config.authorization_config import AuthorizationConfig
 
         user = SimpleNamespace(id="user-123", system_role="user", oauth_provider=None, oauth_id=None)
         config = AppConfig(
             models=[ModelConfig(name=name, model=name, use="langchain_openai:ChatOpenAI") for name in ["restricted", "allowed"]],
-            sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+            sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
             authorization=AuthorizationConfig(enabled=True, fail_closed=True),
         )
         provider = RbacAuthorizationProvider(roles={"user": {"models": {"allow": ["allowed"]}}})

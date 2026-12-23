@@ -8,7 +8,7 @@ the Gateway's custom-skill edit route applies.
 
 Only the LLM security scan is stubbed; the app config is pinned so the lookup
 needs no ``config.yaml`` on disk, and the edit runs against the real per-user
-storage under ``DEER_FLOW_HOME``. With a shared extensions config resolved, the
+storage under ``HARBOR_HOME``. With a shared extensions config resolved, the
 edit also publishes the cross-replica skills cache reset marker (a lock file
 and an atomic replace), which must stay off the loop as well.
 """
@@ -22,12 +22,12 @@ from types import SimpleNamespace
 
 import pytest
 
-import deerflow.tools.skill_manage_tool as skill_manage_module
-from deerflow.agents.lead_agent import prompt as prompt_module
-from deerflow.config.app_config import AppConfig
-from deerflow.config.extensions_config import reset_extensions_config
-from deerflow.config.paths import get_paths
-from deerflow.config.shared_reset_marker import SharedResetMarkerTracker
+import harbor.tools.skill_manage_tool as skill_manage_module
+from harbor.agents.lead_agent import prompt as prompt_module
+from harbor.config.app_config import AppConfig
+from harbor.config.extensions_config import reset_extensions_config
+from harbor.config.paths import get_paths
+from harbor.config.shared_reset_marker import SharedResetMarkerTracker
 
 pytestmark = pytest.mark.asyncio
 
@@ -41,8 +41,8 @@ _RUNTIME = SimpleNamespace(
 
 @pytest.fixture(autouse=True)
 def _isolate_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    monkeypatch.setattr("harbor.config.paths._paths", None)
 
 
 def _install_skill() -> Path:
@@ -56,7 +56,7 @@ def _install_skill() -> Path:
 async def test_skill_manage_edit_does_not_block_event_loop(monkeypatch) -> None:
     skill_file = await asyncio.to_thread(_install_skill)
     config = AppConfig.model_validate({"sandbox": {"use": "test"}})
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.config.get_app_config", lambda: config)
 
     async def _allow_scan(*args, **kwargs):
         return SimpleNamespace(decision="allow", reason="anchor stub")
@@ -74,11 +74,11 @@ async def test_skill_manage_edit_publishes_the_shared_marker_off_the_loop(monkey
     await asyncio.to_thread(_install_skill)
     config_path = tmp_path / "extensions_config.json"
     await asyncio.to_thread(config_path.write_text, json.dumps({"mcpServers": {}, "skills": {}}), encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(config_path))
     reset_extensions_config()
     monkeypatch.setattr(prompt_module, "_skills_cache_reset_tracker", SharedResetMarkerTracker(prompt_module.SKILLS_CACHE_RESET_MARKER))
     config = AppConfig.model_validate({"sandbox": {"use": "test"}})
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.config.get_app_config", lambda: config)
 
     async def _allow_scan(*args, **kwargs):
         return SimpleNamespace(decision="allow", reason="anchor stub")

@@ -15,16 +15,16 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from support.postgres import asyncpg_test_url
 
-from deerflow.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
-from deerflow.persistence.run.model import CompletedRunSnapshotRow, RunChangeClockRow, RunProducerPolicyRow, RunRow
-from deerflow.persistence.run.sql import RunRepository
-from deerflow.persistence.thread_meta.model import ThreadMetaRow
-from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
-from deerflow.runtime import RunManager
-from deerflow.runtime.events import producer
-from deerflow.runtime.events.store.db import DbRunEventStore
-from deerflow.runtime.journal import build_branch_history_seed_events, build_checkpoint_history_seed_events
-from deerflow.runtime.runs.schemas import ThreadOperationKind
+from harbor.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
+from harbor.persistence.run.model import CompletedRunSnapshotRow, RunChangeClockRow, RunProducerPolicyRow, RunRow
+from harbor.persistence.run.sql import RunRepository
+from harbor.persistence.thread_meta.model import ThreadMetaRow
+from harbor.persistence.thread_meta.sql import ThreadMetaRepository
+from harbor.runtime import RunManager
+from harbor.runtime.events import producer
+from harbor.runtime.events.store.db import DbRunEventStore
+from harbor.runtime.journal import build_branch_history_seed_events, build_checkpoint_history_seed_events
+from harbor.runtime.runs.schemas import ThreadOperationKind
 
 
 @pytest_asyncio.fixture
@@ -167,12 +167,12 @@ async def test_trigger_independently_checks_seed_grant(seed_db, turn):
     async with db.manager.reserve_thread_operation("thread", kind=ThreadOperationKind.checkpoint_write, user_id="alice") as reservation:
         authority = producer.history_seed_authority(reservation, db.thread, seed_kind="checkpoint")
         async with db.sf() as session, session.begin():
-            await session.execute(text("SELECT set_config('deerflow.event_authority', :value, true)"), {"value": json.dumps(authority.to_storage())})
+            await session.execute(text("SELECT set_config('harbor.event_authority', :value, true)"), {"value": json.dumps(authority.to_storage())})
             session.add(RunEventRow(thread_id="thread", run_id=f"checkpoint-seed-thread-{turn}", user_id="alice", event_type="llm.human.input", category="message", seq=1))
         await db.events.delete_by_thread("thread", user_id="alice")
         with pytest.raises(DBAPIError):
             async with db.sf() as session, session.begin():
-                await session.execute(text("SELECT set_config('deerflow.event_authority', :value, true)"), {"value": json.dumps(authority.to_storage())})
+                await session.execute(text("SELECT set_config('harbor.event_authority', :value, true)"), {"value": json.dumps(authority.to_storage())})
                 session.add(RunEventRow(thread_id="thread", run_id="checkpoint-seed-thread-1", user_id="alice", event_type="llm.human.input", category="message", seq=2))
     assert await db.events.list_messages("thread", user_id=None) == []
 
@@ -263,7 +263,7 @@ async def test_strict_trigger_rejects_forged_or_overbroad_seed_grants(seed_db, m
             del grant["thread_incarnation"]
         with pytest.raises(DBAPIError):
             async with db.sf() as session, session.begin():
-                await session.execute(text("SELECT set_config('deerflow.event_authority', :value, true)"), {"value": json.dumps(grant)})
+                await session.execute(text("SELECT set_config('harbor.event_authority', :value, true)"), {"value": json.dumps(grant)})
                 session.add(RunEventRow(**event, seq=1))
     assert await db.events.list_messages("thread", user_id=None) == []
 

@@ -9,24 +9,24 @@ from pathlib import Path
 import pytest
 from support.batch_owner import owner_admin, owner_normal
 
-from deerflow.authz.provider import Principal
-from deerflow.config.app_config import AppConfig
-from deerflow.config.subagent_batches_config import SubagentBatchesConfig
-from deerflow.config.subagent_runtime_config import SubagentRuntimeConfig
-from deerflow.subagents.batch_service import SubagentBatchService
-from deerflow.subagents.capacity import SubagentExecutionCapacity
-from deerflow.subagents.config import SubagentConfig
+from harbor.authz.provider import Principal
+from harbor.config.app_config import AppConfig
+from harbor.config.subagent_batches_config import SubagentBatchesConfig
+from harbor.config.subagent_runtime_config import SubagentRuntimeConfig
+from harbor.subagents.batch_service import SubagentBatchService
+from harbor.subagents.capacity import SubagentExecutionCapacity
+from harbor.subagents.config import SubagentConfig
 
 
 @pytest.fixture
 def executor_module(monkeypatch, tmp_path):
     # conftest installs an executor stub; load the real graph and worker loop.
-    path = Path(__file__).parents[1] / "packages/harness/deerflow/subagents/executor.py"
+    path = Path(__file__).parents[1] / "packages/harness/harbor/subagents/executor.py"
     spec = importlib.util.spec_from_file_location("_batch_owner_executor", path)
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, spec.name, module)
     spec.loader.exec_module(module)
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "home"))
     monkeypatch.setenv("BATCH_OWNER_PROBE_DIR", str(tmp_path))
     yield module
     module._shutdown_isolated_subagent_loop()
@@ -36,10 +36,10 @@ def _executor(module, resolver, capacity=None):
     config = AppConfig.model_validate(
         {
             "models": [{"name": "owner-probe", "use": "support.batch_owner:OwnerModel", "model": "offline"}],
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
             "summarization": {"enabled": False},
             "tool_search": {"enabled": False},
-            "authorization": {"enabled": True, "provider": {"use": "deerflow.authz.rbac:RbacAuthorizationProvider", "config": {"roles": {"admin": {}, "user": {"tools": {"deny": ["owner_admin"]}}}}}},
+            "authorization": {"enabled": True, "provider": {"use": "harbor.authz.rbac:RbacAuthorizationProvider", "config": {"roles": {"admin": {}, "user": {"tools": {"deny": ["owner_admin"]}}}}}},
         }
     )
     return module.SubagentExecutor(

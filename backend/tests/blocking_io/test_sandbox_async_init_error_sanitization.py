@@ -13,10 +13,10 @@ import pytest
 from langchain_core.messages import ToolMessage
 from langgraph.prebuilt.tool_node import ToolCallRequest
 
-from deerflow.agents.middlewares import harness_guard_middleware
-from deerflow.config.harness_guard_config import HarnessGuardConfig
-from deerflow.sandbox import tools as sandbox_tools
-from deerflow.sandbox.exceptions import SandboxRuntimeError
+from harbor.agents.middlewares import harness_guard_middleware
+from harbor.config.harness_guard_config import HarnessGuardConfig
+from harbor.sandbox import tools as sandbox_tools
+from harbor.sandbox.exceptions import SandboxRuntimeError
 
 pytestmark = pytest.mark.asyncio
 
@@ -270,7 +270,7 @@ async def test_async_write_and_replace_readonly_guard_stays_off_event_loop_with_
     async def _noop_authz(*args, **kwargs) -> None:
         return None
 
-    monkeypatch.setattr("deerflow.config.get_app_config", tracked_get_app_config)
+    monkeypatch.setattr("harbor.config.get_app_config", tracked_get_app_config)
     monkeypatch.setattr(sandbox_tools, "ensure_sandbox_initialized_async", fake_ensure_async)
     monkeypatch.setattr(sandbox_tools, "ensure_sandbox_initialized", fake_ensure_sync)
     monkeypatch.setattr(sandbox_tools, "ensure_thread_directories_exist", lambda _rt: None)

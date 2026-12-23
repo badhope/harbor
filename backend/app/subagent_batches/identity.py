@@ -3,7 +3,7 @@
 import logging
 
 from app.gateway.auth_disabled import AUTH_DISABLED_USER_ID, get_auth_disabled_user, is_auth_disabled
-from deerflow.authz.provider import Principal
+from harbor.authz.provider import Principal
 
 logger = logging.getLogger(__name__)
 

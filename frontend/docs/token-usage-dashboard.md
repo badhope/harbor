@@ -10,7 +10,7 @@ A packaged extension can register a page and sidebar navigation through
 `PluginContribution` and `BrowserAssets`. That is a viable alternative when
 operators want an optional, independently distributed reporting product.
 
-This contribution proposes a built-in view of DeerFlow's existing console APIs.
+This contribution proposes a built-in view of Harbor's existing console APIs.
 It is presentation of an existing core capability, with shared React components,
 locale types, authenticated fetch and account-scoped query caching. The page
 does not introduce a second reporting service or token collector. A packaged
@@ -49,7 +49,7 @@ accounting or the first dashboard implementation.
   aliases are trimmed, lowercased and have underscores changed to hyphens,
   matching the Gateway identity convention; they open that agent's chat route.
   Thread IDs are encoded as opaque path segments by the shared route helper.
-- Counts are provider-reported usage recorded by DeerFlow, not provider invoices.
+- Counts are provider-reported usage recorded by Harbor, not provider invoices.
   The view displays no estimated prices. Existing optional `cost`, `total_cost`
   and `currency` response fields, configuration and tests remain unchanged.
 

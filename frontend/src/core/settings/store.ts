@@ -24,7 +24,7 @@ export type LocalSettingsSetter = <K extends keyof LocalSettings>(
 
 const listeners = new Set<Listener>();
 const threadModelNames = new Map<string, string | undefined>();
-const THREAD_EFFORT_KEY_PREFIX = "deerflow.thread-reasoning-effort.";
+const THREAD_EFFORT_KEY_PREFIX = "harbor.thread-reasoning-effort.";
 const threadEfforts = new Map<string, string | undefined>();
 
 // Persist and sync only baseSettings. The active model can temporarily

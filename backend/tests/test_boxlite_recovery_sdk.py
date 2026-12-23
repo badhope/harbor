@@ -12,12 +12,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.community.boxlite.provider import BoxliteProvider
+from harbor.community.boxlite.provider import BoxliteProvider
 
 
 @pytest.fixture
 def sdk_runtime(monkeypatch):
-    sdk = pytest.importorskip("boxlite", reason="Install deerflow-harness[boxlite] on a supported SDK platform")
+    sdk = pytest.importorskip("boxlite", reason="Install harbor-harness[boxlite] on a supported SDK platform")
     exec_signature = inspect.signature(sdk.Box.exec)
     list_signature = inspect.signature(sdk.Boxlite.list_info)
     get_signature = inspect.signature(sdk.Boxlite.get)
@@ -92,11 +92,11 @@ def sdk_runtime(monkeypatch):
         async def list_info(self):
             list_signature.bind(self)
             events.append(("list", asyncio.get_running_loop(), threading.get_ident()))
-            return [SimpleNamespace(name="deer-flow-boxlite-existing"), SimpleNamespace(name="foreign-box")]
+            return [SimpleNamespace(name="harbor-boxlite-existing"), SimpleNamespace(name="foreign-box")]
 
         async def get(self, name):
             get_signature.bind(self, name)
-            assert name == "deer-flow-boxlite-existing"
+            assert name == "harbor-boxlite-existing"
             events.append(("get", asyncio.get_running_loop(), threading.get_ident()))
             return native_box if self.existing else None
 
@@ -118,7 +118,7 @@ def sdk_runtime(monkeypatch):
     monkeypatch.setattr(sdk, "Boxlite", RuntimeFactory)
     monkeypatch.setattr(importlib.import_module("boxlite.boxlite"), "Boxlite", RuntimeFactory)
     monkeypatch.setattr(
-        "deerflow.community.boxlite.provider.get_app_config",
+        "harbor.community.boxlite.provider.get_app_config",
         lambda: SimpleNamespace(sandbox=SimpleNamespace(idle_timeout=0, environment={"DEFAULT": "value"})),
     )
     return SimpleNamespace(sdk=sdk, runtime=runtime, box=native_box, events=events, commands=commands)

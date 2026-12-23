@@ -13,11 +13,11 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from support.postgres import asyncpg_test_url
 
-from deerflow.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
-from deerflow.persistence.run.model import CompletedRunSnapshotRow, RunChangeClockRow, RunRow
-from deerflow.persistence.run.sql import RunRepository
-from deerflow.runtime.events.store.base import RunEventStoreNotCommittedError
-from deerflow.runtime.events.store.db import DbRunEventStore
+from harbor.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
+from harbor.persistence.run.model import CompletedRunSnapshotRow, RunChangeClockRow, RunRow
+from harbor.persistence.run.sql import RunRepository
+from harbor.runtime.events.store.base import RunEventStoreNotCommittedError
+from harbor.runtime.events.store.db import DbRunEventStore
 
 
 @pytest_asyncio.fixture(params=["sqlite", "postgresql"])
@@ -79,7 +79,7 @@ async def test_takeover_atomically_revokes_producer(producer_db):
 
 @pytest.mark.asyncio
 async def test_old_authority_cannot_write_after_takeover(producer_db):
-    from deerflow.runtime.events.producer import producer_authority, producer_scope
+    from harbor.runtime.events.producer import producer_authority, producer_scope
 
     db = producer_db
     row = await admit(db, expired=True)
@@ -96,7 +96,7 @@ async def test_old_authority_cannot_write_after_takeover(producer_db):
 async def test_invalid_batch_commits_no_rows_or_watermark(producer_db, mutation):
     from dataclasses import replace
 
-    from deerflow.runtime.events.producer import producer_authority, producer_scope
+    from harbor.runtime.events.producer import producer_authority, producer_scope
 
     db = producer_db
     authority = producer_authority(SimpleNamespace(**await admit(db)))
@@ -121,7 +121,7 @@ async def test_invalid_batch_commits_no_rows_or_watermark(producer_db, mutation)
 
 @pytest.mark.asyncio
 async def test_terminal_status_does_not_close_live_producer(producer_db, run_lease_clock):
-    from deerflow.runtime.events.producer import producer_authority, producer_scope
+    from harbor.runtime.events.producer import producer_authority, producer_scope
 
     db = producer_db
     authority = producer_authority(SimpleNamespace(**await admit(db)))
@@ -142,7 +142,7 @@ async def test_terminal_status_does_not_close_live_producer(producer_db, run_lea
 @pytest.mark.asyncio
 @pytest.mark.parametrize("delete", ["events_run", "events_thread", "run"])
 async def test_delete_fences_old_writer_including_same_id_recreation(producer_db, delete):
-    from deerflow.runtime.events.producer import producer_authority, producer_scope
+    from harbor.runtime.events.producer import producer_authority, producer_scope
 
     db = producer_db
     authority = producer_authority(SimpleNamespace(**await admit(db)))
@@ -161,7 +161,7 @@ async def test_delete_fences_old_writer_including_same_id_recreation(producer_db
 
 @pytest.mark.asyncio
 async def test_explicit_close_is_idempotent_and_never_reopens(producer_db):
-    from deerflow.runtime.events.producer import producer_authority, producer_scope
+    from harbor.runtime.events.producer import producer_authority, producer_scope
 
     db = producer_db
     authority = producer_authority(SimpleNamespace(**await admit(db)))
@@ -186,8 +186,8 @@ async def test_atomic_admission_preserves_only_local_finalizer(producer_db, owne
 @pytest.mark.asyncio
 @pytest.mark.parametrize("admission", ["put", "atomic"])
 async def test_manager_binds_committed_identity_without_post_commit_read(producer_db, admission):
-    from deerflow.runtime.events.producer import producer_authority, producer_scope
-    from deerflow.runtime.runs.manager import RunManager
+    from harbor.runtime.events.producer import producer_authority, producer_scope
+    from harbor.runtime.runs.manager import RunManager
 
     db = producer_db
 

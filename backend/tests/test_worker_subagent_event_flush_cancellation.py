@@ -4,8 +4,8 @@ import asyncio
 
 import pytest
 
-from deerflow.runtime.events.store.base import RunEventStoreNotCommittedError
-from deerflow.runtime.runs.worker import _SubagentEventBuffer
+from harbor.runtime.events.store.base import RunEventStoreNotCommittedError
+from harbor.runtime.runs.worker import _SubagentEventBuffer
 
 
 class _BlockingStore:

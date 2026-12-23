@@ -114,23 +114,23 @@ Parsing remains strict and invalid skills stay unavailable to agents.
 
 Three retrieval tools can be configured independently in `tools[]`: document
 `knowledge_search`, published `knowledge_entries_search` through the
-[WeKnora plugin](https://github.com/deer-flow/deerflow-extension-weknora#readme), and
+[WeKnora plugin](https://github.com/harbor/harbor-extension-weknora#readme), and
 `entity_relations_search` through the optional
-[LightRAG plugin](https://github.com/deer-flow/deerflow-extension-lightrag#readme). Remove a tool
+[LightRAG plugin](https://github.com/harbor/harbor-extension-lightrag#readme). Remove a tool
 entry to disable it. They share scope admission, source validation, budgets and
 citation rendering. Wiki queries that return no pages retry up to four individual
 keywords within the same authorized base. Unsupported filters fail closed;
 multiple providers with different resource namespaces support only all/disabled scope. The new adapters
-have offline coverage and [local live validation](https://github.com/deer-flow/deerflow-extension-lightrag/blob/main/VALIDATION.md)
+have offline coverage and [local live validation](https://github.com/harbor/harbor-extension-lightrag/blob/main/VALIDATION.md)
 with bge-m3 and GLM-5.3; see that record for coverage limits.
 
 Configure `knowledge_search` with either
-`deerflow.community.ragflow.tools:knowledge_search_tool` or
-`deerflow.community.lightrag.tools:knowledge_search_tool` in `config.yaml`.
+`harbor.community.ragflow.tools:knowledge_search_tool` or
+`harbor.community.lightrag.tools:knowledge_search_tool` in `config.yaml`.
 Both support attributable retrieval evidence. Both clients load HTTP client
 TLS trust in a worker thread before asynchronous requests, keeping synchronous
 certificate loading off the event loop. LightRAG and RAGFlow responses
-without complete provider locators use the shared DeerFlow source contract;
+without complete provider locators use the shared Harbor source contract;
 complete RAGFlow responses retain their existing citation snapshots and scope
 controls. Knowledge citations show the
 provider, document title, and retrieved excerpt in chat, including after reload
@@ -163,51 +163,51 @@ Provider resource IDs are preserved up to 256 Unicode code points; longer IDs
 are rejected without truncation.
 RAGFlow keeps its existing configuration and citations, and search-only
 Providers remain usable without a catalog or management page. See the
-[offline Provider example](https://github.com/deer-flow/deerflow-extension-knowledge#readme)
+[offline Provider example](https://github.com/harbor/harbor-extension-knowledge#readme)
 for extension registration and configuration. The installable
-[WeKnora read-only extension](https://github.com/deer-flow/deerflow-extension-weknora#readme)
+[WeKnora read-only extension](https://github.com/harbor/harbor-extension-weknora#readme)
 targets WeKnora v0.8.3 and adds knowledge-base/document selection and shared
 retrieval citations. Configure explicit user-to-workspace credential bindings,
 or opt into shared read-only access for authenticated users without maintaining
 a user-ID list. Resource authorization remains with WeKnora. Follow the independent
 repository's configuration guide after installing its PyPI package.
 
-The optional [knowledge platform extension](https://github.com/deer-flow/deerflow-extension-knowledge-platform#readme)
+The optional [knowledge platform extension](https://github.com/harbor/harbor-extension-knowledge-platform#readme)
 adds connection policies, hierarchical spaces, members and explicit resource sharing.
 Space-routed management retains existing administrator and Provider grants. It is
 disabled by default and includes no management page or global chat retrieval ACL.
 
-The optional [knowledge center extension](https://github.com/deer-flow/deerflow-extension-knowledge-center#readme)
+The optional [knowledge center extension](https://github.com/harbor/harbor-extension-knowledge-center#readme)
 adds an independently enabled workspace page for authorized spaces, file/URL/text
 ingestion and document processing snapshots. It consumes the platform and management
 APIs; it does not grant permissions or add entry editing, versions, graph browsing,
 complete document/task directories or Trace. Retrieval works without it.
 
-The optional [knowledge management extension](https://github.com/deer-flow/deerflow-extension-knowledge-management#readme)
+The optional [knowledge management extension](https://github.com/harbor/harbor-extension-knowledge-management#readme)
 adds administrator-authorized file, URL and manual ingestion, processing status,
 reprocessing and cancellation through WeKnora. Parsing, indexing and optional
 Wiki/graph generation remain upstream. It is disabled by default, requires
 explicit resource/operation grants, and installs no management page. Its
 provider-independent API is covered by offline contract tests. Real ingestion,
 GLM-5.3/BGE integration, browser citation replay and observed limitations are
-recorded in the [acceptance report](https://github.com/deer-flow/deerflow-extension-knowledge-management/blob/main/VALIDATION.md).
+recorded in the [acceptance report](https://github.com/harbor/harbor-extension-knowledge-management/blob/main/VALIDATION.md).
 
-Install the knowledge packages needed for your deployment from the DeerFlow
+Install the knowledge packages needed for your deployment from the Harbor
 checkout root. For a Knowledge Center deployment with document management:
 
 ```bash
-make extension-install SOURCE="deerflow-extension-knowledge-management==0.1.0"
-make extension-install SOURCE="deerflow-extension-knowledge-platform==0.1.0"
-make extension-install SOURCE="deerflow-extension-knowledge-center==0.1.0"
+make extension-install SOURCE="harbor-extension-knowledge-management==0.1.0"
+make extension-install SOURCE="harbor-extension-knowledge-platform==0.1.0"
+make extension-install SOURCE="harbor-extension-knowledge-center==0.1.0"
 ```
 
 Configure connections and grants using each repository's deployment instructions,
 then restart Gateway. WeKnora and LightRAG retrieval providers are installed
 separately when needed.
 
-Skills are what make DeerFlow do *almost anything*.
+Skills are what make Harbor do *almost anything*.
 
-A standard Agent Skill is a structured capability module — a Markdown file that defines a workflow, best practices, and references to supporting resources. DeerFlow ships with built-in skills for research, report generation, slide creation, web pages, image and video generation, and more. But the real power is extensibility: add your own skills, replace the built-in ones, or combine them into compound workflows.
+A standard Agent Skill is a structured capability module — a Markdown file that defines a workflow, best practices, and references to supporting resources. Harbor ships with built-in skills for research, report generation, slide creation, web pages, image and video generation, and more. But the real power is extensibility: add your own skills, replace the built-in ones, or combine them into compound workflows.
 
 For BytePlus Agent Plan, the [video-generation skill](../../skills/public/video-generation/SKILL.md)
 accepts `BYTEPLUS_AGENTPLAN_API_KEY` (auto-selected when neither Gemini nor
@@ -266,7 +266,7 @@ The skill-creator optimizer requires unique query text in `--eval-set` so the sa
 
 The bundled skill-creator description optimizer reads YAML frontmatter consistently with skill validation, preserving quoted strings and multiline descriptions. Its scripts require PyYAML, as does the skill package validator. Invalid skill metadata is reported on stderr with a nonzero exit status rather than a traceback.
 
-Skills are loaded progressively — only when the task needs them, not all at once. This keeps the context window lean and makes DeerFlow work well even with token-sensitive models.
+Skills are loaded progressively — only when the task needs them, not all at once. This keeps the context window lean and makes Harbor work well even with token-sensitive models.
 
 The bundled video-generation command reports failures on stderr and exits with
 status 1, including when the selected provider has no API key. Callers can check
@@ -287,7 +287,7 @@ before making a request.
 
 When deferred skill discovery is enabled, `describe_skill` ranks installed skills by bounded, Unicode-normalized intent-term coverage across names and descriptions. Natural multi-term requests can therefore find a relevant skill without requiring one exact phrase, while exact `select:` and required-name `+prefix` lookups remain available. Ranked searches use up to 256 characters and return up to five results; exact `select:` lists are not truncated and return all requested catalog matches.
 
-A skill directory is a package boundary: once DeerFlow finds its `SKILL.md`, nested `SKILL.md` files under that package (for example evaluation fixtures) remain supporting data and are not registered as runtime skills. This applies to managed integration packs as well as public and custom skills. Namespace directories without their own `SKILL.md` can still group nested skills.
+A skill directory is a package boundary: once Harbor finds its `SKILL.md`, nested `SKILL.md` files under that package (for example evaluation fixtures) remain supporting data and are not registered as runtime skills. This applies to managed integration packs as well as public and custom skills. Namespace directories without their own `SKILL.md` can still group nested skills.
 
 Discovery follows operator-managed directory symlinks, but skips links back to an ancestor directory so a cyclic namespace does not repeatedly rescan the same tree. Independent links to the same external skill tree remain supported.
 
@@ -326,7 +326,7 @@ and escapes them so each entry stays on one line. Use the original path for file
 The `issues` command excludes pull requests and follows additional pages to fill
 its requested issue limit; the `prs` command remains available for pull requests.
 
-Users can explicitly activate an enabled skill for a single turn by starting the request with `/skill-name`, for example `/data-analysis analyze uploads/foo.csv`. DeerFlow loads that skill's `SKILL.md` as hidden current-turn context while leaving the base prompt limited to skill metadata. Slash activation respects disabled skills, custom-agent skill whitelists, and existing channel commands such as `/new` and `/help`.
+Users can explicitly activate an enabled skill for a single turn by starting the request with `/skill-name`, for example `/data-analysis analyze uploads/foo.csv`. Harbor loads that skill's `SKILL.md` as hidden current-turn context while leaving the base prompt limited to skill metadata. Slash activation respects disabled skills, custom-agent skill whitelists, and existing channel commands such as `/new` and `/help`.
 
 Data-analysis Markdown exports escape table delimiters, inline Markdown syntax, and HTML in column names and values so the preview preserves the original text. Actual cell line breaks render as `<br>` so multiline data stays within its table cell.
 
@@ -364,9 +364,9 @@ The **data-analysis** skill preserves each CSV file or Excel sheet when names co
 
 After an answer loads skills, its toolbar includes **Skills used**. Hover over or click the icon to see the skills and their sources; hovering a skill name underlines it. Select a skill to inspect its `SKILL.md` in the resizable side panel (a drawer on mobile). The view uses snapshots captured during successful configured read-tool loads or explicit slash activation, so later edits or removal of a skill do not rewrite its history. Repeated loads appear once per run, in first-load order. Range reads and bounded snapshots are labeled as partial; older conversations without captured evidence do not show this menu. Copy returns the captured Markdown, including YAML frontmatter. Package-relative links and images remain readable references rather than navigating away from the conversation. Skill loads performed through other tools, such as shell commands, are not inferred from answer text.
 
-A skill's `allowed-tools` frontmatter is compatibility metadata carried for interop with other agent frameworks: DeerFlow parses, validates, exports, and describes it, but it never filters model-visible tool schemas, refuses tool calls, or rewrites tool-search promotions. Merely enabling, advertising, or listing a skill in a custom agent or subagent `skills` allowlist never changes an agent's toolset either. Real tool authority lives in Agent configuration and authorization: assembly-time provider filtering, runtime Guardrail enforcement, guardrail allowlists, and the deferred-promotion catalog own the permission ceiling. Skill visibility and activation remain independently enforced: slash activation honors disabled skills and custom-agent whitelists, and the `skill:activate` authorization decision still gates both explicit slash activation and autonomous `SKILL.md` loads.
+A skill's `allowed-tools` frontmatter is compatibility metadata carried for interop with other agent frameworks: Harbor parses, validates, exports, and describes it, but it never filters model-visible tool schemas, refuses tool calls, or rewrites tool-search promotions. Merely enabling, advertising, or listing a skill in a custom agent or subagent `skills` allowlist never changes an agent's toolset either. Real tool authority lives in Agent configuration and authorization: assembly-time provider filtering, runtime Guardrail enforcement, guardrail allowlists, and the deferred-promotion catalog own the permission ceiling. Skill visibility and activation remain independently enforced: slash activation honors disabled skills and custom-agent whitelists, and the `skill:activate` authorization decision still gates both explicit slash activation and autonomous `SKILL.md` loads.
 
-When you install `.skill` archives through the Gateway, DeerFlow accepts standard space-separated `allowed-tools`, optional frontmatter metadata, and the Claude-compatible `argument-hint` field instead of rejecting otherwise valid external skills. YAML lists remain supported for `allowed-tools` and preserve exact runtime names. Exact portable spellings such as `WebFetch`, `WebSearch`, `Glob`, `Grep`, and `Read` map to DeerFlow's `web_fetch`, `web_search`, `glob`, `grep`, and `read_file` tools; lowercase or otherwise unknown scalar names remain unchanged so custom and MCP tools keep their exact runtime spelling. Parenthesized entries such as `Bash(tvly *)` are tokenized as one literal entry, including spaces, quoted text, and escaped parentheses; such scoped declarations remain literal compatibility metadata and do not authorize or restrict commands — DeerFlow's Agent configuration and authorization, not tool arguments, decide what may run.
+When you install `.skill` archives through the Gateway, Harbor accepts standard space-separated `allowed-tools`, optional frontmatter metadata, and the Claude-compatible `argument-hint` field instead of rejecting otherwise valid external skills. YAML lists remain supported for `allowed-tools` and preserve exact runtime names. Exact portable spellings such as `WebFetch`, `WebSearch`, `Glob`, `Grep`, and `Read` map to Harbor's `web_fetch`, `web_search`, `glob`, `grep`, and `read_file` tools; lowercase or otherwise unknown scalar names remain unchanged so custom and MCP tools keep their exact runtime spelling. Parenthesized entries such as `Bash(tvly *)` are tokenized as one literal entry, including spaces, quoted text, and escaped parentheses; such scoped declarations remain literal compatibility metadata and do not authorize or restrict commands — Harbor's Agent configuration and authorization, not tool arguments, decide what may run.
 
 Disabling a skill also removes it from the sandbox filesystem view, so shell commands and structured file tools follow the same enabled state. Local, Docker/AIO, hostPath provisioner, and newly created E2B sandboxes source `/mnt/skills` from enabled-only projections that update when public, custom, legacy, or managed integration skills are toggled, edited, created, deleted, or installed. Structured `read_file` calls (including line ranges and read-before-write checks) use the sandbox provider's mount mapping, so the user identity captured when the sandbox was acquired remains authoritative. Managed integration packages remain shared, while their projected filesystem visibility follows each user's enabled state. Multi-worker Gateways re-read on-disk enable state while rebuilding user projections, so a toggle handled by one worker is honored by another worker's next sandbox acquire. Existing E2B sandboxes retain their creation-time snapshot until they are recreated. PVC-backed provisioner skills keep their configured PVC snapshot/layout for now; dynamic PVC materialization is tracked separately.
 
@@ -416,10 +416,10 @@ Managed integrations install shared read-only skill packs without mixing them
 into custom skills. The Lark/Feishu CLI integration is available under
 `Capability Center → Plugins → Lark / Feishu`; an administrator installs or
 upgrades the official `lark-*` pack once under
-`{DEER_FLOW_HOME}/integrations/skills/lark-cli`, and every user discovers that
+`{HARBOR_HOME}/integrations/skills/lark-cli`, and every user discovers that
 same pack with an independent enabled state. Each user's app configuration and
 OAuth data remain isolated under
-`{DEER_FLOW_HOME}/users/{user_id}/integrations/lark-cli/{config,data}`. These
+`{HARBOR_HOME}/users/{user_id}/integrations/lark-cli/{config,data}`. These
 secret directories are restricted to `0700`, regular credential files to
 `0600`, and symlinks are rejected.
 On Windows, waiting for another process's integration file lock retries for up
@@ -438,10 +438,10 @@ same plugin configuration with `/workspace/capabilities?tab=plugins&plugin=lark`
 
 Browser authorization continues across polling timeouts; repeated polls share
 the same attempt, including when Gateway runs multiple workers. Starting a new
-flow or changing the app cancels the previous attempt. If DeerFlow cannot
+flow or changing the app cancels the previous attempt. If Harbor cannot
 confirm the outcome of a finished attempt, restart authorization for a new link.
 
-Once configured, **Change Lark app** lets a user point their DeerFlow account at
+Once configured, **Change Lark app** lets a user point their Harbor account at
 a different Lark/Feishu app without a reinstall — either by pasting an existing
 app's App ID / App Secret or by re-registering an app in the browser. Switching
 is per-user (it never touches another user's credentials), validates the new
@@ -450,7 +450,7 @@ the active app, and revokes/removes the previous app's OAuth tokens. A rejected
 credential change does not supersede an in-progress setup or authorization flow.
 The previous OAuth data is cleared before the CLI stores the replacement app,
 so the new file-backed keychain secret remains available during reconnection.
-DeerFlow then immediately opens browser authorization for the newly bound app so
+Harbor then immediately opens browser authorization for the newly bound app so
 the switch ends in a usable connection.
 
 Installing the Lark skill pack resolves the latest official `larksuite/cli`
@@ -459,7 +459,7 @@ Gateway needs outbound internet access for that step (it falls back to a
 bottom-line pinned version if the release lookup fails). The settings page shows
 the installed version and, when available, the newest published version so an
 admin can reinstall to upgrade. Air-gapped deployments can pre-stage the archive
-and point `DEER_FLOW_LARK_CLI_SKILLS_ARCHIVE` at the local file.
+and point `HARBOR_LARK_CLI_SKILLS_ARCHIVE` at the local file.
 
 For online installs, the Gateway checks the archive against the selected CLI's
 `lark-cli skills list` output. A failed listing or a mismatched pack stops the
@@ -473,7 +473,7 @@ and checks the installed files and each user's enabled state separately.
 Integrity does not depend on a pinned archive byte hash (GitHub does not guarantee stable
 source-archive bytes); instead the download is restricted to the official GitHub
 host, every archive member passes structural safety guards, and a content hash
-of the effective installed skill tree (including DeerFlow's injected shared
+of the effective installed skill tree (including Harbor's injected shared
 guidance) is recorded so content changes are auditable across reinstalls.
 
 The Gateway serializes installs across workers. It stages the managed CLI,
@@ -490,7 +490,7 @@ the resulting runtime read-only at `/mnt/integrations/lark-cli/runtime`. An
 architecture-selecting launcher in that mount makes `lark-cli` available in the
 sandbox `PATH`. Air-gapped AIO deployments can pre-stage a symlink-free runtime
 tree containing `bin/lark-cli` plus both `linux-{amd64,arm64}/lark-cli` files and
-set `DEER_FLOW_LARK_CLI_SANDBOX_RUNTIME_DIR` to that directory. The source
+set `HARBOR_LARK_CLI_SANDBOX_RUNTIME_DIR` to that directory. The source
 can be read-only. On POSIX the Gateway temporarily grants owner write access
 to its managed directories during the update and restores their permissions
 after success or rollback. The source tree and the sandbox's read-only
@@ -542,7 +542,7 @@ than a green status hiding a later `command not found`.
 
 The optional [Lark CLI broker image](../../docker/lark-cli-broker/README.md) bundles
 its required Python helper modules, so the sidecar runs without a separate
-DeerFlow harness installation.
+Harbor harness installation.
 
 In Lark broker mode, AIO's fresh Bash runs close inherited pipe stdin. Persistent
 terminal commands keep their input; the shim ignores terminal stdin. Explicit
@@ -552,9 +552,9 @@ executing the command, and broker execution logs omit argument values. See the
 [broker image guide](../../docker/lark-cli-broker/README.md) for timeout settings and
 image rebuild requirements.
 
-If a trusted operator manages the configured skills directory through an external mount such as MinIO, NFS, or CSI, an administrator can call `POST /api/skills/reload` after changing files. This invalidates skill prompt caches in the handling Gateway process, waits up to the bounded refresh timeout, and then advances a durable reset marker (`.extensions_config.json.skills-cache-reset.json`) in the writable config directory. Every Gateway worker or Pod mounting that directory notices the marker within about a second of its next prompt build and rescans the latest files, so one call reaches every replica sharing the volume; the response reports `scope: shared_config`, or `scope: process` when no extensions config path is available. Running tasks are unchanged. Skill installs, edits, deletions, rollbacks and enable/disable toggles made through the API publish the same marker, so a change made on one replica takes effect on the others without a restart. A loader-level filesystem failure returns a generic server error and preserves the last successfully loaded process cache rather than publishing an empty catalog. Replicas with independent filesystems are not covered. Direct mount writes bypass the validation, SkillScan, and history applied by DeerFlow's install/edit APIs, so only operator-controlled systems should have write access.
+If a trusted operator manages the configured skills directory through an external mount such as MinIO, NFS, or CSI, an administrator can call `POST /api/skills/reload` after changing files. This invalidates skill prompt caches in the handling Gateway process, waits up to the bounded refresh timeout, and then advances a durable reset marker (`.extensions_config.json.skills-cache-reset.json`) in the writable config directory. Every Gateway worker or Pod mounting that directory notices the marker within about a second of its next prompt build and rescans the latest files, so one call reaches every replica sharing the volume; the response reports `scope: shared_config`, or `scope: process` when no extensions config path is available. Running tasks are unchanged. Skill installs, edits, deletions, rollbacks and enable/disable toggles made through the API publish the same marker, so a change made on one replica takes effect on the others without a restart. A loader-level filesystem failure returns a generic server error and preserves the last successfully loaded process cache rather than publishing an empty catalog. Replicas with independent filesystems are not covered. Direct mount writes bypass the validation, SkillScan, and history applied by Harbor's install/edit APIs, so only operator-controlled systems should have write access.
 
-After a successful `DeerFlowClient.install_skill()`, the embedded client rebuilds
+After a successful `HarborClient.install_skill()`, the embedded client rebuilds
 its agent on the next turn and publishes a reset for the installing user when
 an extensions config is available. Other processes sharing the config and skill
 files pick up the reset on a subsequent catalog lookup. Existing graphs in
@@ -594,18 +594,18 @@ For Python credential mappings, SkillScan checks literal values while treating o
 
 SkillScan blocks embedded legacy and modern `sk-` API tokens, including OpenAI project, service-account, and admin keys and Anthropic keys, even in Bearer headers without a secret assignment. Token bodies may contain `-` and `_`; finding evidence is fully redacted. Placeholder examples do not suppress detection of later credentials in the same file. Scheduled-task notification summaries also redact these key formats before sending them to external IM platforms.
 
-DeerFlow also ships with **skill-reviewer**, a public skill for read-only skill quality review. It uses the built-in `review_skill_package` tool to inspect installed skills, local packages, archives, or pasted `SKILL.md` content without activating the target skill, binding its secrets, executing its scripts, or installing it. The tool returns a compact, tag-neutralized JSON payload to the model context and keeps the full raw review payload in the tool artifact for programmatic consumers. The deterministic review core reuses DeerFlow parsing and SkillScan facts, emits versioned JSON contracts under `contracts/skill_review/`, and can be run from the backend CLI:
+Harbor also ships with **skill-reviewer**, a public skill for read-only skill quality review. It uses the built-in `review_skill_package` tool to inspect installed skills, local packages, archives, or pasted `SKILL.md` content without activating the target skill, binding its secrets, executing its scripts, or installing it. The tool returns a compact, tag-neutralized JSON payload to the model context and keeps the full raw review payload in the tool artifact for programmatic consumers. The deterministic review core reuses Harbor parsing and SkillScan facts, emits versioned JSON contracts under `contracts/skill_review/`, and can be run from the backend CLI:
 
 ```bash
 cd backend
-uv run python -m deerflow.skills.review.cli ../skills/public/data-analysis --format text --fail-on error --fail-on-incomplete
+uv run python -m harbor.skills.review.cli ../skills/public/data-analysis --format text --fail-on error --fail-on-incomplete
 ```
 
 Invalid YAML dates or timestamps in frontmatter produce a `structure.invalid-frontmatter` blocker in the review report. Quote a date-like metadata value if it is intended as literal text.
 
 Public-skill CI waivers are exact, expiring exceptions in `.github/skill-review-waivers.v1.json`. Because only the trusted base manifest can suppress a finding, a file-changing pull request can be preauthorized safely by first merging a manifest-only change that lists the reviewed future full-file SHA-256 in `preapproved_file_sha256s`; the file change can then land in a later pull request.
 
-Tools follow the same philosophy. DeerFlow comes with a core toolset — web search, web fetch, rendered web capture, file operations, bash execution — and supports custom tools via MCP servers and Python functions. The bundled DDG, Brave, Tavily, SearXNG, and Serper search providers accept an optional `time_range` of `day`, `week`, `month`, or `year`; omitting it preserves existing search behavior. For DDG recency searches, DeerFlow excludes DDGS backends that ignore time limits. Swap anything. Add anything.
+Tools follow the same philosophy. Harbor comes with a core toolset — web search, web fetch, rendered web capture, file operations, bash execution — and supports custom tools via MCP servers and Python functions. The bundled DDG, Brave, Tavily, SearXNG, and Serper search providers accept an optional `time_range` of `day`, `week`, `month`, or `year`; omitting it preserves existing search behavior. For DDG recency searches, Harbor excludes DDGS backends that ignore time limits. Swap anything. Add anything.
 
 For DDG web search and DDG image search, `max_results` in `config.yaml` can be a positive integer or an environment-variable reference such as `max_results: $DDG_MAX_RESULTS` with `DDG_MAX_RESULTS=5`. The configured value takes precedence over the tool call's `max_results` argument. Invalid values (for example, `abc`, an empty string, or `3.5`), zero, and negative counts produce a warning and fall back to the default of 5 results. DDG, Brave, and Serper image search share one result-URL screen that omits non-HTTP(S), localhost, cloud-metadata hostnames, and non-public address literals, including multicast and IPv6 spellings embedding private IPv4 addresses. The screen does not resolve DNS; downloaders must validate the resolved address when connecting. A result with neither a safe full image URL nor a safe thumbnail is omitted.
 
@@ -682,7 +682,7 @@ Extra requests may consume quota or incur cost. See
 When using Tavily for `web_fetch`, extracted pages without a title use their URL
 as the heading; their content remains available to the agent.
 For providers that use the shared Readability extractor, Readability.js is
-optional. DeerFlow caches an unavailable Node.js toolchain or failed process
+optional. Harbor caches an unavailable Node.js toolchain or failed process
 launch and uses the existing Python fallback for later fetches instead of
 repeatedly starting a missing toolchain. A non-zero extraction exit falls back
 only for that document, because malformed or oversized input can fail while
@@ -705,7 +705,7 @@ under `web_fetch` or use `TAVILY_API_KEY` for both.
 
 For news-focused research, select **Webz.io News Search** in `make setup`, or
 replace the `web_search` tool's `use` with
-`deerflow.community.webz.tools:web_search_tool` and set `WEBZ_API_KEY`.
+`harbor.community.webz.tools:web_search_tool` and set `WEBZ_API_KEY`.
 An explicit tool `api_key` takes precedence over the environment variable.
 An explicit call's `max_results` overrides the configured default; omission
 uses configuration or 5 (clamped to 1–100). Invalid configured counts, including
@@ -724,49 +724,49 @@ news rather than the general web: date filters cannot extend the provider's
 
 ## Exporting Custom Skills
 
-Administrators can export their own custom skills from **Capability Center → Skills → My skills → View details → Export**. Review the file list and declared environment requirements, then choose **Download .skill**. The archive contains the currently saved skill, including supporting files and empty directories; disabled skills can also be exported. If the skill changes after preview, refresh the file list before downloading. Import the archive on another DeerFlow instance with **Install .skill**; existing-name conflicts and normal installation security checks still apply.
+Administrators can export their own custom skills from **Capability Center → Skills → My skills → View details → Export**. Review the file list and declared environment requirements, then choose **Download .skill**. The archive contains the currently saved skill, including supporting files and empty directories; disabled skills can also be exported. If the skill changes after preview, refresh the file list before downloading. Import the archive on another Harbor instance with **Install .skill**; existing-name conflicts and normal installation security checks still apply.
 
 Account settings, conversations and history outside the skill folder are excluded. Files inside the folder are preserved unchanged, including any credentials an author placed there; filename notices are advisory. Configure dependencies and credentials on the destination. Linked folders/files, hard links, unsupported executable binaries, nested `SKILL.md` files and nonportable paths cannot be exported. Export supports hosts with descriptor-relative no-follow filesystem APIs (Linux/macOS); unsupported hosts fail explicitly. Limits: 4096 ZIP entries, 64 MiB per file, 100 MiB total content/archive and 1 MiB frontmatter. YAML aliases and excessively complex declarations are not supported. Ordinary script executable semantics are preserved on POSIX import, without restoring special permissions. See [the export API contract](../../backend/docs/API.md#export-a-custom-skill).
 
 ## Claude Code Integration
 
-The `claude-to-deerflow` skill lets you interact with a running DeerFlow instance directly from [Claude Code](https://docs.anthropic.com/en/docs/claude-code). Send research tasks, check status, manage threads — all without leaving the terminal.
+The `claude-to-harbor` skill lets you interact with a running Harbor instance directly from [Claude Code](https://docs.anthropic.com/en/docs/claude-code). Send research tasks, check status, manage threads — all without leaving the terminal.
 
 **Install the skill**:
 
 ```bash
-npx skills add https://github.com/bytedance/deer-flow --skill claude-to-deerflow
+npx skills add https://github.com/badhope/harbor --skill claude-to-harbor
 ```
 
-Then make sure DeerFlow is running (default at `http://localhost:2026`) and use the `/claude-to-deerflow` command in Claude Code.
+Then make sure Harbor is running (default at `http://localhost:2026`) and use the `/claude-to-harbor` command in Claude Code.
 
 **What you can do**:
-- Send messages to DeerFlow and get streaming responses
+- Send messages to Harbor and get streaming responses
 - Choose execution modes: flash (fast), standard, pro (planning), ultra (sub-agents)
-- Check DeerFlow health, list models/skills/agents
+- Check Harbor health, list models/skills/agents
 - Manage threads and conversation history
 - Upload files for analysis
 
 **Environment variables** (optional, for custom endpoints):
 
 ```bash
-DEERFLOW_URL=http://localhost:2026            # Unified proxy base URL
-DEERFLOW_GATEWAY_URL=http://localhost:2026    # Gateway API
-DEERFLOW_LANGGRAPH_URL=http://localhost:2026/api/langgraph  # LangGraph API
+HARBOR_URL=http://localhost:2026            # Unified proxy base URL
+HARBOR_GATEWAY_URL=http://localhost:2026    # Gateway API
+HARBOR_LANGGRAPH_URL=http://localhost:2026/api/langgraph  # LangGraph API
 ```
 
-See [`skills/public/claude-to-deerflow/SKILL.md`](../../skills/public/claude-to-deerflow/SKILL.md) for the full API reference.
+See [`skills/public/claude-to-harbor/SKILL.md`](../../skills/public/claude-to-harbor/SKILL.md) for the full API reference.
 
 ## Script workflows (optional extension)
 
-From the DeerFlow checkout root, install the published package, then apply the
+From the Harbor checkout root, install the published package, then apply the
 operator configuration and restart Gateway.
 
 ```bash
-make extension-install SOURCE="deerflow-extension-workflows==0.4.0"
+make extension-install SOURCE="harbor-extension-workflows==0.4.0"
 ```
 
-The [script workflows extension](https://github.com/deer-flow/deerflow-extension-workflows#readme)
+The [script workflows extension](https://github.com/harbor/harbor-extension-workflows#readme)
 adds inspectable JavaScript orchestration through full AgentRuns, background launch,
 bounded parallel execution, progress, retained results and cancellation. It is
 disabled by default and requires a POSIX Gateway and operator-authorized Agent
@@ -776,7 +776,7 @@ binds the exact retained output or captured file version (SHA-256); preview and
 downstream reads use the same immutable bytes. Each child retains host-generated
 assembly evidence for its resolved instructions, model, tools and Skills.
 Cancelling a recoverable workflow continues child cleanup even if the requesting browser disconnects.
-After a Gateway restart, sign in and select **Recover workflow** to recover a compatible run using retained results and exact-version approvals. Uncertain child admissions require reconciliation; they are never automatically retried. Recovery requires unchanged runtime/configuration and durable Gateway storage. The optional PostgreSQL mode supports cross-Gateway controls and session-authorized takeover after lease expiry, with fenced child admission and shared limits; see the extension deployment contract. Expired cancellations can be taken over for cleanup even at workflow admission limits. Definitive pre-admission permission/configuration rejection releases child capacity; uncertain admissions retain their reservations. SQLite remains single-Gateway. The [deployed acceptance and delivery boundary](https://github.com/deer-flow/deerflow-extension-workflows/blob/main/README.md#deployed-acceptance-and-delivery-boundary) documents real two-Gateway fault tests, session-authorized takeover, and the still-open reconciliation API/UI. There is no hard monetary budget. Workflow deadlines and child-observation timeouts are
+After a Gateway restart, sign in and select **Recover workflow** to recover a compatible run using retained results and exact-version approvals. Uncertain child admissions require reconciliation; they are never automatically retried. Recovery requires unchanged runtime/configuration and durable Gateway storage. The optional PostgreSQL mode supports cross-Gateway controls and session-authorized takeover after lease expiry, with fenced child admission and shared limits; see the extension deployment contract. Expired cancellations can be taken over for cleanup even at workflow admission limits. Definitive pre-admission permission/configuration rejection releases child capacity; uncertain admissions retain their reservations. SQLite remains single-Gateway. The [deployed acceptance and delivery boundary](https://github.com/harbor/harbor-extension-workflows/blob/main/README.md#deployed-acceptance-and-delivery-boundary) documents real two-Gateway fault tests, session-authorized takeover, and the still-open reconciliation API/UI. There is no hard monetary budget. Workflow deadlines and child-observation timeouts are
 reported separately from uncertain admission. Accepted launches retain their request
 identity across inspection refresh failures, with a separate inspection retry action. A runnable example, installation steps
 and QuickJS source-build prerequisites for other Python/CPU combinations are included.

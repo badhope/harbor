@@ -24,20 +24,20 @@ from langgraph.graph.message import add_messages
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-import deerflow.runtime.events.terminal as terminal_module
-import deerflow.runtime.runs.worker as worker_module
-from deerflow.config.paths import Paths
-from deerflow.config.run_ownership_config import RunOwnershipConfig
-from deerflow.persistence.base import Base
-from deerflow.persistence.run.model import RunRow
-from deerflow.persistence.run.sql import RunRepository
-from deerflow.runtime.events.store.db import DbRunEventStore
-from deerflow.runtime.journal import RunJournal
-from deerflow.runtime.runs.manager import CancelOutcome, RunManager
-from deerflow.runtime.runs.schemas import RunStatus
-from deerflow.runtime.runs.worker import RunContext, run_agent
-from deerflow.runtime.stream_bridge import MemoryStreamBridge
-from deerflow.runtime.user_context import get_effective_user_id
+import harbor.runtime.events.terminal as terminal_module
+import harbor.runtime.runs.worker as worker_module
+from harbor.config.paths import Paths
+from harbor.config.run_ownership_config import RunOwnershipConfig
+from harbor.persistence.base import Base
+from harbor.persistence.run.model import RunRow
+from harbor.persistence.run.sql import RunRepository
+from harbor.runtime.events.store.db import DbRunEventStore
+from harbor.runtime.journal import RunJournal
+from harbor.runtime.runs.manager import CancelOutcome, RunManager
+from harbor.runtime.runs.schemas import RunStatus
+from harbor.runtime.runs.worker import RunContext, run_agent
+from harbor.runtime.stream_bridge import MemoryStreamBridge
+from harbor.runtime.user_context import get_effective_user_id
 
 
 class RootAgent:
@@ -120,7 +120,7 @@ async def runtime(tmp_path, monkeypatch):
     sf = async_sessionmaker(engine, expire_on_commit=False)
     events, runs = DbRunEventStore(sf), RunRepository(sf)
     paths = Paths(base_dir=tmp_path / "home")
-    monkeypatch.setattr("deerflow.workspace_changes.recorder.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.workspace_changes.recorder.get_paths", lambda: paths)
     workers, housekeeping = [], []
     original_create = worker_module._create_contextless_task
 
@@ -502,8 +502,8 @@ async def test_confirmed_terminal_is_inside_original_receipt_and_seal(runtime, m
 @pytest.mark.parametrize("backend", ["memory", "jsonl", "sqlite"])
 @pytest.mark.parametrize("heartbeat_enabled", [False, True])
 async def test_terminal_publication_supports_default_and_owned_workers(runtime, tmp_path, backend, heartbeat_enabled):
-    from deerflow.runtime.events.store.jsonl import JsonlRunEventStore
-    from deerflow.runtime.events.store.memory import MemoryRunEventStore
+    from harbor.runtime.events.store.jsonl import JsonlRunEventStore
+    from harbor.runtime.events.store.memory import MemoryRunEventStore
 
     stores = {"memory": MemoryRunEventStore(), "jsonl": JsonlRunEventStore(base_dir=tmp_path / "events"), "sqlite": runtime.events}
     store = stores[backend]

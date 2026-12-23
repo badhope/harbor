@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.runtime.events.store.jsonl import JsonlRunEventStore
+from harbor.runtime.events.store.jsonl import JsonlRunEventStore
 
 
 def event(run_id):

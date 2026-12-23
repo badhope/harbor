@@ -22,7 +22,7 @@ from app.gateway.services import (
     wait_for_run_completion,
 )
 from app.gateway.sse_headers import sse_response_headers
-from deerflow.utils.thread_id import resolve_thread_id
+from harbor.utils.thread_id import resolve_thread_id
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
 

@@ -32,7 +32,7 @@ export async function requestExtensionRoute(
   )
     throw new Error("Expected a contributed extension route");
   const headers = new Headers(options.headers);
-  headers.set("X-Deerflow-Plugin-Viewer", viewerId);
+  headers.set("X-Harbor-Plugin-Viewer", viewerId);
   const response = await fetch(`${getBackendBaseURL()}${path}`, {
     ...options,
     headers,
@@ -63,7 +63,7 @@ export function bindFrontendServices(
           headers: {
             "Content-Type": "application/json",
             ...(entry.viewer_id
-              ? { "X-Deerflow-Plugin-Viewer": entry.viewer_id }
+              ? { "X-Harbor-Plugin-Viewer": entry.viewer_id }
               : {}),
           },
           body: JSON.stringify(payload),

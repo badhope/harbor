@@ -221,7 +221,7 @@ function escapeHtmlAttribute(value: string) {
 }
 
 export const HTML_PREVIEW_SCROLL_MESSAGE_SOURCE =
-  "deerflow-artifact-preview-scroll";
+  "harbor-artifact-preview-scroll";
 
 export function createHtmlPreviewScrollKey(value: string) {
   let hash = 2166136261;
@@ -240,7 +240,7 @@ function escapeJavaScriptString(value: string) {
 }
 
 function htmlScrollRestorationScript(messageKey: string) {
-  return `<script data-deerflow-artifact-scroll-restoration>
+  return `<script data-harbor-artifact-scroll-restoration>
 (() => {
   const source = ${escapeJavaScriptString(HTML_PREVIEW_SCROLL_MESSAGE_SOURCE)};
   const key = ${escapeJavaScriptString(messageKey)};
@@ -286,7 +286,7 @@ export function appendHtmlPreviewScrollRestoration(
   content: string,
   scrollKey = "default",
 ) {
-  if (content.includes("data-deerflow-artifact-scroll-restoration")) {
+  if (content.includes("data-harbor-artifact-scroll-restoration")) {
     return content;
   }
   const script = htmlScrollRestorationScript(

@@ -16,14 +16,14 @@ from langgraph.graph import MessagesState, StateGraph
 from support.run_start import reporting_reuse
 from support.scaling import LINEAR_LIMIT, growth
 
-from deerflow.knowledge_scope import KNOWLEDGE_SCOPE_KEY, KNOWLEDGE_SCOPE_RUNTIME_KEY
-from deerflow.runtime import DisconnectMode, RunRecord, RunStatus
-from deerflow.runtime.checkpoint_state import CheckpointStateAccessor
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.runs.manager import RunManager
-from deerflow.runtime.runs.store.memory import MemoryRunStore
-from deerflow.runtime.runs.worker import RunContext, run_agent
-from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY
+from harbor.knowledge_scope import KNOWLEDGE_SCOPE_KEY, KNOWLEDGE_SCOPE_RUNTIME_KEY
+from harbor.runtime import DisconnectMode, RunRecord, RunStatus
+from harbor.runtime.checkpoint_state import CheckpointStateAccessor
+from harbor.runtime.events.store.memory import MemoryRunEventStore
+from harbor.runtime.runs.manager import RunManager
+from harbor.runtime.runs.store.memory import MemoryRunStore
+from harbor.runtime.runs.worker import RunContext, run_agent
+from harbor.utils.messages import ORIGINAL_USER_CONTENT_KEY
 
 
 def _checkpoint(
@@ -444,8 +444,8 @@ def test_run_wait_readers_preserve_terminal_error_when_accessor_builder_fails(ro
 )
 def test_prepare_replay_preserves_inline_images(original_text, edit, image_only):
     from app.gateway.routers import thread_runs
-    from deerflow.agents.middlewares.input_sanitization_middleware import InputSanitizationMiddleware
-    from deerflow.utils.messages import restore_original_human_message
+    from harbor.agents.middlewares.input_sanitization_middleware import InputSanitizationMiddleware
+    from harbor.utils.messages import restore_original_human_message
 
     first_image = {"type": "image_url", "image_url": {"url": "data:image/png;base64,YQ==", "detail": "low"}}
     last_image = {"type": "image_url", "image_url": {"url": "data:image/png;base64,Yg=="}}
@@ -495,7 +495,7 @@ def test_prepare_replay_preserves_inline_images(original_text, edit, image_only)
 @pytest.mark.parametrize("checkpoint_shape", ["upload", "legacy-upload", "legacy-raw", "legacy-preamble"])
 def test_prepare_replay_restores_uploaded_blocks(checkpoint_shape, edit, tmp_path):
     from app.gateway.routers import thread_runs
-    from deerflow.agents.middlewares.uploads_middleware import UploadsMiddleware
+    from harbor.agents.middlewares.uploads_middleware import UploadsMiddleware
 
     image_a = {"type": "image_url", "image_url": {"url": "data:image/png;base64,YQ=="}}
     image_b = {"type": "image_url", "image_url": {"url": "data:image/png;base64,Yg=="}}
@@ -906,7 +906,7 @@ def test_prepare_regenerate_payload_does_not_mutate_legacy_single_checkpoint_bra
         legacy_metadata.update(
             {
                 "source": "branch",
-                "deerflow_branch": True,
+                "harbor_branch": True,
                 "branch_parent_thread_id": source_thread_id,
                 "branch_parent_checkpoint_id": source_head_config["configurable"]["checkpoint_id"],
                 "branch_parent_message_id": "ai-1",
@@ -951,7 +951,7 @@ def test_prepare_regenerate_payload_rejects_legacy_branch_when_source_checkpoint
             step=1,
             metadata={
                 "source": "branch",
-                "deerflow_branch": True,
+                "harbor_branch": True,
                 "branch_parent_thread_id": "deleted-source",
                 "branch_parent_checkpoint_id": "missing-checkpoint",
                 "branch_parent_message_id": "ai-1",
@@ -2241,8 +2241,8 @@ async def test_replay_submits_and_persists_message_without_old_conversation_refe
 
     from app.gateway import services
     from app.gateway.routers import thread_runs
-    from deerflow.config.app_config import AppConfig
-    from deerflow.persistence.thread_meta.memory import MemoryThreadMetaStore
+    from harbor.config.app_config import AppConfig
+    from harbor.persistence.thread_meta.memory import MemoryThreadMetaStore
 
     class ReplayState(MessagesState):
         title: str
@@ -2264,9 +2264,9 @@ async def test_replay_submits_and_persists_message_without_old_conversation_refe
 
     app_config = AppConfig.model_validate(
         {
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
             "knowledge_base": {"enabled": True, "scope_selection_enabled": True},
-            "tools": [{"name": "knowledge_search", "group": "knowledge", "use": "deerflow.community.ragflow.tools:knowledge_search_tool"}],
+            "tools": [{"name": "knowledge_search", "group": "knowledge", "use": "harbor.community.ragflow.tools:knowledge_search_tool"}],
         }
     )
     ctx = RunContext(checkpointer=checkpointer, store=store, thread_store=threads, event_store=journal, app_config=app_config)
@@ -2872,7 +2872,7 @@ def test_prepare_regenerate_payload_uses_server_stamped_human_run_id_without_par
         "ckpt-ai",
         [human, ai],
         metadata={
-            "deerflow_branch": True,
+            "harbor_branch": True,
             "branch_parent_thread_id": "parent-thread",
             "branch_parent_checkpoint_id": "parent-checkpoint",
         },

@@ -1,6 +1,6 @@
 """PostgreSQL JSON columns must never receive bare NaN/Infinity tokens.
 
-The shared ORM engine's ``json_serializer`` (:func:`deerflow.persistence.engine._json_serializer`)
+The shared ORM engine's ``json_serializer`` (:func:`harbor.persistence.engine._json_serializer`)
 and the sync agent-storage and skill-mutation engines all use the same serializer.
 Without it they serialize JSON columns with the lenient ``json.dumps`` default
 (``allow_nan=True``). A non-finite float reaching a JSON column — run metadata
@@ -21,8 +21,8 @@ from __future__ import annotations
 
 import json
 
-from deerflow.persistence.engine import _json_serializer, _postgres_engine_kwargs
-from deerflow.persistence.json_compat import dumps_json_safe, json_safe_value
+from harbor.persistence.engine import _json_serializer, _postgres_engine_kwargs
+from harbor.persistence.json_compat import dumps_json_safe, json_safe_value
 
 
 def _strict_loads(payload: str):
@@ -53,7 +53,7 @@ def test_async_postgres_engine_serializer_is_safe():
 
 
 def test_sync_agent_engine_wires_the_safe_serializer_for_postgres(monkeypatch):
-    import deerflow.persistence.agents.sql as agents_sql
+    import harbor.persistence.agents.sql as agents_sql
 
     captured: dict[str, object] = {}
 
@@ -77,8 +77,8 @@ def test_sync_agent_engine_normalizes_sqlite_json_columns(tmp_path):
     from sqlalchemy import select, text
     from sqlalchemy.orm import Session
 
-    from deerflow.persistence.agents.model import AgentRow
-    from deerflow.persistence.agents.sql import _build_engine
+    from harbor.persistence.agents.model import AgentRow
+    from harbor.persistence.agents.sql import _build_engine
 
     engine = _build_engine(f"sqlite:///{tmp_path / 'agents.db'}")
     value = {"label": "文", "keep": [1.5, True, None], "nested": [float("nan"), {"positive": float("inf"), "negative": float("-inf")}]}
@@ -98,7 +98,7 @@ def test_sync_agent_engine_normalizes_sqlite_json_columns(tmp_path):
 def test_sync_skill_mutation_engine_wires_the_safe_serializer_for_postgres(monkeypatch):
     from types import SimpleNamespace
 
-    from deerflow.skills.mutations import topology
+    from harbor.skills.mutations import topology
 
     captured = {}
 
@@ -116,9 +116,9 @@ def test_sync_skill_mutation_engine_wires_the_safe_serializer_for_postgres(monke
 def test_sync_skill_mutation_engine_normalizes_sqlite_json_columns(tmp_path):
     from sqlalchemy import select, text
 
-    from deerflow.persistence.skill_mutations.model import SkillProposalRow
-    from deerflow.persistence.user.model import UserRow
-    from deerflow.skills.mutations.topology import mutation_session_factory
+    from harbor.persistence.skill_mutations.model import SkillProposalRow
+    from harbor.persistence.user.model import UserRow
+    from harbor.skills.mutations.topology import mutation_session_factory
 
     engine, sessions = mutation_session_factory(f"sqlite:///{tmp_path / 'mutations.db'}")
     value = {"label": "文", "keep": [1.5, True, None], "nested": [float("nan"), {"positive": float("inf"), "negative": float("-inf")}]}

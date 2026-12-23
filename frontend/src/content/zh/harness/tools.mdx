@@ -8,13 +8,13 @@ import { Callout, Tabs } from "nextra/components";
 # 工具
 
 <Callout type="info" emoji="🔧">
-  工具是 Lead Agent 可以采取的行动。DeerFlow 提供内置工具、社区集成、MCP
+  工具是 Lead Agent 可以采取的行动。Harbor 提供内置工具、社区集成、MCP
   工具和技能工具——全部通过 <code>config.yaml</code> 控制。
 </Callout>
 
 Lead Agent 是一个工具调用 Agent。工具是它与世界交互的方式：搜索网络、读写文件、运行命令、委派任务以及向用户呈现输出。
 
-DeerFlow 将工具分为四类：
+Harbor 将工具分为四类：
 
 1. **内置工具** — 核心运行时能力，始终对 Agent 可用
 2. **社区工具** — 与外部搜索、抓取和图像服务的集成
@@ -97,25 +97,25 @@ task(agent="general-purpose", task="...", context="...")
 tools:
   - name: ls
     group: file:read
-    use: deerflow.sandbox.tools:ls_tool
+    use: harbor.sandbox.tools:ls_tool
   - name: read_file
     group: file:read
-    use: deerflow.sandbox.tools:read_file_tool
+    use: harbor.sandbox.tools:read_file_tool
   - name: glob
     group: file:read
-    use: deerflow.sandbox.tools:glob_tool
+    use: harbor.sandbox.tools:glob_tool
   - name: grep
     group: file:read
-    use: deerflow.sandbox.tools:grep_tool
+    use: harbor.sandbox.tools:grep_tool
   - name: write_file
     group: file:write
-    use: deerflow.sandbox.tools:write_file_tool
+    use: harbor.sandbox.tools:write_file_tool
   - name: str_replace
     group: file:write
-    use: deerflow.sandbox.tools:str_replace_tool
+    use: harbor.sandbox.tools:str_replace_tool
   - name: bash
     group: bash
-    use: deerflow.sandbox.tools:bash_tool
+    use: harbor.sandbox.tools:bash_tool
 ```
 
 ## 社区工具
@@ -130,7 +130,7 @@ tools:
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.ddg_search.tools:web_search_tool
+    use: harbor.community.ddg_search.tools:web_search_tool
 ```
 无需 API Key。默认配置，适合开发和通用用途。
   </Tabs.Tab>
@@ -139,7 +139,7 @@ tools:
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.tavily.tools:web_search_tool
+    use: harbor.community.tavily.tools:web_search_tool
     api_key: $TAVILY_API_KEY
 ```
 高质量搜索，带结构化结果。需要 [Tavily](https://tavily.com) API Key。
@@ -152,7 +152,7 @@ tools:
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.brave.tools:web_search_tool
+    use: harbor.community.brave.tools:web_search_tool
     api_key: $BRAVE_SEARCH_API_KEY
 ```
 通过官方 [Brave Search API](https://brave.com/search/api/) 返回 Brave 独立索引的结果。需要 API Key，`max_results` 上限为 20。
@@ -165,7 +165,7 @@ tools:
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.serply.tools:web_search_tool
+    use: harbor.community.serply.tools:web_search_tool
     api_key: $SERPLY_API_KEY
     # vertical: news   # 或 scholar；默认为普通 Google 搜索
 ```
@@ -179,7 +179,7 @@ tools:
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.exa.tools:web_search_tool
+    use: harbor.community.exa.tools:web_search_tool
     api_key: $EXA_API_KEY
 ```
 带神经检索的语义搜索。需要 [Exa](https://exa.ai) API Key。设置 `base_url`（或 `EXA_BASE_URL`）可使用兼容 Exa 的端点。
@@ -192,7 +192,7 @@ tools:
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.infoquest.tools:web_search_tool
+    use: harbor.community.infoquest.tools:web_search_tool
     api_key: $INFOQUEST_API_KEY
 ```
 InfoQuest 搜索集成。
@@ -202,7 +202,7 @@ InfoQuest 搜索集成。
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.firecrawl.tools:web_search_tool
+    use: harbor.community.firecrawl.tools:web_search_tool
     api_key: $FIRECRAWL_API_KEY
 ```
 Firecrawl 驱动的搜索和爬取。需要 [Firecrawl](https://firecrawl.dev) API Key。
@@ -212,14 +212,14 @@ Firecrawl 驱动的搜索和爬取。需要 [Firecrawl](https://firecrawl.dev) A
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.groundroute.tools:web_search_tool
+    use: harbor.community.groundroute.tools:web_search_tool
     api_key: $GROUNDROUTE_API_KEY
 ```
 GroundRoute 是一个元搜索层：一个 API 接入六个搜索引擎（Serper、Brave、Exa、Tavily、Firecrawl、Perplexity）。为每个查询路由到满足质量门槛的最低成本引擎，并在引擎故障时自动切换。定价采用收益分成模式，您可保留约一半的缓存节省。
 
 需要 [GroundRoute](https://groundroute.ai) API Key。同时支持 `web_fetch`。
 
-安装：`cd backend && uv add 'deerflow-harness[groundroute]'`
+安装：`cd backend && uv add 'harbor-harness[groundroute]'`
 
   </Tabs.Tab>
   <Tabs.Tab>
@@ -227,7 +227,7 @@ GroundRoute 是一个元搜索层：一个 API 接入六个搜索引擎（Serper
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.sofya.tools:web_search_tool
+    use: harbor.community.sofya.tools:web_search_tool
     api_key: $SOFYA_API_KEY
 ```
 搜索结果包含每个页面的正文内容，而不仅是摘要。需要 [Sofya](https://sofya.co) API Key，`max_results` 上限为 20，每条结果的正文长度上限由 `contents_max_characters` 控制（默认 2000，设为 0 则不限制）。同时支持 `web_fetch`。
@@ -237,7 +237,7 @@ tools:
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.specstream.tools:web_search_tool
+    use: harbor.community.specstream.tools:web_search_tool
     api_key: $SPECSTREAM_API_KEY
 ```
 搜索结果包含摘要和来源 URL，来源一致时还会给出直接答案。需要 [SpecStream](https://specstream.ai) API Key。同时支持 `web_fetch`。
@@ -247,7 +247,7 @@ tools:
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.youcom.tools:web_search_tool
+    use: harbor.community.youcom.tools:web_search_tool
     # api_key: $YDC_API_KEY # 可选；不填则使用免密钥的免费额度
 ```
 返回 You.com 自有索引的结果，每条结果附带从页面提取的片段，而不只是一段元描述。未配置 Key 时使用免密钥端点（免费额度，目前为每天 100 次搜索）；配置 `YDC_API_KEY` 后自动切换到额度更高的完整 Search API。`max_results` 上限为 100。
@@ -267,7 +267,7 @@ API Key 可选，可在 [You.com](https://you.com/platform) 获取。
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.jina_ai.tools:web_fetch_tool
+    use: harbor.community.jina_ai.tools:web_fetch_tool
 ```
 将网页转换为干净的 Markdown。无 API Key 也可使用，但有更严格的速率限制；在 `.env` 中设置 `JINA_API_KEY` 可提高限额。该工具只读取这个环境变量，不读取 `api_key` 字段。
   </Tabs.Tab>
@@ -276,7 +276,7 @@ tools:
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.browserless.tools:web_fetch_tool
+    use: harbor.community.browserless.tools:web_fetch_tool
     base_url: http://localhost:3032
     # token: $BROWSERLESS_TOKEN # Browserless Cloud 必需；自托管请删除此行（未设置的 $VAR 会导致启动失败）
 ```
@@ -287,7 +287,7 @@ tools:
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.exa.tools:web_fetch_tool
+    use: harbor.community.exa.tools:web_fetch_tool
     api_key: $EXA_API_KEY
 ```
   </Tabs.Tab>
@@ -296,7 +296,7 @@ tools:
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.infoquest.tools:web_fetch_tool
+    use: harbor.community.infoquest.tools:web_fetch_tool
     api_key: $INFOQUEST_API_KEY
 ```
   </Tabs.Tab>
@@ -305,7 +305,7 @@ tools:
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.firecrawl.tools:web_fetch_tool
+    use: harbor.community.firecrawl.tools:web_fetch_tool
     api_key: $FIRECRAWL_API_KEY
 ```
   </Tabs.Tab>
@@ -314,7 +314,7 @@ tools:
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.groundroute.tools:web_fetch_tool
+    use: harbor.community.groundroute.tools:web_fetch_tool
     api_key: $GROUNDROUTE_API_KEY
 ```
   </Tabs.Tab>
@@ -323,7 +323,7 @@ tools:
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.sofya.tools:web_fetch_tool
+    use: harbor.community.sofya.tools:web_fetch_tool
     api_key: $SOFYA_API_KEY
 ```
 以 Markdown 形式返回页面内容。需要 [Sofya](https://sofya.co) API Key。
@@ -333,7 +333,7 @@ tools:
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.specstream.tools:web_fetch_tool
+    use: harbor.community.specstream.tools:web_fetch_tool
     api_key: $SPECSTREAM_API_KEY
 ```
 以 Markdown 形式返回页面内容，也支持 PDF、Word 和 Excel 文件。需要 [SpecStream](https://specstream.ai) API Key。
@@ -343,7 +343,7 @@ tools:
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.unbrowse.tools:web_fetch_tool
+    use: harbor.community.unbrowse.tools:web_fetch_tool
     api_key: $UNBROWSE_API_KEY
     # render: auto # auto | never（仅普通 HTTP）| always（云端浏览器）
 ```
@@ -357,7 +357,7 @@ tools:
 tools:
   - name: web_capture
     group: web
-    use: deerflow.community.browserless.tools:web_capture_tool
+    use: harbor.community.browserless.tools:web_capture_tool
     base_url: http://localhost:3032
     # token: $BROWSERLESS_TOKEN # Browserless Cloud 必需；自托管请删除此行（未设置的 $VAR 会导致启动失败）
     output_format: png
@@ -367,7 +367,7 @@ tools:
     # allow_private_addresses: false # SSRF 防护；生产环境保持 false。仅在需要截取内网目标时设为 true。
 ```
 
-使用 Browserless `/screenshot` 渲染网页并截图，然后通过 DeerFlow 的 artifact
+使用 Browserless `/screenshot` 渲染网页并截图，然后通过 Harbor 的 artifact
 机制把图片呈现给用户。适合网页视觉证据、UI 检查，以及仅提取 Markdown 不够的
 JavaScript 页面。默认会拒绝解析到私网、回环、共享地址（`100.64.0.0/10`，CGNAT 与
 Tailscale 使用）、其他非全局或云元数据地址的 URL；仅在确实需要
@@ -381,7 +381,7 @@ Tailscale 使用）、其他非全局或云元数据地址的 URL；仅在确实
 tools:
   - name: image_search
     group: web
-    use: deerflow.community.image_search.tools:image_search_tool
+    use: harbor.community.image_search.tools:image_search_tool
 ```
 无需 API Key。默认配置，适合开发和通用用途。
   </Tabs.Tab>
@@ -390,7 +390,7 @@ tools:
 tools:
   - name: image_search
     group: web
-    use: deerflow.community.infoquest.tools:image_search_tool
+    use: harbor.community.infoquest.tools:image_search_tool
     api_key: $INFOQUEST_API_KEY
 ```
 需要 InfoQuest API Key。
@@ -400,7 +400,7 @@ tools:
 tools:
   - name: image_search
     group: web
-    use: deerflow.community.serper.tools:image_search_tool
+    use: harbor.community.serper.tools:image_search_tool
     api_key: $SERPER_API_KEY
 ```
 通过 Serper 获取 Google 图片结果。需要 [Serper](https://serper.dev) API Key，与 Serper `web_search` 工具复用同一个 `SERPER_API_KEY`。
@@ -410,7 +410,7 @@ tools:
 tools:
   - name: image_search
     group: web
-    use: deerflow.community.brave.tools:image_search_tool
+    use: harbor.community.brave.tools:image_search_tool
     api_key: $BRAVE_SEARCH_API_KEY
 ```
 通过 Brave Image Search 获取独立图片结果。需要 [Brave Search API](https://brave.com/search/api/) Key，与 Brave `web_search` 工具复用同一个 `BRAVE_SEARCH_API_KEY`。

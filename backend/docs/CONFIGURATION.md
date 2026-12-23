@@ -1,6 +1,6 @@
 # Configuration Guide
 
-This guide explains how to configure DeerFlow for your environment.
+This guide explains how to configure Harbor for your environment.
 
 ## Prompt overlays
 
@@ -40,20 +40,20 @@ support configured custom subagents and never mutate the shared built-in
 registry. Explicit application snapshots remain isolated; subsequent assemblies
 use new settings, while already-built graphs retain their prompt.
 
-DeerMem's current `memory_update` chat prompt handles both summary updates and
+HarborMem's current `memory_update` chat prompt handles both summary updates and
 fact extraction; the historical `FACT_EXTRACTION_PROMPT` constant is not a
 separate live extraction call. Its extensions wrap the first system message
 after template rendering, leaving memory and conversation data in their original
 human message. They also work with `prompts_dir` templates, which must include
 a system message when overlays are used. Restart the memory backend/Gateway after
 changing its configuration. Other memory backends do not consume these
-DeerMem-specific fields. Existing external memory templates remain the mechanism
+HarborMem-specific fields. Existing external memory templates remain the mechanism
 for complete template replacement; this feature adds no editing endpoint or UI.
 
 ## DeepSeek cache accounting
 
 Models configured with `langchain_deepseek:ChatDeepSeek` or
-`deerflow.models.patched_deepseek:PatchedChatDeepSeek` retain DeepSeek's native
+`harbor.models.patched_deepseek:PatchedChatDeepSeek` retain DeepSeek's native
 `usage.prompt_cache_hit_tokens` as `input_token_details.cache_read` when the
 standard `prompt_tokens_details.cached_tokens` field is absent or null. An
 explicit standard count, including zero, takes precedence. Invalid native
@@ -64,7 +64,7 @@ lead-agent journal and subagent usage handoff retain that count for per-model
 cache-aware cost estimates. Cached tokens are a subset of input tokens, so
 normalization never adds them or `prompt_cache_miss_tokens` to the input total.
 Responses that already supply the standard field are unchanged. These are
-provider-reported usage estimates, not a measurement of money saved by DeerFlow.
+provider-reported usage estimates, not a measurement of money saved by Harbor.
 
 ## Model request admission
 
@@ -152,7 +152,7 @@ See [MCP Server Configuration](MCP_SERVER.md#routing-hints) for the schema,
 example, and soft-vs-hard routing boundary.
 
 Runtime edits to `extensions_config.json` (the MCP and skills APIs, the web UI,
-`DeerFlowClient`, or an editor) are picked up by every Gateway process that reads
+`HarborClient`, or an editor) are picked up by every Gateway process that reads
 the same file: the process cache revalidates the file's path and content
 signature on each read, so uvicorn workers and multi-instance Pods sharing one
 volume converge without a restart or a per-Pod reload call. A change made through
@@ -180,7 +180,7 @@ These settings also apply to IM channel runs. A `recursion_limit` in an IM
 channel's `session.config` (for all channels, one channel or one user) takes
 precedence. The GitHub channel instead uses `250`, or a higher
 `session.config` value, unless the agent sets `github.recursion_limit`.
-Embedded `DeerFlowClient` runs retain their own defaults and per-call options.
+Embedded `HarborClient` runs retain their own defaults and per-call options.
 
 ### Models
 
@@ -199,11 +199,11 @@ models:
 
 **Supported Providers**:
 - OpenAI (`langchain_openai:ChatOpenAI`)
-- Anthropic (`deerflow.models.claude_provider:ClaudeChatModel`) — a standard API key is sent as `x-api-key`, and prompt caching is on by default
+- Anthropic (`harbor.models.claude_provider:ClaudeChatModel`) — a standard API key is sent as `x-api-key`, and prompt caching is on by default
 - DeepSeek (`langchain_deepseek:ChatDeepSeek`)
-- Xiaomi MiMo (`deerflow.models.patched_mimo:PatchedChatMiMo`)
-- Claude Code OAuth (`deerflow.models.claude_provider:ClaudeChatModel`)
-- Codex CLI (`deerflow.models.openai_codex_provider:CodexChatModel`)
+- Xiaomi MiMo (`harbor.models.patched_mimo:PatchedChatMiMo`)
+- Claude Code OAuth (`harbor.models.claude_provider:ClaudeChatModel`)
+- Codex CLI (`harbor.models.openai_codex_provider:CodexChatModel`)
 - Any LangChain-compatible provider
 
 CLI-backed provider examples:
@@ -212,14 +212,14 @@ CLI-backed provider examples:
 models:
   - name: gpt-5.4
     display_name: GPT-5.4 (Codex CLI)
-    use: deerflow.models.openai_codex_provider:CodexChatModel
+    use: harbor.models.openai_codex_provider:CodexChatModel
     model: gpt-5.4
     supports_thinking: true
     supports_reasoning_effort: true
 
   - name: claude-sonnet-4.6
     display_name: Claude Sonnet 4.6 (Claude Code OAuth)
-    use: deerflow.models.claude_provider:ClaudeChatModel
+    use: harbor.models.claude_provider:ClaudeChatModel
     model: claude-sonnet-4-6
     max_tokens: 4096
     supports_thinking: true
@@ -231,7 +231,7 @@ models:
 - Completed Codex refusals are returned as visible assistant text and retained in `additional_kwargs["refusal"]`; a nonblank refusal completes the turn instead of entering empty-response retry and carries `finish_reason: refusal`. The default safety middleware treats it as a refusal termination and suppresses tool calls returned in the same frame. Mixed text and refusal parts keep their order, while blank or malformed refusal parts are ignored. Deployments that set an explicit `safety_finish_reason.detectors` list replace the built-in set, so they need to include `CodexRefusalDetector` to keep this protection
 - `ClaudeChatModel` accepts a standard API key (`api_key` or `ANTHROPIC_API_KEY`, sent as `x-api-key`) and `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR`, `CLAUDE_CODE_CREDENTIALS_PATH`, or plaintext `~/.claude/.credentials.json`
 - A `CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR` handoff is drained on first use and the token is kept for the life of the process, so every `ClaudeChatModel` instance reuses it
-- On macOS, DeerFlow does not probe Keychain automatically. Use `scripts/export_claude_code_oauth.py` to export Claude Code auth explicitly when needed
+- On macOS, Harbor does not probe Keychain automatically. Use `scripts/export_claude_code_oauth.py` to export Claude Code auth explicitly when needed
 
 To use OpenAI's `/v1/responses` endpoint with LangChain, keep using `langchain_openai:ChatOpenAI` and set:
 
@@ -266,7 +266,7 @@ models:
 
   - name: minimax-m3
     display_name: MiniMax M3
-    use: deerflow.models.patched_minimax:PatchedChatMiniMax
+    use: harbor.models.patched_minimax:PatchedChatMiniMax
     model: MiniMax-M3
     api_key: $MINIMAX_API_KEY
     base_url: https://api.minimax.io/v1
@@ -276,7 +276,7 @@ models:
 
   - name: minimax-m3.1-flash
     display_name: MiniMax M3.1 Flash
-    use: deerflow.models.patched_minimax:PatchedChatMiniMax
+    use: harbor.models.patched_minimax:PatchedChatMiniMax
     model: MiniMax-M3.1-Flash
     api_key: $MINIMAX_API_KEY
     base_url: https://api.minimax.io/v1
@@ -286,7 +286,7 @@ models:
 
   - name: minimax-m2.7
     display_name: MiniMax M2.7
-    use: deerflow.models.patched_minimax:PatchedChatMiniMax
+    use: harbor.models.patched_minimax:PatchedChatMiniMax
     model: MiniMax-M2.7
     api_key: $MINIMAX_API_KEY
     base_url: https://api.minimax.io/v1
@@ -296,7 +296,7 @@ models:
 
   - name: minimax-m2.7-highspeed
     display_name: MiniMax M2.7 Highspeed
-    use: deerflow.models.patched_minimax:PatchedChatMiniMax
+    use: harbor.models.patched_minimax:PatchedChatMiniMax
     model: MiniMax-M2.7-highspeed
     api_key: $MINIMAX_API_KEY
     base_url: https://api.minimax.io/v1
@@ -421,7 +421,7 @@ are restricted to request effort parameters (`reasoning_effort`,
 SDK credentials, endpoints or adapter fields. Operator YAML contracts are unchanged.
 
 Provider routing has one backend owner,
-`packages/harness/deerflow/config/managed_model_providers.py`. The admin-only
+`packages/harness/harbor/config/managed_model_providers.py`. The admin-only
 `GET /api/managed-models/providers` returns IDs, labels and form requirements,
 without maintaining another endpoint map in the frontend. The initial presets
 are:
@@ -507,7 +507,7 @@ uses its fixed values (respectively `1.0`, `0.95`, `1`, `0`, `0`). This rule
 also applies to explicit YAML profiles using that adapter and endpoint;
 Kimi K2.5, unknown model IDs and custom endpoints retain their existing behavior.
 Image capability covers base64/data-URL images and provider file IDs, not
-public image URLs; DeerFlow's image middleware uses base64. This declaration
+public image URLs; Harbor's image middleware uses base64. This declaration
 does not add video UI support. See the official
 [K3.1 quickstart](https://platform.kimi.com/docs/guide/kimi-k3-1-pro-quickstart)
 and [model parameter reference](https://platform.kimi.com/docs/api/models-overview).
@@ -604,13 +604,13 @@ in CI. To test a preset manually, securely export `MANAGED_MODEL_TEST_API_KEY`,
 `MANAGED_MODEL_TEST_PROVIDER` and `MANAGED_MODEL_TEST_MODEL`, then run in `backend/`:
 
 ```bash
-DEER_FLOW_RUN_LIVE_TESTS=1 uv run --no-sync pytest tests/test_managed_presets_live.py -q
+HARBOR_RUN_LIVE_TESTS=1 uv run --no-sync pytest tests/test_managed_presets_live.py -q
 ```
 
 These requests may incur provider charges and do not save credentials. Keep the
 existing DeepSeek live suite for the legacy custom endpoint and tool-history path.
 
-**Backup and recovery:** keep the entire `$DEER_FLOW_HOME/managed-models/`
+**Backup and recovery:** keep the entire `$HARBOR_HOME/managed-models/`
 directory on persistent storage, including the matched `catalog.enc` and `key`.
 Take a consistent backup while writes are paused (or through a filesystem
 snapshot); restore the pair together with restrictive filesystem permissions.
@@ -622,7 +622,7 @@ matched backup instead of generating a new key or deleting the encrypted file.
 
 #### MindIE XML tool arguments
 
-The MindIE adapter (`deerflow.models.mindie_provider:MindIEChatModel`) parses XML
+The MindIE adapter (`harbor.models.mindie_provider:MindIEChatModel`) parses XML
 tool calls before decoding escaped newlines in the remaining reply text. JSON
 objects and arrays keep their original escapes during parsing, so `\n` inside a
 JSON string becomes a newline through JSON decoding and `\\n` retains a literal
@@ -653,13 +653,13 @@ HTTP 400 INVALID_ARGUMENT: function call `<tool>` in the N. content block is
 missing a `thought_signature`.
 ```
 
-Standard `langchain_openai:ChatOpenAI` silently drops `thought_signature` when serialising messages.  Use `deerflow.models.patched_openai:PatchedChatOpenAI` instead — it re-injects the tool-call signatures (sourced from `AIMessage.additional_kwargs["tool_calls"]`) into every outgoing payload:
+Standard `langchain_openai:ChatOpenAI` silently drops `thought_signature` when serialising messages.  Use `harbor.models.patched_openai:PatchedChatOpenAI` instead — it re-injects the tool-call signatures (sourced from `AIMessage.additional_kwargs["tool_calls"]`) into every outgoing payload:
 
 ```yaml
 models:
   - name: gemini-3.1-pro-preview
     display_name: Gemini 3.1 Pro (Thinking)
-    use: deerflow.models.patched_openai:PatchedChatOpenAI
+    use: harbor.models.patched_openai:PatchedChatOpenAI
     model: gemini-3.1-pro-preview
     api_key: $GEMINI_API_KEY
     base_url: https://generativelanguage.googleapis.com/v1beta/openai/
@@ -678,7 +678,7 @@ If you copied the previous example, replace its `supports_thinking`, `when_think
 
 **MiMo with thinking via OpenAI-compatible API**:
 
-MiMo returns `reasoning_content` on assistant messages in thinking mode. In multi-turn agent conversations with tool calls, subsequent requests must preserve that historical `reasoning_content` on assistant messages or the MiMo API can return HTTP 400. Standard `langchain_openai:ChatOpenAI` drops this provider-specific field, so use `deerflow.models.patched_mimo:PatchedChatMiMo`:
+MiMo returns `reasoning_content` on assistant messages in thinking mode. In multi-turn agent conversations with tool calls, subsequent requests must preserve that historical `reasoning_content` on assistant messages or the MiMo API can return HTTP 400. Standard `langchain_openai:ChatOpenAI` drops this provider-specific field, so use `harbor.models.patched_mimo:PatchedChatMiMo`:
 
 For pay-as-you-go API keys (`sk-...`), use `https://api.xiaomimimo.com/v1`. For Token Plan keys (`tp-...`), use the regional Token Plan Base URL shown in the MiMo console, such as `https://token-plan-cn.xiaomimimo.com/v1`. MiMo documents these key types as separate and non-interchangeable.
 
@@ -688,7 +688,7 @@ For pay-as-you-go API keys (`sk-...`), use `https://api.xiaomimimo.com/v1`. For 
 models:
   - name: mimo-v2.5-pro
     display_name: MiMo V2.5 Pro
-    use: deerflow.models.patched_mimo:PatchedChatMiMo
+    use: harbor.models.patched_mimo:PatchedChatMiMo
     model: mimo-v2.5-pro
     api_key: $MIMO_API_KEY
     base_url: https://api.xiaomimimo.com/v1
@@ -710,7 +710,7 @@ models:
 ### RAGFlow Knowledge Retrieval
 
 RAGFlow integration is disabled by default. It adds one read-only Agent tool,
-`knowledge_search`. DeerFlow does not persist a copy of dataset or document
+`knowledge_search`. Harbor does not persist a copy of dataset or document
 metadata; RAGFlow is the sole source of truth. The configured API key is
 tenant-scoped. An optional operator-controlled `datasets` list restricts every
 Agent on this deployment to the same dataset-ID allowlist; omitting it searches
@@ -724,7 +724,7 @@ tool_groups:
 tools:
   - name: knowledge_search
     group: knowledge
-    use: deerflow.community.ragflow.tools:knowledge_search_tool
+    use: harbor.community.ragflow.tools:knowledge_search_tool
     base_url: http://localhost:9380
     api_key: $RAGFLOW_API_KEY
     datasets:
@@ -741,7 +741,7 @@ tools:
 
 The tool is opt-in through the normal `tools:` list. `datasets` is optional but,
 when present, must contain at least one ID. If
-it contains RAGFlow dataset IDs selected by the deployment operator, DeerFlow
+it contains RAGFlow dataset IDs selected by the deployment operator, Harbor
 does not validate their existence while loading configuration; on each search
 it verifies them with ID-filtered requests. If `datasets` is omitted, each
 search paginates through the tenant-visible dataset catalog. Both paths resolve
@@ -750,7 +750,7 @@ an empty dataset that has no embedding-model metadata is also skipped with a
 server warning. The remaining datasets are grouped by the exact embedding-model
 identifier and each group is sent to RAGFlow with a non-empty `dataset_ids`
 list. At most four groups are retrieved concurrently. Because raw similarity
-scores from different embedding spaces are not globally comparable, DeerFlow
+scores from different embedding spaces are not globally comparable, Harbor
 preserves each group's RAGFlow ranking, interleaves equal rank positions, omits
 score labels when more than one group is searched, and applies `page_size` as a
 single global chunk limit. If any searchable group fails, the whole tool call
@@ -767,9 +767,9 @@ container or Pod, not the host machine.
 
 This integration is retrieval-only. Dataset creation, uploads, parsing, and
 deletion remain in RAGFlow and are not exposed as Agent tools, workspace pages,
-or DeerFlow APIs. The authenticated `/api/knowledge/retrieval-catalog` routes
+or Harbor APIs. The authenticated `/api/knowledge/retrieval-catalog` routes
 exist only to populate the custom-agent chat selector. The provider-neutral
-`knowledge_base` block only gates DeerFlow's knowledge capability and selector;
+`knowledge_base` block only gates Harbor's knowledge capability and selector;
 configure the RAGFlow connection and retrieval defaults on the
 `tools[].name: knowledge_search` entry shown above:
 
@@ -792,11 +792,11 @@ entry, so different knowledge providers can use their own settings.
 LightRAG integration is disabled by default. It is an alternative provider for
 the same read-only `knowledge_search` tool: an operator picks RAGFlow or
 LightRAG by which entry appears in the `tools:` list — the two entries share
-one name, and on duplicate names DeerFlow keeps the **first** configured
+one name, and on duplicate names Harbor keeps the **first** configured
 entry, so configure exactly one. Requires LightRAG v1.4.9 or newer: v1.4.8
 introduced the data-retrieval endpoint but returned a pre-envelope response
 shape, and the `status`/`data` envelope plus the citation fields consumed
-here shipped in v1.4.9. DeerFlow does not persist any index
+here shipped in v1.4.9. Harbor does not persist any index
 metadata; LightRAG stays the sole source of truth, and the deployment's
 single indexed workspace is always searched.
 
@@ -807,7 +807,7 @@ tool_groups:
 tools:
   - name: knowledge_search
     group: knowledge
-    use: deerflow.community.lightrag.tools:knowledge_search_tool
+    use: harbor.community.lightrag.tools:knowledge_search_tool
     base_url: http://localhost:9621
     api_key: $LIGHTRAG_API_KEY
     mode: mix
@@ -820,7 +820,7 @@ tools:
 
 The tool is opt-in through the normal `tools:` list. Retrieval uses LightRAG's
 `POST /query/data` endpoint, which performs no LLM generation and returns
-structured entities, relationships, chunks, and references; DeerFlow keeps the
+structured entities, relationships, chunks, and references; Harbor keeps the
 chunks — the document text the selected mode already ranked as relevant — and
 formats them as citation-numbered text, dropping the graph objects to stay
 compact and keep the citation shape shared with the RAGFlow provider. `mode`
@@ -849,7 +849,7 @@ Kubernetes it must be reachable from the Gateway container or Pod.
 Internal identifiers (chunk IDs and the response-local reference IDs) are
 never exposed to the Agent; citations use the operator-readable `file_path`.
 This integration is retrieval-only. Document insertion, indexing, and graph
-mutation remain in LightRAG and are not exposed as Agent tools or DeerFlow
+mutation remain in LightRAG and are not exposed as Agent tools or Harbor
 APIs.
 
 ### Tool Groups
@@ -902,7 +902,7 @@ Notes:
 - **Upgrade note:** before upgrading a deployment with `GATEWAY_WORKERS > 1` and `scheduler.enabled: true`, either run the scheduler on exactly one Gateway worker or enable `scheduler.multi_instance: true` with shared Postgres, `run_ownership.heartbeat_enabled: true`, and `run_events.backend: db`. The startup gate now rejects the unsafe combination instead of allowing it to start silently.
 - **Upgrade note:** in multi-instance mode, `max_concurrent_runs` is cluster-wide rather than per Pod and counts `launching`/`running` occurrences. Waiting `queued` rows remain outside the execution cap; capacity does not multiply with the replica count.
 - **Upgrade note:** `scheduler.multi_instance` and its related scheduler, ownership, and run-event settings are startup-only. Restart all Gateway Pods together after changing them; a ConfigMap update without a coordinated restart leaves the running service on its previous mode.
-- Multi-worker deployments (`GATEWAY_WORKERS > 1`) and declared multi-instance deployments (`deployment.multi_instance: true` / `DEER_FLOW_MULTI_INSTANCE=1`, see [Deployment topology](#deployment-topology-multi-instance)) must use the Postgres database backend, enable run ownership heartbeats, set `run_events.backend: db`, and use the Redis stream bridge. SQLite silently ignores row-level locks, while memory and JSONL run-event stores are process-local and cannot enforce singleton delivery receipts across workers; startup rejects these combinations. The process-local agentic browser tool group is incompatible with multiple Gateway workers; keep the Gateway to one worker process while `browser_navigate` is enabled — `GATEWAY_WORKERS=1`, plus `WEB_CONCURRENCY` unset or `1` on launches that pass uvicorn no worker count (`backend/Dockerfile`, `scripts/serve.sh`), where uvicorn takes the process count from it. Browser control also requires the backend `browser` extra (`cd backend && uv sync --extra browser && uv run playwright install chromium`); startup detects enabled browser config and fails fast when Playwright is missing, and `/api/features` reports `browser_control.enabled=false` until the runtime is available.
+- Multi-worker deployments (`GATEWAY_WORKERS > 1`) and declared multi-instance deployments (`deployment.multi_instance: true` / `HARBOR_MULTI_INSTANCE=1`, see [Deployment topology](#deployment-topology-multi-instance)) must use the Postgres database backend, enable run ownership heartbeats, set `run_events.backend: db`, and use the Redis stream bridge. SQLite silently ignores row-level locks, while memory and JSONL run-event stores are process-local and cannot enforce singleton delivery receipts across workers; startup rejects these combinations. The process-local agentic browser tool group is incompatible with multiple Gateway workers; keep the Gateway to one worker process while `browser_navigate` is enabled — `GATEWAY_WORKERS=1`, plus `WEB_CONCURRENCY` unset or `1` on launches that pass uvicorn no worker count (`backend/Dockerfile`, `scripts/serve.sh`), where uvicorn takes the process count from it. Browser control also requires the backend `browser` extra (`cd backend && uv sync --extra browser && uv run playwright install chromium`); startup detects enabled browser config and fails fast when Playwright is missing, and `/api/features` reports `browser_control.enabled=false` until the runtime is available.
 - The MVP supports thread reuse and fresh-thread-per-run execution modes.
 - Create/update accept optional `assistant_id` (`lead_agent` by default, or an existing custom agent for the task owner).
 - Create/update accept `once`, `cron`, and `interval`. Interval uses `schedule_spec.every_seconds` (UTC `now + N`, no missed-beat catch-up). N is at least `min_once_delay_seconds` (default 60) and at most 30 days.
@@ -914,7 +914,7 @@ Notes:
   - **Events:** `run_completed`, `run_failed`, `run_unmet` (goal missed), `task_paused` (automatic pause after three missed goals), `task_stopped` (paused by the agent because its stop condition was met) and `task_finished` (all `max_runs` done or `end_at` reached).
   - **One message per occurrence:** when one occurrence produces several events, only the first of `task_stopped` > `task_paused` > `task_finished` > `run_failed` > `run_unmet` > `run_completed` is sent, and that message still says how the last run went ("The last run failed." / "didn't meet the goal"). A one-time task sends only its run's outcome, never a separate `task_finished`.
   - **Transactional:** notices are queued by the finalization observer in the same database transaction that records the outcome and are deduplicated per occurrence (or per end time for a task that ends between runs), so an occurrence finalized by crash or lease recovery notifies exactly once. Plain manual "run now" trials and interrupted runs stay silent; a trial that pauses or finishes the task still sends that notice. Occurrences that end without a finished run (launch error, queue timeout, interrupted by a restart) stay silent.
-  - **Text:** the task title, what happened, a one-line result (the same run summary the tasks page shows, redacted, only when the agent replied) and "Open DeerFlow → Scheduled tasks for details." Notices carry no task, run or thread IDs, no timestamps and no links: most deployments run on localhost or a LAN, where a link would be dead on the phone that receives it.
+  - **Text:** the task title, what happened, a one-line result (the same run summary the tasks page shows, redacted, only when the agent replied) and "Open Harbor → Scheduled tasks for details." Notices carry no task, run or thread IDs, no timestamps and no links: most deployments run on localhost or a LAN, where a link would be dead on the phone that receives it.
   - **Language:** the owner's web UI language (the `locale` user preference, which the web app keeps in sync), else `channel_connections.notification_locale` (`en-US` or `zh-CN`, default `en-US`; startup-scoped). Auth-disabled installs always use the config value.
   - **Delivery:** channel/transport outages park rows without consuming the retry budget, for up to about a day; platform rejections exhaust ~15 minutes of counted retries then settle `failed`. The worker re-checks the binding right before sending: a target the owner has disconnected since enqueue is dropped as `failed`, never pushed.
 
@@ -939,16 +939,16 @@ deployment:
 Notes:
 
 - `GATEWAY_WORKERS` / `WEB_CONCURRENCY` only count the uvicorn workers of one process tree. A Kubernetes Deployment with `replicas > 1` runs one worker per Pod, so every Pod reports a single worker and the multi-worker startup gate stays inert — while each Pod's startup orphan reconciliation still writes the other Pods' lease-less runs off as crashed on every rolling update.
-- Set `multi_instance: true` (or export `DEER_FLOW_MULTI_INSTANCE=1`, which lets deploy tooling such as a Helm chart set it from its replica count) on every instance that shares one database. Startup then enforces the same prerequisites as `GATEWAY_WORKERS > 1`: `database.backend: postgres`, `run_events.backend: db`, `run_ownership.heartbeat_enabled: true`, and a Redis stream bridge (`stream_bridge.type: redis` or `DEER_FLOW_STREAM_BRIDGE_REDIS_URL`). It refuses an explicit `sandbox.ownership.type: memory`, process-local browser tools, and `scheduler.enabled: true` without `scheduler.multi_instance: true`.
-- `DEER_FLOW_MULTI_INSTANCE` treats blank, `0`, `false`, `no` and `off` as "not declared"; any other value declares a multi-instance deployment, so a typo fails closed.
+- Set `multi_instance: true` (or export `HARBOR_MULTI_INSTANCE=1`, which lets deploy tooling such as a Helm chart set it from its replica count) on every instance that shares one database. Startup then enforces the same prerequisites as `GATEWAY_WORKERS > 1`: `database.backend: postgres`, `run_events.backend: db`, `run_ownership.heartbeat_enabled: true`, and a Redis stream bridge (`stream_bridge.type: redis` or `HARBOR_STREAM_BRIDGE_REDIS_URL`). It refuses an explicit `sandbox.ownership.type: memory`, process-local browser tools, and `scheduler.enabled: true` without `scheduler.multi_instance: true`.
+- `HARBOR_MULTI_INSTANCE` treats blank, `0`, `false`, `no` and `off` as "not declared"; any other value declares a multi-instance deployment, so a typo fails closed.
 - `GET /health/ready` pings the Redis stream bridge on every probe and answers 503 (`stream_bridge: unreachable`) while Redis is down, so the orchestrator drains that instance instead of routing it runs it cannot publish or stream; the memory bridge reports `not_configured`. When `sandbox.provisioner_url` is set, the body also carries the provisioner's `/health` verdict (`provisioner: ok|unreachable`), which never changes the status code because every instance shares one provisioner. That probe follows the sandbox clients' proxy policy: loopback, private, link-local and cluster-local provisioner addresses bypass `HTTP_PROXY`, external hosts keep the environment's proxy settings.
 - `stream_bridge.legacy_end_scan_enabled` defaults to `true` for Redis: when the tail is not END, END publication scans all retained entries, including a normal run's first END. Cost grows with the retained entry count and total payload bytes inside atomic Lua, blocking other Redis clients; `queue_maxsize` bounds entries, not bytes. Stop every old writer and expire or remove every legacy replay buffer before setting this to `false` on all Gateways and restarting them. With `stream_ttl_seconds: 0`, remove those buffers explicitly. Disabled mode detects END only at the tail, so both data and END checks have constant cost relative to retained history; it cannot deduplicate an old mid-stream END. No performance ceiling is implied by the default entry cap.
 - `stream_bridge.producer_lease_recovery_enabled` is a restart-required activation gate for recovering a terminal Redis stream whose producer died before publishing END. Keep it `false` during the binary rollout: upgraded writers already publish producer markers, while old writers do not. After every old Gateway has stopped and its runs have drained, set it to `true` on every instance and restart them together. Enabling it while an old worker may still finalize a run can make a new consumer mistake that untracked legacy producer for completed history.
 - The declaration also drives the `agent_storage.backend: file` divergence warning, the inbound webhook dedupe warning, the `auth.local.throttle_storage: memory` warning, and the WeChat QR-login guard, which otherwise only look at the worker count.
 - Login lockouts are shared through the database: `auth.local.throttle_storage` (startup-only) defaults to `auto`, which keeps the per-IP failed-login counters for `POST /api/v1/auth/login/local` in the `login_throttle` table whenever `database.backend` is `sqlite` or `postgres`, so every instance enforces one `max_login_attempts` limit per client IP and a lockout on one instance holds on all of them. `memory` keeps the historical per-process counter (N instances give an attacker N × `max_login_attempts` guesses; a declared multi-instance deployment logs a warning), and `db` forces the table (it falls back to memory with a warning when the database backend is `memory`, and refuses to start when the configured database's engine is unavailable; `auto` falls back with a warning in that case). `max_login_attempts` and `lockout_seconds` stay live-read.
 - IM chat-to-thread bindings are shared through the database too: with `database.backend: sqlite` or `postgres` the `ChannelManager` keeps the `channel_name:chat_id[:topic_id]` → thread mapping of unbound IM conversations in the `channel_thread_bindings` table (migration `0038_channel_thread_bindings`), so a conversation created on one instance continues on the same thread when its next message lands on another. On the first start after upgrading, an existing `{base_dir}/channels/store.json` is imported once — only into an empty table, with `INSERT … ON CONFLICT DO NOTHING` so concurrently starting instances cannot duplicate a binding — and renamed `store.json.migrated`; a populated table leaves the file untouched. `memory` keeps the per-process JSON file.
-- With the default DeerMem backend, the declaration also warns when the derived SQLite retrieval index sits inside the shared `storage_path` (the default `{storage_path}/.retrieval`). Set `memory.backend_config.retrieval_index_path` to an instance-local directory (relative values resolve against `storage_path`): SQLite WAL is unsupported on network filesystems, and the index is rebuilt from the Markdown facts at startup and re-synced per user scope after a peer writes. DeerMem's extraction watermark lives in the shared `storage_path` too (`users/{user}/agents/{agent}/.metadata/watermarks.json`), so a thread whose next turn lands on another instance, or on a restarted one, does not send already-extracted turns to the memory LLM again.
-- A declared multi-instance deployment that enables a feature storing credentials (`channel_connections.enabled: true`, or an enabled MCP server whose `oauth.grant_type` is `refresh_token`) also needs one shared `DEER_FLOW_CREDENTIALS_KEY`; see [Credentials encryption key](#credentials-encryption-key-deer_flow_credentials_key).
+- With the default HarborMem backend, the declaration also warns when the derived SQLite retrieval index sits inside the shared `storage_path` (the default `{storage_path}/.retrieval`). Set `memory.backend_config.retrieval_index_path` to an instance-local directory (relative values resolve against `storage_path`): SQLite WAL is unsupported on network filesystems, and the index is rebuilt from the Markdown facts at startup and re-synced per user scope after a peer writes. HarborMem's extraction watermark lives in the shared `storage_path` too (`users/{user}/agents/{agent}/.metadata/watermarks.json`), so a thread whose next turn lands on another instance, or on a restarted one, does not send already-extracted turns to the memory LLM again.
+- A declared multi-instance deployment that enables a feature storing credentials (`channel_connections.enabled: true`, or an enabled MCP server whose `oauth.grant_type` is `refresh_token`) also needs one shared `HARBOR_CREDENTIALS_KEY`; see [Credentials encryption key](#credentials-encryption-key-harbor_credentials_key).
 - IM channels: the gate refuses `channels.leader_lease.enabled: false` while a provider other than GitHub is enabled (under `channels.*`, or connectable from the web UI through `channel_connections.<provider>.enabled`), because every instance would otherwise open the platform connection with the same bot credentials. With `auto` (the default) or `true` the instances share each provider's connection through the `channel_leases` table; see [IM channel leader lease](#im-channel-leader-lease-channelsleader_lease).
 - Restart-required: the gate runs once at startup. Restart all Gateway instances together after changing it.
 
@@ -956,12 +956,12 @@ Notes:
 
 `scripts/dev_multi_instance.sh` (also `make dev-multi`, `make dev-multi-check`, `make dev-multi-down`) runs this topology on one machine, so cross-instance behavior can be checked without a cluster:
 
-- Throwaway `postgres:17-alpine` and `redis:7-alpine` containers (`deerflow-mi-postgres`, `deerflow-mi-redis`) on `127.0.0.1:55432` and `127.0.0.1:56379`, Gateway A on `127.0.0.1:8001` and Gateway B on `127.0.0.1:8011` (8002 stays free for the provisioner). When nginx is installed, `http://localhost:2027` round-robins `/api` over both Gateways, names the Gateway that answered in an `X-DeerFlow-Upstream` response header, and forwards `/` to a frontend on port 3000 if you start one. Ports, container names and images are overridable; see `--help`.
-- The generated `config.yaml` is your own `config.yaml` (otherwise `config.example.yaml`; `DEERFLOW_MI_BASE_CONFIG` picks another file) plus `deployment.multi_instance: true`, `database.backend: postgres`, `run_events.backend: db`, `run_ownership.heartbeat_enabled: true` and `stream_bridge.type: redis`. Settings the startup gate refuses are changed and reported: process-local browser tools are removed and an enabled scheduler gets `scheduler.multi_instance: true`. Enabled IM providers under both `channels.*` and the UI-connectable `channel_connections.*` are disabled so the harness never connects your bots unasked; `DEERFLOW_MI_KEEP_CHANNELS=1` keeps them, and the leader lease then gives each platform connection to one Gateway. The `channels.leader_lease` block and connection metadata stay unchanged.
-- Everything the pair writes stays in the harness, never in your own deployment: any `checkpointer` section is removed (it would win over `database` for checkpoints and the Store), an explicit `sandbox.ownership` and a Redis `database.checkpoint_cache` point at the harness Redis (ownership timing settings are kept), a DeerMem `storage_path` (either spelling) and `blob_storage.backend_config.root` are dropped so their data lands in the harness home, and a local AIO sandbox gets a `container_prefix` derived from the state dir, so the harness never adopts or reaps sandbox containers it did not start. A non-DeerMem memory backend is used as configured, and the harness says so.
-- Both processes share one `DEER_FLOW_HOME`, one copy of `extensions_config.json` (MCP and skill edits never reach your own file), and generated `AUTH_JWT_SECRET`, `DEER_FLOW_INTERNAL_AUTH_TOKEN` and `DEER_FLOW_CREDENTIALS_KEY` values. Each process keeps its own DeerMem `retrieval_index_path`, which the shared config reads from `$DEERFLOW_MI_RETRIEVAL_INDEX_PATH`.
+- Throwaway `postgres:17-alpine` and `redis:7-alpine` containers (`harbor-mi-postgres`, `harbor-mi-redis`) on `127.0.0.1:55432` and `127.0.0.1:56379`, Gateway A on `127.0.0.1:8001` and Gateway B on `127.0.0.1:8011` (8002 stays free for the provisioner). When nginx is installed, `http://localhost:2027` round-robins `/api` over both Gateways, names the Gateway that answered in an `X-Harbor-Upstream` response header, and forwards `/` to a frontend on port 3000 if you start one. Ports, container names and images are overridable; see `--help`.
+- The generated `config.yaml` is your own `config.yaml` (otherwise `config.example.yaml`; `HARBOR_MI_BASE_CONFIG` picks another file) plus `deployment.multi_instance: true`, `database.backend: postgres`, `run_events.backend: db`, `run_ownership.heartbeat_enabled: true` and `stream_bridge.type: redis`. Settings the startup gate refuses are changed and reported: process-local browser tools are removed and an enabled scheduler gets `scheduler.multi_instance: true`. Enabled IM providers under both `channels.*` and the UI-connectable `channel_connections.*` are disabled so the harness never connects your bots unasked; `HARBOR_MI_KEEP_CHANNELS=1` keeps them, and the leader lease then gives each platform connection to one Gateway. The `channels.leader_lease` block and connection metadata stay unchanged.
+- Everything the pair writes stays in the harness, never in your own deployment: any `checkpointer` section is removed (it would win over `database` for checkpoints and the Store), an explicit `sandbox.ownership` and a Redis `database.checkpoint_cache` point at the harness Redis (ownership timing settings are kept), a HarborMem `storage_path` (either spelling) and `blob_storage.backend_config.root` are dropped so their data lands in the harness home, and a local AIO sandbox gets a `container_prefix` derived from the state dir, so the harness never adopts or reaps sandbox containers it did not start. A non-HarborMem memory backend is used as configured, and the harness says so.
+- Both processes share one `HARBOR_HOME`, one copy of `extensions_config.json` (MCP and skill edits never reach your own file), and generated `AUTH_JWT_SECRET`, `HARBOR_INTERNAL_AUTH_TOKEN` and `HARBOR_CREDENTIALS_KEY` values. Each process keeps its own HarborMem `retrieval_index_path`, which the shared config reads from `$HARBOR_MI_RETRIEVAL_INDEX_PATH`.
 - Gateway B starts only after A answers `/health`. Alembic migrations are serialized by an advisory lock, but the LangGraph checkpointer and store `setup()` that runs next is not, so two cold starts against an empty database could race.
-- State lives in `.deer-flow/multi-instance/` (gitignored). `down` stops the Gateways and nginx, removes the containers together with their anonymous data volumes and deletes everything there except `logs/`. Each container is labelled with the state dir that created it, and only that state dir removes it: a harness started from another checkout or `DEERFLOW_MI_STATE_DIR` refuses to start rather than remove them (give it its own `DEERFLOW_MI_*_CONTAINER` names and ports). If `up` fails partway, everything it already started is torn down. Do not run `make dev` or `make stop` alongside the harness: both reclaim port 8001 and this checkout's Gateway processes.
+- State lives in `.harbor/multi-instance/` (gitignored). `down` stops the Gateways and nginx, removes the containers together with their anonymous data volumes and deletes everything there except `logs/`. Each container is labelled with the state dir that created it, and only that state dir removes it: a harness started from another checkout or `HARBOR_MI_STATE_DIR` refuses to start rather than remove them (give it its own `HARBOR_MI_*_CONTAINER` names and ports). If `up` fails partway, everything it already started is torn down. Do not run `make dev` or `make stop` alongside the harness: both reclaim port 8001 and this checkout's Gateway processes.
 
 ```bash
 scripts/dev_multi_instance.sh up             # containers, config, Gateway A, then B, then nginx
@@ -971,7 +971,7 @@ scripts/dev_multi_instance.sh logs a -f      # follow Gateway A; also b, nginx, 
 scripts/dev_multi_instance.sh down
 ```
 
-`check` signs in as a throwaway account it creates on first use (on a fresh database it becomes the first admin, which the skill toggle needs; the credentials are in `.deer-flow/multi-instance/check-user.json`) and verifies that:
+`check` signs in as a throwaway account it creates on first use (on a fresh database it becomes the first admin, which the skill toggle needs; the credentials are in `.harbor/multi-instance/check-user.json`) and verifies that:
 
 - `GET /health/ready` reports `ready` and `stream_bridge: ok` on both Gateways;
 - B accepts a session issued by A, and both accept the shared internal token while refusing a wrong one;
@@ -990,7 +990,7 @@ These still need a manual pass:
 - stop B with `stop b --kill` while A has an active run: A's run must not turn `error`;
 - change an MCP filesystem server's args on A: B's local-bash allowlist follows;
 - edit a skill on A: B's system-prompt skills section changes within 30 s;
-- with `DEERFLOW_MI_KEEP_CHANNELS=1` and test bots configured: only one Gateway connects each platform (`GET /api/channels/` reports the same `leader` on both, Telegram logs no `409`, Discord answers once), `stop <leader> --kill` hands each provider to the other Gateway within `lease_seconds + grace_seconds` plus one renewal interval (50 s with the defaults), a plain `stop <leader>` hands them over on the other Gateway's next tick, and credentials saved or a disconnect made with `POST` / `DELETE /api/channels/{provider}/runtime-config` on the non-holder reach the holder within one renewal interval.
+- with `HARBOR_MI_KEEP_CHANNELS=1` and test bots configured: only one Gateway connects each platform (`GET /api/channels/` reports the same `leader` on both, Telegram logs no `409`, Discord answers once), `stop <leader> --kill` hands each provider to the other Gateway within `lease_seconds + grace_seconds` plus one renewal interval (50 s with the defaults), a plain `stop <leader>` hands them over on the other Gateway's next tick, and credentials saved or a disconnect made with `POST` / `DELETE /api/channels/{provider}/runtime-config` on the non-holder reach the holder within one renewal interval.
 
 ### IM channel leader lease (`channels.leader_lease`)
 
@@ -1004,33 +1004,33 @@ channels:
 
 Every IM channel except GitHub connects outbound to its platform (Telegram long polling, Discord / Slack / Feishu / DingTalk WebSockets). With more than one Gateway instance each one would open that connection with the same bot credentials: Telegram rejects the second poller with `409 Conflict`, Discord delivers every message to every session so the user is answered twice, and the per-process `ChannelManager` state (the `/model` cache, GitHub follow-up buffers) diverges. The leader lease arbitrates this: the `channel_leases` table (migration `0042_channel_leases`) holds one row per provider, and only the instance holding a provider's row opens that provider's platform connection. The `ChannelManager`, the message bus and GitHub webhooks keep running on every instance.
 
-- `enabled: auto` (default) follows the multi-process signal: on with `GATEWAY_WORKERS` / `WEB_CONCURRENCY > 1`, `deployment.multi_instance: true` or `DEER_FLOW_MULTI_INSTANCE=1`, off on a single instance, which then never writes lease rows and behaves as before. `true` always turns it on and needs `database.backend: sqlite` or `postgres` (a single instance with `memory` and an arbitrated channel enabled refuses to start); `false` never does, and the multi-process startup gate refuses `false` while an IM channel other than GitHub is enabled.
+- `enabled: auto` (default) follows the multi-process signal: on with `GATEWAY_WORKERS` / `WEB_CONCURRENCY > 1`, `deployment.multi_instance: true` or `HARBOR_MULTI_INSTANCE=1`, off on a single instance, which then never writes lease rows and behaves as before. `true` always turns it on and needs `database.backend: sqlite` or `postgres` (a single instance with `memory` and an arbitrated channel enabled refuses to start); `false` never does, and the multi-process startup gate refuses `false` while an IM channel other than GitHub is enabled.
 - `lease_seconds` (≥ 3, default 30) is how long a held lease stays valid without renewal; the holder renews every `lease_seconds // 3` seconds. `grace_seconds` (≥ 0, default 10) is the extra time after expiry before a peer may take the lease, absorbing a slow renewal. Worst-case failover after a crash is `lease_seconds + grace_seconds` plus one renewal interval; a cleanly stopped holder releases its leases, so a peer takes over on its next tick.
 - Ownership is decided against the **database clock** inside each SQL statement (an expired lease changes hands only once it has been expired for `grace_seconds`, and every acquisition bumps a fencing `epoch`), so clock skew between hosts cannot hand a provider to two instances. The holder fails closed on its own monotonic clock: when a renewal is rejected, or cannot be confirmed for long enough that the next renewal would come too late, it stops the transport first — at least `grace_seconds` before a peer is allowed to connect.
 - Every instance tries to take every free lease of a provider it has enabled, so providers spread across instances by whoever starts first. A holder whose transport fails to start keeps the lease and retries with backoff (up to 5 minutes); a transport that cannot be stopped within its bounded teardown keeps its lease until it expires rather than invite a second connection.
 - `GET /api/channels/` reports, per arbitrated provider, `leader` (the holder's instance id, the RunManager worker id `hostname:uuid`) and `leader_here`, and `running` reflects the holder's transport on every instance, so `GET /api/channels/providers` and `POST /api/channels/{provider}/connect` behave the same wherever the load balancer sends them. `POST /api/channels/{name}/restart` on a non-holder answers `success: false` and names the holder. Scheduled-task IM notifications are claimed only by the holder of their provider.
-- Runtime channel configuration crosses instances: `POST` / `DELETE /api/channels/{provider}/runtime-config` writes the provider's row in the shared `channel_runtime_configs` table (migration `0044_channel_runtime_configs`, encrypted with [`DEER_FLOW_CREDENTIALS_KEY`](#credentials-encryption-key-deer_flow_credentials_key)) and bumps its `version`. Every instance compares those versions on each renewal tick, so credentials saved or a disconnect made on any instance reach the holder within one renewal interval: it restarts the transport with the new credentials (or starts it, if a start on the old ones had failed), or stops it and releases the lease. A save served by a non-holder answers before the holder has tried the credentials; a failed restart shows as `running: false` and retries with the usual backoff. An instance taking a lease over reads the provider's current config, a disconnect included, before connecting.
+- Runtime channel configuration crosses instances: `POST` / `DELETE /api/channels/{provider}/runtime-config` writes the provider's row in the shared `channel_runtime_configs` table (migration `0044_channel_runtime_configs`, encrypted with [`HARBOR_CREDENTIALS_KEY`](#credentials-encryption-key-harbor_credentials_key)) and bumps its `version`. Every instance compares those versions on each renewal tick, so credentials saved or a disconnect made on any instance reach the holder within one renewal interval: it restarts the transport with the new credentials (or starts it, if a start on the old ones had failed), or stops it and releases the lease. A save served by a non-holder answers before the holder has tried the credentials; a failed restart shows as `running: false` and retries with the usual backoff. An instance taking a lease over reads the provider's current config, a disconnect included, before connecting.
 - The block is validated on every topology: an unknown key, a non-mapping value, `enabled` outside `auto | true | false`, `lease_seconds < 3` or `grace_seconds < 0` stop startup with the dotted path in the message.
 - Restart-required (`channels.leader_lease` in the reload-boundary registry): the gate evaluates it once and `ChannelService` captures it at construction. Change it on every instance and restart them together.
 - Known limits: a leader change loses the IM replies in flight on the old holder. The runs themselves continue on the Gateway executing them (channel runs are created with `on_disconnect: continue`) and their thread state is persisted, so the answer stays readable in the web UI, but the transport-local state that would deliver it (a Telegram placeholder message, a Feishu running card, a DingTalk replier) is gone with the old holder; a run executing on the instance that died is recovered as an error like any run of a dead worker.
 - A provider redelivery that reaches an instance after the 10-minute inbound dedupe window, or while the shared dedupe store is unavailable, does not run the turn again: IM run requests carry an `Idempotency-Key` derived from the message, so the Gateway returns the run it already admitted. First messages racing on two instances converge on one thread. See [Duplicate and late deliveries](IM_CHANNEL_CONNECTIONS.md#duplicate-and-late-deliveries).
 
-### Credentials encryption key (`DEER_FLOW_CREDENTIALS_KEY`)
+### Credentials encryption key (`HARBOR_CREDENTIALS_KEY`)
 
-DeerFlow encrypts credentials it stores at rest (today: per-connection IM channel credentials in the `channel_credentials` table, the IM bot credentials an admin enters in the web UI, in `channel_runtime_configs`, and the rotating tokens of MCP servers using the OAuth `refresh_token` grant, in `mcp_oauth_tokens` — see [MCP_SERVER.md](MCP_SERVER.md#refresh-token-rotation-across-restarts-and-replicas)) with a deployment key read **only** from the environment — there is no `config.yaml` key, and it is never derived from `AUTH_JWT_SECRET`.
+Harbor encrypts credentials it stores at rest (today: per-connection IM channel credentials in the `channel_credentials` table, the IM bot credentials an admin enters in the web UI, in `channel_runtime_configs`, and the rotating tokens of MCP servers using the OAuth `refresh_token` grant, in `mcp_oauth_tokens` — see [MCP_SERVER.md](MCP_SERVER.md#refresh-token-rotation-across-restarts-and-replicas)) with a deployment key read **only** from the environment — there is no `config.yaml` key, and it is never derived from `AUTH_JWT_SECRET`.
 
 ```bash
 # Generate a key (urlsafe base64 of 32 random bytes, a Fernet key):
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-export DEER_FLOW_CREDENTIALS_KEY=<key>
+export HARBOR_CREDENTIALS_KEY=<key>
 ```
 
 - **Rotation:** the value may be a comma-separated list. The first key encrypts new values; every listed key decrypts. Prepend the new key (`new,old`), restart, and keep the old key listed until the values it encrypted have been rewritten. Stored values carry a `fernet:v2:` prefix; `fernet:v1:` values written by earlier builds stay readable under the same key.
-- **Single instance:** when the variable is unset or blank, the Gateway generates `{DEER_FLOW_HOME}/.credentials_key` (mode `0600`) on first use and reuses it. The file is created exclusively, so uvicorn workers sharing the runtime home converge on one key. It is only created when a feature that stores credentials is enabled.
-- **Multi-instance:** instances that do not share a runtime home would each generate their own file and could not decrypt what their peers stored. Startup therefore refuses a declared multi-instance deployment (`deployment.multi_instance: true` / `DEER_FLOW_MULTI_INSTANCE=1`) that enables `channel_connections`, or an MCP server with a `refresh_token` OAuth block, without the variable. Personal MCP OAuth connections are saved at runtime, after that check, so set the variable whenever multi-instance users may get one. Multiple workers of one process tree (`GATEWAY_WORKERS > 1` without the declaration) share the file and are not refused. Deployments that store no credentials keep booting without a key.
+- **Single instance:** when the variable is unset or blank, the Gateway generates `{HARBOR_HOME}/.credentials_key` (mode `0600`) on first use and reuses it. The file is created exclusively, so uvicorn workers sharing the runtime home converge on one key. It is only created when a feature that stores credentials is enabled.
+- **Multi-instance:** instances that do not share a runtime home would each generate their own file and could not decrypt what their peers stored. Startup therefore refuses a declared multi-instance deployment (`deployment.multi_instance: true` / `HARBOR_MULTI_INSTANCE=1`) that enables `channel_connections`, or an MCP server with a `refresh_token` OAuth block, without the variable. Personal MCP OAuth connections are saved at runtime, after that check, so set the variable whenever multi-instance users may get one. Multiple workers of one process tree (`GATEWAY_WORKERS > 1` without the declaration) share the file and are not refused. Deployments that store no credentials keep booting without a key.
 - **Malformed keys** (wrong length, standard rather than urlsafe base64, any bad entry in the list) stop startup with an error that never repeats the key material.
 - **Backup:** losing the key makes every stored credential unreadable. Unreadable values are treated as missing (logged), never as a crash — Slack, for example, falls back to the deployment bot token, and a bot configured from the web UI reads as not configured until its credentials are saved again. If no key can be loaded at all (an unreadable key file), saving bot credentials from the web UI answers `503` instead of storing them in plaintext.
-- **Deployment tooling:** the Helm chart generates the key into its app Secret and preserves it across upgrades; `make up` (`scripts/deploy.sh`) honors a shell or `.env` value and otherwise generates and persists `$DEER_FLOW_HOME/.credentials_key` — the same file the Gateway would generate, so whichever side created it first wins.
+- **Deployment tooling:** the Helm chart generates the key into its app Secret and preserves it across upgrades; `make up` (`scripts/deploy.sh`) honors a shell or `.env` value and otherwise generates and persists `$HARBOR_HOME/.credentials_key` — the same file the Gateway would generate, so whichever side created it first wins.
 - The persisted `.jwt_secret` (used when `AUTH_JWT_SECRET` is unset) is created the same exclusive way, so replicas cold-starting on a shared volume no longer keep different session-signing secrets.
 
 ### Agent Storage
@@ -1063,11 +1063,11 @@ Migrating an existing install from `file` to `db`:
 
 Run from the repository root using the backend's `uv` environment. The importer
 depends on the installed workspace packages; using a system `python` without
-an activated backend environment can fail with `ModuleNotFoundError: deerflow`.
+an activated backend environment can fail with `ModuleNotFoundError: harbor`.
 Complete the [backend installation](../../CONTRIBUTING.md#option-2-local-development)
 first, including the `postgres` extra when applicable. Use the same exported
 configuration and runtime selectors as the running Gateway, such as
-`DEER_FLOW_CONFIG_PATH` and `DEER_FLOW_HOME`. `--project backend` selects the
+`HARBOR_CONFIG_PATH` and `HARBOR_HOME`. `--project backend` selects the
 environment without changing the working directory, so relative paths keep
 their meaning; `--no-sync` preserves installed extras.
 
@@ -1090,7 +1090,7 @@ Configure specific tools available to the agent:
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.tavily.tools:web_search_tool
+    use: harbor.community.tavily.tools:web_search_tool
     max_results: 5
     include_domains:             # Optional: limit search sources to these domains
       - docs.python.org
@@ -1103,7 +1103,7 @@ Tavily search and fetch initialize their HTTPS clients on a worker thread so TLS
 
 For Tavily, `include_domains` and `exclude_domains` are deployment-only options
 read from the `web_search` tool entry and passed directly to `TavilyClient.search`.
-For a non-empty `include_domains`, DeerFlow also sends `include_domains_mode: filter`
+For a non-empty `include_domains`, Harbor also sends `include_domains_mode: filter`
 so Tavily restricts results to those domains rather than merely boosting them.
 Either list may be configured independently. Omitted options are not added to the SDK
 call; explicit empty lists are forwarded as `[]`, meaning no inclusion restriction
@@ -1132,7 +1132,7 @@ Jina's `web_fetch` keeps one attempt by default. Configure retries on its existi
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.jina_ai.tools:web_fetch_tool
+    use: harbor.community.jina_ai.tools:web_fetch_tool
     timeout: 10
     max_chars: 4096             # Output cap in characters; default 4096 (positive integer)
     max_retries: 2              # Additional attempts; default 0 (disabled)
@@ -1143,7 +1143,7 @@ tools:
 pages append a truncation note. Invalid values fall back to `4096`. When raw
 HTML exhibits dynamic-page signals (JS-only shells, interactive canvases/charts,
 or substantive embedded iframes), `web_fetch` also appends a concise escalation
-note and attaches structured `deerflow_fetch_signals` metadata without spawning
+note and attaches structured `harbor_fetch_signals` metadata without spawning
 a browser implicitly.
 
 `max_retries` must be a non-negative integer and `retry_budget_seconds` a finite,
@@ -1238,7 +1238,7 @@ still apply.
 #### Jina crawl diagnostics
 
 Set `log_level: debug` in root `config.yaml` and restart the Gateway to enable
-`deerflow.community.jina_ai.jina_client` completion summaries. INFO emits no new
+`harbor.community.jina_ai.jina_client` completion summaries. INFO emits no new
 summary. Each logical crawl emits one `Jina crawl completed` message containing:
 
 - `outcome`: `success`, `error`, or `cancelled`.
@@ -1342,12 +1342,12 @@ Each Serper tool can override the environment independently in `config.yaml`:
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.serper.tools:web_search_tool
+    use: harbor.community.serper.tools:web_search_tool
     base_url: https://proxy.example/api
     api_key: $SEARCH_PROVIDER_API_KEY
   - name: image_search
     group: web
-    use: deerflow.community.serper.tools:image_search_tool
+    use: harbor.community.serper.tools:image_search_tool
     base_url: https://images.example/api
     api_key: $IMAGE_PROVIDER_API_KEY
 ```
@@ -1387,7 +1387,7 @@ When neither is set, the SDK default `https://api.exa.ai` is used.
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.exa.tools:web_search_tool
+    use: harbor.community.exa.tools:web_search_tool
     base_url: https://exa-compatible.example
     api_key: $EXA_COMPATIBLE_API_KEY
 ```
@@ -1409,7 +1409,7 @@ the tool entry sets `network_isolation_confirmed: true`.
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.ddg_search.tools:web_search_tool
+    use: harbor.community.ddg_search.tools:web_search_tool
     max_results: 5
     include_domains: [docs.python.org, developer.mozilla.org]
     exclude_domains: [ads.example.com]
@@ -1454,7 +1454,7 @@ Replace the existing `web_search` entry in `config.yaml` with this one.
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.youcom.tools:web_search_tool
+    use: harbor.community.youcom.tools:web_search_tool
     max_results: 5
     include_domains: [example.com]
     exclude_domains: [ads.example.com]
@@ -1467,10 +1467,10 @@ Omitting both lists or leaving them empty (`[]`) preserves existing behavior.
 Invalid settings fail before any request. The validation log and `error` field
 contain only the field name and reason.
 
-With or without an API key, DeerFlow filters the original URLs locally,
+With or without an API key, Harbor filters the original URLs locally,
 preserving the order within each section (web first, then news). It applies
 `max_results` to the remaining rows before the usual URL safety checks.
-The request stays unchanged and DeerFlow makes no extra requests to replace
+The request stays unchanged and Harbor makes no extra requests to replace
 discarded results. With either filter enabled, the tool returns `[]` when
 You.com finds no results or filtering removes every result. Without filters,
 an empty response keeps the existing `No results found` error.
@@ -1484,7 +1484,7 @@ The same filters apply to the `search`, `news` and `scholar` verticals.
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.serply.tools:web_search_tool
+    use: harbor.community.serply.tools:web_search_tool
     vertical: news
     max_results: 2
     include_domains: [example.com]
@@ -1496,13 +1496,13 @@ the [DuckDuckGo domain rules](#duckduckgo-source-filters). Omit a list or use
 `[]` to leave it unrestricted. Explicit `null`, other non-list values and
 invalid domains cause a configuration error before any request.
 
-DeerFlow checks the original result URLs locally. Each domain matches the
-exact host and its subdomains, and exclusion takes precedence. DeerFlow keeps
+Harbor checks the original result URLs locally. Each domain matches the
+exact host and its subdomains, and exclusion takes precedence. Harbor keeps
 the original order and applies `max_results` after filtering. The query and
 requested count stay unchanged. Filtering can leave fewer matches than
-requested because DeerFlow makes no extra requests.
+requested because Harbor makes no extra requests.
 
-For Scholar, the article link determines whether to keep the row. DeerFlow
+For Scholar, the article link determines whether to keep the row. Harbor
 checks the PDF link separately and sets `pdf_url` to `""` if the link falls
 outside the filters or fails the usual URL safety checks.
 
@@ -1517,7 +1517,7 @@ format errors remain errors.
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.serper.tools:web_search_tool
+    use: harbor.community.serper.tools:web_search_tool
     max_results: 5
     include_domains: [example.com, bücher.de]
     exclude_domains: [ads.example.com]
@@ -1574,7 +1574,7 @@ Gateway environment and replace the active search provider in `config.yaml`:
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.deepseek.tools:web_search_tool
+    use: harbor.community.deepseek.tools:web_search_tool
     api_key: $DEEPSEEK_API_KEY
     model: deepseek-flash
     thinking: false
@@ -1584,7 +1584,7 @@ tools:
 ```
 
 Set `thinking: true` to enable DeepSeek's multi-step thinking search. This
-controls the model inside the search tool independently of the main DeerFlow
+controls the model inside the search tool independently of the main Harbor
 model. Boolean strings such as `"false"` are accepted for environment-variable
 configuration. The default model is `deepseek-flash`; use a model that supports
 DeepSeek's server-side web tools. See the official
@@ -1635,7 +1635,7 @@ API checks for both thinking modes, export `DEEPSEEK_API_KEY` and run from
 `backend/`:
 
 ```bash
-DEER_FLOW_RUN_LIVE_TESTS=1 uv run pytest tests/test_deepseek_search_live.py -q
+HARBOR_RUN_LIVE_TESTS=1 uv run pytest tests/test_deepseek_search_live.py -q
 ```
 
 **Built-in Tools**:
@@ -1654,7 +1654,7 @@ DEER_FLOW_RUN_LIVE_TESTS=1 uv run pytest tests/test_deepseek_search_live.py -q
 Browserless, Crawl4AI, Firecrawl, and fastCRW perform navigation, redirects,
 DNS resolution, and subresource loading in the backend's own network namespace.
 Checking the submitted URL in the Gateway cannot constrain these later requests.
-For `web_fetch`, and Browserless `web_capture`, DeerFlow therefore refuses to
+For `web_fetch`, and Browserless `web_capture`, Harbor therefore refuses to
 delegate to a private, loopback, or otherwise unverifiable backend by default.
 HTTP(S) backend endpoints resolving only to public addresses do not require an
 isolation acknowledgement.
@@ -1689,7 +1689,7 @@ policy is in place:
 tools:
   - name: web_capture
     group: web
-    use: deerflow.community.browserless.tools:web_capture_tool
+    use: harbor.community.browserless.tools:web_capture_tool
     base_url: http://localhost:3032
     # token: $BROWSERLESS_TOKEN
     network_isolation_confirmed: true  # Only after isolating Browserless egress
@@ -1760,7 +1760,7 @@ Enable the read-only Gateway tool through the existing tools list:
 tools:
   - name: read_conversation
     group: conversation
-    use: deerflow.tools.conversation:read_conversation
+    use: harbor.tools.conversation:read_conversation
 ```
 
 It is off by default. A run must explicitly submit `conversation_references`
@@ -1782,25 +1782,25 @@ externalized to `.tool-results`. To allow larger pages, raise
 
 ### Sandbox
 
-DeerFlow supports multiple sandbox execution modes. Configure your preferred mode in `config.yaml`:
+Harbor supports multiple sandbox execution modes. Configure your preferred mode in `config.yaml`:
 
 **Local Workspace** (provides workspace file tools):
 ```yaml
 sandbox:
-   use: deerflow.sandbox.local:LocalSandboxProvider # Local execution
+   use: harbor.sandbox.local:LocalSandboxProvider # Local execution
 ```
 
 **Docker Execution** (runs sandbox code in isolated Docker containers):
 ```yaml
 sandbox:
-   use: deerflow.community.aio_sandbox:AioSandboxProvider # Docker-based sandbox
+   use: harbor.community.aio_sandbox:AioSandboxProvider # Docker-based sandbox
    prewarm: true # optional: overlap likely sandbox work with the first model call
    prewarm_max_concurrent: 1 # pending or ready-but-unused prewarms per process/provider
 ```
 
 For AIO images on the supported semver line (`1.9.3` through the recommended
 `1.11.0` image), `sandbox.bash_command_timeout` is enforced server-side through
-the `hard_timeout` API when the image exposes it. DeerFlow's legacy frozen
+the `hard_timeout` API when the image exposes it. Harbor's legacy frozen
 `all-in-one-sandbox:latest` image predates that API, so only the host-side
 request is bounded there. On supported semver AIO images, `list_dir` uses a 60
 second server-side hard timeout with a 65 second no-retry host envelope; the
@@ -1809,9 +1809,9 @@ ambiguous commands are never replayed, and a partial `list_dir` result is never
 returned as a complete listing.
 
 Explicit AIO shell/bash session creation is a separate control-plane
-operation. DeerFlow bounds those create requests to 5 seconds with SDK
+operation. Harbor bounds those create requests to 5 seconds with SDK
 retries disabled. If a response cannot prove whether creation committed,
-DeerFlow does not replay the create or execute on that session id. The
+Harbor does not replay the create or execute on that session id. The
 affected creation plane is quarantined, bounded best-effort session cleanup
 is attempted, and the container is recycled instead of being returned to the
 warm pool. Session-level cleanup does not clear that quarantine because a
@@ -1819,7 +1819,7 @@ timed-out create may commit after cleanup has already returned.
 
 `prewarm` is disabled by default and applies only to asynchronous AIO and veFaaS runs with
 an unconditional outer execution-lease cleanup: the Gateway/embedded run worker
-and native subagent executor. Direct `create_deerflow_agent(...).ainvoke()` and
+and native subagent executor. Direct `create_harbor_agent(...).ainvoke()` and
 `.astream()` calls retain ordinary lazy acquisition even when this setting is on.
 For likely sandbox turns (for example, code fences or explicit shell commands),
 startup can overlap the first model call. Authorization is checked before
@@ -1836,14 +1836,14 @@ which must drain startup and release the owner even if no sandbox ID was publish
 
 `prewarm_max_concurrent` is a positive integer, default `1`. It bounds pending
 and ready-but-unused prewarms for each provider instance in a process. When
-full, DeerFlow skips speculation without queuing or delaying foreground tools.
+full, Harbor skips speculation without queuing or delaying foreground tools.
 The limit is not a total-container cap or a deployment-wide quota; multiple
 Gateway processes have separate budgets. Other providers and synchronous
 embedded calls keep their existing acquisition behavior. Restart after changing
 these settings. Use the [sandbox benchmarks](../scripts/benchmark/sandbox/README.md)
 to measure first-tool wait, unused speculation, and resource pressure on your host.
 
-For AIO sandboxes, `sandbox.auto_restart` defaults to `true`. DeerFlow checks
+For AIO sandboxes, `sandbox.auto_restart` defaults to `true`. Harbor checks
 cached containers before reuse on acquire or the next tool call, including
 tools with isolated skill views. Checks for the same sandbox run one at a
 time, so parallel tool calls can wait for a slow runtime health check.
@@ -1858,7 +1858,7 @@ A command that was already submitted is never replayed automatically.
 **BoxLite micro-VM Sandbox** (runs sandbox code in daemonless OCI micro-VMs):
 ```yaml
 sandbox:
-   use: deerflow.community.boxlite:BoxliteProvider
+   use: harbor.community.boxlite:BoxliteProvider
    image: python:3.12-slim
    memory_mib: 1024                 # optional per-box memory cap
    cpus: 2                          # optional per-box vCPUs
@@ -1871,7 +1871,7 @@ sandbox:
 Install the optional runtime before selecting this provider:
 
 ```bash
-pip install "deerflow-harness[boxlite]"
+pip install "harbor-harness[boxlite]"
 ```
 
 BoxLite boxes are named from the effective `(user_id, thread_id)` scope and are
@@ -1895,12 +1895,12 @@ resume the recorded teardown.
 
 ```yaml
 sandbox:
-   use: deerflow.community.aio_sandbox:AioSandboxProvider
+   use: harbor.community.aio_sandbox:AioSandboxProvider
    provisioner_url: http://provisioner:8002
    provisioner_api_key: $PROVISIONER_API_KEY
 ```
 
-When using Docker development (`make docker-start`), DeerFlow starts the `provisioner` service only if this provisioner mode is configured. In local or plain Docker sandbox modes, `provisioner` is skipped.
+When using Docker development (`make docker-start`), Harbor starts the `provisioner` service only if this provisioner mode is configured. In local or plain Docker sandbox modes, `provisioner` is skipped.
 
 The provisioner answers `401` to every `/api/*` request without a matching
 `X-API-Key`, and to every request while its `PROVISIONER_API_KEY` is empty. Set
@@ -1909,13 +1909,13 @@ The provisioner answers `401` to every `/api/*` request without a matching
 `provisioner_api_key` sends it with every provisioner request.
 
 Remote/provisioner backends default to explicit file synchronization because
-DeerFlow cannot infer whether their `/mnt/user-data` mount points reference the
+Harbor cannot infer whether their `/mnt/user-data` mount points reference the
 same storage as the Gateway. When the deployment guarantees that both sides use
 the same thread user-data directories, opt out of that extra transfer:
 
 ```yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: harbor.community.aio_sandbox:AioSandboxProvider
   provisioner_url: http://provisioner:8002
   provisioner_api_key: $PROVISIONER_API_KEY
   thread_data_mounts: true
@@ -1934,7 +1934,7 @@ See [Provisioner Setup Guide](../../docker/provisioner/README.md) for detailed c
 
 ```yaml
 sandbox:
-   use: deerflow.community.e2b_sandbox:E2BSandboxProvider
+   use: harbor.community.e2b_sandbox:E2BSandboxProvider
    api_key: $E2B_API_KEY            # required; or set the E2B_API_KEY env var
    template: code-interpreter-v1     # e2b sandbox template id
    # domain: e2b.dev                # optional; for self-hosted e2b deployments
@@ -1959,14 +1959,14 @@ sandbox:
      OPENAI_API_KEY: $OPENAI_API_KEY
 ```
 
-`e2b-code-interpreter` is bundled as a core dependency of `deerflow-harness`,
+`e2b-code-interpreter` is bundled as a core dependency of `harbor-harness`,
 so no extra install step is needed; just supply your API key and switch the
 provider in `config.yaml`.
 
 Notes specific to `E2BSandboxProvider`:
 
-- Each DeerFlow thread is bound to its E2B sandbox via metadata
-  (`deer_flow_user`, `deer_flow_thread`, `deer_flow_skills_root`). Startup and
+- Each Harbor thread is bound to its E2B sandbox via metadata
+  (`harbor_user`, `harbor_thread`, `harbor_skills_root`). Startup and
   periodic reconciliation probe every bounded candidate, adopt one healthy
   canonical sandbox, and reap duplicates after a grace period. A sandbox whose
   skills root differs from the provider's startup snapshot is never adopted and
@@ -2000,7 +2000,7 @@ Notes specific to `E2BSandboxProvider`:
 
 ```yaml
 sandbox:
-   use: deerflow.community.opensandbox:OpenSandboxProvider
+   use: harbor.community.opensandbox:OpenSandboxProvider
    image: python:3.11
    api_key: $OPEN_SANDBOX_API_KEY     # optional when the SDK env var is set
    domain: localhost:8080             # OPEN_SANDBOX_DOMAIN fallback
@@ -2042,7 +2042,7 @@ cause a provider startup error.
 outputs) on a PersistentVolumeClaim instead of inside the sandbox pod, so the
 files survive a pod replacement (node drain, eviction) and a Gateway restart.
 It is off when unset. With `size` set, every sandbox that belongs to a thread
-mounts the claim `<claim_prefix><sandbox id>` (default prefix `deerflow-ws-`;
+mounts the claim `<claim_prefix><sandbox id>` (default prefix `harbor-ws-`;
 the sandbox id is the 16-hex token of the user and thread), so the next sandbox
 of the same user and thread finds the files again and no other user shares
 them. OpenSandbox creates the claim when it is missing (`ReadWriteOnce`,
@@ -2069,7 +2069,7 @@ them. OpenSandbox creates the claim when it is missing (`ReadWriteOnce`,
 Install the optional SDK before selecting this provider:
 
 ```bash
-pip install "deerflow-harness[opensandbox]"
+pip install "harbor-harness[opensandbox]"
 ```
 
 The published backend images include the OpenSandbox SDK; images of v2.2.0
@@ -2101,11 +2101,11 @@ acquisition raises `SandboxCapacityExceededError` before calling the SDK. This
 can protect a namespace ResourceQuota only when one Gateway process owns the
 provider and `replicas` does not exceed the quota's pod capacity.
 
-**boxd Machine Sandbox** (runs each sandbox as an isolated [boxd](https://boxd.sh?ref=deer-flow) machine):
+**boxd Machine Sandbox** (runs each sandbox as an isolated [boxd](https://boxd.sh?ref=harbor) machine):
 
 ```yaml
 sandbox:
-   use: deerflow.community.boxd_sandbox:BoxdSandboxProvider
+   use: harbor.community.boxd_sandbox:BoxdSandboxProvider
    boxd_api_key: $BOXD_API_KEY        # falls back to the BOXD_API_KEY env var
    # org: my-org                      # optional; the key's own org when omitted
    # region: fra                      # optional; fra or nyc
@@ -2113,7 +2113,7 @@ sandbox:
    # from_snapshot: my-snapshot       # optional; start machines from a prepared snapshot
    # auto_suspend_timeout: 300        # optional; idle seconds before a machine goes to standby
    # ready_timeout: 120               # seconds to wait for a new machine to boot
-   # name_prefix: deer-flow-          # machine names are <prefix><scope>-<random suffix>
+   # name_prefix: harbor-          # machine names are <prefix><scope>-<random suffix>
    # labels:                          # extra labels on every machine
    #    team: research
    replicas: 3                        # active + warm cap per gateway process
@@ -2125,7 +2125,7 @@ sandbox:
 Install the optional SDK before selecting this provider:
 
 ```bash
-pip install "deerflow-harness[boxd]"
+pip install "harbor-harness[boxd]"
 ```
 
 Instead of `pip install`, you can add `boxd` to `UV_EXTRAS`, in `.env` for
@@ -2138,7 +2138,7 @@ list every extra you need, e.g. `UV_EXTRAS=postgres,boxd`.
 Each `(user_id, thread_id)` scope gets its own Ubuntu machine, created with
 `isolated: true`, so it joins no private network and holds no boxd
 credentials. The API key stays in the Gateway. Machines carry the labels
-`deer-flow: sandbox` and `deer-flow-scope: <scope id>`, so you can find them in
+`harbor: sandbox` and `harbor-scope: <scope id>`, so you can find them in
 the boxd console or with the CLI. The provider creates `/mnt/user-data` and the
 skills root (`skills.container_path`) as real directories on the machine, so
 shell commands and file tools use the same paths.
@@ -2169,11 +2169,11 @@ hibernation wake on the call. Downloads are restricted to `/mnt/user-data` and
 capped while streaming. Like the other remote providers, `replicas` is a
 per-Gateway-process soft cap.
 
-**BytePlus veFaaS Cloud Sandbox** (runs each thread sandbox in a serverless [BytePlus veFaaS](https://www.byteplus.com/en/product/vefaas?utm_campaign=deer_flow&utm_content=deer_flow&utm_medium=devrel&utm_source=OWO&utm_term=deer_flow) AIO sandbox; see the [veFaaS documentation](https://docs.byteplus.com/en/docs/vefaas/what-is-vefaas?utm_campaign=deer_flow&utm_content=deer_flow&utm_medium=devrel&utm_source=OWO&utm_term=deer_flow)):
+**BytePlus veFaaS Cloud Sandbox** (runs each thread sandbox in a serverless [BytePlus veFaaS](https://www.byteplus.com/en/product/vefaas?utm_campaign=harbor&utm_content=harbor&utm_medium=devrel&utm_source=OWO&utm_term=harbor) AIO sandbox; see the [veFaaS documentation](https://docs.byteplus.com/en/docs/vefaas/what-is-vefaas?utm_campaign=harbor&utm_content=harbor&utm_medium=devrel&utm_source=OWO&utm_term=harbor)):
 
 ```yaml
 sandbox:
-  use: deerflow.community.vefaas_sandbox:VeFaaSSandboxProvider
+  use: harbor.community.vefaas_sandbox:VeFaaSSandboxProvider
   # prewarm: true                      # optional: overlap sandbox creation with the first model turn
   vefaas:
     region: ap-southeast-1
@@ -2195,7 +2195,7 @@ sandbox:
     tos_mount:
       enabled: false
       bucket: $BYTEPLUS_TOS_BUCKET
-      prefix: deerflow-user-data
+      prefix: harbor-user-data
   replicas: 3
   idle_timeout: 600
   # ownership:                         # required when more than one gateway shares a veFaaS app
@@ -2205,7 +2205,7 @@ sandbox:
 No extra Python SDK is needed — `VeFaaSSandboxProvider` talks to the veFaaS
 OpenAPI (`Version=2024-06-06`, SigV4) over `httpx` and reuses `agent-sandbox`
 for the AIO data plane. See the
-[veFaaS sandbox provider README](../packages/harness/deerflow/community/vefaas_sandbox/README.md)
+[veFaaS sandbox provider README](../packages/harness/harbor/community/vefaas_sandbox/README.md)
 for the complete option reference, snapshot retention guidance, and TOS mount details.
 
 Choose between local execution or Docker-based isolation:
@@ -2213,7 +2213,7 @@ Choose between local execution or Docker-based isolation:
 **Option 1: Local Sandbox** (default, simpler setup):
 ```yaml
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: harbor.sandbox.local:LocalSandboxProvider
 ```
 
 The local provider serves workspace file operations. To run shell commands, set
@@ -2232,7 +2232,7 @@ resolves the same catalog descriptors, so the `aio` and `vefaas` short IDs opt
 into speculation exactly like their full class paths; unregistered custom
 providers keep the legacy `:AioSandboxProvider` / `:VeFaaSSandboxProvider`
 class-name opt-in. Blank, unknown, or malformed `sandbox.use` values — and any
-class path inside the `deerflow.sandbox.local` namespace — fail closed for Bash
+class path inside the `harbor.sandbox.local` namespace — fail closed for Bash
 gating;
 unregistered external `pkg.mod:Class` providers should set `supports_isolated_bash`
 (`True` or `False`) on their `SandboxProvider` subclass (capability checks never
@@ -2241,33 +2241,33 @@ module is loaded or the provider is initialized; before first load or when
 undeclared, external providers log a transitional warning once per `sandbox.use`
 value).
 
-When `LocalSandboxProvider` runs under `make up`, it runs inside the `deer-flow-gateway` container. In that mode, `sandbox.mounts[].host_path` is resolved from the gateway container's filesystem, not from your Docker host. If you need a local-sandbox custom mount in production Docker, bind the host directory into the gateway service first, then use the in-container path in `config.yaml`:
+When `LocalSandboxProvider` runs under `make up`, it runs inside the `harbor-gateway` container. In that mode, `sandbox.mounts[].host_path` is resolved from the gateway container's filesystem, not from your Docker host. If you need a local-sandbox custom mount in production Docker, bind the host directory into the gateway service first, then use the in-container path in `config.yaml`:
 
 ```yaml
 # docker/docker-compose.yaml or an override file
 services:
   gateway:
     volumes:
-      - ${DEER_FLOW_REPO_ROOT}/.deer-flow/knowledge:/app/.deer-flow/knowledge:ro
+      - ${HARBOR_REPO_ROOT}/.harbor/knowledge:/app/.harbor/knowledge:ro
 ```
 
 ```yaml
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: harbor.sandbox.local:LocalSandboxProvider
   mounts:
-    - host_path: /app/.deer-flow/knowledge
+    - host_path: /app/.harbor/knowledge
       container_path: /mnt/knowledge
       read_only: true
 ```
 
-If the configured `host_path` is not visible to the gateway process, DeerFlow logs an error and ignores that mount.
+If the configured `host_path` is not visible to the gateway process, Harbor logs an error and ignores that mount.
 
 **Option 2: Docker Sandbox** (isolated, more secure):
 ```yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: harbor.community.aio_sandbox:AioSandboxProvider
   port: 8080
-  container_prefix: deer-flow-sandbox
+  container_prefix: harbor-sandbox
 
   # Optional: Additional mounts
   mounts:
@@ -2276,7 +2276,7 @@ sandbox:
       read_only: false
 ```
 
-When you configure `sandbox.mounts`, DeerFlow exposes those `container_path` values in the agent prompt so the agent can discover and operate on mounted directories directly instead of assuming everything must live under `/mnt/user-data`. See [Skills and sandbox paths](#skills-and-sandbox-paths) for Windows, WSL, and Docker path examples.
+When you configure `sandbox.mounts`, Harbor exposes those `container_path` values in the agent prompt so the agent can discover and operate on mounted directories directly instead of assuming everything must live under `/mnt/user-data`. See [Skills and sandbox paths](#skills-and-sandbox-paths) for Windows, WSL, and Docker path examples.
 
 Trailing slashes in `container_path` values are normalized when the config is loaded (`/mnt/reports/` behaves like `/mnt/reports`) — this applies to both `sandbox.mounts[].container_path` and `skills.container_path` — and the container root `/` or an empty value is rejected; mount a specific directory instead.
 
@@ -2286,7 +2286,7 @@ Local Docker AIO sandboxes can opt into an outbound policy:
 
 ```yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: harbor.community.aio_sandbox:AioSandboxProvider
   network:
     mode: allowlist
     allow_domains:
@@ -2303,7 +2303,7 @@ traffic. `allowlist` uses the same bridge and a trusted sidecar that supports
 HTTP and HTTPS CONNECT only. Exact domains and leading wildcards such as
 `*.pythonhosted.org` are accepted; URLs, ports, and a catch-all `*` are
 rejected. Traffic that ignores proxy environment variables still has no route
-out of the internal bridge. DeerFlow also sets the upstream AIO image's
+out of the internal bridge. Harbor also sets the upstream AIO image's
 `PROXY_SERVER`/`PROXY_EXCLUDE` variables so its Chromium service uses the same
 policy sidecar; standard upper/lower-case HTTP, HTTPS, and ALL proxy variables
 cover shell and package-manager clients.
@@ -2331,7 +2331,7 @@ require strict origin-level HTTPS isolation should use `isolated` mode or an
 operator-managed TLS-inspecting egress gateway.
 
 With `approval: prompt`, a denied public domain becomes a Human Input card with
-**Deny**, **Allow temporarily**, and **Allow for this sandbox** choices. DeerFlow
+**Deny**, **Allow temporarily**, and **Allow for this sandbox** choices. Harbor
 does not replay the failed command after approval because it may already have
 performed local side effects; the agent must retry it explicitly. Non-interactive
 runs auto-deny without opening a card or waiting for input.
@@ -2366,7 +2366,7 @@ restricted modes.
 
 Restricted modes currently require the local Docker backend and Docker Engine
 28 or newer. They fail closed on Apple Container, provisioner mode, and older
-engines. DeerFlow applies Engine 28's isolated bridge gateway mode to both IPv4
+engines. Harbor applies Engine 28's isolated bridge gateway mode to both IPv4
 and IPv6 so the sandbox cannot reach services bound to either host-side bridge
 address. The sandbox, sidecar, internal network, and egress network carry a
 digest of the effective policy, proxy source, and image reference; startup and
@@ -2376,12 +2376,12 @@ mode also carry stable identity and mode labels. After a Gateway restart,
 changing between `open` and a restricted mode is therefore reported as an
 incompatible persisted sandbox and replaced only after the normal ownership,
 orphan-grace, and teardown fences. Unlabelled open containers from older
-DeerFlow versions are recognized when they use the configured image and retain
+Harbor versions are recognized when they use the configured image and retain
 their published API port. Docker Desktop is detected
 from the daemon, not the Gateway process, so Docker-outside-of-Docker deployments
 handle its synthetic DNS range correctly. The policy sidecar publishes only its
 fixed sandbox-API relay back to the Gateway; the sandbox API itself is not
-published. DeerFlow generates a separate relay token for each sandbox, requires
+published. Harbor generates a separate relay token for each sandbox, requires
 it on every new relay connection, reconstructs it from Docker during discovery,
 and injects it only into Gateway control-plane clients. The token is excluded
 from `SandboxInfo` serialization, representations, and command logs.
@@ -2390,27 +2390,27 @@ require supply-chain pinning.
 
 #### Sandbox container network exposure and hardening
 
-The sandbox HTTP API (`/v1/shell/*` and friends) has no authentication: anyone who can reach a published sandbox port can execute arbitrary commands in that sandbox. For bare-metal Docker sandbox runs that use localhost, DeerFlow binds the sandbox port to `127.0.0.1` so it is not exposed on other host interfaces. For Docker-outside-of-Docker deployments that connect through `host.docker.internal`, the port is bound to the address that hostname actually resolves to — the daemon's `host-gateway-ip` mapping (customizable, possibly IPv6) — so the published port and the address the gateway connects to always match, and the port is no longer published on external network interfaces (previously it was bound to `0.0.0.0`). On Docker Desktop, resolving `host.docker.internal` yields an internal VM gateway address that the host OS cannot bind; because Docker Desktop forwards `host.docker.internal` to host loopback, DeerFlow defaults to `127.0.0.1` for `host.docker.internal` on Desktop daemons. Custom non-loopback sandbox hosts continue to bind their resolved address. If resolution fails, the Docker default bridge gateway (via `docker network inspect bridge`, falling back to `172.17.0.1`) is used as a best-effort bind and a warning is logged. Set `DEER_FLOW_SANDBOX_BIND_HOST` explicitly if your deployment needs a different bind address; setting it to `0.0.0.0` restores the legacy broad bind, which re-exposes the unauthenticated exec API on every interface and should be paired with an external firewall.
+The sandbox HTTP API (`/v1/shell/*` and friends) has no authentication: anyone who can reach a published sandbox port can execute arbitrary commands in that sandbox. For bare-metal Docker sandbox runs that use localhost, Harbor binds the sandbox port to `127.0.0.1` so it is not exposed on other host interfaces. For Docker-outside-of-Docker deployments that connect through `host.docker.internal`, the port is bound to the address that hostname actually resolves to — the daemon's `host-gateway-ip` mapping (customizable, possibly IPv6) — so the published port and the address the gateway connects to always match, and the port is no longer published on external network interfaces (previously it was bound to `0.0.0.0`). On Docker Desktop, resolving `host.docker.internal` yields an internal VM gateway address that the host OS cannot bind; because Docker Desktop forwards `host.docker.internal` to host loopback, Harbor defaults to `127.0.0.1` for `host.docker.internal` on Desktop daemons. Custom non-loopback sandbox hosts continue to bind their resolved address. If resolution fails, the Docker default bridge gateway (via `docker network inspect bridge`, falling back to `172.17.0.1`) is used as a best-effort bind and a warning is logged. Set `HARBOR_SANDBOX_BIND_HOST` explicitly if your deployment needs a different bind address; setting it to `0.0.0.0` restores the legacy broad bind, which re-exposes the unauthenticated exec API on every interface and should be paired with an external firewall.
 
-Local Docker sandbox containers are also hardened by default: all Linux capabilities are dropped (`--cap-drop=ALL`) except a five-capability compatibility allowlist — `CHOWN`, `FOWNER`, `SETUID`, `SETGID`, and `DAC_OVERRIDE` — while privilege escalation across exec stays blocked with `no-new-privileges` and CPU/memory/PID resources are bounded. `CHOWN`/`SETUID`/`SETGID` support the runtime user handoff and `DAC_OVERRIDE` supports the root nginx master's writes to gem-owned logs. `FOWNER` is specifically required by the newer AIO 1.11.x startup path (regression-tested against the recommended 1.11.0 image), which runs `chmod /run/user/1000` after capabilities are dropped. Images that do not perform that `chmod` do not need `FOWNER`; DeerFlow deliberately does not guess a smaller set from mutable tags, digests, or arbitrary custom images, so the default compatibility allowlist remains version-agnostic.
+Local Docker sandbox containers are also hardened by default: all Linux capabilities are dropped (`--cap-drop=ALL`) except a five-capability compatibility allowlist — `CHOWN`, `FOWNER`, `SETUID`, `SETGID`, and `DAC_OVERRIDE` — while privilege escalation across exec stays blocked with `no-new-privileges` and CPU/memory/PID resources are bounded. `CHOWN`/`SETUID`/`SETGID` support the runtime user handoff and `DAC_OVERRIDE` supports the root nginx master's writes to gem-owned logs. `FOWNER` is specifically required by the newer AIO 1.11.x startup path (regression-tested against the recommended 1.11.0 image), which runs `chmod /run/user/1000` after capabilities are dropped. Images that do not perform that `chmod` do not need `FOWNER`; Harbor deliberately does not guess a smaller set from mutable tags, digests, or arbitrary custom images, so the default compatibility allowlist remains version-agnostic.
 
-A custom image that is already fully initialized as a non-root user and needs none of those compatibility capabilities should set `DEER_FLOW_SANDBOX_IMAGE_STARTUP_CAPS=0` to drop the whole set. This is an all-or-nothing opt-out, not a per-capability selector: an older or custom root-initialized image that does not need `FOWNER` may still require `CHOWN`, `SETUID`, `SETGID`, or `DAC_OVERRIDE` and should therefore leave the compatibility set enabled. Retained capabilities remain available for the container's lifetime and can let sandboxed code change ownership or mode on accessible bind-mounted paths, impersonate mounted-file UIDs/GIDs, or bypass discretionary access checks. `no-new-privileges` does **not** mitigate that existing-capability risk — it only blocks gaining new privileges across exec. One hardening knob is relaxed by default: the shipped AIO image runs with `seccomp=unconfined` because its Chromium browser does not start under Docker's default seccomp profile (syscall filtering is disabled — see the two seccomp variables below to change that). The following environment variables (set them in the gateway process, e.g. via `.env` loaded by docker-compose, or the gateway service `environment:`) tune or disable each knob:
+A custom image that is already fully initialized as a non-root user and needs none of those compatibility capabilities should set `HARBOR_SANDBOX_IMAGE_STARTUP_CAPS=0` to drop the whole set. This is an all-or-nothing opt-out, not a per-capability selector: an older or custom root-initialized image that does not need `FOWNER` may still require `CHOWN`, `SETUID`, `SETGID`, or `DAC_OVERRIDE` and should therefore leave the compatibility set enabled. Retained capabilities remain available for the container's lifetime and can let sandboxed code change ownership or mode on accessible bind-mounted paths, impersonate mounted-file UIDs/GIDs, or bypass discretionary access checks. `no-new-privileges` does **not** mitigate that existing-capability risk — it only blocks gaining new privileges across exec. One hardening knob is relaxed by default: the shipped AIO image runs with `seccomp=unconfined` because its Chromium browser does not start under Docker's default seccomp profile (syscall filtering is disabled — see the two seccomp variables below to change that). The following environment variables (set them in the gateway process, e.g. via `.env` loaded by docker-compose, or the gateway service `environment:`) tune or disable each knob:
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
-| `DEER_FLOW_SANDBOX_BIND_HOST` | loopback (localhost or Docker Desktop with `host.docker.internal`) / host-gateway-ip / bridge gateway | Host interface for the sandbox `-p` publish. Must be an IP literal (bare or bracketed IPv6) or a hostname, which is resolved to an address first — Docker publish specs do not accept hostnames. `0.0.0.0` restores the legacy broad bind (risky). |
-| `DEER_FLOW_SANDBOX_SECCOMP_UNCONFINED` | on | The shipped AIO image's Chromium browser does not start under Docker's default seccomp profile (see the upstream agent-infra sandbox FAQ), so `seccomp=unconfined` remains the default. Set to `0` to run with the built-in profile — passed explicitly as `seccomp=builtin`, so a daemon configured with a different default cannot weaken the opt-out — and only for images verified to start and pass browser checks with it. |
-| `DEER_FLOW_SANDBOX_IMAGE_STARTUP_CAPS` | on | Keeps the five-capability compatibility set (`CHOWN`/`FOWNER`/`SETUID`/`SETGID`/`DAC_OVERRIDE`). `FOWNER` specifically covers the newer AIO 1.11.x startup `chmod /run/user/1000` path (tested with 1.11.0); images without that step do not need `FOWNER`, but DeerFlow does not infer per-image capability subsets from tags/digests/custom images. Set to `0` only for images that need none of the five — the switch drops the entire set. |
-| `DEER_FLOW_SANDBOX_SECCOMP_PROFILE` | unset | Path to a custom seccomp profile (e.g. a restricted, Chromium-compatible one built from Docker's default plus the namespace syscalls Chromium needs). Takes precedence over the unconfined default. |
-| `DEER_FLOW_SANDBOX_MEMORY` | `2g` | `--memory` limit per sandbox container. `0`/`none` disables the limit. |
-| `DEER_FLOW_SANDBOX_CPUS` | `2` | `--cpus` limit per sandbox container. `0`/`none` disables the limit. |
-| `DEER_FLOW_SANDBOX_PIDS_LIMIT` | `512` | `--pids-limit` per sandbox container (fork-bomb guard). `0`/`none` disables the limit. |
-| `DEER_FLOW_SANDBOX_CONTAINER_USER` | unset (image default) | Passed through as `--user` (e.g. `1000:1000`). The default AIO image's user is upstream-controlled, so DeerFlow does not force one; set this only if you know your image's runtime user. |
-| `DEER_FLOW_SANDBOX_NETWORK` | unset (daemon default network) | Legacy `open`-mode escape hatch passed through as `--network`. Prefer `sandbox.network` for managed isolation. `host`, `container:<name>`, and `none` are rejected at startup. Restricted modes ignore this variable and use their own per-sandbox internal network. |
+| `HARBOR_SANDBOX_BIND_HOST` | loopback (localhost or Docker Desktop with `host.docker.internal`) / host-gateway-ip / bridge gateway | Host interface for the sandbox `-p` publish. Must be an IP literal (bare or bracketed IPv6) or a hostname, which is resolved to an address first — Docker publish specs do not accept hostnames. `0.0.0.0` restores the legacy broad bind (risky). |
+| `HARBOR_SANDBOX_SECCOMP_UNCONFINED` | on | The shipped AIO image's Chromium browser does not start under Docker's default seccomp profile (see the upstream agent-infra sandbox FAQ), so `seccomp=unconfined` remains the default. Set to `0` to run with the built-in profile — passed explicitly as `seccomp=builtin`, so a daemon configured with a different default cannot weaken the opt-out — and only for images verified to start and pass browser checks with it. |
+| `HARBOR_SANDBOX_IMAGE_STARTUP_CAPS` | on | Keeps the five-capability compatibility set (`CHOWN`/`FOWNER`/`SETUID`/`SETGID`/`DAC_OVERRIDE`). `FOWNER` specifically covers the newer AIO 1.11.x startup `chmod /run/user/1000` path (tested with 1.11.0); images without that step do not need `FOWNER`, but Harbor does not infer per-image capability subsets from tags/digests/custom images. Set to `0` only for images that need none of the five — the switch drops the entire set. |
+| `HARBOR_SANDBOX_SECCOMP_PROFILE` | unset | Path to a custom seccomp profile (e.g. a restricted, Chromium-compatible one built from Docker's default plus the namespace syscalls Chromium needs). Takes precedence over the unconfined default. |
+| `HARBOR_SANDBOX_MEMORY` | `2g` | `--memory` limit per sandbox container. `0`/`none` disables the limit. |
+| `HARBOR_SANDBOX_CPUS` | `2` | `--cpus` limit per sandbox container. `0`/`none` disables the limit. |
+| `HARBOR_SANDBOX_PIDS_LIMIT` | `512` | `--pids-limit` per sandbox container (fork-bomb guard). `0`/`none` disables the limit. |
+| `HARBOR_SANDBOX_CONTAINER_USER` | unset (image default) | Passed through as `--user` (e.g. `1000:1000`). The default AIO image's user is upstream-controlled, so Harbor does not force one; set this only if you know your image's runtime user. |
+| `HARBOR_SANDBOX_NETWORK` | unset (daemon default network) | Legacy `open`-mode escape hatch passed through as `--network`. Prefer `sandbox.network` for managed isolation. `host`, `container:<name>`, and `none` are rejected at startup. Restricted modes ignore this variable and use their own per-sandbox internal network. |
 
 These hardening flags are Docker-only; Apple Container (`container` runtime) keeps its previous, unhardened invocation and therefore supports only `network.mode: open`. On macOS, an `open` Gateway normally prefers Apple Container, but it keeps using Docker while the configured sandbox prefix has managed Docker sandboxes so startup reconciliation can safely replace resources left by a restricted-mode deployment before the runtime changes.
 
-Kubernetes sandbox Pods created by the provisioner are hardened separately. The Pod sets `automountServiceAccountToken: false` and `enableServiceLinks: false`, so sandboxed code receives neither a ServiceAccount token nor same-namespace Service environment variables. DNS resolution is unchanged, and the API server's `KUBERNETES_*` link variables (including `KUBERNETES_SERVICE_HOST` and `KUBERNETES_SERVICE_PORT`) are still injected. A sandbox that needs a cluster endpoint must receive it explicitly through `sandbox.environment`. The sandbox container also sets `allowPrivilegeEscalation: false` and drops all Linux capabilities except the same five-capability compatibility allowlist used by the local Docker backend by default: `CHOWN`, `SETUID`, and `SETGID` support the root entrypoint's runtime-user handoff, `FOWNER` covers the AIO 1.11.x startup `chmod /run/user/1000`, and `DAC_OVERRIDE` lets the root nginx master write gem-owned logs. It still starts as root because the AIO image's entrypoint creates its runtime user, and the retained capabilities stay available for the container's lifetime, including the existing-capability risk noted for local Docker. The provisioner has no equivalent of `DEER_FLOW_SANDBOX_IMAGE_STARTUP_CAPS` or `DEER_FLOW_SANDBOX_CONTAINER_USER`: the Pod spec still requests this compatibility set for a custom non-root image, and an image that needs another capability requires a provisioner change; `allowPrivilegeEscalation: false` also makes the kernel ignore file capabilities, so a binary that relies on one (for example `cap_net_raw+ep`) cannot be restored through that allowlist. Because the container drops `NET_BIND_SERVICE`, a configured sandbox port below 1024 needs the Pod's unprivileged port floor at or below that port; the provisioner then sets the safe `net.ipv4.ip_unprivileged_port_start=0` sysctl on the Pod, so the server can bind it without the capability, matching Docker's default. A cluster that does not allow that safe sysctl rejects the Pod; it is in the kubelet's safe list since Kubernetes 1.22 and needs a kernel that provides it (Linux 4.11+ or a vendor backport). Ports at or above 1024 add no sysctl, so a secondary low port may fail if it falls below the runtime's effective `ip_unprivileged_port_start`: containerd 2.0 defaults that floor to 0 for CRI Pods, while older or differently configured runtimes may leave it at 1024. These Pods set no `seccompProfile`. When neither the Pod nor the container specifies a profile, the kubelet requests `Unconfined`; with `seccompDefault` enabled, it requests `RuntimeDefault`. `RuntimeDefault` may prevent the AIO Chromium browser from starting. Pod Security Admission does not choose a profile, but a `restricted` namespace rejects this Pod because it starts as root, adds capabilities, and sets no `seccompProfile`. This hardening applies only to Pods created after the change: existing sandbox Pods keep their original spec until they are recreated, and a provisioner that predates the change does not apply it.
+Kubernetes sandbox Pods created by the provisioner are hardened separately. The Pod sets `automountServiceAccountToken: false` and `enableServiceLinks: false`, so sandboxed code receives neither a ServiceAccount token nor same-namespace Service environment variables. DNS resolution is unchanged, and the API server's `KUBERNETES_*` link variables (including `KUBERNETES_SERVICE_HOST` and `KUBERNETES_SERVICE_PORT`) are still injected. A sandbox that needs a cluster endpoint must receive it explicitly through `sandbox.environment`. The sandbox container also sets `allowPrivilegeEscalation: false` and drops all Linux capabilities except the same five-capability compatibility allowlist used by the local Docker backend by default: `CHOWN`, `SETUID`, and `SETGID` support the root entrypoint's runtime-user handoff, `FOWNER` covers the AIO 1.11.x startup `chmod /run/user/1000`, and `DAC_OVERRIDE` lets the root nginx master write gem-owned logs. It still starts as root because the AIO image's entrypoint creates its runtime user, and the retained capabilities stay available for the container's lifetime, including the existing-capability risk noted for local Docker. The provisioner has no equivalent of `HARBOR_SANDBOX_IMAGE_STARTUP_CAPS` or `HARBOR_SANDBOX_CONTAINER_USER`: the Pod spec still requests this compatibility set for a custom non-root image, and an image that needs another capability requires a provisioner change; `allowPrivilegeEscalation: false` also makes the kernel ignore file capabilities, so a binary that relies on one (for example `cap_net_raw+ep`) cannot be restored through that allowlist. Because the container drops `NET_BIND_SERVICE`, a configured sandbox port below 1024 needs the Pod's unprivileged port floor at or below that port; the provisioner then sets the safe `net.ipv4.ip_unprivileged_port_start=0` sysctl on the Pod, so the server can bind it without the capability, matching Docker's default. A cluster that does not allow that safe sysctl rejects the Pod; it is in the kubelet's safe list since Kubernetes 1.22 and needs a kernel that provides it (Linux 4.11+ or a vendor backport). Ports at or above 1024 add no sysctl, so a secondary low port may fail if it falls below the runtime's effective `ip_unprivileged_port_start`: containerd 2.0 defaults that floor to 0 for CRI Pods, while older or differently configured runtimes may leave it at 1024. These Pods set no `seccompProfile`. When neither the Pod nor the container specifies a profile, the kubelet requests `Unconfined`; with `seccompDefault` enabled, it requests `RuntimeDefault`. `RuntimeDefault` may prevent the AIO Chromium browser from starting. Pod Security Admission does not choose a profile, but a `restricted` namespace rejects this Pod because it starts as root, adds capabilities, and sets no `seccompProfile`. This hardening applies only to Pods created after the change: existing sandbox Pods keep their original spec until they are recreated, and a provisioner that predates the change does not apply it.
 
 Sandbox control-plane HTTP calls to loopback/private IPs, single-label cluster
 hosts, and Docker/Podman internal hostnames bypass `HTTP_PROXY`/`HTTPS_PROXY`
@@ -2423,13 +2423,13 @@ continue to use the normal environment proxy configuration.
 Each concurrently running native subagent uses one persistent AIO shell session.
 The semver AIO images from `1.9.3` through `1.11.0` default
 `MAX_SHELL_SESSIONS` to 10 and evict the oldest idle session when an eleventh is
-created. If `subagent_runtime.max_running` is greater than nine, DeerFlow sets
+created. If `subagent_runtime.max_running` is greater than nine, Harbor sets
 the container limit to `max_running + 1`; the extra slot leaves room for the lead
 agent's shell. This applies to both locally created containers and provisioner
 Pods. Lower concurrency keeps the image's own default unchanged.
 
 The separate `bash.exec` API uses its own `AIO_BASH_MAX_SESSIONS` pool rather
-than `MAX_SHELL_SESSIONS`. DeerFlow nevertheless creates and closes an explicit
+than `MAX_SHELL_SESSIONS`. Harbor nevertheless creates and closes an explicit
 transient bash session around every env-bearing command, so request-scoped
 secrets and completed command sessions are not retained.
 
@@ -2437,7 +2437,7 @@ You may set `sandbox.environment.MAX_SHELL_SESSIONS` explicitly. It must be a
 positive integer at least as large as `subagent_runtime.max_running + 1`, or the
 provider fails at startup with the conflicting values. The setting is applied
 when a sandbox is created. Persisted local containers and provisioner Pods report
-their effective value; DeerFlow replaces one whose capacity is below the current
+their effective value; Harbor replaces one whose capacity is below the current
 requirement instead of reusing it. Reuse checks also apply when no explicit
 override is needed for new containers: a previously configured lower limit must
 still fit the current concurrency. The Gateway waits for existing ownership and
@@ -2452,7 +2452,7 @@ an error and does not authorize replacement.
 
 ### Building a Custom AIO Sandbox Image
 
-`AioSandboxProvider` talks to the sandbox container through the `agent-sandbox` SDK. The Dockerfile for the default `enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest` image is not part of this repository; DeerFlow treats that image as an upstream AIO sandbox runtime.
+`AioSandboxProvider` talks to the sandbox container through the `agent-sandbox` SDK. The Dockerfile for the default `enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest` image is not part of this repository; Harbor treats that image as an upstream AIO sandbox runtime.
 
 For persistent system or language dependencies, extend the published image and keep its startup command intact:
 
@@ -2460,7 +2460,7 @@ For persistent system or language dependencies, extend the published image and k
 FROM enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest
 
 USER root
-# Example user dependency; not required by DeerFlow itself.
+# Example user dependency; not required by Harbor itself.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends graphviz \
     && rm -rf /var/lib/apt/lists/*
@@ -2475,17 +2475,17 @@ Use the custom image in local Docker or Apple Container mode with `sandbox.image
 
 ```yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: harbor.community.aio_sandbox:AioSandboxProvider
   image: your-registry/your-aio-sandbox:tag
 ```
 
 In provisioner mode, sandbox Pods are created by the provisioner service, so configure the provisioner `SANDBOX_IMAGE` environment variable instead of `sandbox.image`. See the [Provisioner Setup Guide](../../docker/provisioner/README.md#custom-sandbox-image).
 
-If you rebuild the runtime from scratch instead of extending the published image, it must expose the same HTTP API used by `agent-sandbox`. DeerFlow currently depends on:
+If you rebuild the runtime from scratch instead of extending the published image, it must expose the same HTTP API used by `agent-sandbox`. Harbor currently depends on:
 
 - `sandbox.get_context()`, including `home_dir`
 - `shell.exec_command(...)`
-- `bash.exec(...)` — only exercised for per-command environment injection (skills that declare `required-secrets`). The `/v1/bash/*` routes exist since upstream all-in-one-sandbox `1.9.3`; on older images (including a `latest` tag still frozen on the `1.0.0.x` line) DeerFlow fails fast with an actionable error instead of surfacing the raw 404. Pin `sandbox.image` to `1.9.3` or newer (e.g. `1.11.0`) and recreate the sandbox container to use `required-secrets` with the AIO sandbox.
+- `bash.exec(...)` — only exercised for per-command environment injection (skills that declare `required-secrets`). The `/v1/bash/*` routes exist since upstream all-in-one-sandbox `1.9.3`; on older images (including a `latest` tag still frozen on the `1.0.0.x` line) Harbor fails fast with an actionable error instead of surfacing the raw 404. Pin `sandbox.image` to `1.9.3` or newer (e.g. `1.11.0`) and recreate the sandbox container to use `required-secrets` with the AIO sandbox.
 - `file.read_file(...)`
 - `file.write_file(...)`, including base64 writes for binary content
 - streamed `file.download_file(...)`
@@ -2496,9 +2496,9 @@ If you rebuild the runtime from scratch instead of extending the published image
 Custom images must also keep these compatibility constraints:
 
 - The container should listen on the configured sandbox port, `8080` by default.
-- `/mnt/user-data` must remain writable because DeerFlow mounts thread workspace, uploads, and outputs there.
-- `home_dir` comes from the sandbox context endpoint; do not assume DeerFlow hardcodes it.
-- Shell command handling must remain compatible with serialized `exec_command` calls. DeerFlow serializes shell access on the host side to avoid corrupting the sandbox's persistent shell session.
+- `/mnt/user-data` must remain writable because Harbor mounts thread workspace, uploads, and outputs there.
+- `home_dir` comes from the sandbox context endpoint; do not assume Harbor hardcodes it.
+- Shell command handling must remain compatible with serialized `exec_command` calls. Harbor serializes shell access on the host side to avoid corrupting the sandbox's persistent shell session.
 
 ### Skills
 
@@ -2520,28 +2520,28 @@ Choose paths from the filesystem of the process that reads them:
 | Setting | Meaning |
 | --- | --- |
 | `skills.path` | Source directory read by the Gateway, containing `public/` and any legacy `custom/` skills. It is not the path the agent uses. |
-| `skills.container_path` | Agent-facing skills root, normally `/mnt/skills`. DeerFlow prepares the enabled skill views beneath this root; do not add a second `sandbox.mounts` entry for skills. |
+| `skills.container_path` | Agent-facing skills root, normally `/mnt/skills`. Harbor prepares the enabled skill views beneath this root; do not add a second `sandbox.mounts` entry for skills. |
 | `sandbox.mounts[].host_path` | Existing absolute source directory. With `LocalSandboxProvider`, it must be visible to the Gateway process. With local AIO Docker, it must be available to the Docker daemon creating the sandbox. |
 | `sandbox.mounts[].container_path` | Absolute POSIX path used by agent tools, such as `/mnt/shared`, on every host OS. Local mode maps it to the source; AIO Docker bind-mounts the source there. |
 
-Skills source resolution is: explicit `skills.path`, then `DEER_FLOW_SKILLS_PATH`,
-then `<project-root>/skills`. The project root is `DEER_FLOW_PROJECT_ROOT` when
+Skills source resolution is: explicit `skills.path`, then `HARBOR_SKILLS_PATH`,
+then `<project-root>/skills`. The project root is `HARBOR_PROJECT_ROOT` when
 set, otherwise the Gateway process's working directory. Relative skill source
 paths use that root, **not the directory containing `config.yaml`**. If the default
 directory is absent, a source checkout also tries its repository `skills/`
 directory. Use an absolute path to remove ambiguity; `~` is not expanded in
 these path fields. Changing `skills.path` does not relocate per-user custom
-skills, which live under `DEER_FLOW_HOME/users/<user-id>/skills/custom/`.
+skills, which live under `HARBOR_HOME/users/<user-id>/skills/custom/`.
 
 For a Gateway running directly on the machine with `LocalSandboxProvider`,
 adapt the two source paths in this example to your platform:
 
 ```yaml
 skills:
-  path: /home/alice/deer-flow/skills
+  path: /home/alice/harbor/skills
   container_path: /mnt/skills
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: harbor.sandbox.local:LocalSandboxProvider
   mounts:
     - host_path: /home/alice/data
       container_path: /mnt/shared
@@ -2550,10 +2550,10 @@ sandbox:
 
 | Gateway environment | Example `skills.path` | Example `sandbox.mounts[].host_path` |
 | --- | --- | --- |
-| Linux | `/home/alice/deer-flow/skills` | `/home/alice/data` |
-| macOS | `/Users/alice/deer-flow/skills` | `/Users/alice/data` |
-| Native Windows Python (including when launched from Git Bash) | `'D:/deer-flow/skills'` | `'D:/data'` |
-| Linux Python inside WSL, using files on Windows drive D | `/mnt/d/deer-flow/skills` | `/mnt/d/data` |
+| Linux | `/home/alice/harbor/skills` | `/home/alice/data` |
+| macOS | `/Users/alice/harbor/skills` | `/Users/alice/data` |
+| Native Windows Python (including when launched from Git Bash) | `'D:/harbor/skills'` | `'D:/data'` |
+| Linux Python inside WSL, using files on Windows drive D | `/mnt/d/harbor/skills` | `/mnt/d/data` |
 
 Keep both `container_path` values unchanged. For example, an agent reads
 `/mnt/shared/report.csv`; native Windows resolves that to `D:/data/report.csv`,
@@ -2565,10 +2565,10 @@ These are path examples; the [local development prerequisites](../../docs/guide/
 still apply, including the documented WSL limitations of the startup scripts.
 
 **Gateway in Docker:** both bundled Compose files mount the repository's
-`skills/` at `/app/skills` and set `DEER_FLOW_PROJECT_ROOT=/app`. Leave
+`skills/` at `/app/skills` and set `HARBOR_PROJECT_ROOT=/app`. Leave
 `skills.path` unset, or use `/app/skills`. To use another host skills directory,
 replace that Gateway volume's source and keep its container destination consistent
-with `skills.path`; a host path such as `D:/deer-flow/skills` is not a path inside
+with `skills.path`; a host path such as `D:/harbor/skills` is not a path inside
 the Linux Gateway container.
 
 For local-sandbox custom directories, use the two-step [Gateway bind mount
@@ -2583,7 +2583,7 @@ mount examples do not configure Kubernetes PVCs or remote sandbox storage.
 For the AIO provider (including the Kubernetes provisioner) and E2B,
 `skills.container_path` is captured when the provider starts and must be one
 canonical absolute, non-root POSIX path. Do not use redundant separators,
-`.`/`..`, or a path that contains or sits below DeerFlow's reserved mounts
+`.`/`..`, or a path that contains or sits below Harbor's reserved mounts
 (`/mnt/user-data`, `/mnt/acp-workspace`, or `/mnt/integrations/lark-cli`).
 Restart the Gateway after changing it so sandbox identities and mounts use the
 same root. E2B also records the root in remote metadata and refuses to adopt a
@@ -2636,11 +2636,11 @@ The default GitHub API rate limits are quite restrictive. For frequent project r
 
 **Configuration Steps**:
 1. Uncomment the `GITHUB_TOKEN` line in the `.env` file and add your personal access token
-2. Restart the DeerFlow service to apply changes
+2. Restart the Harbor service to apply changes
 
 ## Environment Variables
 
-DeerFlow supports environment variable substitution using the `$` prefix:
+Harbor supports environment variable substitution using the `$` prefix:
 
 ```yaml
 models:
@@ -2668,19 +2668,19 @@ models:
 - `UNBROWSE_API_KEY` - [Unbrowse](https://unbrowse.ai) key for `web_fetch`
 - `YDC_API_KEY` - You.com Search API key for `web_search` (optional: without it the provider uses You.com's keyless free-tier endpoint)
 - `BROWSERLESS_TOKEN` - Browserless token for `web_fetch` (Browserless provider) and `web_capture`, sent as the `token` query parameter (required by Browserless Cloud and by a self-hosted instance started with `TOKEN`)
-- `DEER_FLOW_PROJECT_ROOT` - Project root for relative runtime paths
-- `DEER_FLOW_CONFIG_PATH` - Custom config file path
-- `DEER_FLOW_EXTENSIONS_CONFIG_PATH` - Custom extensions config file path
-- `DEER_FLOW_HOME` - Runtime state directory (defaults to `.deer-flow` under the project root)
-- `DEER_FLOW_CREDENTIALS_KEY` - At-rest encryption key(s) for stored credentials; comma-separate to rotate. See [Credentials encryption key](#credentials-encryption-key-deer_flow_credentials_key)
-- `DEER_FLOW_SKILLS_PATH` - Skills directory when `skills.path` is omitted
+- `HARBOR_PROJECT_ROOT` - Project root for relative runtime paths
+- `HARBOR_CONFIG_PATH` - Custom config file path
+- `HARBOR_EXTENSIONS_CONFIG_PATH` - Custom extensions config file path
+- `HARBOR_HOME` - Runtime state directory (defaults to `.harbor` under the project root)
+- `HARBOR_CREDENTIALS_KEY` - At-rest encryption key(s) for stored credentials; comma-separate to rotate. See [Credentials encryption key](#credentials-encryption-key-harbor_credentials_key)
+- `HARBOR_SKILLS_PATH` - Skills directory when `skills.path` is omitted
 - `GATEWAY_ENABLE_DOCS` - Set to `false` to disable Swagger UI (`/docs`), ReDoc (`/redoc`), and OpenAPI schema (`/openapi.json`) endpoints (default: `true`)
 
 Search, fetch and capture providers treat an example value that `.env.example` ships (such as `your-jina-api-key`, matched exactly) as unset, in `config.yaml` and in the environment alike: a keyless provider such as the Jina Reader uses its free tier, and a provider that needs a key reports it missing. Any other value is sent as written, so a self-hosted token you chose keeps working. Browserless reads `BROWSERLESS_TOKEN` only when its `token` field is omitted, so a blank or placeholder `token` is not replaced by the variable. `make doctor` applies the same rules and names the variable or field that still holds a placeholder, including `JINA_API_KEY` and `YDC_API_KEY` for the keyless providers.
 
 ## Backend dotenv selection
 
-Set `DEER_FLOW_ENV_FILE` in the backend process environment **before startup**
+Set `HARBOR_ENV_FILE` in the backend process environment **before startup**
 to load one explicit UTF-8 dotenv file instead of default dotenv discovery.
 Use an absolute path for launches from unrelated directories. Relative paths
 are resolved against the backend process working directory, not the YAML file,
@@ -2696,11 +2696,11 @@ Explicit selection also raises when `PYTHON_DOTENV_DISABLED` is `1`, `true`,
 to resolve the conflict. Without a selector, python-dotenv's normal disable
 behavior is unchanged. Restart after changing the selector or file contents.
 
-`DEER_FLOW_CONFIG_PATH` continues to select YAML independently. For example,
+`HARBOR_CONFIG_PATH` continues to select YAML independently. For example,
 from `backend/`:
 
 ```bash
-DEER_FLOW_ENV_FILE=/srv/deer-flow/stage.env DEER_FLOW_CONFIG_PATH=/srv/deer-flow/stage.yaml make gateway
+HARBOR_ENV_FILE=/srv/harbor/stage.env HARBOR_CONFIG_PATH=/srv/harbor/stage.yaml make gateway
 ```
 
 This option covers backend Python startup (including auth and `debug.py`). It
@@ -2713,12 +2713,12 @@ must be configured separately; selecting a dotenv file does not provide them.
 
 ## Production Compose env files
 
-Set `DEER_FLOW_COMPOSE_ENV_FILE` in the launcher environment to select a
+Set `HARBOR_COMPOSE_ENV_FILE` in the launcher environment to select a
 production dotenv file for `make up`, `make down`, and direct
 `./scripts/deploy.sh build|start|down` calls:
 
 ```bash
-DEER_FLOW_COMPOSE_ENV_FILE=/srv/deer-flow/stage.env make up
+HARBOR_COMPOSE_ENV_FILE=/srv/harbor/stage.env make up
 ```
 
 Relative paths are resolved from the checkout root. The production launcher
@@ -2734,16 +2734,16 @@ For direct Compose calls, use an absolute path and provide both selectors:
 variables.
 
 ```bash
-DEER_FLOW_COMPOSE_ENV_FILE=/srv/deer-flow/stage.env \
-  docker compose --env-file /srv/deer-flow/stage.env \
+HARBOR_COMPOSE_ENV_FILE=/srv/harbor/stage.env \
+  docker compose --env-file /srv/harbor/stage.env \
   -f docker/docker-compose.yaml config
 ```
 
 Existing shell variables retain Compose's precedence. Set
-`DEER_FLOW_CONFIG_PATH`, `DEER_FLOW_EXTENSIONS_CONFIG_PATH`, and
-`DEER_FLOW_HOME` in the shell or in the selected file when choosing different
+`HARBOR_CONFIG_PATH`, `HARBOR_EXTENSIONS_CONFIG_PATH`, and
+`HARBOR_HOME` in the shell or in the selected file when choosing different
 configuration and state locations; unset, they default to the checkout's
-`config.yaml`, `extensions_config.json` and `backend/.deer-flow`. The launcher
+`config.yaml`, `extensions_config.json` and `backend/.harbor`. The launcher
 creates the runtime home, persists generated secrets there and seeds missing config
 files before Compose runs, so it reads these keys the way Compose does and
 exports the absolute paths. It resolves a relative path from the checkout root;
@@ -2755,19 +2755,19 @@ commands keep their repo-root `.env` handling.
 `frontend/.env`, project/container names, database separation, and tenant
 isolation are not changed. Stop an existing stack before switching its profile.
 Keep credential-bearing profiles outside the checkout or in local Git exclusions.
-`DEER_FLOW_ENV_FILE` remains the separate backend Python dotenv selector.
+`HARBOR_ENV_FILE` remains the separate backend Python dotenv selector.
 
 ## Configuration Location
 
-The configuration file should be placed in the **project root directory** (`deer-flow/config.yaml`). Set `DEER_FLOW_PROJECT_ROOT` when the process may start from another working directory, or set `DEER_FLOW_CONFIG_PATH` to point at a specific file.
+The configuration file should be placed in the **project root directory** (`harbor/config.yaml`). Set `HARBOR_PROJECT_ROOT` when the process may start from another working directory, or set `HARBOR_CONFIG_PATH` to point at a specific file.
 
 ## Configuration Priority
 
-DeerFlow searches for configuration in this order:
+Harbor searches for configuration in this order:
 
 1. Path specified in code via `config_path` argument
-2. Path from `DEER_FLOW_CONFIG_PATH` environment variable
-3. `config.yaml` under `DEER_FLOW_PROJECT_ROOT`, or under the current working directory when `DEER_FLOW_PROJECT_ROOT` is unset
+2. Path from `HARBOR_CONFIG_PATH` environment variable
+3. `config.yaml` under `HARBOR_PROJECT_ROOT`, or under the current working directory when `HARBOR_PROJECT_ROOT` is unset
 4. Legacy backend/repository-root locations for monorepo compatibility
 
 ### Verify the local configuration
@@ -2776,7 +2776,7 @@ After installing the backend dependencies and any extras required by your
 configuration, run this command from the repository root:
 
 ```bash
-uv run --no-sync --project backend python -c "from deerflow.config import get_app_config; get_app_config(); print('Configuration loaded')"
+uv run --no-sync --project backend python -c "from harbor.config import get_app_config; get_app_config(); print('Configuration loaded')"
 ```
 
 `--project backend` selects the installed backend environment while preserving
@@ -2785,15 +2785,15 @@ the working directory for relative paths. `--no-sync` retains installed extras.
 ## Security Notes
 ### Sandbox Isolation and the Docker Socket (DooD)
 
-DeerFlow executes agent-generated shell/code through a configurable sandbox
+Harbor executes agent-generated shell/code through a configurable sandbox
 (`sandbox.use` in `config.yaml`). The isolation guarantees differ by mode, and
 one mode requires mounting the host Docker socket. Understand the trade-offs
 before exposing an instance to untrusted input.
 
 | Mode | `config.yaml` | Host Docker socket | Isolation |
 |------|---------------|--------------------|-----------|
-| `local` (default) | `deerflow.sandbox.local:LocalSandboxProvider` | Not mounted | Workspace file operations use the Gateway filesystem and configured mounts. |
-| `aio` (pure DooD) | `deerflow.community.aio_sandbox:AioSandboxProvider` (no `provisioner_url`) | **Mounted** (opt-in overlay) | Sandbox containers are started via the host Docker daemon. |
+| `local` (default) | `harbor.sandbox.local:LocalSandboxProvider` | Not mounted | Workspace file operations use the Gateway filesystem and configured mounts. |
+| `aio` (pure DooD) | `harbor.community.aio_sandbox:AioSandboxProvider` (no `provisioner_url`) | **Mounted** (opt-in overlay) | Sandbox containers are started via the host Docker daemon. |
 | `provisioner` (Kubernetes) | `AioSandboxProvider` + `provisioner_url` | Not mounted | Sandbox pods are created through the provisioner's K8s API over HTTP. Strongest isolation. |
 
 #### The Docker socket is host root
@@ -2801,7 +2801,7 @@ before exposing an instance to untrusted input.
 Mounting `/var/run/docker.sock` into a container grants that container
 **root-equivalent control of the host**: anything able to reach the socket can
 start a new container that bind-mounts the host filesystem and escape. This
-matters for DeerFlow because the gateway executes model-generated commands, so a
+matters for Harbor because the gateway executes model-generated commands, so a
 prompt injection or any in-container code-execution primitive could pivot to the
 host through the socket.
 
@@ -2824,7 +2824,7 @@ To keep this off the default attack surface:
 
 ### CLI Credential Mounts (Claude Code / Codex / MiniMax Code)
 
-DeerFlow can reuse your Claude Code / Codex CLI subscription login as a model
+Harbor can reuse your Claude Code / Codex CLI subscription login as a model
 provider (`ClaudeChatModel`, the Codex provider) or for ACP agents that run the
 CLI in-container. The Compose stack used to bind-mount the **entire** `~/.claude`
 and `~/.codex` directories (read-only) into the gateway container in **every**
@@ -2843,7 +2843,7 @@ with the least exposure that fits your setup:
 
 The Gateway credential loader checks environment variables **before** the
 default credential files, so the env-token paths need no bind mount at all. ACP
-adapters authenticate independently of DeerFlow via their own documented env —
+adapters authenticate independently of Harbor via their own documented env —
 for example the common `claude-code-acp` adapter starts as
 `ANTHROPIC_API_KEY=… claude-code-acp` and honors `CLAUDE_CONFIG_DIR` to redirect
 its config directory, so it needs no `~/.claude` mount at all. Prefer the
@@ -2851,7 +2851,7 @@ adapter's documented env auth, and reach for the
 `docker-compose.cli-auth.yaml` overlay only as a fallback for an adapter that
 genuinely reads the full CLI config directory.
 
-An embedded `DeerFlowClient` uses the `acp_agents` settings it loaded at
+An embedded `HarborClient` uses the `acp_agents` settings it loaded at
 construction for both the `invoke_acp_agent` tool and its system prompt.
 After changing these settings, create a new client to pick up the new agent
 list. Calling `reset_agent()` rebuilds the graph with the same client settings.
@@ -2861,14 +2861,14 @@ Gateway runs, install it with `npm install --global @minimax-ai/code`, run
 `mcode login`, and configure `acp_agents.mcode` with `command: mcode` and
 `args: ["acp"]`. The executable and its authenticated runtime must be available
 inside the Gateway environment; a host-only installation is not visible to a
-Docker container. DeerFlow forwards enabled MCP servers to the MCode session.
+Docker container. Harbor forwards enabled MCP servers to the MCode session.
 Leave `auto_approve_permissions` disabled for untrusted tasks, and enable it
 only when the agent is expected to edit files or run commands for a trusted
 task.
 
 Pi can run as an external coding agent through the community `pi-acp` adapter.
 The adapter launches the separate `pi` executable, so install both packages in
-the Gateway environment before starting DeerFlow. `pi-acp` currently requires
+the Gateway environment before starting Harbor. `pi-acp` currently requires
 Node.js 22+ and pi 0.81.0+:
 
 ```bash
@@ -3025,7 +3025,7 @@ See [Computer Use](../../docs/guide/computer-use.md) for setup, backends, takeov
 
 ## Best Practices
 
-1. **Place `config.yaml` in project root** - Set `DEER_FLOW_PROJECT_ROOT` if the runtime starts elsewhere
+1. **Place `config.yaml` in project root** - Set `HARBOR_PROJECT_ROOT` if the runtime starts elsewhere
 2. **Never commit `config.yaml`** - It's already in `.gitignore`
 3. **Use environment variables for secrets** - Don't hardcode API keys
 4. **Keep `config.example.yaml` updated** - Document all new options
@@ -3036,18 +3036,18 @@ See [Computer Use](../../docs/guide/computer-use.md) for setup, backends, takeov
 
 ### "Config file not found"
 
-Check `DEER_FLOW_CONFIG_PATH` first. If it points to a missing file, DeerFlow
+Check `HARBOR_CONFIG_PATH` first. If it points to a missing file, Harbor
 raises `FileNotFoundError` even when the project root contains `config.yaml`.
 Correct the path or unset the variable to restore automatic discovery.
 
 From the repository root, print the absolute path of the selected file:
 
 ```bash
-uv run --no-sync --project backend python -c "from deerflow.config.app_config import AppConfig; print(AppConfig.resolve_config_path().resolve())"
+uv run --no-sync --project backend python -c "from harbor.config.app_config import AppConfig; print(AppConfig.resolve_config_path().resolve())"
 ```
 
-- Ensure `config.yaml` exists in the **project root** directory (`deer-flow/config.yaml`)
-- If the runtime starts outside the project root, set `DEER_FLOW_PROJECT_ROOT`
+- Ensure `config.yaml` exists in the **project root** directory (`harbor/config.yaml`)
+- If the runtime starts outside the project root, set `HARBOR_PROJECT_ROOT`
 - After correcting the path, [verify the local configuration](#verify-the-local-configuration).
 
 ### "Invalid API key"
@@ -3055,9 +3055,9 @@ uv run --no-sync --project backend python -c "from deerflow.config.app_config im
 - Check that `$` prefix is used for env var references
 
 ### "Skills not loading"
-- Check that `deer-flow/skills/` directory exists
+- Check that `harbor/skills/` directory exists
 - Verify skills have valid `SKILL.md` files
-- Check `skills.path` or `DEER_FLOW_SKILLS_PATH` if using a custom path
+- Check `skills.path` or `HARBOR_SKILLS_PATH` if using a custom path
 
 ### "Docker sandbox fails to start"
 - Ensure Docker is running

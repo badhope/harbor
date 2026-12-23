@@ -25,12 +25,12 @@ from sqlalchemy.pool import NullPool
 from support.subagent_batches import create_batch, finalize_item
 
 from app.gateway.routers import console
-from deerflow.persistence.base import Base
-from deerflow.persistence.run.model import RunRow
-from deerflow.persistence.subagent_batches import SubagentBatchRepository
-from deerflow.persistence.subagent_batches.model import SubagentBatchItemRow, SubagentBatchRow
-from deerflow.persistence.thread_meta.model import ThreadMetaRow
-from deerflow.subagents.batch_service import _usage
+from harbor.persistence.base import Base
+from harbor.persistence.run.model import RunRow
+from harbor.persistence.subagent_batches import SubagentBatchRepository
+from harbor.persistence.subagent_batches.model import SubagentBatchItemRow, SubagentBatchRow
+from harbor.persistence.thread_meta.model import ThreadMetaRow
+from harbor.subagents.batch_service import _usage
 
 # Pinned to noon UTC so hour-level seed offsets (NOW - 1h, NOW - 2h) never cross
 # the midnight boundary into the previous calendar day, which would otherwise

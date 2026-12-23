@@ -246,7 +246,7 @@ def test_render_run_failed_text_does_not_forward_raw_error():
 
     assert "A run failed." in text
     assert secret not in text
-    assert "Open DeerFlow → Scheduled tasks for details." in text
+    assert "Open Harbor → Scheduled tasks for details." in text
     assert "Error:" not in text
 
 
@@ -782,7 +782,7 @@ async def test_task_stopped_is_enriched_with_summary():
         "Scheduled task “Release check”",
         "Paused by agent: its stop condition was met (all items are ticked).",
         "Result: All 12 items are ticked",
-        "Open DeerFlow → Scheduled tasks for details.",
+        "Open Harbor → Scheduled tasks for details.",
     ]
 
 
@@ -825,7 +825,7 @@ async def test_worker_uses_default_locale_for_rows_without_locale():
 
     assert repo.sent == ["legacy", "no-preference", "english-owner"]
     texts = [text for _target, text in channel.sent]
-    assert texts[0].splitlines()[1:] == ["一次运行出错了。", "在 DeerFlow 的定时任务页查看详情。"]
+    assert texts[0].splitlines()[1:] == ["一次运行出错了。", "在 Harbor 的定时任务页查看详情。"]
     assert texts[1] == texts[0].replace("Untitled task", "未命名任务")
     # The owner's own UI language wins over the configured default.
     assert texts[2].splitlines()[1] == "A run failed."
@@ -1028,8 +1028,8 @@ async def test_wecom_send_notification_propagates_deterministic_errors():
 async def test_binding_check_reads_the_real_connection_repository_shape(tmp_path):
     # The worker matches on the dict keys the real repository emits; a key
     # rename there would otherwise fail every delivery silently.
-    from deerflow.persistence.channel_connections import ChannelConnectionRepository
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
+    from harbor.persistence.channel_connections import ChannelConnectionRepository
+    from harbor.persistence.engine import close_engine, get_session_factory, init_engine
 
     await init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path / 'conn.db'}", sqlite_dir=str(tmp_path))
     try:
@@ -1084,8 +1084,8 @@ async def test_wecom_group_notification_for_owner_and_multi_group_binding_isolat
     from datetime import timedelta
     from unittest.mock import AsyncMock
 
-    from deerflow.persistence.channel_connections import ChannelConnectionRepository
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
+    from harbor.persistence.channel_connections import ChannelConnectionRepository
+    from harbor.persistence.engine import close_engine, get_session_factory, init_engine
 
     await init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path / 'wecom_group.db'}", sqlite_dir=str(tmp_path))
     try:

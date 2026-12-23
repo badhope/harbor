@@ -12,11 +12,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from support.postgres import asyncpg_test_url
 
-from deerflow.persistence.run import RunRepository
-from deerflow.persistence.run.model import CompletedRunSnapshotRow, RunChangeClockRow, RunRow
-from deerflow.runtime import RunManager, RunStatus
-from deerflow.runtime.runs.store.base import RunStore
-from deerflow.runtime.runs.store.memory import MemoryRunStore
+from harbor.persistence.run import RunRepository
+from harbor.persistence.run.model import CompletedRunSnapshotRow, RunChangeClockRow, RunRow
+from harbor.runtime import RunManager, RunStatus
+from harbor.runtime.runs.store.base import RunStore
+from harbor.runtime.runs.store.memory import MemoryRunStore
 
 
 @pytest.fixture(params=["memory", "sqlite", "postgresql"])
@@ -203,7 +203,7 @@ async def test_completion_recovery_leaves_a_replacement_row_alone(store, run_lea
 async def test_postgres_recovery_handles_insert_after_lookup(store, monkeypatch):
     if not isinstance(store, RunRepository) or store._sf.kw["bind"].dialect.name != "postgresql":
         pytest.skip("requires a concurrent PostgreSQL writer")
-    from deerflow.runtime.runs.store.base import RunRecovery
+    from harbor.runtime.runs.store.base import RunRecovery
 
     get = AsyncSession.get
 
@@ -228,7 +228,7 @@ async def test_postgres_recovery_handles_insert_after_lookup(store, monkeypatch)
 async def test_recovery_rejects_unrelated_unique_conflict(store):
     if not isinstance(store, RunRepository):
         pytest.skip("requires SQL unique constraints")
-    from deerflow.runtime.runs.store.base import RunRecovery
+    from harbor.runtime.runs.store.base import RunRecovery
 
     await store.put("other", thread_id="other", user_id="alice", status="success", idempotency_key="taken")
     recovery = RunRecovery("thread", "alice", "owner", datetime.now(UTC).isoformat(), "success", None)
@@ -274,7 +274,7 @@ async def test_recovery_warns_when_wrapper_rejects_keyword(method, monkeypatch, 
     await manager.update_run_completion(record.run_id, status="success", total_tokens=17)
 
     assert attempts == ([True] if method == "put" else [False, True])
-    (warning,) = [entry for entry in caplog.records if entry.name == "deerflow.runtime.runs.manager" and entry.levelname == "WARNING"]
+    (warning,) = [entry for entry in caplog.records if entry.name == "harbor.runtime.runs.manager" and entry.levelname == "WARNING"]
     assert warning.exc_info and warning.exc_info[0] is TypeError
     assert f"MemoryRunStore.{method}" in warning.message
     assert "recovery" in warning.message and record.run_id in warning.message

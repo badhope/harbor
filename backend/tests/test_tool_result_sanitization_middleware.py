@@ -1,6 +1,6 @@
 """Tests for ToolResultSanitizationMiddleware (remote tool-result injection guard).
 
-DeerFlow neutralizes framework/injection tags in the genuine user message. These
+Harbor neutralizes framework/injection tags in the genuine user message. These
 tests pin the same neutralization onto remote tool results (web_fetch /
 web_search / image_search / web_capture and the browser tools that return page
 content), and confirm local tool output is left untouched.
@@ -16,16 +16,16 @@ from langchain_core.messages import ToolMessage
 from langchain_core.tools import BaseTool
 from langgraph.types import Command
 
-import deerflow.community.browser_automation.tools as browser_tools
-from deerflow.agents.middlewares.input_sanitization_middleware import _check_user_content
-from deerflow.agents.middlewares.tool_result_sanitization_middleware import (
+import harbor.community.browser_automation.tools as browser_tools
+from harbor.agents.middlewares.input_sanitization_middleware import _check_user_content
+from harbor.agents.middlewares.tool_result_sanitization_middleware import (
     _REMOTE_CONTENT_TOOL_NAMES,
     ToolResultSanitizationMiddleware,
     _neutralize_content,
 )
-from deerflow.community.browser_automation.session import PageSnapshot, SnapshotElement
-from deerflow.community.browserless.browserless_client import BrowserlessScreenshotResult
-from deerflow.community.browserless.tools import _target_status_warning
+from harbor.community.browser_automation.session import PageSnapshot, SnapshotElement
+from harbor.community.browserless.browserless_client import BrowserlessScreenshotResult
+from harbor.community.browserless.tools import _target_status_warning
 
 # A web page body an attacker controls, embedding a forged framework block plus
 # a forged user-input boundary marker.
@@ -265,7 +265,7 @@ class TestKnownScopeBoundary:
     """Pin the documented coverage scope so any change is deliberate."""
 
     def test_untagged_mcp_named_tool_is_not_sanitized(self):
-        # An MCP-registered tool that never got the deerflow_mcp metadata tag
+        # An MCP-registered tool that never got the harbor_mcp metadata tag
         # (e.g. loaded through a path that does not tag) is still passed through
         # unchanged. Coverage follows the tag, not the name. The tool object is
         # present here with a non-empty metadata dict, so the untagged branch of
@@ -288,7 +288,7 @@ class TestMcpTaggedToolResults:
     def _mcp_request(tool_name: str) -> SimpleNamespace:
         return SimpleNamespace(
             tool_call={"name": tool_name, "id": "tc-1"},
-            tool=SimpleNamespace(metadata={"deerflow_mcp": True}),
+            tool=SimpleNamespace(metadata={"harbor_mcp": True}),
         )
 
     def test_mcp_tagged_tool_result_sanitized(self):

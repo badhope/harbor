@@ -8,15 +8,15 @@ import pytest
 from _readable_helpers import assert_no_raw_identifiers
 
 from app.scheduler.notification_text import _GOAL_REASON_TEXT, _TEXT, NOTIFICATION_LOCALES, redact_egress_text, render_notification_text, wants_result_summary
-from deerflow.persistence.scheduled_task_runs.sql import run_summary
+from harbor.persistence.scheduled_task_runs.sql import run_summary
 
 TASK_ID = "task-0f3c9a7d5b2e4c1a"
 OCCURRENCE_ID = "task-run-6a1d0c4e9b7f2a35"
 RUN_ID = "3f2b8c1e-6d4a-4b9e-9a7c-0e5d1f2a3b4c"
-CLOSING = {"en-US": "Open DeerFlow → Scheduled tasks for details.", "zh-CN": "在 DeerFlow 的定时任务页查看详情。"}
+CLOSING = {"en-US": "Open Harbor → Scheduled tasks for details.", "zh-CN": "在 Harbor 的定时任务页查看详情。"}
 _CJK = re.compile(r"[一-鿿]")
 # Stems of every English sentence; none may leak into the Chinese text.
-_EN_STEMS = ("Scheduled task", "Finished", "A run failed", "Ran, but", "Paused", "Result:", "Open DeerFlow", "The last run", "Goal met", "Untitled")
+_EN_STEMS = ("Scheduled task", "Finished", "A run failed", "Ran, but", "Paused", "Result:", "Open Harbor", "The last run", "Goal met", "Untitled")
 
 
 def notice(event, *, locale="en-US", run_id=RUN_ID, **payload):
@@ -113,7 +113,7 @@ def test_documented_example():
         "Scheduled task “Check the release checklist”\n"
         "Paused by agent: its stop condition was met (all items are ticked).\n"
         "Result: All 12 checklist items are done; the release notes are published.\n"
-        "Open DeerFlow → Scheduled tasks for details."
+        "Open Harbor → Scheduled tasks for details."
     )
 
 
@@ -134,7 +134,7 @@ def test_notification_locales_follow_the_config_type_and_have_templates():
     from typing import get_args
 
     from app.gateway.routers.user_preferences import Preferences
-    from deerflow.config.channel_connections_config import NotificationLocale
+    from harbor.config.channel_connections_config import NotificationLocale
 
     assert set(NOTIFICATION_LOCALES) == set(get_args(NotificationLocale)) == set(_TEXT) == set(_GOAL_REASON_TEXT)
     # /preferences accepts exactly the notice languages.
@@ -264,14 +264,14 @@ def test_secret_on_the_first_line_is_redacted():
 
 
 def test_redact_egress_text_scrubs_url_user_info():
-    redacted = redact_egress_text("deployed with postgres://admin:hunter2@db.internal:5432/deerflow")
+    redacted = redact_egress_text("deployed with postgres://admin:hunter2@db.internal:5432/harbor")
 
     assert "hunter2" not in redacted
-    assert redacted == "deployed with postgres://[redacted]@db.internal:5432/deerflow"
+    assert redacted == "deployed with postgres://[redacted]@db.internal:5432/harbor"
 
 
 def test_redact_egress_text_leaves_a_url_without_credentials_alone():
-    text = "opened http://127.0.0.1:2026/workspace?tab=runs and ssh://github.com/bytedance/deer-flow.git"
+    text = "opened http://127.0.0.1:2026/workspace?tab=runs and ssh://github.com/badhope/harbor.git"
 
     assert redact_egress_text(text) == text
 
@@ -341,10 +341,10 @@ def test_redact_egress_text_scrubs_a_pem_block_behind_a_header_name():
 
 
 def test_result_summary_never_forwards_url_credentials():
-    text = render_notification_text(notice("run_completed", run_status="success", result_summary="Connected to postgres://admin:hunter2@db.internal:5432/deerflow"))
+    text = render_notification_text(notice("run_completed", run_status="success", result_summary="Connected to postgres://admin:hunter2@db.internal:5432/harbor"))
 
     assert "hunter2" not in text
-    assert "postgres://[redacted]@db.internal:5432/deerflow" in text
+    assert "postgres://[redacted]@db.internal:5432/harbor" in text
 
 
 def test_stop_condition_is_redacted_and_truncated():
@@ -450,36 +450,36 @@ def test_runtime_notices_render_localized_without_ids_or_links(locale):
             "Task “Ship release notes”",
             "Completed. Goal met, with an assumption.",
             "Result: Drafted the changelog and verified links.",
-            "Open DeerFlow → Conversations for details.",
+            "Open Harbor → Conversations for details.",
         ]
         assert failed.splitlines() == [
             "Task “Ship release notes”",
             "Failed to complete.",
-            "Open DeerFlow → Conversations for details.",
+            "Open Harbor → Conversations for details.",
         ]
         assert input_needed.splitlines() == [
             "Task “Ship release notes”",
             "Waiting for your input in the conversation.",
             "Question: Which target branch should we tag?",
-            "Open DeerFlow → Conversations to continue.",
+            "Open Harbor → Conversations to continue.",
         ]
     else:
         assert completed.splitlines() == [
             "任务“Ship release notes”",
             "已完成。目标已达成（含假设）。",
             "结果：Drafted the changelog and verified links.",
-            "在 DeerFlow 的对话页查看详情。",
+            "在 Harbor 的对话页查看详情。",
         ]
         assert failed.splitlines() == [
             "任务“Ship release notes”",
             "运行失败，未能完成。",
-            "在 DeerFlow 的对话页查看详情。",
+            "在 Harbor 的对话页查看详情。",
         ]
         assert input_needed.splitlines() == [
             "任务“Ship release notes”",
             "正在等待你在对话中确认或补充信息。",
             "待确认：Which target branch should we tag?",
-            "在 DeerFlow 的对话页继续处理。",
+            "在 Harbor 的对话页继续处理。",
         ]
 
 

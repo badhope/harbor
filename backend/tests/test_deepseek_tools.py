@@ -14,15 +14,15 @@ from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
 from pydantic import SecretStr
 
-from deerflow.agents.middlewares.pii_redaction_middleware import PiiRedactionMiddleware, redact_text
-from deerflow.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
-from deerflow.agents.middlewares.tool_result_sanitization_middleware import ToolResultSanitizationMiddleware
-from deerflow.config.app_config import AppConfig
-from deerflow.config.pii_redaction_config import PiiRedactionConfig
-from deerflow.config.tool_output_config import ToolOutputConfig
-from deerflow.extensions.registry import ExtensionRegistry
-from deerflow.reflection import resolve_variable
-from deerflow.tools import get_available_tools
+from harbor.agents.middlewares.pii_redaction_middleware import PiiRedactionMiddleware, redact_text
+from harbor.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
+from harbor.agents.middlewares.tool_result_sanitization_middleware import ToolResultSanitizationMiddleware
+from harbor.config.app_config import AppConfig
+from harbor.config.pii_redaction_config import PiiRedactionConfig
+from harbor.config.tool_output_config import ToolOutputConfig
+from harbor.extensions.registry import ExtensionRegistry
+from harbor.reflection import resolve_variable
+from harbor.tools import get_available_tools
 
 
 def _completion(*, sources=None, **message):
@@ -55,7 +55,7 @@ def _completion(*, sources=None, **message):
 
 @pytest.fixture
 def provider(monkeypatch):
-    module = importlib.import_module("deerflow.community.deepseek.tools")
+    module = importlib.import_module("harbor.community.deepseek.tools")
     state = SimpleNamespace(extras={"api_key": SecretStr(" test-key\n")}, requests=[], clients=[], threads=[], response=_completion(), pii_redaction=PiiRedactionConfig())
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
 
@@ -81,7 +81,7 @@ def provider(monkeypatch):
     private_httpx.AsyncClient = client
     monkeypatch.setattr(module, "httpx", private_httpx)
     monkeypatch.setattr(module, "get_app_config", config)
-    state.tool = resolve_variable("deerflow.community.deepseek.tools:web_search_tool", BaseTool)
+    state.tool = resolve_variable("harbor.community.deepseek.tools:web_search_tool", BaseTool)
     return state
 
 
@@ -93,8 +93,8 @@ def test_provider_entry_preserves_the_web_search_interface(provider):
 def test_configured_provider_is_assembled_and_invoked_by_the_host(provider):
     config = AppConfig.model_validate(
         {
-            "tools": [{"name": "web_search", "group": "web", "use": "deerflow.community.deepseek.tools:web_search_tool"}],
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+            "tools": [{"name": "web_search", "group": "web", "use": "harbor.community.deepseek.tools:web_search_tool"}],
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
         }
     )
     tools = get_available_tools(
@@ -277,7 +277,7 @@ async def test_configured_key_precedes_environment(provider, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_environment_key_works_without_tool_extras(provider, monkeypatch):
-    module = importlib.import_module("deerflow.community.deepseek.tools")
+    module = importlib.import_module("harbor.community.deepseek.tools")
     monkeypatch.setattr(module, "get_app_config", lambda: SimpleNamespace(get_tool_config=lambda name: None, pii_redaction=provider.pii_redaction))
     monkeypatch.setenv("DEEPSEEK_API_KEY", "environment-key")
     result = json.loads(await provider.tool.ainvoke({"query": "test"}))
@@ -370,7 +370,7 @@ async def test_content_filter_does_not_return_a_fabricated_answer(provider):
 
 @pytest.mark.asyncio
 async def test_client_initialization_failure_contains_sensitive_exception(provider, monkeypatch, caplog):
-    module = importlib.import_module("deerflow.community.deepseek.tools")
+    module = importlib.import_module("harbor.community.deepseek.tools")
 
     def fail(**kwargs):
         raise OSError("test-key private-query")
@@ -395,7 +395,7 @@ async def test_configured_result_count_is_bounded(provider, value, count):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("cancel_count", [1, 2])
 async def test_cancellation_during_client_creation_closes_late_client(provider, monkeypatch, cancel_count):
-    module = importlib.import_module("deerflow.community.deepseek.tools")
+    module = importlib.import_module("harbor.community.deepseek.tools")
     original = module.httpx.AsyncClient
     started = asyncio.Event()
     created = asyncio.Event()
@@ -471,7 +471,7 @@ async def test_repeated_cancellation_drains_transport_teardown(provider, monkeyp
             close_completed.set()
 
     transport = GatedTransport(respond)
-    module = importlib.import_module("deerflow.community.deepseek.tools")
+    module = importlib.import_module("harbor.community.deepseek.tools")
 
     def client(**kwargs):
         result = httpx.AsyncClient(transport=transport, **kwargs)

@@ -27,7 +27,7 @@ const CASE_STUDY_COPY: Record<Locale, CaseStudyCopy> = {
     eyebrow: "Case Studies",
     title: "Case Studies",
     subtitle:
-      "Inspect full execution replays showing how DeerFlow plans, researches, writes code, and ships real deliverables.",
+      "Inspect full execution replays showing how Harbor plans, researches, writes code, and ships real deliverables.",
     inspectReplay: "Inspect replay",
     items: [
       {
@@ -78,7 +78,7 @@ const CASE_STUDY_COPY: Record<Locale, CaseStudyCopy> = {
     eyebrow: "真实回放",
     title: "实战案例",
     subtitle:
-      "回放真实执行会话，观察 DeerFlow 如何规划步骤、检索资料、编写代码并交付完整成果。",
+      "回放真实执行会话，观察 Harbor 如何规划步骤、检索资料、编写代码并交付完整成果。",
     inspectReplay: "查看回放",
     items: [
       {
@@ -155,8 +155,8 @@ export function CaseStudySection({
             rel="noopener noreferrer"
             className="group focus-visible:ring-ring/50 block h-full min-w-0 rounded-xl focus-visible:ring-2 focus-visible:outline-none"
           >
-            <article className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--df-border)] bg-[var(--df-panel)] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-[var(--df-accent)]/50 group-hover:shadow-[0_10px_28px_var(--df-shadow)] motion-reduce:transform-none">
-              <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-[var(--df-border)] bg-[var(--df-muted)]">
+            <article className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--harbor-border)] bg-[var(--harbor-panel)] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-[var(--harbor-accent)]/50 group-hover:shadow-[0_10px_28px_var(--harbor-shadow)] motion-reduce:transform-none">
+              <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-[var(--harbor-border)] bg-[var(--harbor-muted)]">
                 <Image
                   src={`/images/${caseStudy.threadId}.jpg`}
                   alt={`${caseStudy.title} preview`}
@@ -171,24 +171,24 @@ export function CaseStudySection({
 
               <div className="flex flex-1 flex-col p-5 sm:p-6">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center rounded-full bg-[var(--df-accent-soft,rgba(28,93,74,0.09))] px-2.5 py-0.5 font-mono text-[11px] font-medium tracking-[0.08em] text-[var(--df-accent)] uppercase">
+                  <span className="inline-flex items-center rounded-full bg-[var(--harbor-accent-soft,rgba(28,93,74,0.09))] px-2.5 py-0.5 font-mono text-[11px] font-medium tracking-[0.08em] text-[var(--harbor-accent)] uppercase">
                     {caseStudy.category}
                   </span>
-                  <span className="font-mono text-[11px] text-[var(--df-muted-fg)] tabular-nums">
+                  <span className="font-mono text-[11px] text-[var(--harbor-muted-fg)] tabular-nums">
                     {String(idx + 1).padStart(2, "0")}
                   </span>
                 </div>
 
-                <h3 className="mt-3.5 text-base leading-snug font-semibold text-[var(--df-ink)] transition-colors duration-150 group-hover:text-[var(--df-accent)] sm:text-lg">
+                <h3 className="mt-3.5 text-base leading-snug font-semibold text-[var(--harbor-ink)] transition-colors duration-150 group-hover:text-[var(--harbor-accent)] sm:text-lg">
                   {caseStudy.title}
                 </h3>
 
-                <p className="mt-2 mb-5 line-clamp-2 text-sm leading-6 text-[var(--df-muted-fg)]">
+                <p className="mt-2 mb-5 line-clamp-2 text-sm leading-6 text-[var(--harbor-muted-fg)]">
                   {caseStudy.description}
                 </p>
 
-                <div className="mt-auto flex items-center justify-between border-t border-[var(--df-border-soft)] pt-4 text-xs">
-                  <span className="inline-flex items-center gap-1.5 font-mono font-medium text-[var(--df-accent)]">
+                <div className="mt-auto flex items-center justify-between border-t border-[var(--harbor-border-soft)] pt-4 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-mono font-medium text-[var(--harbor-accent)]">
                     <span>{copy.inspectReplay}</span>
                     <ArrowRight
                       className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none"

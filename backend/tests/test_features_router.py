@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.gateway.deps import get_config
 from app.gateway.routers import features
-from deerflow.config.app_config import AppConfig
+from harbor.config.app_config import AppConfig
 
 
 @pytest.fixture(autouse=True)
@@ -52,9 +52,9 @@ def _app_with_config(
     app.include_router(features.router)
     tools = []
     if browser_enabled:
-        tools.append(SimpleNamespace(name="browser_navigate", use="deerflow.community.browser:browser_navigate_tool", model_extra=browser_extra or {}))
+        tools.append(SimpleNamespace(name="browser_navigate", use="harbor.community.browser:browser_navigate_tool", model_extra=browser_extra or {}))
     if conversation_references_enabled:
-        tools.append(SimpleNamespace(name="read_conversation", use="deerflow.tools.conversation:read_conversation", model_extra={}))
+        tools.append(SimpleNamespace(name="read_conversation", use="harbor.tools.conversation:read_conversation", model_extra={}))
     fake_config = SimpleNamespace(
         agents_api=SimpleNamespace(enabled=agents_api_enabled),
         tools=tools,
@@ -75,7 +75,7 @@ def _app_with_config(
 
 @pytest.mark.parametrize(("setting", "enabled"), [("", False), ("sidebar_run_status: false", False), ("sidebar_run_status: true", True)])
 def test_features_reports_sidebar_run_status_opt_in(setting, enabled):
-    config = AppConfig.model_validate(yaml.safe_load(f"sandbox:\n  use: deerflow.sandbox.local:LocalSandboxProvider\n{setting}\n"))
+    config = AppConfig.model_validate(yaml.safe_load(f"sandbox:\n  use: harbor.sandbox.local:LocalSandboxProvider\n{setting}\n"))
     app = _app_with_config(agents_api_enabled=False)
     app.dependency_overrides[get_config] = lambda: config
     with TestClient(app) as client:
@@ -152,7 +152,7 @@ def test_features_enables_scope_selection_only_for_exact_ragflow_provider() -> N
             agents_api_enabled=True,
             knowledge_base_enabled=True,
             scope_selection_enabled=True,
-            knowledge_search_provider=("deerflow.community.ragflow.tools:knowledge_search_tool"),
+            knowledge_search_provider=("harbor.community.ragflow.tools:knowledge_search_tool"),
         )
     ) as client:
         response = client.get("/api/features")
@@ -164,8 +164,8 @@ def test_features_enables_scope_selection_only_for_exact_ragflow_provider() -> N
 @pytest.mark.parametrize(
     ("knowledge_base_enabled", "provider"),
     [
-        (False, "deerflow.community.ragflow.tools:knowledge_search_tool"),
-        (True, "deerflow.community.lightrag.tools:knowledge_search_tool"),
+        (False, "harbor.community.ragflow.tools:knowledge_search_tool"),
+        (True, "harbor.community.lightrag.tools:knowledge_search_tool"),
         (True, "custom.provider:knowledge_search_tool"),
         (True, None),
     ],

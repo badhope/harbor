@@ -6,12 +6,12 @@ import pytest
 
 
 def test_evidence_projects_actual_assembly_without_credentials():
-    from deerflow_extension_api import AgentAssemblyDescriptor
+    from harbor_extension_api import AgentAssemblyDescriptor
 
-    from deerflow.runtime.assembly_evidence import project_assembly_evidence
+    from harbor.runtime.assembly_evidence import project_assembly_evidence
 
     descriptor = AgentAssemblyDescriptor(
-        namespace="deerflow",
+        namespace="harbor",
         agent_name="reviewer",
         requested_model="old",
         effective_model="actual",
@@ -40,8 +40,8 @@ def test_evidence_projects_actual_assembly_without_credentials():
 def test_host_output_capture_rejects_unsafe_files(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    from deerflow_extension_api import AgentRunError
     from fastapi import HTTPException
+    from harbor_extension_api import AgentRunError
 
     from app.gateway.extension_artifacts import MAX_BYTES, read_output_snapshot
 
@@ -66,7 +66,7 @@ def test_host_output_capture_rejects_unsafe_files(tmp_path, monkeypatch):
 @pytest.mark.parametrize("admit", ["create", "create_or_reject"])
 @pytest.mark.parametrize("evidence_key", [None, "renamed_host_evidence"])
 async def test_client_cannot_supply_host_evidence(admit, evidence_key, monkeypatch):
-    from deerflow.runtime import RunManager, assembly_evidence
+    from harbor.runtime import RunManager, assembly_evidence
 
     if evidence_key is not None:
         monkeypatch.setattr(assembly_evidence, "EVIDENCE_KEY", evidence_key)

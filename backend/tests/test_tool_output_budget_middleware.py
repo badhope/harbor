@@ -28,7 +28,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.types import Command
 from support.scaling import LINEAR_LIMIT, growth
 
-from deerflow.agents.middlewares.tool_output_budget_middleware import (
+from harbor.agents.middlewares.tool_output_budget_middleware import (
     _BASH_EXIT_MARKER_TAIL_RE,
     TOOL_OUTPUT_BLOB_KEY,
     ToolOutputBudgetMiddleware,
@@ -45,12 +45,12 @@ from deerflow.agents.middlewares.tool_output_budget_middleware import (
     _snap_to_line_boundary,
     _tool_message_over_budget,
 )
-from deerflow.agents.middlewares.tool_output_synopsis import _CODE_HINTS, _looks_code, build_tool_output_synopsis
-from deerflow.agents.middlewares.tool_transform_meta import tool_content_fingerprint, tool_result_source_digest
-from deerflow.config.app_config import AppConfig
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.config.tool_output_config import ToolOutputConfig
-from deerflow.storage import BlobReadError, BlobRef, BlobWriteError
+from harbor.agents.middlewares.tool_output_synopsis import _CODE_HINTS, _looks_code, build_tool_output_synopsis
+from harbor.agents.middlewares.tool_transform_meta import tool_content_fingerprint, tool_result_source_digest
+from harbor.config.app_config import AppConfig
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.config.tool_output_config import ToolOutputConfig
+from harbor.storage import BlobReadError, BlobRef, BlobWriteError
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -118,7 +118,7 @@ def _bash_tm(content: str, name: str = "bash") -> ToolMessage:
         tool_call_id="tc-1",
         id="tool-msg-1",
         artifact={"k": "v"},
-        additional_kwargs={"deerflow_tool_meta": {"status": "success", "source": "normalized"}},
+        additional_kwargs={"harbor_tool_meta": {"status": "success", "source": "normalized"}},
     )
 
 
@@ -171,7 +171,7 @@ class TestMessageText:
 
 class TestStructuredJsonMindIEBudget:
     def test_mixed_json_media_externalizes_without_losing_media(self, tmp_path):
-        from deerflow.models.mindie_provider import _fix_messages
+        from harbor.models.mindie_provider import _fix_messages
 
         payload = {"rows": ["x" * 10_000], "answer": "TAIL_SENTINEL"}
         media = {"type": "image", "base64": "BINARY_SENTINEL", "mime_type": "image/png"}
@@ -200,7 +200,7 @@ class TestStructuredJsonMindIEBudget:
 
     @pytest.mark.anyio
     async def test_mixed_json_media_history_is_budgeted_before_mindie(self):
-        from deerflow.models.mindie_provider import _fix_messages
+        from harbor.models.mindie_provider import _fix_messages
 
         payload = {"rows": "x" * 2000, "answer": "TAIL_SENTINEL"}
         media = {"type": "image", "base64": "BINARY_SENTINEL", "mime_type": "image/png"}
@@ -235,7 +235,7 @@ class TestStructuredJsonMindIEBudget:
         ids=["disabled", "increased-limits", "exempt-read"],
     )
     def test_configured_passthrough_survives_provider_normalization(self, config, tool_name, structured):
-        from deerflow.models.mindie_provider import _fix_messages
+        from harbor.models.mindie_provider import _fix_messages
 
         payload = "x" * 35_000 + "TAIL_SENTINEL"
         content = [{"type": "json", "json": {"rows": payload}}] if structured else payload
@@ -404,7 +404,7 @@ def _swap_storage_dir_for_link(storage: pathlib.Path, target: pathlib.Path) -> p
 
 def _swap_in_link_after_open(monkeypatch, target: pathlib.Path) -> list[pathlib.Path]:
     """Replace the storage dir with a link right after the Gateway opened it."""
-    from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+    from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
     real_open = mod._StorageDir.open
     moved: list[pathlib.Path] = []
@@ -468,7 +468,7 @@ class TestExternalizeStorageLinks:
     @pytest.mark.parametrize("linked", ["storage-dir", "outputs-dir", "outputs-junction"])
     def test_path_fallback_refuses_links(self, tmp_path, monkeypatch, linked):
         """Without dir_fd support (Windows), links and junctions are refused by path."""
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         monkeypatch.setattr(mod, "_STORAGE_DIR_FD", False)
         target = tmp_path / "host-dir"
@@ -1022,7 +1022,7 @@ class TestBashExitMarkerPreservation:
         assert str(result.content).rstrip().endswith("Exit Code: 1")
         assert "Access:" in result.content
         assert "read_file" in result.content
-        assert result.additional_kwargs["deerflow_tool_meta"] == {"status": "success", "source": "normalized"}
+        assert result.additional_kwargs["harbor_tool_meta"] == {"status": "success", "source": "normalized"}
         assert result.artifact == {"k": "v"}
         assert result.id == "tool-msg-1"
 
@@ -1107,7 +1107,7 @@ class TestBashExitMarkerPreservation:
                 assert not result.rstrip().endswith("Exit Code: 1")
 
     def test_exit_marker_regex_matches_sandbox_truncation_tail_shapes(self):
-        from deerflow.sandbox.tools import _BASH_EXIT_MARKER_TAIL_RE as sandbox_re
+        from harbor.sandbox.tools import _BASH_EXIT_MARKER_TAIL_RE as sandbox_re
 
         for content in ("out\nExit Code: 1", "out\nExit Code: -9 \n", "out\nCommand exited with code 3", "Command exited with code 3"):
             ours = _BASH_EXIT_MARKER_TAIL_RE.search(content)
@@ -1118,17 +1118,17 @@ class TestBashExitMarkerPreservation:
     def test_budgeted_failed_pytest_is_harvested_as_error_not_pass(self):
         """End-to-end: wrap_tool_call rewrite → harvest status=error → leaf holds=False.
 
-        ``tests/conftest.py`` mocks ``deerflow.subagents.executor``, so the
+        ``tests/conftest.py`` mocks ``harbor.subagents.executor``, so the
         production harvest helpers are loaded under a unique module name.
         """
-        path = pathlib.Path(__file__).parents[1] / "packages/harness/deerflow/subagents/executor.py"
+        path = pathlib.Path(__file__).parents[1] / "packages/harness/harbor/subagents/executor.py"
         spec = importlib.util.spec_from_file_location("_budget_exit_marker_executor", path)
         assert spec is not None and spec.loader is not None
         module = importlib.util.module_from_spec(spec)
         try:
             sys.modules[spec.name] = module
             spec.loader.exec_module(module)
-            from deerflow.subagents import acceptance_checks
+            from harbor.subagents import acceptance_checks
 
             content = _pytest_like_output("Exit Code: 1")
             with tempfile.TemporaryDirectory() as tmpdir:
@@ -1232,7 +1232,7 @@ class TestWrapToolCallExternalize:
 
 class TestToolOutputBlobPersistence:
     def test_host_externalization_stamps_durable_blob_ref(self, monkeypatch, tmp_path):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         content = "跨节点工具输出" * 80
         calls: list[dict] = []
@@ -1278,7 +1278,7 @@ class TestToolOutputBlobPersistence:
         # Windows text mode wrote "\n" as "\r\n", so the file no longer matched
         # the ref stamped from content.encode() and the next model call on this
         # Gateway deleted it as a mismatch when no blob store was configured.
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         content = "first line\nsecond line\n" * 20
         builtin_open = open
@@ -1306,7 +1306,7 @@ class TestToolOutputBlobPersistence:
         assert saved.read_bytes() == content.encode()
 
     def test_configured_blob_write_failure_falls_back_inline(self, monkeypatch, tmp_path):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         class FailingStore:
             def put_bytes(self, data: bytes, **kwargs) -> BlobRef:
@@ -1331,7 +1331,7 @@ class TestToolOutputBlobPersistence:
         assert published[0].read_text(encoding="utf-8") == "x" * 500
 
     def test_blob_write_failure_stays_bounded_when_regular_fallback_is_disabled(self, monkeypatch, tmp_path):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         class FailingStore:
             def put_bytes(self, data: bytes, **kwargs) -> BlobRef:
@@ -1352,11 +1352,11 @@ class TestToolOutputBlobPersistence:
         )
 
         assert len(result.content) == 80
-        assert result.additional_kwargs["deerflow_tool_transforms"][-1]["kind"] == "truncated"
+        assert result.additional_kwargs["harbor_tool_transforms"][-1]["kind"] == "truncated"
         assert TOOL_OUTPUT_BLOB_KEY not in result.additional_kwargs
 
     def test_blob_producer_cap_falls_back_without_writing(self, monkeypatch, tmp_path):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         class StoreMustNotBeWritten:
             def put_bytes(self, data: bytes, **kwargs) -> BlobRef:
@@ -1376,12 +1376,12 @@ class TestToolOutputBlobPersistence:
         )
 
         assert len(result.content) == 80
-        assert result.additional_kwargs["deerflow_tool_transforms"][-1]["kind"] == "truncated"
+        assert result.additional_kwargs["harbor_tool_transforms"][-1]["kind"] == "truncated"
         assert TOOL_OUTPUT_BLOB_KEY not in result.additional_kwargs
         assert not (tmp_path / ".tool-results").exists()
 
     def test_blob_producer_cap_stays_bounded_when_regular_fallback_is_disabled(self, monkeypatch, tmp_path):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         class StoreMustNotBeWritten:
             def put_bytes(self, data: bytes, **kwargs) -> BlobRef:
@@ -1403,7 +1403,7 @@ class TestToolOutputBlobPersistence:
         )
 
         assert len(result.content) == 80
-        assert result.additional_kwargs["deerflow_tool_transforms"][-1]["kind"] == "truncated"
+        assert result.additional_kwargs["harbor_tool_transforms"][-1]["kind"] == "truncated"
         assert TOOL_OUTPUT_BLOB_KEY not in result.additional_kwargs
         assert not (tmp_path / ".tool-results").exists()
 
@@ -1791,7 +1791,7 @@ class TestAsyncPaths:
     async def test_dependency_aware_replay_offloads_only_oversized_history(self, monkeypatch, oversized):
         import threading
 
-        from deerflow.knowledge import KnowledgeSource, RetrievalHit, RetrievalResult, format_result
+        from harbor.knowledge import KnowledgeSource, RetrievalHit, RetrievalResult, format_result
 
         source = KnowledgeSource(provider="test", title="Evidence", excerpt="Source excerpt.")
         content, artifact = format_result(RetrievalResult(hits=[RetrievalHit(content=source.excerpt, source=source), RetrievalHit(content="Relation " + "x" * 500, depends_on=[1])]))
@@ -1932,7 +1932,7 @@ class TestToolOutputBlobRestore:
         return request, ref
 
     def test_model_call_restores_exact_bytes_on_another_gateway(self, monkeypatch, tmp_path):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         data = "跨节点完整输出\nsecond line".encode()
         request, ref = self._request(tmp_path, data)
@@ -1958,7 +1958,7 @@ class TestToolOutputBlobRestore:
     @_needs_symlinks
     @pytest.mark.parametrize("linked", ["storage-dir", "outputs-dir", "swapped-after-check", "output-file"])
     def test_restore_does_not_follow_sandbox_links(self, monkeypatch, tmp_path, linked):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         data = b"restored output"
         target = tmp_path / "host-dir"
@@ -2000,7 +2000,7 @@ class TestToolOutputBlobRestore:
     @pytest.mark.parametrize("store", ["fails", "returns-other-bytes", "succeeds"])
     def test_restore_stays_in_the_inspected_directory(self, monkeypatch, tmp_path, store):
         """A link swapped in while the blob is read redirects neither cleanup nor the write."""
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         data = b"restored output"
         storage = tmp_path / "outputs" / ".tool-results"
@@ -2036,7 +2036,7 @@ class TestToolOutputBlobRestore:
     @pytest.mark.parametrize("linked", ["outputs-dir", "outputs-junction", "storage-dir", "output-file"])
     def test_restore_path_fallback_refuses_links(self, monkeypatch, tmp_path, linked):
         """Without dir_fd support (Windows), recovery refuses links and junctions by path."""
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         monkeypatch.setattr(mod, "_STORAGE_DIR_FD", False)
         data = b"restored output"
@@ -2090,7 +2090,7 @@ class TestToolOutputBlobRestore:
         """
         import threading
 
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         if not dir_fd:
             monkeypatch.setattr(mod, "_STORAGE_DIR_FD", False)
@@ -2132,7 +2132,7 @@ class TestToolOutputBlobRestore:
 
     @_needs_search_only_dir_handle
     def test_restore_into_outputs_dir_without_list_permission(self, monkeypatch, tmp_path):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         data = b"restored output"
         outputs = tmp_path / "outputs"
@@ -2153,7 +2153,7 @@ class TestToolOutputBlobRestore:
         assert (outputs / ".tool-results" / "remote_executor-tc-1.txt").read_bytes() == data
 
     def test_digest_matching_local_file_avoids_blob_store(self, monkeypatch, tmp_path):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         data = b"already materialized"
         request, _ = self._request(tmp_path, data)
@@ -2171,7 +2171,7 @@ class TestToolOutputBlobRestore:
         assert destination.read_bytes() == data
 
     def test_wrong_size_local_file_skips_read_before_restore(self, monkeypatch, tmp_path):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         data = b"restored shared output"
         request, _ = self._request(tmp_path, data)
@@ -2197,7 +2197,7 @@ class TestToolOutputBlobRestore:
         assert destination.read_bytes() == data
 
     def test_invalid_virtual_path_is_ignored_without_blob_read(self, monkeypatch, tmp_path):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         request, _ = self._request(
             tmp_path,
@@ -2216,7 +2216,7 @@ class TestToolOutputBlobRestore:
         assert not (tmp_path / "escape.txt").exists()
 
     def test_blob_read_failure_does_not_block_model_call(self, monkeypatch, tmp_path):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         request, _ = self._request(tmp_path, b"missing")
 
@@ -2237,7 +2237,7 @@ class TestToolOutputBlobRestore:
 
     @pytest.mark.anyio
     async def test_async_model_call_restores_before_handler(self, monkeypatch, tmp_path):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         data = b"async shared output"
         request, _ = self._request(tmp_path, data)
@@ -2355,7 +2355,7 @@ class TestPreScanHelpers:
 
 class TestMiddlewareChainIntegration:
     def test_budget_middleware_is_first_in_chain(self):
-        from deerflow.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
+        from harbor.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
 
         app_config = AppConfig(sandbox=SandboxConfig(use="test"))
         middlewares = build_subagent_runtime_middlewares(app_config=app_config, lazy_init=False)
@@ -2363,21 +2363,21 @@ class TestMiddlewareChainIntegration:
         # InputSanitizationMiddleware is the outermost wrap_model_call wrapper;
         # KnowledgeScopeMiddleware cleans model input immediately inside it;
         # ToolOutputBudgetMiddleware remains immediately inside the scope guard.
-        from deerflow.agents.middlewares.input_sanitization_middleware import InputSanitizationMiddleware
-        from deerflow.agents.middlewares.knowledge_scope_middleware import KnowledgeScopeMiddleware
+        from harbor.agents.middlewares.input_sanitization_middleware import InputSanitizationMiddleware
+        from harbor.agents.middlewares.knowledge_scope_middleware import KnowledgeScopeMiddleware
 
         assert isinstance(middlewares[0], InputSanitizationMiddleware)
         assert isinstance(middlewares[1], KnowledgeScopeMiddleware)
         assert isinstance(middlewares[2], ToolOutputBudgetMiddleware)
 
     def test_budget_middleware_in_lead_chain(self):
-        from deerflow.agents.middlewares.tool_error_handling_middleware import build_lead_runtime_middlewares
+        from harbor.agents.middlewares.tool_error_handling_middleware import build_lead_runtime_middlewares
 
         app_config = AppConfig(sandbox=SandboxConfig(use="test"))
         middlewares = build_lead_runtime_middlewares(app_config=app_config, lazy_init=False)
 
-        from deerflow.agents.middlewares.input_sanitization_middleware import InputSanitizationMiddleware
-        from deerflow.agents.middlewares.knowledge_scope_middleware import KnowledgeScopeMiddleware
+        from harbor.agents.middlewares.input_sanitization_middleware import InputSanitizationMiddleware
+        from harbor.agents.middlewares.knowledge_scope_middleware import KnowledgeScopeMiddleware
 
         assert isinstance(middlewares[0], InputSanitizationMiddleware)
         assert isinstance(middlewares[1], KnowledgeScopeMiddleware)
@@ -2473,7 +2473,7 @@ class _FakeProvider:
 
 class TestExternalizeToSandbox:
     def test_writes_and_returns_virtual_path(self):
-        from deerflow.agents.middlewares.tool_output_budget_middleware import (
+        from harbor.agents.middlewares.tool_output_budget_middleware import (
             _externalize_to_sandbox,
         )
 
@@ -2495,7 +2495,7 @@ class TestExternalizeToSandbox:
         assert sb.writes[0][1] == "x" * 100
 
     def test_returns_none_when_write_raises(self):
-        from deerflow.agents.middlewares.tool_output_budget_middleware import (
+        from harbor.agents.middlewares.tool_output_budget_middleware import (
             _externalize_to_sandbox,
         )
 
@@ -2509,7 +2509,7 @@ class TestExternalizeToSandbox:
         assert result is None
 
     def test_returns_none_when_validation_fails(self):
-        from deerflow.agents.middlewares.tool_output_budget_middleware import (
+        from harbor.agents.middlewares.tool_output_budget_middleware import (
             _externalize_to_sandbox,
         )
 
@@ -2524,7 +2524,7 @@ class TestExternalizeToSandbox:
 
     def test_returns_none_when_byte_size_is_mismatched(self):
         """A truncated write (fewer bytes than expected) fails validation and returns None."""
-        from deerflow.agents.middlewares.tool_output_budget_middleware import (
+        from harbor.agents.middlewares.tool_output_budget_middleware import (
             _externalize_to_sandbox,
         )
 
@@ -2548,7 +2548,7 @@ class TestExternalizeToSandbox:
         assert any(len(content) == 50 for content in sb.files.values())
 
     def test_rejects_unsafe_storage_subdir(self):
-        from deerflow.agents.middlewares.tool_output_budget_middleware import (
+        from harbor.agents.middlewares.tool_output_budget_middleware import (
             _externalize_to_sandbox,
         )
 
@@ -2578,7 +2578,7 @@ class TestExternalizeToSandbox:
         assert sb.writes == []
 
     def test_default_extension_for_unknown_tool(self):
-        from deerflow.agents.middlewares.tool_output_budget_middleware import (
+        from harbor.agents.middlewares.tool_output_budget_middleware import (
             _externalize_to_sandbox,
         )
 
@@ -2596,7 +2596,7 @@ class TestBudgetContentSandboxDispatch:
     """_budget_content must branch on uses_thread_data_mounts (issue #3416)."""
 
     def test_mounted_sandbox_uses_host_disk(self, monkeypatch, tmp_path):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         sb = _FakeSandbox()
         monkeypatch.setattr(
@@ -2625,7 +2625,7 @@ class TestBudgetContentSandboxDispatch:
         assert len(list(storage_dir.iterdir())) == 1
 
     def test_non_mounted_sandbox_writes_to_sandbox(self, monkeypatch, tmp_path):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         sb = _FakeSandbox()
         blob_calls = {"count": 0}
@@ -2659,7 +2659,7 @@ class TestBudgetContentSandboxDispatch:
         assert blob_calls["count"] == 0
 
     def test_non_mounted_without_sandbox_falls_back(self, monkeypatch):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         monkeypatch.setattr(
             mod,
@@ -2687,25 +2687,25 @@ class TestBudgetContentSandboxDispatch:
 
 class TestResolveOutputStorage:
     def test_returns_none_when_no_state(self):
-        from deerflow.agents.middlewares.tool_output_budget_middleware import _resolve_output_storage
+        from harbor.agents.middlewares.tool_output_budget_middleware import _resolve_output_storage
 
         req = SimpleNamespace(runtime=None)
         assert _resolve_output_storage(req, _tm(), ToolOutputConfig()).sandbox is None
 
     def test_returns_none_when_state_has_no_sandbox(self):
-        from deerflow.agents.middlewares.tool_output_budget_middleware import _resolve_output_storage
+        from harbor.agents.middlewares.tool_output_budget_middleware import _resolve_output_storage
 
         req = SimpleNamespace(runtime=SimpleNamespace(state={}))
         assert _resolve_output_storage(req, _tm(), ToolOutputConfig()).sandbox is None
 
     def test_returns_none_when_sandbox_id_missing(self):
-        from deerflow.agents.middlewares.tool_output_budget_middleware import _resolve_output_storage
+        from harbor.agents.middlewares.tool_output_budget_middleware import _resolve_output_storage
 
         req = SimpleNamespace(runtime=SimpleNamespace(state={"sandbox": {}}))
         assert _resolve_output_storage(req, _tm(), ToolOutputConfig()).sandbox is None
 
     def test_returns_sandbox_from_provider(self, monkeypatch):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         sb = _FakeSandbox()
         monkeypatch.setattr(
@@ -2719,7 +2719,7 @@ class TestResolveOutputStorage:
     def test_returns_sandbox_from_provider_when_overwrite_wrapped(self, monkeypatch):
         from langgraph.types import Overwrite
 
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         sb = _FakeSandbox()
         monkeypatch.setattr(
@@ -2732,7 +2732,7 @@ class TestResolveOutputStorage:
         assert mod._resolve_output_storage(req, _tm(), ToolOutputConfig()).sandbox is sb
 
     def test_returns_none_on_provider_exception(self, monkeypatch):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         calls = []
 
@@ -2756,9 +2756,9 @@ class TestWrapToolCallSandboxIntegration:
     async def test_checkpointed_remote_search_checks_access_only_for_persistence(self, monkeypatch, tmp_path, use_async, case):
         import threading
 
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
-        from deerflow.sandbox import tools
-        from deerflow.sandbox.exceptions import SandboxAuthorizationError
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.sandbox import tools
+        from harbor.sandbox.exceptions import SandboxAuthorizationError
 
         # This active client belongs to a different user. The persisted ID
         # alone must never route a file write to it or authorize a new lease.
@@ -2811,7 +2811,7 @@ class TestWrapToolCallSandboxIntegration:
         import asyncio
         import threading
 
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         sb = _FakeSandbox()
         provider = _FakeProvider(uses_thread_data_mounts=False, sandbox=sb)
@@ -2850,7 +2850,7 @@ class TestWrapToolCallSandboxIntegration:
             await asyncio.gather(call, return_exceptions=True)
 
     def test_oversized_output_lands_in_sandbox_not_host(self, monkeypatch, tmp_path):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         sb = _FakeSandbox()
         monkeypatch.setattr(
@@ -2893,7 +2893,7 @@ class TestBudgetContentNoSandboxNoProviderCall:
     """
 
     def test_no_provider_call_when_sandbox_absent(self, monkeypatch, tmp_path):
-        from deerflow.agents.middlewares import tool_output_budget_middleware as mod
+        from harbor.agents.middlewares import tool_output_budget_middleware as mod
 
         called = {"n": 0}
 
@@ -2927,7 +2927,7 @@ def _meta_result(name: str, tool_call_id: str, content: str = "OK", *, status: s
     """A ToolMessage stamped the way ToolErrorHandlingMiddleware stamps it; ``status=None`` leaves it unstamped."""
     msg = ToolMessage(content=content, name=name, tool_call_id=tool_call_id, status="error" if status == "error" else "success")
     if status is not None:
-        msg.additional_kwargs["deerflow_tool_meta"] = {
+        msg.additional_kwargs["harbor_tool_meta"] = {
             "status": status,
             "error_type": None,
             "recoverable_by_model": True,
@@ -3084,7 +3084,7 @@ class TestSupersededWriteElision:
         assert forwarded is request
 
     def test_gate_blocked_later_write_does_not_supersede(self):
-        from deerflow.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
+        from harbor.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
 
         mw = self._middleware()
         w1, r1 = _write("call-1", self.PATH, "x" * 5000)

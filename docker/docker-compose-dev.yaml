@@ -1,4 +1,4 @@
-# DeerFlow Development Environment
+# Harbor Development Environment
 #
 # Requires Docker Compose >= 2.24. The env_file entries below use the long-form
 # path/required syntax so a missing ../.env or ../frontend/.env does not abort
@@ -11,15 +11,15 @@
 #
 # Supported entry: from the repository root, run `make docker-start`. That
 # wrapper checks the Compose version, creates missing .env files, exports
-# DEER_FLOW_ROOT, and invokes Compose from this directory with a relative
+# HARBOR_ROOT, and invokes Compose from this directory with a relative
 # filename.
 #
-# Running Compose yourself works too, but export DEER_FLOW_ROOT as the absolute
+# Running Compose yourself works too, but export HARBOR_ROOT as the absolute
 # checkout path first (see CONTRIBUTING.md for the Windows form). Unset, the
-# DEER_FLOW_HOST_BASE_DIR and THREADS_HOST_PATH values below render as
-# /backend/.deer-flow, so the provisioner bind-mounts the wrong host paths.
+# HARBOR_HOST_BASE_DIR and THREADS_HOST_PATH values below render as
+# /backend/.harbor, so the provisioner bind-mounts the wrong host paths.
 # The default stack does not need Kubernetes:
-#   DEER_FLOW_ROOT="$PWD" docker compose -f docker/docker-compose-dev.yaml up --build
+#   HARBOR_ROOT="$PWD" docker compose -f docker/docker-compose-dev.yaml up --build
 # Add `--profile provisioner` when using provisioner/Kubernetes sandbox mode.
 # The -f path resolves against your shell's directory, not against this file:
 # from the repository root use docker/docker-compose-dev.yaml; from inside
@@ -41,7 +41,7 @@ services:
   # ── Redis Stream Bridge ────────────────────────────────────────────────
   redis:
     image: redis:7-alpine
-    container_name: deer-flow-redis
+    container_name: harbor-redis
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis-data:/data
@@ -51,7 +51,7 @@ services:
       timeout: 3s
       retries: 10
     networks:
-      - deer-flow-dev
+      - harbor-dev
     restart: unless-stopped
 
   # ── Sandbox Provisioner ────────────────────────────────────────────────
@@ -66,14 +66,14 @@ services:
       dockerfile: Dockerfile
       args:
         APT_MIRROR: ${APT_MIRROR:-}
-    container_name: deer-flow-provisioner
+    container_name: harbor-provisioner
     volumes:
       - ~/.kube/config:/root/.kube/config:ro
     environment:
-      - K8S_NAMESPACE=deer-flow
+      - K8S_NAMESPACE=harbor
       - SANDBOX_IMAGE=enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest
       # Optional lark-cli init image (Pattern A). Empty ⇒ legacy runtime mount.
-      # Set to a published tag (e.g. deer-flow/lark-cli-init:v1.0.65) to provision
+      # Set to a published tag (e.g. harbor/lark-cli-init:v1.0.65) to provision
       # the sandbox lark-cli runtime via an init container + emptyDir.
       - LARK_CLI_INIT_IMAGE=${LARK_CLI_INIT_IMAGE:-}
       # Optional lark-cli broker image (Pattern B, issue #4338). Empty ⇒ broker
@@ -82,21 +82,21 @@ services:
       # Host paths for K8s HostPath volumes (must be absolute paths accessible by K8s node)
       # On Docker Desktop/OrbStack, use your actual host paths like /Users/username/...
       # Set these in your shell before running docker-compose:
-      #   export DEER_FLOW_ROOT=/absolute/path/to/deer-flow
-      # Deliberately left without a ${DEER_FLOW_ROOT:-...} fallback. The obvious
+      #   export HARBOR_ROOT=/absolute/path/to/harbor
+      # Deliberately left without a ${HARBOR_ROOT:-...} fallback. The obvious
       # candidate, $PWD, is exported by POSIX shells but not by PowerShell or
       # cmd, so the default would resolve to an empty string on Windows — the
       # platform this variable exists to get right. A wrong-but-plausible host
       # path mounts an empty directory instead of failing, so we require the
       # caller to be explicit; make docker-start sets it for you.
-      - THREADS_HOST_PATH=${DEER_FLOW_ROOT}/backend/.deer-flow/threads
+      - THREADS_HOST_PATH=${HARBOR_ROOT}/backend/.harbor/threads
       # Per-user data base directory for user-scoped skill mounts
-      - DEER_FLOW_HOST_BASE_DIR=${DEER_FLOW_ROOT}/backend/.deer-flow
+      - HARBOR_HOST_BASE_DIR=${HARBOR_ROOT}/backend/.harbor
       # Production: use PVC instead of hostPath to avoid data loss on node failure.
       # When set, hostPath vars above are ignored for the corresponding volume.
-      # USERDATA_PVC_NAME uses subPath (deer-flow/users/{user_id}/threads/{thread_id}/user-data) automatically.
-      # - SKILLS_PVC_NAME=deer-flow-skills-pvc
-      # - USERDATA_PVC_NAME=deer-flow-userdata-pvc
+      # USERDATA_PVC_NAME uses subPath (harbor/users/{user_id}/threads/{thread_id}/user-data) automatically.
+      # - SKILLS_PVC_NAME=harbor-skills-pvc
+      # - USERDATA_PVC_NAME=harbor-userdata-pvc
       - KUBECONFIG_PATH=/root/.kube/config
       - NODE_HOST=host.docker.internal
       # Override K8S API server URL since kubeconfig uses 127.0.0.1
@@ -113,7 +113,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
-      - deer-flow-dev
+      - harbor-dev
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
@@ -132,7 +132,7 @@ services:
     # permitted)` (#7615, nginx/docker-nginx#1059). 1.31.2 is the last musl
     # 1.2.5 (pwrite64) alpine build. Keep in lockstep with docker-compose.yaml.
     image: nginx:1.31.2-alpine
-    container_name: deer-flow-nginx
+    container_name: harbor-nginx
     # Loopback-only by default; see the note in docker-compose.yaml. Override
     # with BIND_HOST when you deliberately need the dev stack reachable from
     # another machine.
@@ -152,7 +152,7 @@ services:
       - frontend
       - gateway
     networks:
-      - deer-flow-dev
+      - harbor-dev
     restart: unless-stopped
 
   # Frontend - Next.js Development Server
@@ -164,7 +164,7 @@ services:
       args:
         PNPM_STORE_PATH: ${PNPM_STORE_PATH:-/root/.local/share/pnpm/store}
         NPM_REGISTRY: ${NPM_REGISTRY:-}
-    container_name: deer-flow-frontend
+    container_name: harbor-frontend
     command: sh -c "cd frontend && pnpm run dev > /app/logs/frontend.log 2>&1"
     volumes:
       - ../frontend/src:/app/frontend/src
@@ -178,13 +178,13 @@ services:
       - NODE_ENV=development
       - WATCHPACK_POLLING=true
       - CI=true
-      - DEER_FLOW_INTERNAL_GATEWAY_BASE_URL=http://gateway:8001
-      - DEER_FLOW_DEV_ALLOWED_ORIGINS=${DEER_FLOW_DEV_ALLOWED_ORIGINS:-127.0.0.1,::1}
+      - HARBOR_INTERNAL_GATEWAY_BASE_URL=http://gateway:8001
+      - HARBOR_DEV_ALLOWED_ORIGINS=${HARBOR_DEV_ALLOWED_ORIGINS:-127.0.0.1,::1}
     env_file:
       - path: ../frontend/.env
         required: false
     networks:
-      - deer-flow-dev
+      - harbor-dev
     restart: unless-stopped
 
   # Backend - Gateway API
@@ -200,7 +200,7 @@ services:
         UV_INDEX_URL: ${UV_INDEX_URL:-https://pypi.org/simple}
         NPM_REGISTRY: ${NPM_REGISTRY:-}
         LARK_CLI_NPM_VERSION: ${LARK_CLI_NPM_VERSION:-1.0.65}
-    container_name: deer-flow-gateway
+    container_name: harbor-gateway
     # Startup logic lives in docker/dev-entrypoint.sh — UV_EXTRAS validation,
     # `uv sync --all-packages`, .venv self-heal, and uvicorn handoff. Keeps
     # this file readable and lets the script be linted (shellcheck-clean).
@@ -243,18 +243,18 @@ services:
     working_dir: /app
     environment:
       - CI=true
-      - DEER_FLOW_PROJECT_ROOT=/app
-      - DEER_FLOW_HOME=/app/backend/.deer-flow
-      - DEER_FLOW_CONFIG_PATH=/app/project/config.yaml
-      - DEER_FLOW_EXTENSIONS_CONFIG_PATH=/app/project/extensions_config.json
-      - DEER_FLOW_STREAM_BRIDGE_REDIS_URL=${DEER_FLOW_STREAM_BRIDGE_REDIS_URL:-redis://redis:6379/0}
-      - DEER_FLOW_CHANNELS_LANGGRAPH_URL=${DEER_FLOW_CHANNELS_LANGGRAPH_URL:-http://gateway:8001/api}
-      - DEER_FLOW_CHANNELS_GATEWAY_URL=${DEER_FLOW_CHANNELS_GATEWAY_URL:-http://gateway:8001}
-      - DEER_FLOW_INTERNAL_AUTH_TOKEN=${DEER_FLOW_INTERNAL_AUTH_TOKEN:-}
-      # At-rest key for stored credentials; empty falls back to .credentials_key in DEER_FLOW_HOME.
-      - DEER_FLOW_CREDENTIALS_KEY=${DEER_FLOW_CREDENTIALS_KEY:-}
-      - DEER_FLOW_HOST_BASE_DIR=${DEER_FLOW_ROOT}/backend/.deer-flow
-      - DEER_FLOW_SANDBOX_HOST=host.docker.internal
+      - HARBOR_PROJECT_ROOT=/app
+      - HARBOR_HOME=/app/backend/.harbor
+      - HARBOR_CONFIG_PATH=/app/project/config.yaml
+      - HARBOR_EXTENSIONS_CONFIG_PATH=/app/project/extensions_config.json
+      - HARBOR_STREAM_BRIDGE_REDIS_URL=${HARBOR_STREAM_BRIDGE_REDIS_URL:-redis://redis:6379/0}
+      - HARBOR_CHANNELS_LANGGRAPH_URL=${HARBOR_CHANNELS_LANGGRAPH_URL:-http://gateway:8001/api}
+      - HARBOR_CHANNELS_GATEWAY_URL=${HARBOR_CHANNELS_GATEWAY_URL:-http://gateway:8001}
+      - HARBOR_INTERNAL_AUTH_TOKEN=${HARBOR_INTERNAL_AUTH_TOKEN:-}
+      # At-rest key for stored credentials; empty falls back to .credentials_key in HARBOR_HOME.
+      - HARBOR_CREDENTIALS_KEY=${HARBOR_CREDENTIALS_KEY:-}
+      - HARBOR_HOST_BASE_DIR=${HARBOR_ROOT}/backend/.harbor
+      - HARBOR_SANDBOX_HOST=host.docker.internal
       # The login lockout counts failures per client IP, but every browser
       # request reaches the Gateway from nginx. Trust nginx's X-Real-IP (it
       # overwrites the header on every Gateway route) so one client's wrong
@@ -280,7 +280,7 @@ services:
       redis:
         condition: service_healthy
     networks:
-      - deer-flow-dev
+      - harbor-dev
     restart: unless-stopped
 
 volumes:
@@ -291,7 +291,7 @@ volumes:
   redis-data:
 
 networks:
-  deer-flow-dev:
+  harbor-dev:
     driver: bridge
     ipam:
       config:

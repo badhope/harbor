@@ -10,7 +10,7 @@ from unittest import mock
 
 import pytest
 
-from deerflow.sandbox.warm_pool import DEFAULT_IDLE_TIMEOUT, DEFAULT_REPLICAS, WarmPoolLifecycleMixin
+from harbor.sandbox.warm_pool import DEFAULT_IDLE_TIMEOUT, DEFAULT_REPLICAS, WarmPoolLifecycleMixin
 
 
 class _Provider(WarmPoolLifecycleMixin[str]):
@@ -98,11 +98,11 @@ def test_stop_idle_checker_rejects_live_thread_after_timeout() -> None:
 @pytest.mark.parametrize(
     ("module_name", "class_name"),
     [
-        ("deerflow.community.aio_sandbox.aio_sandbox_provider", "AioSandboxProvider"),
-        ("deerflow.community.boxlite.provider", "BoxliteProvider"),
+        ("harbor.community.aio_sandbox.aio_sandbox_provider", "AioSandboxProvider"),
+        ("harbor.community.boxlite.provider", "BoxliteProvider"),
         # Tenki separates the permanent admission fence from cleanup completion;
         # test_tenki_lifecycle exercises its retry through the real constructor.
-        ("deerflow.community.opensandbox.provider", "OpenSandboxProvider"),
+        ("harbor.community.opensandbox.provider", "OpenSandboxProvider"),
     ],
 )
 def test_provider_shutdown_resets_guard_when_idle_checker_stop_fails(module_name: str, class_name: str) -> None:
@@ -169,12 +169,12 @@ def test_reap_expired_warm_uses_elapsed_monotonic_time_when_wall_clock_moves_bac
 def test_legacy_warm_pool_path_reexports_the_canonical_symbols() -> None:
     """The community path stays a thin shim: same objects, not copies.
 
-    Providers and out-of-tree code imported ``deerflow.community.warm_pool_lifecycle``
-    before the promotion to ``deerflow.sandbox.warm_pool``; a copied class would
+    Providers and out-of-tree code imported ``harbor.community.warm_pool_lifecycle``
+    before the promotion to ``harbor.sandbox.warm_pool``; a copied class would
     split isinstance checks and class-attribute patches across two hierarchies.
     """
-    from deerflow.community import warm_pool_lifecycle as legacy
-    from deerflow.sandbox import warm_pool as canonical
+    from harbor.community import warm_pool_lifecycle as legacy
+    from harbor.sandbox import warm_pool as canonical
 
     assert legacy.__all__ == canonical.__all__
     assert legacy.WarmPoolLifecycleMixin is canonical.WarmPoolLifecycleMixin

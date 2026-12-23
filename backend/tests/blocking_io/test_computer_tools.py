@@ -12,22 +12,22 @@ from types import ModuleType, SimpleNamespace
 import httpx
 import pytest
 
-from deerflow.community.cua import installer
-from deerflow.community.cua import tools as cua_tools_module
-from deerflow.community.cua.driver_calls import REQUIRED_DRIVER_TOOLS
-from deerflow.community.cua.installer import PINNED_CUA_DRIVER_VERSION, WheelAsset, install_cua_driver
-from deerflow.community.cua.local_backend import CuaLocalDriverBackend
-from deerflow.community.cua.tools import build_computer_tools
-from deerflow.computer import reset_computer_session_manager
-from deerflow.computer.middleware import COMPUTER_OBSERVATION_SNAPSHOT_ID_KEY
-from deerflow.config import paths as paths_module
-from deerflow.config.app_config import AppConfig
-from deerflow.config.computer_use_config import ComputerLocalAppGrant, ComputerLocalDriverConfig, ComputerUseConfig
-from deerflow.config.deployment_config import DeploymentConfig
-from deerflow.config.hitl_approval_config import HitlApprovalConfig
-from deerflow.config.paths import Paths
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
+from harbor.community.cua import installer
+from harbor.community.cua import tools as cua_tools_module
+from harbor.community.cua.driver_calls import REQUIRED_DRIVER_TOOLS
+from harbor.community.cua.installer import PINNED_CUA_DRIVER_VERSION, WheelAsset, install_cua_driver
+from harbor.community.cua.local_backend import CuaLocalDriverBackend
+from harbor.community.cua.tools import build_computer_tools
+from harbor.computer import reset_computer_session_manager
+from harbor.computer.middleware import COMPUTER_OBSERVATION_SNAPSHOT_ID_KEY
+from harbor.config import paths as paths_module
+from harbor.config.app_config import AppConfig
+from harbor.config.computer_use_config import ComputerLocalAppGrant, ComputerLocalDriverConfig, ComputerUseConfig
+from harbor.config.deployment_config import DeploymentConfig
+from harbor.config.hitl_approval_config import HitlApprovalConfig
+from harbor.config.paths import Paths
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
 
 
 def _make_wheel_bytes() -> bytes:
@@ -104,14 +104,14 @@ def _make_fake_sdk() -> ModuleType:
 @pytest.fixture
 def _local_bio_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> httpx.MockTransport:
     reset_computer_session_manager()
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
-    monkeypatch.delenv("DEER_FLOW_ENV", raising=False)
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "1")
+    monkeypatch.delenv("HARBOR_ENV", raising=False)
     monkeypatch.delenv("ENVIRONMENT", raising=False)
     monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
     monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
-    monkeypatch.delenv("DEER_FLOW_MULTI_INSTANCE", raising=False)
-    monkeypatch.delenv("DEER_FLOW_CUA_DRIVER_WHEEL_PATH", raising=False)
+    monkeypatch.delenv("HARBOR_MULTI_INSTANCE", raising=False)
+    monkeypatch.delenv("HARBOR_CUA_DRIVER_WHEEL_PATH", raising=False)
     monkeypatch.setattr(paths_module, "_paths", Paths(tmp_path / "home"))
 
     wheel_bytes = _make_wheel_bytes()
@@ -139,7 +139,7 @@ async def test_computer_tools_and_local_backend_do_not_block_event_loop(
     fake_sdk = _make_fake_sdk()
     cfg = AppConfig(
         models=[],
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         hitl_approval=HitlApprovalConfig(
             enabled=True,
             always_ask_tools=["computer_session_start", "computer_install"],

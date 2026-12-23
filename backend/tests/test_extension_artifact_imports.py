@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from deerflow_extension_api import AgentRunError
+from harbor_extension_api import AgentRunError
 
 from app.gateway.extension_artifacts import MAX_BYTES, import_snapshot, write_import_snapshot
 
@@ -15,10 +15,10 @@ pytestmark = pytest.mark.skipif(os.name != "posix", reason="Descriptor-confined 
 
 @pytest.fixture(autouse=True)
 def configuration(tmp_path, monkeypatch):
-    from deerflow.config.app_config import AppConfig, reset_app_config, set_app_config
+    from harbor.config.app_config import AppConfig, reset_app_config, set_app_config
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    set_app_config(AppConfig.model_validate({"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}}))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    set_app_config(AppConfig.model_validate({"sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"}}))
     try:
         yield
     finally:
@@ -26,9 +26,9 @@ def configuration(tmp_path, monkeypatch):
 
 
 def test_import_preserves_bytes_and_rejects_replaced_files_and_symlinks(tmp_path, monkeypatch):
-    from deerflow.config.paths import get_paths
+    from harbor.config.paths import get_paths
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
     content = b"\x00\xff" * (MAX_BYTES // 2)
     result = write_import_snapshot("alice", "thread", "plugin", "报告.pdf", content)
     target = get_paths().sandbox_uploads_dir("thread", user_id="alice") / result["filename"]
@@ -45,9 +45,9 @@ def test_import_preserves_bytes_and_rejects_replaced_files_and_symlinks(tmp_path
 
 
 def test_import_rejects_directory_redirection_and_cleans_failed_publication(tmp_path, monkeypatch):
-    from deerflow.config.paths import get_paths
+    from harbor.config.paths import get_paths
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
     write_import_snapshot("alice", "thread", "plugin", "first.txt", b"first")
     uploads = get_paths().sandbox_uploads_dir("thread", user_id="alice")
     original = uploads.with_name("original-uploads")
@@ -72,7 +72,7 @@ def test_import_rejects_directory_redirection_and_cleans_failed_publication(tmp_
 
 @pytest.mark.asyncio
 async def test_remote_import_retries_the_same_bytes_after_a_lost_sync_ack(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
     calls = []
 
     def sync(sandbox, filename, content):
@@ -81,7 +81,7 @@ async def test_remote_import_retries_the_same_bytes_after_a_lost_sync_ack(tmp_pa
             raise OSError("Lost remote acknowledgement")
 
     lease = SimpleNamespace(denied=False, sandbox=SimpleNamespace(update_file=sync), release=AsyncMock())
-    monkeypatch.setattr("deerflow.sandbox.artifact_snapshot.publish_snapshot", sync)
+    monkeypatch.setattr("harbor.sandbox.artifact_snapshot.publish_snapshot", sync)
     monkeypatch.setattr("app.gateway.extension_artifacts.get_sandbox_provider", lambda: SimpleNamespace(uses_thread_data_mounts=False))
     acquire = AsyncMock(return_value=lease)
     monkeypatch.setattr("app.gateway.extension_artifacts.try_acquire_sandbox_for_request", acquire)
@@ -96,9 +96,9 @@ async def test_remote_import_retries_the_same_bytes_after_a_lost_sync_ack(tmp_pa
 async def test_remote_import_cancellation_drains_io_before_releasing_lease(tmp_path, monkeypatch):
     import threading
 
-    from deerflow.utils.file_io import await_drained
+    from harbor.utils.file_io import await_drained
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
     entered = threading.Event()
     finish = threading.Event()
     exited = threading.Event()
@@ -112,7 +112,7 @@ async def test_remote_import_cancellation_drains_io_before_releasing_lease(tmp_p
         assert exited.is_set()
 
     lease = SimpleNamespace(denied=False, sandbox=SimpleNamespace(update_file=sync), release=AsyncMock(side_effect=release))
-    monkeypatch.setattr("deerflow.sandbox.artifact_snapshot.publish_snapshot", sync)
+    monkeypatch.setattr("harbor.sandbox.artifact_snapshot.publish_snapshot", sync)
     monkeypatch.setattr("app.gateway.extension_artifacts.get_sandbox_provider", lambda: SimpleNamespace(uses_thread_data_mounts=False))
     monkeypatch.setattr("app.gateway.extension_artifacts.try_acquire_sandbox_for_request", AsyncMock(return_value=lease))
     task = asyncio.create_task(await_drained(import_snapshot(None, "alice", "thread", "plugin", "report.pdf", b"bytes")))

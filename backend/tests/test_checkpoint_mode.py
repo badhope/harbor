@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from deerflow.runtime.checkpoint_mode import (
+from harbor.runtime.checkpoint_mode import (
     CHECKPOINT_MODE_METADATA_KEY,
     CheckpointModeMismatchError,
     aensure_checkpoint_mode_compatible,
@@ -15,7 +15,7 @@ from deerflow.runtime.checkpoint_mode import (
 
 
 def test_process_mode_change_requires_restart(monkeypatch: pytest.MonkeyPatch) -> None:
-    from deerflow.runtime import checkpoint_mode
+    from harbor.runtime import checkpoint_mode
 
     monkeypatch.setattr(checkpoint_mode, "_frozen_checkpoint_channel_mode", None)
     assert checkpoint_mode.freeze_checkpoint_channel_mode("full") == "full"
@@ -24,7 +24,7 @@ def test_process_mode_change_requires_restart(monkeypatch: pytest.MonkeyPatch) -
 
 
 def test_process_snapshot_frequency_change_requires_restart(monkeypatch: pytest.MonkeyPatch) -> None:
-    from deerflow.runtime import checkpoint_mode
+    from harbor.runtime import checkpoint_mode
 
     monkeypatch.setattr(checkpoint_mode, "_frozen_checkpoint_snapshot_frequency", None)
     assert checkpoint_mode.freeze_checkpoint_snapshot_frequency(250) == 250
@@ -39,7 +39,7 @@ def test_process_snapshot_frequency_must_be_positive(
     monkeypatch: pytest.MonkeyPatch,
     snapshot_frequency: int,
 ) -> None:
-    from deerflow.runtime import checkpoint_mode
+    from harbor.runtime import checkpoint_mode
 
     monkeypatch.setattr(checkpoint_mode, "_frozen_checkpoint_snapshot_frequency", None)
     with pytest.raises(ValueError, match="snapshot frequency must be positive"):
@@ -48,7 +48,7 @@ def test_process_snapshot_frequency_must_be_positive(
 
 
 def test_resolve_snapshot_frequency_prefers_explicit_then_frozen_then_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    from deerflow.runtime import checkpoint_mode
+    from harbor.runtime import checkpoint_mode
 
     monkeypatch.setattr(checkpoint_mode, "_frozen_checkpoint_snapshot_frequency", None)
     assert checkpoint_mode.resolve_checkpoint_snapshot_frequency() == 10
@@ -65,14 +65,14 @@ def _config() -> dict:
 def test_inject_delta_mode_sets_internal_key_and_metadata_marker() -> None:
     config = _config()
     inject_checkpoint_mode(config, "delta")
-    assert config["configurable"]["__deerflow_checkpoint_channel_mode"] == "delta"
+    assert config["configurable"]["__harbor_checkpoint_channel_mode"] == "delta"
     assert config["metadata"][CHECKPOINT_MODE_METADATA_KEY] == "delta"
 
 
 def test_inject_full_mode_does_not_claim_delta_metadata() -> None:
     config = _config()
     inject_checkpoint_mode(config, "full")
-    assert config["configurable"]["__deerflow_checkpoint_channel_mode"] == "full"
+    assert config["configurable"]["__harbor_checkpoint_channel_mode"] == "full"
     assert CHECKPOINT_MODE_METADATA_KEY not in config.get("metadata", {})
 
 
@@ -124,7 +124,7 @@ async def test_full_mode_accessor_rejects_real_delta_checkpoint_on_sqlite(tmp_pa
     from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
     from langgraph.types import Overwrite
 
-    from deerflow.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph
+    from harbor.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph
 
     config = _config()
     async with AsyncSqliteSaver.from_conn_string(str(tmp_path / "gate.db")) as saver:
@@ -150,9 +150,9 @@ async def test_full_mode_accessor_rejects_real_delta_checkpoint_on_sqlite(tmp_pa
 
 
 def test_yaml_mode_change_is_rejected_when_graph_is_reconstructed(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from deerflow.agents.lead_agent import agent as lead_agent
-    from deerflow.config.app_config import reset_app_config
-    from deerflow.runtime import checkpoint_mode
+    from harbor.agents.lead_agent import agent as lead_agent
+    from harbor.config.app_config import reset_app_config
+    from harbor.runtime import checkpoint_mode
 
     config_path = tmp_path / "config.yaml"
 
@@ -161,7 +161,7 @@ def test_yaml_mode_change_is_rejected_when_graph_is_reconstructed(tmp_path, monk
             "\n".join(
                 (
                     "sandbox:",
-                    "  use: deerflow.sandbox.local.provider:LocalSandboxProvider",
+                    "  use: harbor.sandbox.local.provider:LocalSandboxProvider",
                     "database:",
                     f"  checkpoint_channel_mode: {mode}",
                 )
@@ -171,7 +171,7 @@ def test_yaml_mode_change_is_rejected_when_graph_is_reconstructed(tmp_path, monk
         )
 
     write_config("full")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(config_path))
     monkeypatch.setattr(checkpoint_mode, "_frozen_checkpoint_channel_mode", None)
     monkeypatch.setattr(lead_agent, "_assemble_lead_agent", lambda config, *, app_config, skill_storage=None: SimpleNamespace(graph=object()))
     reset_app_config()
@@ -189,9 +189,9 @@ def test_yaml_mode_change_is_rejected_when_graph_is_reconstructed(tmp_path, monk
 
 
 def test_yaml_snapshot_frequency_change_is_rejected_when_graph_is_reconstructed(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from deerflow.agents.lead_agent import agent as lead_agent
-    from deerflow.config.app_config import reset_app_config
-    from deerflow.runtime import checkpoint_mode
+    from harbor.agents.lead_agent import agent as lead_agent
+    from harbor.config.app_config import reset_app_config
+    from harbor.runtime import checkpoint_mode
 
     config_path = tmp_path / "config.yaml"
 
@@ -200,7 +200,7 @@ def test_yaml_snapshot_frequency_change_is_rejected_when_graph_is_reconstructed(
             "\n".join(
                 (
                     "sandbox:",
-                    "  use: deerflow.sandbox.local.provider:LocalSandboxProvider",
+                    "  use: harbor.sandbox.local.provider:LocalSandboxProvider",
                     "database:",
                     "  checkpoint_channel_mode: delta",
                     "  checkpoint_delta:",
@@ -212,7 +212,7 @@ def test_yaml_snapshot_frequency_change_is_rejected_when_graph_is_reconstructed(
         )
 
     write_config(250)
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(config_path))
     monkeypatch.setattr(checkpoint_mode, "_frozen_checkpoint_channel_mode", None)
     monkeypatch.setattr(checkpoint_mode, "_frozen_checkpoint_snapshot_frequency", None)
     monkeypatch.setattr(lead_agent, "_assemble_lead_agent", lambda config, *, app_config, skill_storage=None: SimpleNamespace(graph=object()))
@@ -240,7 +240,7 @@ async def test_gateway_runtime_rejects_mode_different_from_frozen_process(
     from fastapi import FastAPI
 
     from app.gateway.deps import langgraph_runtime
-    from deerflow.runtime import checkpoint_mode
+    from harbor.runtime import checkpoint_mode
 
     @asynccontextmanager
     async def resource(_config):
@@ -255,26 +255,26 @@ async def test_gateway_runtime_rejects_mode_different_from_frozen_process(
         "full",
     )
     monkeypatch.setattr(
-        "deerflow.runtime.checkpointer.async_provider.make_checkpointer",
+        "harbor.runtime.checkpointer.async_provider.make_checkpointer",
         resource,
     )
-    monkeypatch.setattr("deerflow.runtime.make_stream_bridge", resource)
-    monkeypatch.setattr("deerflow.runtime.make_store", resource)
+    monkeypatch.setattr("harbor.runtime.make_stream_bridge", resource)
+    monkeypatch.setattr("harbor.runtime.make_store", resource)
     monkeypatch.setattr(
-        "deerflow.persistence.engine.init_engine_from_config",
+        "harbor.persistence.engine.init_engine_from_config",
         noop,
     )
-    monkeypatch.setattr("deerflow.persistence.engine.close_engine", noop)
+    monkeypatch.setattr("harbor.persistence.engine.close_engine", noop)
     monkeypatch.setattr(
-        "deerflow.persistence.engine.get_session_factory",
+        "harbor.persistence.engine.get_session_factory",
         lambda: None,
     )
     monkeypatch.setattr(
-        "deerflow.runtime.events.store.make_run_event_store",
+        "harbor.runtime.events.store.make_run_event_store",
         lambda _config, **_kwargs: object(),
     )
     monkeypatch.setattr(
-        "deerflow.persistence.thread_meta.make_thread_store",
+        "harbor.persistence.thread_meta.make_thread_store",
         lambda _session_factory, _store: object(),
     )
     startup_config = SimpleNamespace(
@@ -296,14 +296,14 @@ async def test_gateway_runtime_rejects_mode_different_from_frozen_process(
 def test_direct_langgraph_request_cannot_select_delta_in_full_process(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from deerflow.agents.lead_agent import agent as lead_agent
-    from deerflow.config.app_config import AppConfig
-    from deerflow.runtime import checkpoint_mode
-    from deerflow.runtime.checkpoint_mode import INTERNAL_CHECKPOINT_MODE_KEY
+    from harbor.agents.lead_agent import agent as lead_agent
+    from harbor.config.app_config import AppConfig
+    from harbor.runtime import checkpoint_mode
+    from harbor.runtime.checkpoint_mode import INTERNAL_CHECKPOINT_MODE_KEY
 
     app_config = AppConfig.model_validate(
         {
-            "sandbox": {"use": "deerflow.sandbox.local.provider:LocalSandboxProvider"},
+            "sandbox": {"use": "harbor.sandbox.local.provider:LocalSandboxProvider"},
             "database": {"checkpoint_channel_mode": "full"},
         }
     )
@@ -330,13 +330,13 @@ def test_direct_langgraph_request_cannot_select_delta_in_full_process(
 def test_make_lead_agent_freezes_delta_snapshot_frequency_from_app_config(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from deerflow.agents.lead_agent import agent as lead_agent
-    from deerflow.config.app_config import AppConfig
-    from deerflow.runtime import checkpoint_mode
+    from harbor.agents.lead_agent import agent as lead_agent
+    from harbor.config.app_config import AppConfig
+    from harbor.runtime import checkpoint_mode
 
     app_config = AppConfig.model_validate(
         {
-            "sandbox": {"use": "deerflow.sandbox.local.provider:LocalSandboxProvider"},
+            "sandbox": {"use": "harbor.sandbox.local.provider:LocalSandboxProvider"},
             "database": {"checkpoint_delta": {"snapshot_frequency": 7}},
         }
     )
@@ -355,14 +355,14 @@ def test_make_lead_agent_freezes_delta_snapshot_frequency_from_app_config(
 def test_gateway_runtime_app_config_can_supply_its_frozen_internal_mode(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from deerflow.agents.lead_agent import agent as lead_agent
-    from deerflow.config.app_config import AppConfig
-    from deerflow.runtime import checkpoint_mode
-    from deerflow.runtime.checkpoint_mode import INTERNAL_CHECKPOINT_MODE_KEY
+    from harbor.agents.lead_agent import agent as lead_agent
+    from harbor.config.app_config import AppConfig
+    from harbor.runtime import checkpoint_mode
+    from harbor.runtime.checkpoint_mode import INTERNAL_CHECKPOINT_MODE_KEY
 
     reloaded_app_config = AppConfig.model_validate(
         {
-            "sandbox": {"use": "deerflow.sandbox.local.provider:LocalSandboxProvider"},
+            "sandbox": {"use": "harbor.sandbox.local.provider:LocalSandboxProvider"},
             "database": {"checkpoint_channel_mode": "delta"},
         }
     )

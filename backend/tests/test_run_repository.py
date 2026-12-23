@@ -14,14 +14,14 @@ import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import DropSchema
 
-from deerflow.persistence.run import RunRepository
-from deerflow.runtime import CancelOutcome, RunManager, RunStatus, ThreadOperationKind
-from deerflow.runtime.runs.manager import ConflictError
-from deerflow.runtime.runs.store.base import RunStore
+from harbor.persistence.run import RunRepository
+from harbor.runtime import CancelOutcome, RunManager, RunStatus, ThreadOperationKind
+from harbor.runtime.runs.manager import ConflictError
+from harbor.runtime.runs.store.base import RunStore
 
 
 async def _make_repo(tmp_path):
-    from deerflow.persistence.engine import get_session_factory, init_engine
+    from harbor.persistence.engine import get_session_factory, init_engine
 
     url = f"sqlite+aiosqlite:///{tmp_path / 'test.db'}"
     await init_engine("sqlite", url=url, sqlite_dir=str(tmp_path))
@@ -29,7 +29,7 @@ async def _make_repo(tmp_path):
 
 
 async def _cleanup():
-    from deerflow.persistence.engine import close_engine
+    from harbor.persistence.engine import close_engine
 
     await close_engine()
 
@@ -168,7 +168,7 @@ async def test_non_idempotent_run_remains_compatible_with_legacy_explicit_put_si
 
 @pytest.mark.anyio
 async def test_keyed_resume_rejects_legacy_create_run_atomic_adapter_before_admission():
-    from deerflow.runtime import RunIdempotencyUnsupported
+    from harbor.runtime import RunIdempotencyUnsupported
 
     manager = RunManager(store=_CustomRunStoreWithoutProgress())
 
@@ -324,14 +324,14 @@ class TestRunRepository:
 
     @pytest.mark.anyio
     async def test_answer_and_restore_approval_on_postgres(self):
-        uri = os.environ.get("TEST_POSTGRES_URI") or os.environ.get("DEERFLOW_TEST_POSTGRES_URL")
+        uri = os.environ.get("TEST_POSTGRES_URI") or os.environ.get("HARBOR_TEST_POSTGRES_URL")
         if not uri:
-            pytest.skip("requires TEST_POSTGRES_URI or DEERFLOW_TEST_POSTGRES_URL")
+            pytest.skip("requires TEST_POSTGRES_URI or HARBOR_TEST_POSTGRES_URL")
 
         from support.postgres import asyncpg_test_url
 
-        from deerflow.config.database_config import DatabaseConfig
-        from deerflow.persistence.engine import get_engine, get_session_factory, init_engine_from_config
+        from harbor.config.database_config import DatabaseConfig
+        from harbor.persistence.engine import get_engine, get_session_factory, init_engine_from_config
 
         schema = f"approval_cas_{uuid4().hex}"
         config = DatabaseConfig(backend="postgres", postgres_url=asyncpg_test_url(uri), postgres_schema=schema)
@@ -755,7 +755,7 @@ class TestRunRepository:
     @pytest.mark.anyio
     async def test_model_name_persistence(self, tmp_path):
         """RunRepository should persist, normalize, and truncate model_name correctly via SQL."""
-        from deerflow.persistence.engine import get_session_factory, init_engine
+        from harbor.persistence.engine import get_session_factory, init_engine
 
         url = f"sqlite+aiosqlite:///{tmp_path / 'test.db'}"
         await init_engine("sqlite", url=url, sqlite_dir=str(tmp_path))
@@ -975,7 +975,7 @@ class TestRunRepository:
         """
         from datetime import UTC, datetime, timedelta
 
-        from deerflow.config.run_ownership_config import RunOwnershipConfig
+        from harbor.config.run_ownership_config import RunOwnershipConfig
 
         repo = await _make_repo(tmp_path)
         manager = RunManager(
@@ -1038,7 +1038,7 @@ class TestRunRepository:
         tmp_path,
         strategy,
     ):
-        from deerflow.config.run_ownership_config import RunOwnershipConfig
+        from harbor.config.run_ownership_config import RunOwnershipConfig
 
         repo = await _make_repo(tmp_path)
         ownership = RunOwnershipConfig(
@@ -1210,7 +1210,7 @@ class TestRunRepository:
 
         from sqlalchemy.exc import IntegrityError
 
-        from deerflow.runtime.runs.manager import _is_unique_violation
+        from harbor.runtime.runs.manager import _is_unique_violation
 
         repo = await _make_repo(tmp_path)
 
@@ -1243,7 +1243,7 @@ class TestRunRepository:
         type. The fix gates the fallback on
         ``isinstance(current, (SAIntegrityError, sqlite3.IntegrityError))``.
         """
-        from deerflow.runtime.runs.manager import _is_unique_violation
+        from harbor.runtime.runs.manager import _is_unique_violation
 
         assert _is_unique_violation(ValueError("duplicate key in input data: 'email'")) is False
         assert _is_unique_violation(RuntimeError("unique violat detected in config")) is False
@@ -1259,7 +1259,7 @@ class TestRunRepository:
         """
         from sqlalchemy.exc import IntegrityError as SAIntegrityError
 
-        from deerflow.runtime.runs.manager import _is_unique_violation
+        from harbor.runtime.runs.manager import _is_unique_violation
 
         # Simulate psycopg3's sqlstate attribute on a wrapped IntegrityError
         dbapi_err = Exception()
@@ -1562,7 +1562,7 @@ class TestMemoryRunStoreDeleteByThread:
 
     @pytest.mark.anyio
     async def test_removes_only_run_operations_for_the_owner(self):
-        from deerflow.runtime.runs.store.memory import MemoryRunStore
+        from harbor.runtime.runs.store.memory import MemoryRunStore
 
         store = MemoryRunStore()
         await store.put("alice-run", thread_id="t1", user_id="alice", status="success")
@@ -1586,7 +1586,7 @@ class TestMemoryRunStoreDeleteByThread:
 
     @pytest.mark.anyio
     async def test_keeps_the_thread_index_consistent(self):
-        from deerflow.runtime.runs.store.memory import MemoryRunStore
+        from harbor.runtime.runs.store.memory import MemoryRunStore
 
         store = MemoryRunStore()
         await store.put("alice-run", thread_id="t1", user_id="alice", status="success")
@@ -1615,7 +1615,7 @@ class TestMergeOwnedMetadata:
     @contextlib.asynccontextmanager
     async def _store(kind, tmp_path):
         if kind == "memory":
-            from deerflow.runtime.runs.store.memory import MemoryRunStore
+            from harbor.runtime.runs.store.memory import MemoryRunStore
 
             yield MemoryRunStore()
             return
@@ -1625,14 +1625,14 @@ class TestMergeOwnedMetadata:
             finally:
                 await _cleanup()
             return
-        uri = os.environ.get("TEST_POSTGRES_URI") or os.environ.get("DEERFLOW_TEST_POSTGRES_URL")
+        uri = os.environ.get("TEST_POSTGRES_URI") or os.environ.get("HARBOR_TEST_POSTGRES_URL")
         if not uri:
-            pytest.skip("requires TEST_POSTGRES_URI or DEERFLOW_TEST_POSTGRES_URL")
+            pytest.skip("requires TEST_POSTGRES_URI or HARBOR_TEST_POSTGRES_URL")
 
         from support.postgres import asyncpg_test_url
 
-        from deerflow.config.database_config import DatabaseConfig
-        from deerflow.persistence.engine import get_engine, get_session_factory, init_engine_from_config
+        from harbor.config.database_config import DatabaseConfig
+        from harbor.persistence.engine import get_engine, get_session_factory, init_engine_from_config
 
         schema = f"owned_metadata_{uuid4().hex}"
         await init_engine_from_config(DatabaseConfig(backend="postgres", postgres_url=asyncpg_test_url(uri), postgres_schema=schema))

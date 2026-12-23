@@ -115,7 +115,7 @@ describe("ThreadSidebarItem Share", () => {
     "http://localhost:3000",
     "http://[::1]:2026",
     "http://192.168.1.20:2026",
-    "https://deerflow.example.com",
+    "https://harbor.example.com",
   ]) {
     it(`copies a link on the current origin (${origin})`, async () => {
       (window as unknown as HappyDOMWindow).happyDOM.setURL(

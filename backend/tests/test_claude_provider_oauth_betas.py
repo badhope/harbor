@@ -5,8 +5,8 @@ import json
 import httpx
 import pytest
 
-from deerflow.models.claude_provider import ClaudeChatModel
-from deerflow.models.credential_loader import OAUTH_ANTHROPIC_BETAS
+from harbor.models.claude_provider import ClaudeChatModel
+from harbor.models.credential_loader import OAUTH_ANTHROPIC_BETAS
 
 OAUTH_BETAS = OAUTH_ANTHROPIC_BETAS.split(",")
 CONTEXT_1M_BETA = "context-1m-2025-08-07"

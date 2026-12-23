@@ -13,44 +13,44 @@ import pytest
 from langchain_core.messages import HumanMessage, ToolMessage
 
 from app.gateway.share_snapshot import project_message
-from deerflow.community.cua import tools as cua_tools_module
-from deerflow.community.cua.installer import CuaInstallError, InstalledDriver
-from deerflow.community.cua.tools import build_computer_tools
-from deerflow.computer import get_computer_session_manager, reset_computer_session_manager
-from deerflow.computer import session as session_module
-from deerflow.computer.backend import Frame, Observation
-from deerflow.computer.errors import ComputerError, ComputerErrorCode
-from deerflow.computer.fake import FakeComputerBackend
-from deerflow.computer.middleware import COMPUTER_OBSERVATION_SNAPSHOT_ID_KEY
-from deerflow.computer.session import ComputerSessionManager, session_key_from_context
-from deerflow.config import paths as paths_module
-from deerflow.config.app_config import AppConfig
-from deerflow.config.computer_use_config import (
+from harbor.community.cua import tools as cua_tools_module
+from harbor.community.cua.installer import CuaInstallError, InstalledDriver
+from harbor.community.cua.tools import build_computer_tools
+from harbor.computer import get_computer_session_manager, reset_computer_session_manager
+from harbor.computer import session as session_module
+from harbor.computer.backend import Frame, Observation
+from harbor.computer.errors import ComputerError, ComputerErrorCode
+from harbor.computer.fake import FakeComputerBackend
+from harbor.computer.middleware import COMPUTER_OBSERVATION_SNAPSHOT_ID_KEY
+from harbor.computer.session import ComputerSessionManager, session_key_from_context
+from harbor.config import paths as paths_module
+from harbor.config.app_config import AppConfig
+from harbor.config.computer_use_config import (
     ComputerLeaseConfig,
     ComputerLocalAppGrant,
     ComputerLocalDriverConfig,
     ComputerRemoteConfig,
     ComputerUseConfig,
 )
-from deerflow.config.deployment_config import DeploymentConfig
-from deerflow.config.hitl_approval_config import HitlApprovalConfig
-from deerflow.config.model_config import ModelConfig
-from deerflow.config.paths import Paths
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
-from deerflow.tools import get_available_tools
+from harbor.config.deployment_config import DeploymentConfig
+from harbor.config.hitl_approval_config import HitlApprovalConfig
+from harbor.config.model_config import ModelConfig
+from harbor.config.paths import Paths
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
+from harbor.tools import get_available_tools
 
 
 @pytest.fixture(autouse=True)
 def _clean_env_and_manager(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     reset_computer_session_manager()
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
-    monkeypatch.delenv("DEER_FLOW_ENV", raising=False)
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("HARBOR_ENV", raising=False)
     monkeypatch.delenv("ENVIRONMENT", raising=False)
-    monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("HARBOR_AUTH_DISABLED", raising=False)
     monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
     monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
-    monkeypatch.delenv("DEER_FLOW_MULTI_INSTANCE", raising=False)
+    monkeypatch.delenv("HARBOR_MULTI_INSTANCE", raising=False)
     monkeypatch.setattr(paths_module, "_paths", Paths(tmp_path / "home"))
     try:
         yield
@@ -103,7 +103,7 @@ def _make_config(
                 supports_vision=True,
             )
         ],
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         hitl_approval=HitlApprovalConfig(
             enabled=hitl_enabled,
             always_ask_tools=["computer_session_start"] if always_ask_tools is None else always_ask_tools,
@@ -172,7 +172,7 @@ def test_build_computer_tools_four_tiers_and_install_gating(monkeypatch: pytest.
     assert "computer_install" not in _by_name(build_computer_tools(local_cfg, accepts_images=True, groups=None))
 
     # Local with allow_agent_install=True in single-user local mode -> includes computer_install
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "1")
     local_tools = _by_name(build_computer_tools(local_cfg, accepts_images=True, groups=None))
     assert "computer_install" in local_tools
 
@@ -191,8 +191,8 @@ def test_assemble_lead_agent_excludes_computer_tools_on_restricted_paths(
     monkeypatch: pytest.MonkeyPatch,
     case: str,
 ):
-    from deerflow.agents.lead_agent import agent as lead_agent_module
-    from deerflow.agents.lead_agent.agent import assemble_lead_agent
+    from harbor.agents.lead_agent import agent as lead_agent_module
+    from harbor.agents.lead_agent.agent import assemble_lead_agent
 
     app_config = _make_config()
     captured_tools: list[list[Any]] = []
@@ -330,7 +330,7 @@ async def test_observe_never_leaks_sentinels_into_tool_message_or_share_and_resp
     hidden_injection = HumanMessage(
         id="computer-observation-context:abc",
         content=[{"type": "text", "text": "SENTINEL_AX"}],
-        additional_kwargs={"hide_from_ui": True, "deerflow_computer_observation_context": True},
+        additional_kwargs={"hide_from_ui": True, "harbor_computer_observation_context": True},
     )
     assert project_message(hidden_injection.model_dump(), 1) is None
 
@@ -429,7 +429,7 @@ async def test_actions_validation_concurrency_takeover_invalidation_scroll_and_c
 
     # Human takeover + release invalidates snapshot; act is not called
     manager = get_computer_session_manager()
-    from deerflow.computer.session import ComputerSessionKey
+    from harbor.computer.session import ComputerSessionKey
 
     session = manager.peek(ComputerSessionKey("user-1", "thread-1", "inc-1"))
     assert session is not None
@@ -447,7 +447,7 @@ async def test_actions_validation_concurrency_takeover_invalidation_scroll_and_c
 
 @pytest.mark.asyncio
 async def test_setup_status_and_install_tool(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "1")
     cfg = _make_config(
         backend="local_cua_driver",
         allow_agent_install=True,
@@ -488,7 +488,7 @@ async def test_setup_status_and_install_tool(monkeypatch: pytest.MonkeyPatch, tm
     assert "permissions" in ok
 
     # Refused when auth is re-enabled at runtime
-    monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("HARBOR_AUTH_DISABLED", raising=False)
     assert json.loads(await install_tool.coroutine(runtime=rt))["code"] == "INSTALL_REFUSED"
 
 
@@ -501,10 +501,10 @@ async def test_non_interactive_run_cannot_reuse_active_interactive_lease_even_wi
     from langchain_core.messages import AIMessage
     from langgraph.checkpoint.memory import MemorySaver
 
-    from deerflow.agents.lead_agent import agent as lead_agent_module
-    from deerflow.agents.lead_agent.agent import assemble_lead_agent
-    from deerflow.approvals.middleware import ToolApprovalMiddleware
-    from deerflow.computer.middleware import ComputerObservationMiddleware
+    from harbor.agents.lead_agent import agent as lead_agent_module
+    from harbor.agents.lead_agent.agent import assemble_lead_agent
+    from harbor.approvals.middleware import ToolApprovalMiddleware
+    from harbor.computer.middleware import ComputerObservationMiddleware
 
     cfg = _make_config(always_ask_tools=["computer_session_start"])
     cfg.hitl_approval.allow_tools = ["computer_observe", "computer_click"]
@@ -604,7 +604,7 @@ async def test_non_interactive_run_cannot_reuse_active_interactive_lease_even_wi
 async def test_observe_records_pre_observe_epoch_when_invalidated_mid_flight(monkeypatch: pytest.MonkeyPatch):
     cfg = _make_config()
     manager = get_computer_session_manager()
-    from deerflow.computer.session import ComputerSessionKey
+    from harbor.computer.session import ComputerSessionKey
 
     key = ComputerSessionKey("user-1", "thread-1", "inc-1")
 
@@ -805,8 +805,8 @@ async def test_observe_discards_in_flight_result_when_expiry_timer_or_close_ends
 async def test_action_timeout_invalidates_snapshot_and_blocks_blind_retry(monkeypatch: pytest.MonkeyPatch):
     import httpx
 
-    from deerflow.community.cua.driver_calls import ALLOWED_DRIVER_TOOLS
-    from deerflow.community.cua.remote_backend import CuaRemoteBackend
+    from harbor.community.cua.driver_calls import ALLOWED_DRIVER_TOOLS
+    from harbor.community.cua.remote_backend import CuaRemoteBackend
 
     editor_buffer: list[str] = []
     type_attempts = 0

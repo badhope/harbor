@@ -1,13 +1,13 @@
 ---
 title: Operations and Troubleshooting
-description: This page covers day-to-day operational tasks and solutions to common problems when running DeerFlow App.
+description: This page covers day-to-day operational tasks and solutions to common problems when running Harbor App.
 ---
 
 import { Callout } from "nextra/components";
 
 # Operations and Troubleshooting
 
-This page covers day-to-day operational tasks and solutions to common problems when running DeerFlow App.
+This page covers day-to-day operational tasks and solutions to common problems when running Harbor App.
 
 ## Log files
 
@@ -116,7 +116,7 @@ If file tools (`read_file`, `ls`, `bash`) fail with permission or path errors:
 
 ### SQLite reports `database is locked`
 
-This usually means SQLite is handling concurrent writes from multiple users or long-running agent runs. SQLite supports concurrent reads, but only one writer can hold the database lock at a time. In DeerFlow, checkpoint writes and application writes share the same SQLite database file.
+This usually means SQLite is handling concurrent writes from multiple users or long-running agent runs. SQLite supports concurrent reads, but only one writer can hold the database lock at a time. In Harbor, checkpoint writes and application writes share the same SQLite database file.
 
 For production or multi-user deployments, switch to Postgres:
 
@@ -159,7 +159,7 @@ If MCP tools appear in `extensions_config.json` but are not available in the age
 ### Memory not persisting across sessions
 
 - Verify `memory.enabled: true` in `config.yaml`.
-- Check that the storage path is writable: `ls -la backend/.deer-flow/`.
+- Check that the storage path is writable: `ls -la backend/.harbor/`.
 - Look for memory update errors in `logs/gateway.log` (search for "memory").
 
 ## Data backup
@@ -167,7 +167,7 @@ If MCP tools appear in `extensions_config.json` but are not available in the age
 Back up the storage backends you use:
 
 - The full runtime directory for thread workspaces, uploads, artifacts, and file-backed memory. For Docker Compose, use the host path listed in the [deployment guide](/docs/application/deployment-guide#data-persistence).
-- `${database.sqlite_dir}/deerflow.db` when using `database.backend: sqlite` (default: `.deer-flow/data/deerflow.db`).
+- `${database.sqlite_dir}/harbor.db` when using `database.backend: sqlite` (default: `.harbor/data/harbor.db`).
 - Regular database dumps when using `database.backend: postgres`.
 - The legacy `checkpointer.connection_string` file if your deployment still configures a standalone `checkpointer`.
 

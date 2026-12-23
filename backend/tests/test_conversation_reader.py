@@ -7,8 +7,8 @@ from copy import deepcopy
 from unittest.mock import AsyncMock
 
 from app.gateway.conversation_reader import _is_thread_history_hidden_message_row, read_visible_message_page
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.runs.manager import EditReplayVisibility
+from harbor.runtime.events.store.memory import MemoryRunEventStore
+from harbor.runtime.runs.manager import EditReplayVisibility
 
 
 def _run_manager(*, superseded=(), hidden_sources=(), hidden_attempts=()):

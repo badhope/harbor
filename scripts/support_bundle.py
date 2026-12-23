@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a redacted DeerFlow support bundle for community troubleshooting."""
+"""Create a redacted Harbor support bundle for community troubleshooting."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ SECRET_KEY_RE = re.compile(
     re.IGNORECASE,
 )
 # Bare-word coverage above mirrors env_policy.py's *KEY*/*SECRET*/*TOKEN*/*PASS*/
-# *CREDENTIAL*/*DSN* sandbox-env denylist (backend/packages/harness/deerflow/sandbox/env_policy.py):
+# *CREDENTIAL*/*DSN* sandbox-env denylist (backend/packages/harness/harbor/sandbox/env_policy.py):
 # a fixed keyword allowlist misses a secret stored under an unanticipated key name
 # inside an open-ended config dict (e.g. guardrails.provider.config, which is an
 # arbitrary dict of provider-specific kwargs). The api_key/access_key/private_key/
@@ -70,7 +70,7 @@ SECRET_FLAG_RE = re.compile(r"(?i)^--?[\w.-]*(?:api[_-]?key|token|secret|passwor
 HEADER_KEY_RE = re.compile(r"(?i)header")
 POSIX_HOME_RE = re.compile(r"(?<![\w.-])(/Users|/home)/([^/\s:]+)")
 WINDOWS_HOME_RE = re.compile(r"(?i)([A-Z]:\\Users\\)([^\\\s:]+)")
-# Must stay byte-identical to deerflow.utils.thread_id.THREAD_ID_PATTERN
+# Must stay byte-identical to harbor.utils.thread_id.THREAD_ID_PATTERN
 # (canonical thread ID contract); pinned by a parity test in backend/tests.
 # Kept as a local copy because this script must run even in environments
 # where the backend venv is broken.
@@ -245,7 +245,7 @@ def collect_environment(project_root: Path) -> dict[str, Any]:
     }
 
 
-CONFIG_LOCATION_ENV_VARS = ("DEER_FLOW_CONFIG_PATH", "DEER_FLOW_PROJECT_ROOT")
+CONFIG_LOCATION_ENV_VARS = ("HARBOR_CONFIG_PATH", "HARBOR_PROJECT_ROOT")
 
 
 def _read_dotenv_assignments(env_file: Path, scope: dict[str, str], parse_dotenv: Any) -> list[tuple[str, str]] | None:
@@ -278,7 +278,7 @@ def _checkout_dotenv_assignments(project_root: Path, environment: dict[str, str]
 def _installed_dotenv_module() -> Any:
     """Return ``dotenv.main`` as the Gateway imports it, or ``None``.
 
-    Only called after `deerflow.config.app_config` has been imported, and that
+    Only called after `harbor.config.app_config` has been imported, and that
     module imports `dotenv` at module level, so the import normally succeeds;
     the guard covers a harness that dropped the dependency.
     """
@@ -327,7 +327,7 @@ def _dotenv_config_location(project_root: Path, environment: dict[str, str]) -> 
     imported.
 
     The launcher exports the checkout `.env`, and the import then loads its
-    ``DEER_FLOW_ENV_FILE`` on top without overriding what is already set.
+    ``HARBOR_ENV_FILE`` on top without overriding what is already set.
     `load_selected_env_file` rejects an unusable selector and the Gateway fails
     to start, so such a selector is returned as the startup error instead of
     being skipped.
@@ -346,13 +346,13 @@ def _dotenv_config_location(project_root: Path, environment: dict[str, str]) -> 
     base["PWD"] = str(project_root)
     for name, value in assignments:
         base[name] = value
-    if not base.get("DEER_FLOW_PROJECT_ROOT"):
+    if not base.get("HARBOR_PROJECT_ROOT"):
         # `serve.sh` fills an empty runtime root with the checkout before it
         # starts the Gateway, so this value reaches the selected file's
-        # `${DEER_FLOW_PROJECT_ROOT}` references ahead of any assignment there.
-        base["DEER_FLOW_PROJECT_ROOT"] = str(project_root)
+        # `${HARBOR_PROJECT_ROOT}` references ahead of any assignment there.
+        base["HARBOR_PROJECT_ROOT"] = str(project_root)
     selected = dict(base)
-    selector = base.get("DEER_FLOW_ENV_FILE")
+    selector = base.get("HARBOR_ENV_FILE")
     resolved_env_file: str | None = None
     # `load_selected_env_file` checks the switch in the environment the
     # launcher handed the Gateway, before it reads the file.
@@ -361,9 +361,9 @@ def _dotenv_config_location(project_root: Path, environment: dict[str, str]) -> 
     # discovery; an inherited empty one names no file and stops the Gateway.
     if selector is not None:
         if not selector:
-            return {"DEER_FLOW_CONFIG_PATH": "DEER_FLOW_ENV_FILE is set but empty; the Gateway fails startup"}
+            return {"HARBOR_CONFIG_PATH": "HARBOR_ENV_FILE is set but empty; the Gateway fails startup"}
         if gateway_disabled:
-            return {"DEER_FLOW_CONFIG_PATH": ("DEER_FLOW_ENV_FILE cannot be used while PYTHON_DOTENV_DISABLED disables dotenv loading; the Gateway fails startup")}
+            return {"HARBOR_CONFIG_PATH": ("HARBOR_ENV_FILE cannot be used while PYTHON_DOTENV_DISABLED disables dotenv loading; the Gateway fails startup")}
         selected_file = Path(selector)
         # A relative selector uses the Gateway's working directory, `backend/`.
         if not selected_file.is_absolute():
@@ -381,7 +381,7 @@ def _dotenv_config_location(project_root: Path, environment: dict[str, str]) -> 
             try:
                 text = selected_file.read_text(encoding="utf-8-sig")
             except (OSError, UnicodeError):
-                return {"DEER_FLOW_CONFIG_PATH": f"DEER_FLOW_ENV_FILE must name a readable file: {selected_file}"}
+                return {"HARBOR_CONFIG_PATH": f"HARBOR_ENV_FILE must name a readable file: {selected_file}"}
             for name, value in parse_dotenv(text, gateway_environment):
                 selected.setdefault(name, value)
         else:
@@ -389,14 +389,14 @@ def _dotenv_config_location(project_root: Path, environment: dict[str, str]) -> 
             # the launcher already exported keeps its value over the file's.
             assignments = _read_selected_env_file(selected_file, gateway_environment)
             if assignments is None:
-                return {"DEER_FLOW_CONFIG_PATH": f"DEER_FLOW_ENV_FILE must name a readable file: {selected_file}"}
+                return {"HARBOR_CONFIG_PATH": f"HARBOR_ENV_FILE must name a readable file: {selected_file}"}
             for name, value in assignments.items():
                 selected.setdefault(name, value)
     location = {name: selected[name] for name in CONFIG_LOCATION_ENV_VARS if name in selected}
     # Carry the resolved selector too: a child that re-reads the checkout `.env`
     # would otherwise hand the harness the literal `$PWD` python-dotenv keeps.
     if resolved_env_file is not None:
-        location["DEER_FLOW_ENV_FILE"] = resolved_env_file
+        location["HARBOR_ENV_FILE"] = resolved_env_file
         # `load_selected_env_file` reads this switch alongside the selector, so
         # forward the launcher's effective value too. A child that keeps an
         # inherited value cannot load the file the bundle resolved.
@@ -404,12 +404,12 @@ def _dotenv_config_location(project_root: Path, environment: dict[str, str]) -> 
     # The Gateway resolves a relative runtime root and config path from its own
     # working directory, `backend/`, not from wherever the bundle was started.
     # Normalize both here so every consumer reads the same file the Gateway would.
-    project_root_value = location.get("DEER_FLOW_PROJECT_ROOT")
+    project_root_value = location.get("HARBOR_PROJECT_ROOT")
     if project_root_value and not Path(project_root_value).is_absolute():
-        location["DEER_FLOW_PROJECT_ROOT"] = str(project_root / "backend" / project_root_value)
-    config_path = location.get("DEER_FLOW_CONFIG_PATH")
+        location["HARBOR_PROJECT_ROOT"] = str(project_root / "backend" / project_root_value)
+    config_path = location.get("HARBOR_CONFIG_PATH")
     if config_path and not Path(config_path).is_absolute():
-        location["DEER_FLOW_CONFIG_PATH"] = str(project_root / "backend" / config_path)
+        location["HARBOR_CONFIG_PATH"] = str(project_root / "backend" / config_path)
     return location
 
 
@@ -417,7 +417,7 @@ def resolve_config_path(project_root: Path) -> tuple[Path, str | None, bool, dic
     """Resolve the config.yaml the Gateway would load.
 
     Delegates to the harness resolver so a bundle inspects the same file the
-    Gateway reads. An explicit ``DEER_FLOW_CONFIG_PATH`` naming a missing file
+    Gateway reads. An explicit ``HARBOR_CONFIG_PATH`` naming a missing file
     is the Gateway's own startup error, so it is reported in the bundle instead
     of silently falling back to the checkout ``config.yaml``.
 
@@ -429,7 +429,7 @@ def resolve_config_path(project_root: Path) -> tuple[Path, str | None, bool, dic
     """
     # Importing the harness runs `load_selected_env_file` and the default
     # `load_dotenv` against whatever `os.environ` holds at that instant, so a
-    # stale inherited `DEER_FLOW_ENV_FILE` fails the import before the staging
+    # stale inherited `HARBOR_ENV_FILE` fails the import before the staging
     # below can replace it. The launcher stages the checkout `.env` before it
     # starts the Gateway, so suppress the inherited selector for the import
     # only. Snapshot the starting environment and restore it afterwards so a
@@ -438,30 +438,30 @@ def resolve_config_path(project_root: Path) -> tuple[Path, str | None, bool, dic
     previous = dict(os.environ)
     launcher: dict[str, str] = {}
     try:
-        os.environ.pop("DEER_FLOW_ENV_FILE", None)
+        os.environ.pop("HARBOR_ENV_FILE", None)
         try:
-            from deerflow.config.app_config import AppConfig
+            from harbor.config.app_config import AppConfig
         except Exception as exc:
-            return project_root / "config.yaml", f"cannot import the DeerFlow harness to resolve it ({type(exc).__name__}: {exc})", True, launcher
+            return project_root / "config.yaml", f"cannot import the Harbor harness to resolve it ({type(exc).__name__}: {exc})", True, launcher
 
         # The harness reads the process environment, so stage the launcher's view
         # for the duration of the lookup only: the checkout `.env` wins for these
         # two variables, and the checkout stands in for an unset runtime root.
         launcher = _dotenv_config_location(project_root, previous)
         os.environ.update(launcher)
-        if not os.environ.get("DEER_FLOW_PROJECT_ROOT"):
-            os.environ["DEER_FLOW_PROJECT_ROOT"] = str(project_root)
-        launcher["DEER_FLOW_PROJECT_ROOT"] = os.environ["DEER_FLOW_PROJECT_ROOT"]
+        if not os.environ.get("HARBOR_PROJECT_ROOT"):
+            os.environ["HARBOR_PROJECT_ROOT"] = str(project_root)
+        launcher["HARBOR_PROJECT_ROOT"] = os.environ["HARBOR_PROJECT_ROOT"]
         try:
             return AppConfig.resolve_config_path(), None, False, launcher
         except FileNotFoundError as exc:
-            config_env = os.environ.get("DEER_FLOW_CONFIG_PATH")
+            config_env = os.environ.get("HARBOR_CONFIG_PATH")
             if not config_env:
                 # Nothing at the default locations: a plain missing config.
                 return project_root / "config.yaml", None, False, launcher
             return Path(config_env), str(exc), True, launcher
         except ValueError as exc:
-            # `DEER_FLOW_PROJECT_ROOT` naming a non-existent or non-directory
+            # `HARBOR_PROJECT_ROOT` naming a non-existent or non-directory
             # path is rejected here too; the fix is that variable, not YAML.
             return project_root / "config.yaml", str(exc), True, launcher
     finally:
@@ -482,9 +482,9 @@ def _doctor_environ(launcher: dict[str, str], config_path: Path, resolution_erro
     credentials, and a doctor env built from the two selectors alone reports
     every host tool missing.
 
-    ``DEER_FLOW_LAUNCHER_VIEW_RESOLVED`` tells the doctor the selectors are
+    ``HARBOR_LAUNCHER_VIEW_RESOLVED`` tells the doctor the selectors are
     already final, so it must not re-expand the checkout `.env` over them: doing
-    so resolves ``${DEER_FLOW_PROJECT_ROOT:-profile}`` against the runtime root
+    so resolves ``${HARBOR_PROJECT_ROOT:-profile}`` against the runtime root
     the bundle just defaulted and picks a different file than the archive. An
     explicit ``--config`` pins that file in ``launcher`` for the same reason, so
     the doctor reads the file the archive summarized rather than the checkout
@@ -492,10 +492,10 @@ def _doctor_environ(launcher: dict[str, str], config_path: Path, resolution_erro
     """
     env = {**os.environ, **launcher}
     if launcher:
-        env["DEER_FLOW_LAUNCHER_VIEW_RESOLVED"] = "1"
+        env["HARBOR_LAUNCHER_VIEW_RESOLVED"] = "1"
     env.setdefault("PWD", str(config_path.parent))
     if resolution_error:
-        env["DEER_FLOW_CONFIG_PATH"] = str(config_path)
+        env["HARBOR_CONFIG_PATH"] = str(config_path)
     return env
 
 
@@ -543,7 +543,7 @@ def _expand_launcher_variables(value: str, environment: dict[str, str]) -> str:
 def _thread_data_roots(project_root: Path) -> list[tuple[Path, str]]:
     """Resolve launcher-relative runtime paths without exporting .env secrets."""
     env_file = project_root / ".env"
-    names = ("DEER_FLOW_HOME", "DEER_FLOW_PROJECT_ROOT")
+    names = ("HARBOR_HOME", "HARBOR_PROJECT_ROOT")
     values = {name: os.environ.get(name) for name in names}
     if env_file.is_file():
         try:
@@ -571,23 +571,23 @@ def _thread_data_roots(project_root: Path) -> list[tuple[Path, str]]:
                     if binding.key in names:
                         # Even an empty .env assignment overrides inherited exports.
                         values[binding.key] = value
-    home = values["DEER_FLOW_HOME"]
-    runtime_project = values["DEER_FLOW_PROJECT_ROOT"]
+    home = values["HARBOR_HOME"]
+    runtime_project = values["HARBOR_PROJECT_ROOT"]
     if home:
-        return [((project_root / home).resolve(), "{DEER_FLOW_HOME}")]
+        return [((project_root / home).resolve(), "{HARBOR_HOME}")]
     if runtime_project:
         # The local launcher pins this home independently of the project root.
         # Keep the standalone harness location as a second candidate.
         return [
-            (project_root / "backend" / ".deer-flow", ""),
+            (project_root / "backend" / ".harbor", ""),
             (
-                (project_root / runtime_project).resolve() / ".deer-flow",
-                "{DEER_FLOW_PROJECT_ROOT}/.deer-flow",
+                (project_root / runtime_project).resolve() / ".harbor",
+                "{HARBOR_PROJECT_ROOT}/.harbor",
             ),
         ]
     return [
-        (project_root / ".deer-flow", ""),
-        (project_root / "backend" / ".deer-flow", ""),
+        (project_root / ".harbor", ""),
+        (project_root / "backend" / ".harbor", ""),
     ]
 
 
@@ -940,7 +940,7 @@ def render_issue_summary(triage: dict[str, Any]) -> str:
     doctor = triage["doctor"]
     versions = triage["versions"]
     lines = [
-        "## DeerFlow support bundle summary",
+        "## Harbor support bundle summary",
         "",
         f"- Triage status: {triage['status']}",
         f"- Active signals: {', '.join(triage['active_signals']) or 'none'}",
@@ -1021,7 +1021,7 @@ def render_ai_issue_draft(triage: dict[str, Any], issue_summary: str, doctor: di
     lines = [
         "# AI issue draft",
         "",
-        "Use this when a coding agent or AI assistant files a DeerFlow bug report.",
+        "Use this when a coding agent or AI assistant files a Harbor bug report.",
         "Do not file this issue until every REQUIRED placeholder is replaced.",
         "Do not invent if unknown; ask the reporter for missing reproduction facts instead.",
         "",
@@ -1031,7 +1031,7 @@ def render_ai_issue_draft(triage: dict[str, Any], issue_summary: str, doctor: di
         "",
         "### Before you start",
         "",
-        "- [ ] I searched [existing issues](https://github.com/bytedance/deer-flow/issues?q=is%3Aissue) and this is not a duplicate.",
+        "- [ ] I searched [existing issues](https://github.com/badhope/harbor/issues?q=is%3Aissue) and this is not a duplicate.",
         "- [ ] I can reproduce this on the latest `main`.",
         "",
         "### Problem summary",
@@ -1067,7 +1067,7 @@ def render_ai_issue_draft(triage: dict[str, Any], issue_summary: str, doctor: di
         _doctor_excerpt(doctor),
         "```",
         "",
-        "### How are you running DeerFlow?",
+        "### How are you running Harbor?",
         "",
         "<REQUIRED: choose Local, Docker, CI, or Other>",
         "",
@@ -1117,7 +1117,7 @@ def render_ai_issue_draft(triage: dict[str, Any], issue_summary: str, doctor: di
 def render_bundle_readme(triage: dict[str, Any]) -> str:
     """Render the support bundle README."""
     lines = [
-        "# DeerFlow Support Bundle",
+        "# Harbor Support Bundle",
         "",
         "## Start here",
         "",
@@ -1158,7 +1158,7 @@ def render_bundle_readme(triage: dict[str, Any]) -> str:
 
 def _default_out_path(project_root: Path) -> Path:
     timestamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-    return project_root / ".deer-flow" / "support-bundles" / f"deer-flow-support-bundle-{timestamp}.zip"
+    return project_root / ".harbor" / "support-bundles" / f"harbor-support-bundle-{timestamp}.zip"
 
 
 def _write_json(zf: zipfile.ZipFile, name: str, data: Any) -> None:
@@ -1197,7 +1197,7 @@ def create_support_bundle(
         # hand the doctor. Pin the explicit file as the resolved selector
         # instead: the doctor must read the file the archive summarized, not the
         # checkout `.env` selector `--config` was meant to override.
-        launcher = {"DEER_FLOW_CONFIG_PATH": str(config_path)}
+        launcher = {"HARBOR_CONFIG_PATH": str(config_path)}
     else:
         config_path, config_error, config_error_is_resolution, launcher = resolve_config_path(project_root)
     extensions_config_path = (extensions_config_path or project_root / "extensions_config.json").resolve()
@@ -1267,7 +1267,7 @@ def create_support_bundle(
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     repo_root = Path(__file__).resolve().parents[1]
-    parser.add_argument("--project-root", type=Path, default=repo_root, help="DeerFlow project root")
+    parser.add_argument("--project-root", type=Path, default=repo_root, help="Harbor project root")
     parser.add_argument("--config", type=Path, default=None, help="Path to config.yaml")
     parser.add_argument("--extensions-config", type=Path, default=None, help="Path to extensions_config.json")
     parser.add_argument("--thread-id", default=None, help="Optional thread id to include file manifests for")

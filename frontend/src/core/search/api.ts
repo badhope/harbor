@@ -2,7 +2,7 @@ import { fetch } from "@/core/api/fetcher";
 import { getBackendBaseURL } from "@/core/config";
 import { pathOfThread } from "@/core/threads/utils";
 
-export const OPEN_SEARCH_EVENT = "deerflow:open-search";
+export const OPEN_SEARCH_EVENT = "harbor:open-search";
 
 export type SearchSegment = { text: string; matched?: boolean };
 export type WorkspaceSearchHit = {

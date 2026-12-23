@@ -5,15 +5,15 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-import deerflow.utils.llm_text as llm_text
+import harbor.utils.llm_text as llm_text
 from app.gateway.authz import _is_internal_caller, authorize_model_use, require_permission
 from app.gateway.deps import get_config, get_current_user_from_request
-from deerflow.agents.middlewares.model_length_termination_detectors import (
+from harbor.agents.middlewares.model_length_termination_detectors import (
     OllamaLengthDetector,
     default_detectors,
 )
-from deerflow.config.app_config import AppConfig
-from deerflow.utils.oneshot_llm import run_oneshot_llm_detailed
+from harbor.config.app_config import AppConfig
+from harbor.utils.oneshot_llm import run_oneshot_llm_detailed
 
 logger = logging.getLogger(__name__)
 
@@ -50,11 +50,11 @@ def _clean_rewritten_text(text: str) -> str:
 
 def _build_system_instruction() -> str:
     return (
-        "You are DeerFlow's pre-send prompt optimizer.\n"
+        "You are Harbor's pre-send prompt optimizer.\n"
         "Rewrite the user's rough draft into a clearer instruction for an AI agent before it is sent.\n"
         "Do not answer the task.\n"
         "Preserve the user's language, intent, entities, file paths, URLs, code blocks, and any leading slash command prefix exactly.\n"
-        "Copy each [[DEERFLOW_REF_...]] placeholder exactly once and keep it attached to the same clause if you reorder the draft.\n"
+        "Copy each [[HARBOR_REF_...]] placeholder exactly once and keep it attached to the same clause if you reorder the draft.\n"
         "Improve the draft by making the goal, scope, constraints, and desired output explicit when they are implied by the draft.\n"
         "For vague quality words such as 'better', 'good-looking', or 'polished', translate them into concrete but generic quality criteria.\n"
         "Do not invent facts, business context, tools, file names, dates, metrics, or user preferences that are not implied.\n"

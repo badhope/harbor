@@ -18,7 +18,7 @@ function LandingPageContent() {
   const { locale } = useOptionalLandingLocale(DEFAULT_LOCALE);
 
   return (
-    <div className="font-landing-sans min-h-screen w-full overflow-x-clip bg-[var(--df-bg)] text-[var(--df-ink)] antialiased">
+    <div className="font-landing-sans min-h-screen w-full overflow-x-clip bg-[var(--harbor-bg)] text-[var(--harbor-ink)] antialiased">
       <Header locale={locale} showBanner />
       <main className="flex w-full flex-col">
         <Hero locale={locale} />

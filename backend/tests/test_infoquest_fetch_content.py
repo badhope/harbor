@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from deerflow.community.infoquest import infoquest_client, tools
-from deerflow.logging_config import UrlRedactionFilter
+from harbor.community.infoquest import infoquest_client, tools
+from harbor.logging_config import UrlRedactionFilter
 
 _URL = "https://example.com/article"
 _LOG_URL = "https://example.com/<redacted>"
@@ -54,7 +54,7 @@ async def test_fetch_tool_screens_target_before_post(responses, monkeypatch, cap
     queued, requests = responses
     queued.append(httpx.Response(200, json={"content": _HTML}))
     monkeypatch.setattr("socket.getaddrinfo", lambda *args, **kwargs: pytest.fail("Hosted fetch must leave DNS to the provider"))
-    caplog.set_level(logging.DEBUG, logger="deerflow.community.infoquest")
+    caplog.set_level(logging.DEBUG, logger="harbor.community.infoquest")
 
     result = await tools.web_fetch_tool.ainvoke({"url": "https://infoquest-test-marker.localhost/article"})
     assert requests == []

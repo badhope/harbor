@@ -42,7 +42,7 @@ export default defineConfig({
         timeout: 120_000,
         env: {
           SKIP_ENV_VALIDATION: "1",
-          DEER_FLOW_AUTH_DISABLED: "1",
+          HARBOR_AUTH_DISABLED: "1",
           NEXT_PUBLIC_EXTENSION_REGISTRY_URL: E2E_EXTENSION_REGISTRY_URL,
         },
       },

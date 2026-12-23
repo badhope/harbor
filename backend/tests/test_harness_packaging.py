@@ -51,5 +51,5 @@ def test_backend_reexports_remote_sandbox_extra_for_uv_extras(extra: str) -> Non
     backend_extras = tomllib.loads((backend / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]
     harness_extras = tomllib.loads((backend / "packages" / "harness" / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]
 
-    assert backend_extras.get(extra) == [f"deerflow-harness[{extra}]"], f"backend/pyproject.toml must re-export the harness '{extra}' extra"
+    assert backend_extras.get(extra) == [f"harbor-harness[{extra}]"], f"backend/pyproject.toml must re-export the harness '{extra}' extra"
     assert extra in harness_extras, f"the harness must define the '{extra}' extra that backend/pyproject.toml re-exports"

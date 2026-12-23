@@ -13,8 +13,8 @@ const meta: MetaRecord = {
   "work-with-memory": {
     title: "Work with Memory",
   },
-  "deploy-your-own-deerflow": {
-    title: "Deploy Your Own DeerFlow",
+  "deploy-your-own-harbor": {
+    title: "Deploy Your Own Harbor",
   },
 };
 

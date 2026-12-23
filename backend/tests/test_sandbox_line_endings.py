@@ -20,11 +20,11 @@ from hypothesis import strategies as st
 from langchain.tools import ToolRuntime
 from support.scaling import LINEAR_LIMIT, growth
 
-import deerflow.sandbox.local.local_sandbox as local_sandbox
-from deerflow.constants import READ_BEFORE_WRITE_ELISION_PLACEHOLDER_TEMPLATE
-from deerflow.sandbox.local.local_sandbox import LocalSandbox
-from deerflow.sandbox.read_file_contract import count_file_lines, slice_file_lines, split_file_lines
-from deerflow.sandbox.tools import _replace_keeping_line_endings, read_current_file_content, str_replace_tool
+import harbor.sandbox.local.local_sandbox as local_sandbox
+from harbor.constants import READ_BEFORE_WRITE_ELISION_PLACEHOLDER_TEMPLATE
+from harbor.sandbox.local.local_sandbox import LocalSandbox
+from harbor.sandbox.read_file_contract import count_file_lines, slice_file_lines, split_file_lines
+from harbor.sandbox.tools import _replace_keeping_line_endings, read_current_file_content, str_replace_tool
 
 CRLF_SOURCE = b"first\r\nsecond\r\nthird\r\n"
 
@@ -39,8 +39,8 @@ def _local_runtime(tmp_path: Path) -> ToolRuntime:
 
 def _use_local_sandbox(monkeypatch) -> LocalSandbox:
     sandbox = LocalSandbox("t1")
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
     return sandbox
 
 
@@ -99,7 +99,7 @@ async def test_batch_rejects_elided_new_text_before_sandbox_acquisition():
     edits = [{"old_str": "first", "new_str": "valid"}, {"old_str": "second", "new_str": placeholder}]
     runtime = ToolRuntime(state={}, context={}, config={}, stream_writer=lambda _: None, tool_call_id=None, store=None, tools=[])
     payload = {"path": "/mnt/user-data/outputs/file.txt", "runtime": runtime, "edits": edits}
-    with patch("deerflow.sandbox.tools.ensure_sandbox_initialized") as sync_init, patch("deerflow.sandbox.tools.ensure_sandbox_initialized_async") as async_init:
+    with patch("harbor.sandbox.tools.ensure_sandbox_initialized") as sync_init, patch("harbor.sandbox.tools.ensure_sandbox_initialized_async") as async_init:
         for result in (str_replace_tool.invoke(payload), await str_replace_tool.ainvoke(payload)):
             assert "edit 2 new_str" in result
         sync_init.assert_not_called()
@@ -514,9 +514,9 @@ def test_str_replace_matches_crlf_from_a_provider_that_reads_raw(monkeypatch) ->
     sandbox = MagicMock()
     sandbox.id = "remote"
     sandbox.read_file.return_value = "first\r\nsecond\r\n"
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
-    monkeypatch.setattr("deerflow.sandbox.tools.is_local_sandbox", lambda runtime: False)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
+    monkeypatch.setattr("harbor.sandbox.tools.is_local_sandbox", lambda runtime: False)
 
     result = str_replace_tool.func(runtime=MagicMock(), description="d", path="/mnt/user-data/outputs/f.txt", old_str="first\nsecond", new_str="1\n2")
 

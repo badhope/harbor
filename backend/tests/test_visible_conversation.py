@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import pytest
-from deerflow_extension_api import ContentKind, provenance_kwargs
+from harbor_extension_api import ContentKind, provenance_kwargs
 from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, SystemMessage, ToolMessage
 
 from app.gateway.conversation_access import _visible_text
 from app.gateway.conversation_reader import project_visible_event_message
-from deerflow.runtime.goal_synthesis import build_synthesis_context
-from deerflow.runtime.visible_conversation import project_visible_conversation, project_visible_message
+from harbor.runtime.goal_synthesis import build_synthesis_context
+from harbor.runtime.visible_conversation import project_visible_conversation, project_visible_message
 
 
 def _request(*, question="Choose one", request_id="request-1"):

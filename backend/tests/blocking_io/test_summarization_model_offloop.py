@@ -16,10 +16,10 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import Field
 
-from deerflow.agents.middlewares.summarization_middleware import DeerFlowSummarizationMiddleware
-from deerflow.config.app_config import AppConfig
-from deerflow.models import factory
-from deerflow.models.openai_codex_provider import CodexChatModel
+from harbor.agents.middlewares.summarization_middleware import HarborSummarizationMiddleware
+from harbor.config.app_config import AppConfig
+from harbor.models import factory
+from harbor.models.openai_codex_provider import CodexChatModel
 
 pytestmark = pytest.mark.asyncio
 
@@ -46,8 +46,8 @@ class AnchorModel(BaseChatModel):
 def _codex_config() -> AppConfig:
     return AppConfig.model_validate(
         {
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
-            "models": [{"name": "fixture-codex", "model": "fixture-model", "use": "deerflow.models.openai_codex_provider:CodexChatModel"}],
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
+            "models": [{"name": "fixture-codex", "model": "fixture-model", "use": "harbor.models.openai_codex_provider:CodexChatModel"}],
         }
     )
 
@@ -70,7 +70,7 @@ def codex(tmp_path, monkeypatch):
 
 
 def _middleware(anchor):
-    return DeerFlowSummarizationMiddleware(
+    return HarborSummarizationMiddleware(
         model=anchor,
         trigger=("messages", 100),
         keep=("messages", 1),
@@ -86,13 +86,13 @@ def _middleware(anchor):
 async def test_auto_compaction_builds_summary_model_off_loop(codex, monkeypatch):
     anchor = AnchorModel()
     middleware = _middleware(anchor)
-    real_build = DeerFlowSummarizationMiddleware._build_model
+    real_build = HarborSummarizationMiddleware._build_model
 
     def recording_build(self, name):
         codex.construction_thread = threading.get_ident()
         return real_build(self, name)
 
-    monkeypatch.setattr(DeerFlowSummarizationMiddleware, "_build_model", recording_build)
+    monkeypatch.setattr(HarborSummarizationMiddleware, "_build_model", recording_build)
 
     summary = await middleware._asummarize_with([HumanMessage(content="old question", id="user"), AIMessage(content="old answer", id="assistant")])
 

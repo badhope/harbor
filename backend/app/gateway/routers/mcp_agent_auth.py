@@ -24,11 +24,11 @@ from pydantic import BaseModel
 
 from app.gateway.deps import require_admin_user
 from app.gateway.persistent_writes import run_drained_write
-from deerflow.config.app_config import AppConfig, get_app_config
-from deerflow.config.mcp_agent_auth_config import BindingId, McpAgentCredentialBinding, McpAgentGrant, StoredMcpAgentGrant
-from deerflow.config.paths import get_paths
-from deerflow.mcp.agent_auth import grant_subject
-from deerflow.persistence.mcp_agent_grants import make_mcp_agent_grant_store
+from harbor.config.app_config import AppConfig, get_app_config
+from harbor.config.mcp_agent_auth_config import BindingId, McpAgentCredentialBinding, McpAgentGrant, StoredMcpAgentGrant
+from harbor.config.paths import get_paths
+from harbor.mcp.agent_auth import grant_subject
+from harbor.persistence.mcp_agent_grants import make_mcp_agent_grant_store
 
 router = APIRouter(prefix="/api/mcp/agent-auth", tags=["mcp"])
 _ADMIN_REQUIRED_DETAIL = "Admin privileges required to manage MCP agent credentials."
@@ -249,8 +249,8 @@ async def definition_digest(binding_id: BindingId, request: Request, owner: str 
     binding = _binding(config, binding_id)
 
     def compute() -> str | None:
-        from deerflow.config.agents_config import load_agent_config, load_agent_soul
-        from deerflow.mcp.agent_auth import agent_definition_digest
+        from harbor.config.agents_config import load_agent_config, load_agent_soul
+        from harbor.mcp.agent_auth import agent_definition_digest
 
         if config.agent_storage.backend != "db":
             # File-backed agents live under the owner's user directory, so an

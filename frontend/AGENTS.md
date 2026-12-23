@@ -53,7 +53,7 @@ through `scripts/pnpm.py`.
 - **`src/components/ui/` and `src/components/ai-elements/` are generated** from
   component registries. Change them by regenerating, because a manual edit is
   lost on the next update.
-- **Webpack is the development bundler.** `DEER_FLOW_DEV_BUNDLER=turbo pnpm dev`
+- **Webpack is the development bundler.** `HARBOR_DEV_BUNDLER=turbo pnpm dev`
   is for diagnosis.
 - **Use `cn()` from `@/lib/utils`** for conditional class names, and inline type
   imports (`import { type Foo }`).
@@ -63,7 +63,7 @@ through `scripts/pnpm.py`.
 - **Leave `NEXT_PUBLIC_BACKEND_BASE_URL` and `NEXT_PUBLIC_LANGGRAPH_BASE_URL`
   unset** for `make dev` and Docker. Nginx serves `/api/langgraph/*` and rewrites
   it to the Gateway routes. Set them only to reach a Gateway directly.
-- **Development access from another host needs `DEER_FLOW_DEV_ALLOWED_ORIGINS`.**
+- **Development access from another host needs `HARBOR_DEV_ALLOWED_ORIGINS`.**
   Without it Next.js answers `/_next/*` with 403, the page does not hydrate, and
   login appears broken. Production ignores the setting.
 - **Windows development binds `127.0.0.1`**, because Hyper-V port reservations

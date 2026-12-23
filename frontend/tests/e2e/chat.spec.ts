@@ -146,7 +146,7 @@ test.describe("Project-scoped submit staleness", () => {
       releaseCreate();
       const message = (await submitted).postDataJSON().input.messages.at(-1);
       expect(textFromMessageContent(message.content)).toBe(RESEARCH_PROMPT);
-      await expect(page.getByText("Hello from DeerFlow!")).toBeVisible();
+      await expect(page.getByText("Hello from Harbor!")).toBeVisible();
 
       await page.goto(newChat);
       await expect(textarea).toHaveValue(RESEARCH_PROMPT);
@@ -371,8 +371,8 @@ test.describe("Chat workspace", () => {
     const textarea = page.getByPlaceholder(/how can i assist you/i);
     await expect(textarea).toBeVisible({ timeout: 15_000 });
 
-    await textarea.fill("Hello, DeerFlow!");
-    await expect(textarea).toHaveValue("Hello, DeerFlow!");
+    await textarea.fill("Hello, Harbor!");
+    await expect(textarea).toHaveValue("Hello, Harbor!");
   });
 
   test("restores a draft after reload and clears it after sending", async ({
@@ -389,7 +389,7 @@ test.describe("Chat workspace", () => {
     const restoredTextarea = page.getByPlaceholder(/how can i assist you/i);
     await expect(restoredTextarea).toHaveValue("Keep this unfinished draft");
     await restoredTextarea.press("Enter");
-    await expect(page.getByText("Hello from DeerFlow!")).toBeVisible({
+    await expect(page.getByText("Hello from Harbor!")).toBeVisible({
       timeout: 10_000,
     });
 
@@ -408,7 +408,7 @@ test.describe("Chat workspace", () => {
     await expect(textarea).toBeVisible({ timeout: 15_000 });
     await textarea.fill("Repeat this request");
     await textarea.press("Enter");
-    await expect(page.getByText("Hello from DeerFlow!")).toBeVisible({
+    await expect(page.getByText("Hello from Harbor!")).toBeVisible({
       timeout: 10_000,
     });
     await expect(textarea).toHaveValue("");
@@ -494,7 +494,7 @@ test.describe("Chat workspace", () => {
     await expect
       .poll(() => submittedText, { timeout: 10_000 })
       .toBe("Send while storage is blocked");
-    await expect(page.getByText("Hello from DeerFlow!")).toBeVisible({
+    await expect(page.getByText("Hello from Harbor!")).toBeVisible({
       timeout: 10_000,
     });
   });
@@ -563,7 +563,7 @@ test.describe("Chat workspace", () => {
     await expect
       .poll(() => submittedText, { timeout: 10_000 })
       .toBe("Send this immediately");
-    await expect(page.getByText("Hello from DeerFlow!")).toBeVisible({
+    await expect(page.getByText("Hello from Harbor!")).toBeVisible({
       timeout: 10_000,
     });
 
@@ -1031,7 +1031,7 @@ test.describe("Chat workspace", () => {
       page.locator("span.font-medium", { hasText: "finish all tests" }),
     ).toBeVisible();
     await expect.poll(() => streamCalls).toBe(1);
-    await expect(page.getByText("Hello from DeerFlow!")).toBeVisible();
+    await expect(page.getByText("Hello from Harbor!")).toBeVisible();
   });
   test("goal command assigns the project before saving the goal", async ({
     page,
@@ -1285,7 +1285,7 @@ test.describe("Chat workspace", () => {
       .toContainEqual({ type: "text", text });
 
     // The AI response should appear in the chat
-    await expect(page.getByText("Hello from DeerFlow!")).toBeVisible({
+    await expect(page.getByText("Hello from Harbor!")).toBeVisible({
       timeout: 10_000,
     });
   });
@@ -1866,7 +1866,7 @@ test.describe("Chat workspace", () => {
     await expect
       .poll(() => submittedText, { timeout: 10_000 })
       .toBe(slashCommand);
-    await expect(page.getByText("Hello from DeerFlow!")).toBeVisible({
+    await expect(page.getByText("Hello from Harbor!")).toBeVisible({
       timeout: 10_000,
     });
   });
@@ -1967,7 +1967,7 @@ test.describe("Chat workspace", () => {
           status: "uploaded",
         },
       ]);
-    await expect(page.getByText("Hello from DeerFlow!")).toBeVisible({
+    await expect(page.getByText("Hello from Harbor!")).toBeVisible({
       timeout: 10_000,
     });
   });
@@ -2094,7 +2094,7 @@ test.describe("Chat workspace", () => {
     const textarea = page.locator('textarea[name="message"]');
     await textarea.fill("Continue without the rejected attachment");
     await textarea.press("Enter");
-    await expect(page.getByText("Hello from DeerFlow!")).toBeVisible({
+    await expect(page.getByText("Hello from Harbor!")).toBeVisible({
       timeout: 10_000,
     });
     expect(uploadCalled).toBe(false);
@@ -2205,7 +2205,7 @@ test.describe("Chat workspace", () => {
     await expect(promptForm.getByText("report.docx")).toBeVisible();
 
     releaseUpload();
-    await expect(page.getByText("Hello from DeerFlow!")).toBeVisible({
+    await expect(page.getByText("Hello from Harbor!")).toBeVisible({
       timeout: 10_000,
     });
     await expect(promptForm.getByText("report.docx")).toBeHidden();
@@ -2247,7 +2247,7 @@ test.describe("Chat workspace", () => {
     await textarea.press("Enter");
 
     await expect.poll(() => streamCalled, { timeout: 10_000 }).toBeTruthy();
-    await expect(page.getByText("Hello from DeerFlow!")).toBeVisible({
+    await expect(page.getByText("Hello from Harbor!")).toBeVisible({
       timeout: 10_000,
     });
     await page.waitForTimeout(1000);

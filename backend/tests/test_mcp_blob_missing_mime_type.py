@@ -11,7 +11,7 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import ToolMessage
 from mcp.types import BlobResourceContents, CallToolResult, EmbeddedResource, TextContent
 
-from deerflow.mcp.tools import _convert_call_tool_result
+from harbor.mcp.tools import _convert_call_tool_result
 
 BLOB = base64.b64encode(b"binary payload").decode("ascii")
 
@@ -88,11 +88,11 @@ def test_empty_embedded_resource_keeps_successful_result(mime_type, with_text):
     ],
 )
 async def test_empty_resource_survives_real_stdio_tool_call(tmp_path, monkeypatch, with_text, with_resource, structured, blank_text):
-    from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
-    from deerflow.config.extensions_config import ExtensionsConfig
-    from deerflow.config.paths import Paths
-    from deerflow.mcp.session_pool import MCPSessionPool
-    from deerflow.mcp.tools import get_mcp_tools
+    from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+    from harbor.config.extensions_config import ExtensionsConfig
+    from harbor.config.paths import Paths
+    from harbor.mcp.session_pool import MCPSessionPool
+    from harbor.mcp.tools import get_mcp_tools
 
     server = tmp_path / "empty_resource_server.py"
     server.write_text(
@@ -130,7 +130,7 @@ asyncio.run(main())
         def on_chat_model_start(self, serialized, messages, **kwargs):
             model_inputs.extend(messages)
 
-    monkeypatch.setattr("deerflow.mcp.tools.get_paths", lambda: Paths(tmp_path / "home"))
+    monkeypatch.setattr("harbor.mcp.tools.get_paths", lambda: Paths(tmp_path / "home"))
     config = ExtensionsConfig(mcp_servers={"files": {"type": "stdio", "command": sys.executable, "args": [str(server), response.model_dump_json()]}})
     pool = MCPSessionPool()
     try:

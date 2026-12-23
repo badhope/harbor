@@ -1,5 +1,5 @@
 #!/bin/bash
-# Supervisor of the DeerFlow desktop bridge image.
+# Supervisor of the Harbor desktop bridge image.
 #
 # Starts a virtual X display, the accessibility bus, a window manager, the
 # desktop application, MIT cua-driver on loopback and the bridge. Everything

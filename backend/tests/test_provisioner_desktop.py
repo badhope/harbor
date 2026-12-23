@@ -14,7 +14,7 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DESKTOP_MODULE = REPO_ROOT / "docker" / "provisioner" / "desktop.py"
-CHART = REPO_ROOT / "deploy" / "helm" / "deer-flow"
+CHART = REPO_ROOT / "deploy" / "helm" / "harbor"
 
 IMAGE = "registry.example.com/desktop:1.0"
 TOKEN_SECRET = "desktop-token"
@@ -101,7 +101,7 @@ def test_blank_image_is_not_replaced_by_a_default(desktop) -> None:
         ({"DESKTOP_INGRESS_CIDRS": "not-a-cidr"}, "CIDR"),
         ({"DESKTOP_DNS_POD_LABELS": ""}, "DNS Pod labels"),
         ({"DESKTOP_GATEWAY_POD_LABELS": ""}, "Gateway"),
-        ({"DESKTOP_GATEWAY_POD_LABELS": "", "DESKTOP_GATEWAY_NAMESPACE": "deer-flow", "DESKTOP_INGRESS_CIDRS": "203.0.113.0/24"}, "empty selector"),
+        ({"DESKTOP_GATEWAY_POD_LABELS": "", "DESKTOP_GATEWAY_NAMESPACE": "harbor", "DESKTOP_INGRESS_CIDRS": "203.0.113.0/24"}, "empty selector"),
         ({"DESKTOP_GATEWAY_POD_LABELS": "app"}, "key=value"),
         ({"DESKTOP_GATEWAY_POD_LABELS": "app=has space"}, "label value"),
         ({"DESKTOP_TOKEN_ENV": "1BAD"}, "environment variable"),
@@ -171,7 +171,7 @@ def test_token_comes_from_the_operator_secret_only(desktop) -> None:
 def test_desktop_pods_stay_out_of_the_sandbox_orphan_sweep(desktop, provisioner_module) -> None:
     documents = _manifests(desktop)
     labels = documents["Deployment"]["spec"]["template"]["metadata"]["labels"]
-    # _sweep_orphaned_pods lists Pods by app=deer-flow-sandbox and deletes the
+    # _sweep_orphaned_pods lists Pods by app=harbor-sandbox and deletes the
     # ones no sandbox Service addresses.
     assert labels.get("app") != provisioner_module._build_pod("s1", "t1").metadata.labels["app"]
     assert documents["Deployment"]["spec"]["replicas"] == 1
@@ -219,7 +219,7 @@ def test_dns_is_the_only_internal_destination_and_only_on_port_53(desktop) -> No
 
 
 def test_ingress_admits_only_the_gateway_on_the_mcp_port(desktop) -> None:
-    documents = _manifests(desktop, DESKTOP_PORT="8443", DESKTOP_GATEWAY_NAMESPACE="deer-flow-gw")
+    documents = _manifests(desktop, DESKTOP_PORT="8443", DESKTOP_GATEWAY_NAMESPACE="harbor-gw")
     policy = documents["ingress"]
     assert policy["spec"]["policyTypes"] == ["Ingress"]
     assert policy["spec"]["podSelector"] == documents["Deployment"]["spec"]["selector"]
@@ -227,7 +227,7 @@ def test_ingress_admits_only_the_gateway_on_the_mcp_port(desktop) -> None:
         {
             "from": [
                 {
-                    "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "deer-flow-gw"}},
+                    "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "harbor-gw"}},
                     "podSelector": {"matchLabels": {"app.kubernetes.io/component": "gateway"}},
                 }
             ],
@@ -254,7 +254,7 @@ def test_cli_renders_applyable_manifests(desktop, monkeypatch, capsys) -> None:
     documents = list(yaml.safe_load_all(out))
     assert [document["kind"] for document in documents] == ["NetworkPolicy", "NetworkPolicy", "Service", "Deployment"]
     assert {document["metadata"]["namespace"] for document in documents} == {"desktops"}
-    assert "http://deer-flow-desktop.desktops.svc.cluster.local:3211" in err
+    assert "http://harbor-desktop.desktops.svc.cluster.local:3211" in err
 
 
 def test_cli_reports_missing_image(desktop, monkeypatch, capsys) -> None:
@@ -273,7 +273,7 @@ def _helm_desktop(*settings: str) -> dict[str, dict]:
     helm = shutil.which("helm")
     if helm is None:
         pytest.skip("helm is unavailable")
-    command = [helm, "template", "deer-flow", str(CHART), "--show-only", "templates/computer-desktop.yaml"]
+    command = [helm, "template", "harbor", str(CHART), "--show-only", "templates/computer-desktop.yaml"]
     for setting in ("computerUse.desktop.enabled=true", f"computerUse.desktop.image={IMAGE}", f"computerUse.desktop.token.secretName={TOKEN_SECRET}", *settings):
         command.extend(["--set", setting])
     rendered = subprocess.run(command, check=True, capture_output=True, text=True, encoding="utf-8").stdout

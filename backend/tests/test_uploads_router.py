@@ -23,11 +23,11 @@ from app.gateway import run_input_files, upload_ingestion
 from app.gateway.auth.models import User
 from app.gateway.deps import get_config
 from app.gateway.routers import uploads
-from deerflow.config.paths import Paths
-from deerflow.sandbox.lease import get_sandbox_lease_manager
-from deerflow.sandbox.sandbox import CommandOutput
-from deerflow.uploads.companions import resolve_companion
-from deerflow.uploads.manager import cleanup_stale_upload_staging_files
+from harbor.config.paths import Paths
+from harbor.sandbox.lease import get_sandbox_lease_manager
+from harbor.sandbox.sandbox import CommandOutput
+from harbor.uploads.companions import resolve_companion
+from harbor.uploads.manager import cleanup_stale_upload_staging_files
 
 
 class ChunkedUpload:
@@ -109,7 +109,7 @@ def test_upload_files_writes_thread_storage_and_skips_local_sandbox_sync(tmp_pat
 @pytest.mark.parametrize(("mounted", "release_error"), [(True, None), (False, None), (False, OSError("lease close failed"))])
 async def test_queued_upload_companion_stays_valid_after_staging_removal(tmp_path, monkeypatch, mounted, release_error):
     paths = Paths(tmp_path)
-    monkeypatch.setattr("deerflow.config.paths._paths", paths)
+    monkeypatch.setattr("harbor.config.paths._paths", paths)
     provider = _mounted_provider()
     provider.uses_thread_data_mounts = mounted
     monkeypatch.setattr(uploads, "get_sandbox_provider", lambda: provider)
@@ -162,7 +162,7 @@ async def test_queued_upload_companion_stays_valid_after_staging_removal(tmp_pat
 @pytest.mark.parametrize("failure", ["probe", "copy", "promotion", "lost_ack", "cleanup_unreachable"])
 async def test_failed_queued_upload_cleans_remote_copies_before_pooling(tmp_path, monkeypatch, failure):
     paths = Paths(tmp_path)
-    monkeypatch.setattr("deerflow.config.paths._paths", paths)
+    monkeypatch.setattr("harbor.config.paths._paths", paths)
     provider = MagicMock()
     provider.uses_thread_data_mounts = False
     remote = tmp_path / "remote"
@@ -248,7 +248,7 @@ async def test_failed_queued_upload_cleans_remote_copies_before_pooling(tmp_path
 @pytest.mark.asyncio
 async def test_queued_upload_retry_preserves_a_file_that_claimed_its_destination(tmp_path, monkeypatch):
     paths = Paths(tmp_path)
-    monkeypatch.setattr("deerflow.config.paths._paths", paths)
+    monkeypatch.setattr("harbor.config.paths._paths", paths)
     monkeypatch.setattr(uploads, "get_sandbox_provider", _mounted_provider)
     config = SimpleNamespace()
     thread_id, user_id = "thread-queue", "user-queue"
@@ -1012,7 +1012,7 @@ def test_startup_cleanup_reclaims_a_published_staging_alias_immediately(tmp_path
     name is removed leaves ``notes.txt`` and its ``.upload-*.part`` alias on one
     inode. The next startup must reclaim the alias at once: left in place, the
     destination fails the multi-link check on its next replacement upload."""
-    from deerflow.uploads.manager import validate_upload_destination
+    from harbor.uploads.manager import validate_upload_destination
 
     thread_uploads_dir = tmp_path / "threads" / "thread-local" / "user-data" / "uploads"
     thread_uploads_dir.mkdir(parents=True)
@@ -1236,7 +1236,7 @@ def test_upload_files_releases_non_local_sandbox_when_sync_fails(tmp_path, failu
 
 @pytest.mark.parametrize("run_finishes_during_sync", [False, True])
 def test_upload_files_keeps_active_run_sandbox_until_last_holder_finishes(tmp_path, run_finishes_during_sync):
-    from deerflow.sandbox.lease import discard_sandbox_lease_manager, get_sandbox_lease_manager
+    from harbor.sandbox.lease import discard_sandbox_lease_manager, get_sandbox_lease_manager
 
     async def go():
         provider = MagicMock()
@@ -2459,10 +2459,10 @@ def test_upload_keeps_the_original_when_an_extension_converter_fails(tmp_path, l
 @pytest.mark.parametrize("staged_with_converter", [True, False])
 async def test_queued_upload_survives_a_converter_installed_or_removed_before_publish(tmp_path, monkeypatch, load_document_converter, staged_with_converter):
     """A restart can change the convertible suffixes between staging and publishing."""
-    from deerflow.extensions import reset_loaded_extensions
+    from harbor.extensions import reset_loaded_extensions
 
     paths = Paths(tmp_path)
-    monkeypatch.setattr("deerflow.config.paths._paths", paths)
+    monkeypatch.setattr("harbor.config.paths._paths", paths)
     monkeypatch.setattr(uploads, "get_sandbox_provider", lambda: _mounted_provider())
     config = SimpleNamespace(uploads={"auto_convert_documents": True})
     thread_id, user_id = "thread-queue", "user-queue"
@@ -2497,7 +2497,7 @@ def test_staged_original_is_never_looked_up_under_its_companion_name(tmp_path):
 @pytest.mark.asyncio
 async def test_queued_upload_is_converted_by_an_extension_converter(tmp_path, monkeypatch, load_document_converter):
     paths = Paths(tmp_path)
-    monkeypatch.setattr("deerflow.config.paths._paths", paths)
+    monkeypatch.setattr("harbor.config.paths._paths", paths)
     monkeypatch.setattr(uploads, "get_sandbox_provider", lambda: _mounted_provider())
     load_document_converter(lambda path: f"# {path.suffix}: {path.read_bytes().decode()}\n")
     config = SimpleNamespace(uploads={"auto_convert_documents": True})
@@ -2648,7 +2648,7 @@ def test_upload_legacy_doc_stays_raw_even_when_conversion_is_enabled(tmp_path):
 
 def test_upload_files_returns_500_without_leaking_invalid_server_sandbox_selector(tmp_path, monkeypatch):
     """Invalid server-side ``sandbox.use`` must fail as HTTP 500 without echoing the selector."""
-    from deerflow.sandbox import sandbox_provider as sandbox_provider_module
+    from harbor.sandbox import sandbox_provider as sandbox_provider_module
 
     thread_uploads_dir = tmp_path / "uploads"
     thread_uploads_dir.mkdir(parents=True)

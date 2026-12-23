@@ -111,7 +111,7 @@ beforeEach(() => {
   clearLocaleCookie();
   window.history.replaceState(null, "", "/");
   document.documentElement.lang = "en-US";
-  document.documentElement.style.removeProperty("--df-header-height");
+  document.documentElement.style.removeProperty("--harbor-header-height");
   rs.spyOn(globalThis, "fetch").mockResolvedValue(
     new Response(null, { status: 204 }),
   );
@@ -281,10 +281,10 @@ describe("LanguageSwitch", () => {
 });
 
 describe("AnnouncementBanner", () => {
-  it("dismisses persistently in localStorage and updates --df-header-height", async () => {
+  it("dismisses persistently in localStorage and updates --harbor-header-height", async () => {
     const { unmount } = render(<AnnouncementBanner />);
     expect(
-      document.documentElement.style.getPropertyValue("--df-header-height"),
+      document.documentElement.style.getPropertyValue("--harbor-header-height"),
     ).toBe("100px");
 
     fireEvent.click(
@@ -299,7 +299,7 @@ describe("AnnouncementBanner", () => {
       "1",
     );
     expect(
-      document.documentElement.style.getPropertyValue("--df-header-height"),
+      document.documentElement.style.getPropertyValue("--harbor-header-height"),
     ).toBe("64px");
 
     unmount();
@@ -324,7 +324,7 @@ describe("Header & Footer shell", () => {
       </LandingLocaleProvider>,
     );
 
-    expect(screen.getAllByText("DeerFlow").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("Harbor").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByRole("button", { name: "Product" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Integrations" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Developers" })).toBeTruthy();
@@ -377,7 +377,7 @@ describe("Header & Footer shell", () => {
       screen.getByRole("button", { name: "Copy quick-start commands" }),
     );
     expect(writeText).toHaveBeenCalledWith(
-      "git clone https://github.com/bytedance/deer-flow.git && cd deer-flow && make config && make install && make dev",
+      "git clone https://github.com/badhope/harbor.git && cd harbor && make config && make install && make dev",
     );
     await waitFor(() => {
       expect(screen.getByText("Copied")).toBeTruthy();
@@ -423,7 +423,7 @@ describe("Header & Footer shell", () => {
     });
     expect(execCommand).toHaveBeenCalledWith("copy");
     expect(copiedValue).toBe(
-      "git clone https://github.com/bytedance/deer-flow.git && cd deer-flow && make config && make install && make dev",
+      "git clone https://github.com/badhope/harbor.git && cd harbor && make config && make install && make dev",
     );
     expect(screen.getByRole("status").textContent).toContain(
       "Quick-start commands copied to clipboard",

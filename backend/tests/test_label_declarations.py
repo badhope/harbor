@@ -210,7 +210,7 @@ def test_every_real_applied_label_is_enforced(files, capsys, label):
 @pytest.mark.skipif(shutil.which("node") is None, reason="Workflow replay requires Node.js")
 def test_pr_area_labels_cover_backend_packages():
     harness = "backend/packages/harness"
-    deerflow = REPO_ROOT / harness / "deerflow"
+    harbor = REPO_ROOT / harness / "harbor"
     specific_areas = {
         "agents": "area:agents",
         "subagents": "area:agents",
@@ -221,15 +221,15 @@ def test_pr_area_labels_cover_backend_packages():
     }
     cases = [
         ([f"{harness}/pyproject.toml", "backend/uv.lock"], {"area:backend", "area:deps"}),
-        (["backend/packages/extension-api/deerflow_extension_api/__init__.py"], {"area:backend"}),
-        ([f"{harness}/deerflow/__init__.py"], {"area:backend"}),
-        ([f"{harness}/deerflow/agents_extra/example.py"], {"area:backend"}),
+        (["backend/packages/extension-api/harbor_extension_api/__init__.py"], {"area:backend"}),
+        ([f"{harness}/harbor/__init__.py"], {"area:backend"}),
+        ([f"{harness}/harbor/agents_extra/example.py"], {"area:backend"}),
         (
-            ["frontend/src/example.tsx", f"{harness}/deerflow/agents/example.py", f"{harness}/deerflow/community/README.md"],
+            ["frontend/src/example.tsx", f"{harness}/harbor/agents/example.py", f"{harness}/harbor/community/README.md"],
             {"area:frontend", "area:agents", "area:backend", "area:docs"},
         ),
     ]
-    for directory in sorted(deerflow.iterdir()):
+    for directory in sorted(harbor.iterdir()):
         if directory.is_dir() and directory.name != "__pycache__":
             path = directory.relative_to(REPO_ROOT).as_posix()
             area = specific_areas.get(directory.name, "area:backend")
@@ -252,11 +252,11 @@ def test_pr_area_labels_cover_the_helm_chart():
     """
     cases = [
         (
-            ["deploy/helm/deer-flow/templates/nginx-deployment.yaml", "backend/tests/test_helm_image_pull_secrets.py"],
+            ["deploy/helm/harbor/templates/nginx-deployment.yaml", "backend/tests/test_helm_image_pull_secrets.py"],
             {"area:ci"},
         ),
-        (["deploy/helm/deer-flow/Chart.yaml"], {"area:ci"}),
-        (["deploy/helm/deer-flow/README.md", "deploy/helm/deer-flow/values.yaml"], {"area:ci", "area:docs"}),
+        (["deploy/helm/harbor/Chart.yaml"], {"area:ci"}),
+        (["deploy/helm/harbor/README.md", "deploy/helm/harbor/values.yaml"], {"area:ci", "area:docs"}),
     ]
 
     for (paths, expected), labels in zip(cases, replay_area_labels([paths for paths, _ in cases]), strict=True):
@@ -316,7 +316,7 @@ async function run(dryRun) {
       removeLabel: async ({ issue_number, name }) => calls.push(['remove', issue_number, name]),
     } },
   };
-  await reconcile(github, { repo: { owner: 'bytedance', repo: 'deer-flow' } },
+  await reconcile(github, { repo: { owner: 'bytedance', repo: 'harbor' } },
     { info() {} }, { env: { DRY_RUN: String(dryRun) } });
   return calls;
 }

@@ -11,7 +11,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from app.gateway.deps import get_config
 from app.gateway.services import build_thread_checkpoint_state_accessor
-from deerflow.agents.middlewares.context_usage_middleware import CONTEXT_USAGE_KEY, ContextUsageSnapshot
+from harbor.agents.middlewares.context_usage_middleware import CONTEXT_USAGE_KEY, ContextUsageSnapshot
 
 logger = logging.getLogger(__name__)
 

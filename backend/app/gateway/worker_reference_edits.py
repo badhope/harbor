@@ -7,8 +7,8 @@ from typing import Annotated, Any, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.gateway.mention_edits import ends_mention_label, iter_mention_starts
-from deerflow.coordination_references import MAX_WORKER_MENTION_SPANS, Span, read_worker_mention_spans, read_worker_references, utf16_offsets
-from deerflow.coordination_runtime import MAX_WORKER_TITLE_LENGTH
+from harbor.coordination_references import MAX_WORKER_MENTION_SPANS, Span, read_worker_mention_spans, read_worker_references, utf16_offsets
+from harbor.coordination_runtime import MAX_WORKER_TITLE_LENGTH
 
 
 class WorkerMentionSpan(BaseModel):

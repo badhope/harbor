@@ -13,14 +13,14 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
-from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
-from deerflow.agents.middlewares.tool_progress_middleware import ToolProgressMiddleware
-from deerflow.agents.middlewares.tool_receipt import TOOL_RECEIPT_KEY
-from deerflow.agents.middlewares.tool_receipt_middleware import ToolReceiptMiddleware
-from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY, normalize_tool_message
-from deerflow.agents.thread_state import ThreadState
-from deerflow.config.tool_progress_config import ToolProgressConfig
+from harbor.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+from harbor.agents.middlewares.tool_progress_middleware import ToolProgressMiddleware
+from harbor.agents.middlewares.tool_receipt import TOOL_RECEIPT_KEY
+from harbor.agents.middlewares.tool_receipt_middleware import ToolReceiptMiddleware
+from harbor.agents.middlewares.tool_result_meta import TOOL_META_KEY, normalize_tool_message
+from harbor.agents.thread_state import ThreadState
+from harbor.config.tool_progress_config import ToolProgressConfig
 
 
 @pytest.mark.parametrize("error", ["Unauthorized", {"code": 401, "message": "Unauthorized"}, ["missing config"], 500, True, "no results found"])
@@ -54,8 +54,8 @@ def test_actual_tool_json_errors_are_still_classified(name, status):
 
 @pytest.mark.parametrize("ranged", [False, True])
 def test_a_marked_read_failure_is_an_error_result(monkeypatch, ranged):
-    from deerflow.sandbox import tools as sandbox_tools
-    from deerflow.sandbox.read_failure import ReadFailureText
+    from harbor.sandbox import tools as sandbox_tools
+    from harbor.sandbox.read_failure import ReadFailureText
 
     runtime = SimpleNamespace(tool_call_id="read-1", state={}, context={})
     failure = ReadFailureText("Error: No such file or directory")
@@ -98,8 +98,8 @@ class _ModelRequests(BaseCallbackHandler):
 @pytest.mark.parametrize("first_kind", ["json_error", "error_prose", "marker_prose", "success", "missing", "truncated"])
 @pytest.mark.asyncio
 async def test_native_read_file_keeps_followup_reads_available(tmp_path, monkeypatch, mode, progress_enabled, first_kind):
-    from deerflow.sandbox import tools as sandbox_tools
-    from deerflow.sandbox.local.local_sandbox import LocalSandbox
+    from harbor.sandbox import tools as sandbox_tools
+    from harbor.sandbox.local.local_sandbox import LocalSandbox
 
     outputs = tmp_path / "outputs"
     outputs.mkdir()
@@ -177,7 +177,7 @@ async def test_native_read_file_keeps_followup_reads_available(tmp_path, monkeyp
 @pytest.mark.asyncio
 @pytest.mark.parametrize("exc,category", [(FileNotFoundError("missing provider"), "not_found"), (PermissionError("denied"), "permission"), (TimeoutError("slow"), "transient"), (RuntimeError("403 forbidden"), "unknown")])
 async def test_read_file_async_initialization_failure_has_producer_state(monkeypatch, exc, category):
-    from deerflow.sandbox import tools as sandbox_tools
+    from harbor.sandbox import tools as sandbox_tools
 
     @asynccontextmanager
     async def authorized(_runtime):

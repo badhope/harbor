@@ -16,9 +16,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from deerflow.community.browser_automation import session as session_mod
-from deerflow.community.browser_automation import tools
-from deerflow.community.browser_automation.session import (
+from harbor.community.browser_automation import session as session_mod
+from harbor.community.browser_automation import tools
+from harbor.community.browser_automation.session import (
     _LIVE_FRAME_JPEG_QUALITY,
     BrowserLiveViewerError,
     BrowserSession,
@@ -46,7 +46,7 @@ def isolated_worker_env(monkeypatch):
 def public_dns():
     """Keep mocked tool calls offline while exercising the real URL safety check."""
     with patch(
-        "deerflow.community.browser_automation.tools._resolve_host_addresses",
+        "harbor.community.browser_automation.tools._resolve_host_addresses",
         return_value=[ipaddress.ip_address("93.184.216.34")],
     ):
         yield
@@ -522,7 +522,7 @@ async def test_click_fast_fails_on_stale_ref_without_blocking():
     with pytest.raises(RuntimeError, match="no longer on the page"):
         await session._click(7)
 
-    page.locator.assert_called_once_with('[data-df-ref="7"]')
+    page.locator.assert_called_once_with('[data-harbor-ref="7"]')
 
 
 @pytest.mark.asyncio

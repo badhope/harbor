@@ -293,7 +293,7 @@ def test_maintenance_matches_unit_test_services_and_isolates_publication(mainten
     assert jobs["measure"]["strategy"]["matrix"]["sample"] == [1, 2, 3]
     assert jobs["combine"]["needs"] == "measure"
     assert maintenance[True]["workflow_dispatch"]["inputs"]["publish"]["default"] is False
-    assert jobs["publish"]["if"] == "github.repository == 'bytedance/deer-flow' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish"
+    assert jobs["publish"]["if"] == "github.repository == 'badhope/harbor' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish"
     assert jobs["publish"]["needs"] == "combine"
     assert jobs["publish"]["permissions"] == {"contents": "write", "pull-requests": "write"}
 

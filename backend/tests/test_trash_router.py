@@ -24,10 +24,10 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from app.gateway.authz import AuthContext, Permissions
 from app.gateway.deps import get_config
 from app.gateway.routers import project_documents, projects, trash
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
-from deerflow.persistence.projects import ProjectDocumentRepository, ProjectRepository
-from deerflow.persistence.thread_meta import ThreadMetaRepository
-from deerflow.runtime.user_context import reset_current_user, set_current_user
+from harbor.persistence.engine import close_engine, get_session_factory, init_engine
+from harbor.persistence.projects import ProjectDocumentRepository, ProjectRepository
+from harbor.persistence.thread_meta import ThreadMetaRepository
+from harbor.runtime.user_context import reset_current_user, set_current_user
 
 _STUB_PERMISSIONS: list[str] = [
     Permissions.PROJECTS_READ,
@@ -80,12 +80,12 @@ def _as_user(user_id: str) -> dict[str, str]:
 
 @pytest.fixture(autouse=True)
 def _isolate(tmp_path, monkeypatch):
-    import deerflow.config.paths as paths_mod
-    from deerflow.config.app_config import AppConfig, reset_app_config, set_app_config
+    import harbor.config.paths as paths_mod
+    from harbor.config.app_config import AppConfig, reset_app_config, set_app_config
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(paths_mod, "_paths", None)
-    set_app_config(AppConfig(sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"}))
+    set_app_config(AppConfig(sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"}))
     yield
     try:
         anyio.run(close_engine)
@@ -119,7 +119,7 @@ def _get_row(app: FastAPI, document_id: str, *, user_id: str = "user-a") -> dict
 def _set_trashed_at(document_id: str, when: datetime) -> None:
     from sqlalchemy import update as sa_update
 
-    from deerflow.persistence.projects.model import ProjectDocumentRow
+    from harbor.persistence.projects.model import ProjectDocumentRow
 
     async def _run() -> None:
         sf = get_session_factory()
@@ -131,8 +131,8 @@ def _set_trashed_at(document_id: str, when: datetime) -> None:
 
 
 def _original_path(app: FastAPI, row: dict, *, user_id: str = "user-a") -> Path:
-    from deerflow.config.paths import get_paths
-    from deerflow.projects.documents import original_file_path
+    from harbor.config.paths import get_paths
+    from harbor.projects.documents import original_file_path
 
     return original_file_path(get_paths(), user_id=user_id, row=row)
 
@@ -140,12 +140,12 @@ def _original_path(app: FastAPI, row: dict, *, user_id: str = "user-a") -> Path:
 @pytest.mark.parametrize("filename", ["notes.txt", "a" * 251 + ".txt"])
 def test_long_workspace_document_lifecycle(tmp_path, monkeypatch, filename):
     """Real router/file operations must work beyond Windows' legacy MAX_PATH."""
-    from deerflow.config.paths import get_paths
-    from deerflow.projects.trash import run_trash_retention_sweep
+    from harbor.config.paths import get_paths
+    from harbor.projects.trash import run_trash_retention_sweep
 
     home = tmp_path / ("nested-" + "a" * 73) / ("nested-" + "b" * 73) / ("nested-" + "c" * 73)
     assert len(str(home)) > 260
-    monkeypatch.setenv("DEER_FLOW_HOME", str(home))
+    monkeypatch.setenv("HARBOR_HOME", str(home))
     app = _build_app(tmp_path)
     with TestClient(app) as client:
         origin = _create_project(client, name="Origin")
@@ -188,18 +188,18 @@ class TestTrashListing:
         """A transient config loss must not shorten a 365-day retention to 30 days."""
         from app.gateway.auth_disabled import AUTH_DISABLED_USER_ID
         from app.gateway.auth_middleware import AuthMiddleware
-        from deerflow.config.app_config import get_app_config, reset_app_config
-        from deerflow.config.extensions_config import reset_extensions_config
+        from harbor.config.app_config import get_app_config, reset_app_config
+        from harbor.config.extensions_config import reset_extensions_config
 
         config_path = tmp_path / "config.yaml"
-        config_text = "sandbox:\n  use: deerflow.sandbox.local:LocalSandboxProvider\nprojects:\n  trash_retention_days: 365\n"
+        config_text = "sandbox:\n  use: harbor.sandbox.local:LocalSandboxProvider\nprojects:\n  trash_retention_days: 365\n"
         config_path.write_text(config_text, encoding="utf-8")
         extensions_path = tmp_path / "extensions_config.json"
         extensions_path.write_text('{"mcpServers": {}, "skills": {}}', encoding="utf-8")
-        monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
-        monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
-        monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
-        monkeypatch.delenv("DEER_FLOW_ENV", raising=False)
+        monkeypatch.setenv("HARBOR_CONFIG_PATH", str(config_path))
+        monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+        monkeypatch.setenv("HARBOR_AUTH_DISABLED", "1")
+        monkeypatch.delenv("HARBOR_ENV", raising=False)
         monkeypatch.delenv("ENVIRONMENT", raising=False)
         reconciliation_time = 0.0
         monkeypatch.setattr(trash, "time", SimpleNamespace(monotonic=lambda: reconciliation_time))

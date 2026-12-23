@@ -12,11 +12,11 @@ from langchain_core.messages.content import create_text_block
 from langchain_core.tools import tool
 from pydantic import PrivateAttr
 
-from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
-from deerflow.agents.middlewares.read_before_write_middleware import READ_MARK_KEY, ReadBeforeWriteMiddleware
-from deerflow.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
-from deerflow.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
-from deerflow.agents.thread_state import ThreadState
+from harbor.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
+from harbor.agents.middlewares.read_before_write_middleware import READ_MARK_KEY, ReadBeforeWriteMiddleware
+from harbor.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
+from harbor.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
+from harbor.agents.thread_state import ThreadState
 
 
 class _ScriptedModel(FakeMessagesListChatModel):
@@ -141,9 +141,9 @@ async def test_reread_near_limit_after_file_edit(tmp_path, async_mode, edit_resu
 @pytest.mark.asyncio
 @pytest.mark.parametrize("async_mode", [False, True])
 async def test_trimmed_delegations_preserve_progress_in_admitted_batch(async_mode):
-    from deerflow.agents.lead_agent.agent import build_middlewares
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.sandbox_config import SandboxConfig
+    from harbor.agents.lead_agent.agent import build_middlewares
+    from harbor.config.app_config import AppConfig
+    from harbor.config.sandbox_config import SandboxConfig
 
     observed = []
     delegated = []
@@ -161,7 +161,7 @@ async def test_trimmed_delegations_preserve_progress_in_admitted_batch(async_mod
         return "Done."
 
     config = {"configurable": {"subagent_enabled": True, "max_concurrent_subagents": 1}}
-    app_config = AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
+    app_config = AppConfig(sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"))
     chain = build_middlewares(config, model_name=None, app_config=app_config, memory_enabled=False, available_skills=set())
     middlewares = [mw for mw in chain if isinstance(mw, (LoopDetectionMiddleware, SubagentLimitMiddleware))]
     calls = [
@@ -230,7 +230,7 @@ async def test_unchanged_results_and_changing_errors_still_stop(async_mode, fail
         executions.append(len(executions) + 1)
         metadata = {"receipt": {"id": len(executions)}}
         if failure == "metadata":
-            metadata["deerflow_tool_meta"] = {"status": "error", "error_type": "transient"}
+            metadata["harbor_tool_meta"] = {"status": "error", "error_type": "transient"}
         return ToolMessage(
             content=f"Attempt {executions[-1]} failed" if failure else "No change",
             status="error" if failure == "native" else "success",
@@ -399,7 +399,7 @@ def _runtime():
     return SimpleNamespace(context={"thread_id": "history", "run_id": "history"})
 
 
-@pytest.mark.parametrize("metadata", [None, [], {"deerflow_tool_meta": ["error"]}, {READ_MARK_KEY: {"path": [], "hash": {}}}, {READ_MARK_KEY: {"path": "/report", "hash": "not-a-digest"}}])
+@pytest.mark.parametrize("metadata", [None, [], {"harbor_tool_meta": ["error"]}, {READ_MARK_KEY: {"path": [], "hash": {}}}, {READ_MARK_KEY: {"path": "/report", "hash": "not-a-digest"}}])
 def test_malformed_persisted_metadata_cannot_disable_loop_protection(metadata):
     loop = LoopDetectionMiddleware()
     messages = []

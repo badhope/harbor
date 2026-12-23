@@ -1,49 +1,49 @@
-# DeerMem portability demo (other-agent integration)
+# HarborMem portability demo (other-agent integration)
 
-`backends/deermem/` is a **self-contained, portable** memory backend. It has
-exactly **one** `from deerflow` line -- the ABC contract
-(`from deerflow.agents.memory.manager import MemoryManager` in `deer_mem.py`).
+`backends/harbormem/` is a **self-contained, portable** memory backend. It has
+exactly **one** `from harbor` line -- the ABC contract
+(`from harbor.agents.memory.manager import MemoryManager` in `harbor_mem.py`).
 Everything else is relative imports within the folder. So another agent can
-adopt DeerMem in three steps, with **zero deer-flow code**.
+adopt HarborMem in three steps, with **zero harbor code**.
 
 ## Three steps
 
 1. **Vendor the host contract** -- copy `agents/memory/manager.py` (the `MemoryManager`
    ABC + `get_memory_manager()` factory + `_scan_backends()`) into your agent's
    tree. It is small and host-neutral (9 abstract methods + a drop-in factory).
-   (A minimal ABC is enough if you instantiate `DeerMem` directly.)
+   (A minimal ABC is enough if you instantiate `HarborMem` directly.)
 
-2. **Drop the backend** -- copy the `backends/deermem/` folder into your agent's
-   `backends/`. Change exactly **one line** in `deer_mem.py`:
+2. **Drop the backend** -- copy the `backends/harbormem/` folder into your agent's
+   `backends/`. Change exactly **one line** in `harbor_mem.py`:
    ```python
    # from
-   from deerflow.agents.memory.manager import MemoryManager
+   from harbor.agents.memory.manager import MemoryManager
    # to (your agent's vendored contract)
    from <your_agent>.memory.manager import MemoryManager
    ```
    Nothing else in the folder needs editing (all other imports are relative).
 
-3. **Configure** -- drop a `deermem_manager.yaml` (see below) and call
-   `get_memory_manager()` (or construct `DeerMem(backend_config=...)` directly).
+3. **Configure** -- drop a `harbormem_manager.yaml` (see below) and call
+   `get_memory_manager()` (or construct `HarborMem(backend_config=...)` directly).
 
-DeerMem runs with **zero `backend_config`** (defaults: storage at
-`$DEERMEM_DATA_DIR` / `~/.deermem/`, no LLM so non-LLM ops work; set `model` to
-enable memory extraction). See `deermem_manager.yaml`.
+HarborMem runs with **zero `backend_config`** (defaults: storage at
+`$HARBOR_MEM_DATA_DIR` / `~/.harbormem/`, no LLM so non-LLM ops work; set `model` to
+enable memory extraction). See `harbormem_manager.yaml`.
 
 ## Proof
 
-`tests/test_deermem_self_contained.py::test_portability_vendor_to_other_agent`
-copies `backends/deermem/` into a temp package, repoints the one ABC import to
+`tests/test_harbormem_self_contained.py::test_portability_vendor_to_other_agent`
+copies `backends/harbormem/` into a temp package, repoints the one ABC import to
 a minimal vendored `manager.py`, imports it, and runs an `import_memory` ->
-`get_context` round-trip -- with **zero deer-flow dependency at runtime**.
+`get_context` round-trip -- with **zero harbor dependency at runtime**.
 
 ## Sample config
 
-`deermem_manager.yaml`:
+`harbormem_manager.yaml`:
 ```yaml
-manager_class: deermem
+manager_class: harbormem
 backend_config:
-  storage_path: ~/.myagent/memory      # empty = $DEERMEM_DATA_DIR / ~/.deermem/
+  storage_path: ~/.myagent/memory      # empty = $HARBOR_MEM_DATA_DIR / ~/.harbormem/
   model:                               # memory-update LLM (empty = no LLM)
     provider: openai                   # any langchain init_chat_model provider
     model: gpt-4o-mini

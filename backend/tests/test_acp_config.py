@@ -3,14 +3,14 @@
 import pytest
 from pydantic import ValidationError
 
-from deerflow.config.acp_config import ACPAgentConfig
-from deerflow.config.app_config import AppConfig
+from harbor.config.acp_config import ACPAgentConfig
+from harbor.config.app_config import AppConfig
 
 
 def test_app_config_parses_acp_agents():
     config = AppConfig.model_validate(
         {
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
             "acp_agents": {
                 "claude_code": {"command": "claude-code-acp", "description": "Claude Code"},
                 "codex": {"command": "codex-acp", "description": "Codex CLI", "args": ["--flag"], "env": {"FOO": "bar"}, "timeout_seconds": 60},

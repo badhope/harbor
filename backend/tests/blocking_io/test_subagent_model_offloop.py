@@ -22,8 +22,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.agents.middlewares import tool_error_handling_middleware
-from deerflow.models.openai_codex_provider import CodexChatModel
+from harbor.agents.middlewares import tool_error_handling_middleware
+from harbor.models.openai_codex_provider import CodexChatModel
 
 pytestmark = pytest.mark.asyncio
 
@@ -34,22 +34,22 @@ _MISSING = object()
 def _real_subagent_executor() -> Iterator[SimpleNamespace]:
     """Import the real executor despite the suite-level circular-import mock.
 
-    ``deerflow.models`` and ``deerflow.agents`` stay real here: this test builds
+    ``harbor.models`` and ``harbor.agents`` stay real here: this test builds
     an actual Codex provider and patches the real middleware builder.
     """
-    original_executor = sys.modules.get("deerflow.subagents.executor", _MISSING)
-    parent_module = sys.modules.get("deerflow.subagents")
+    original_executor = sys.modules.get("harbor.subagents.executor", _MISSING)
+    parent_module = sys.modules.get("harbor.subagents")
     original_parent_executor = getattr(parent_module, "executor", _MISSING) if parent_module is not None else _MISSING
 
-    sys.modules.pop("deerflow.subagents.executor", None)
+    sys.modules.pop("harbor.subagents.executor", None)
     try:
-        module = importlib.import_module("deerflow.subagents.executor")
+        module = importlib.import_module("harbor.subagents.executor")
         yield module
     finally:
         if original_executor is _MISSING:
-            sys.modules.pop("deerflow.subagents.executor", None)
+            sys.modules.pop("harbor.subagents.executor", None)
         else:
-            sys.modules["deerflow.subagents.executor"] = original_executor
+            sys.modules["harbor.subagents.executor"] = original_executor
 
         if parent_module is not None:
             if original_parent_executor is _MISSING:
@@ -62,16 +62,16 @@ def _real_subagent_executor() -> Iterator[SimpleNamespace]:
 
 
 def _codex_config():
-    from deerflow.config.app_config import AppConfig
+    from harbor.config.app_config import AppConfig
 
     return AppConfig.model_validate(
         {
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
             "models": [
                 {
                     "name": "fixture-codex",
                     "model": "fixture-model",
-                    "use": "deerflow.models.openai_codex_provider:CodexChatModel",
+                    "use": "harbor.models.openai_codex_provider:CodexChatModel",
                 }
             ],
             "memory": {"enabled": False},
@@ -97,7 +97,7 @@ def credential_reads(tmp_path, monkeypatch):
 
 
 async def test_subagent_builds_its_chat_model_off_the_loop(credential_reads, monkeypatch):
-    from deerflow.subagents.config import SubagentConfig
+    from harbor.subagents.config import SubagentConfig
 
     loop_thread = threading.get_ident()
     with _real_subagent_executor() as executor_module:

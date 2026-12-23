@@ -15,9 +15,9 @@ import pytest
 from fastapi import HTTPException
 from langchain_core.messages import HumanMessage
 
-from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.journal import RunJournal
+from harbor.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
+from harbor.runtime.events.store.memory import MemoryRunEventStore
+from harbor.runtime.journal import RunJournal
 
 
 class _ModelRequestFake:
@@ -50,7 +50,7 @@ async def test_list_run_events_forwards_task_id_and_after_seq():
 
     class FakeRequest:
         app = FakeApp()
-        _deerflow_test_bypass_auth = True
+        _harbor_test_bypass_auth = True
         cookies: dict = {}
 
     query = dict(
@@ -87,10 +87,10 @@ async def test_run_event_pages_do_not_mix_dispatches_that_share_call_zero(tmp_pa
 
     from app.gateway.auth.models import User
     from app.gateway.routers import thread_runs
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
-    from deerflow.runtime.events.store.db import DbRunEventStore
-    from deerflow.runtime.events.store.jsonl import JsonlRunEventStore
-    from deerflow.runtime.user_context import reset_current_user, set_current_user
+    from harbor.persistence.engine import close_engine, get_session_factory, init_engine
+    from harbor.runtime.events.store.db import DbRunEventStore
+    from harbor.runtime.events.store.jsonl import JsonlRunEventStore
+    from harbor.runtime.user_context import reset_current_user, set_current_user
 
     schema = None
     if backend == "postgres":
@@ -186,7 +186,7 @@ async def test_list_run_events_redacts_historical_run_start_metadata():
 
     class FakeRequest:
         app = FakeApp()
-        _deerflow_test_bypass_auth = True
+        _harbor_test_bypass_auth = True
         cookies: dict = {}
 
     events = await list_run_events(
@@ -215,7 +215,7 @@ def test_run_scoped_reads_of_a_noncanonical_run_id_on_jsonl_match_the_memory_sto
     from fastapi.testclient import TestClient
 
     from app.gateway.routers import thread_runs
-    from deerflow.runtime.events.store.jsonl import JsonlRunEventStore
+    from harbor.runtime.events.store.jsonl import JsonlRunEventStore
 
     def get(store):
         app = make_authed_test_app()
@@ -246,8 +246,8 @@ async def test_effective_memory_flows_from_injection_to_the_existing_debug_api()
     mw = DynamicContextMiddleware()
 
     with (
-        mock.patch("deerflow.agents.lead_agent.prompt._get_memory_context", return_value=memory),
-        mock.patch("deerflow.agents.middlewares.dynamic_context_middleware.datetime") as mock_dt,
+        mock.patch("harbor.agents.lead_agent.prompt._get_memory_context", return_value=memory),
+        mock.patch("harbor.agents.middlewares.dynamic_context_middleware.datetime") as mock_dt,
     ):
         mock_dt.now.return_value.strftime.return_value = "2026-05-08, Friday"
         update = mw.before_agent(
@@ -270,7 +270,7 @@ async def test_effective_memory_flows_from_injection_to_the_existing_debug_api()
 
     class FakeRequest_:
         app = FakeApp()
-        _deerflow_test_bypass_auth = True
+        _harbor_test_bypass_auth = True
         cookies: dict = {}
 
     events = await list_run_events(
@@ -323,7 +323,7 @@ async def test_list_run_events_bounds_event_type_filter_cardinality(count: int) 
 
     class FakeRequest:
         app = FakeApp()
-        _deerflow_test_bypass_auth = True
+        _harbor_test_bypass_auth = True
         cookies: dict = {}
 
     event_types = ",".join(f"type-{i}" for i in range(count))
@@ -368,7 +368,7 @@ async def _event_type_filter_reaches_store(event_types: str | None) -> object:
 
     class FakeRequest:
         app = FakeApp()
-        _deerflow_test_bypass_auth = True
+        _harbor_test_bypass_auth = True
         cookies: dict = {}
 
     await list_run_events(

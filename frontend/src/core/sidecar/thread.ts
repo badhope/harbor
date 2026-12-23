@@ -2,7 +2,7 @@ import type { AgentThread } from "@/core/threads";
 
 import { normalizeSidecarContexts, type SidecarContext } from "./context";
 
-export const SIDECAR_METADATA_KEY = "deerflow_sidecar";
+export const SIDECAR_METADATA_KEY = "harbor_sidecar";
 
 export type SidecarThreadMetadata = {
   [SIDECAR_METADATA_KEY]: true;
@@ -59,7 +59,7 @@ export function shouldShowInPrimaryThreadLists(thread: {
   thread_id?: string;
   metadata?: Record<string, unknown> | null;
 }) {
-  const origin = thread.metadata?.deerflow_origin;
+  const origin = thread.metadata?.harbor_origin;
   const worker =
     thread.thread_id?.startsWith("coord-worker-") &&
     typeof origin === "object" &&

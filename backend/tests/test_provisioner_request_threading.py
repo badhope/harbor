@@ -37,7 +37,7 @@ from support.shell import find_script_bash
     ],
 )
 def test_provisioner_reports_crash_loop_for_named_sandbox_container(monkeypatch, provisioner_module, phase, container, reason, alive):
-    from deerflow.community.aio_sandbox.remote_backend import RemoteSandboxBackend
+    from harbor.community.aio_sandbox.remote_backend import RemoteSandboxBackend
 
     core = MagicMock()
     status = SimpleNamespace(name=container, state=SimpleNamespace(waiting=SimpleNamespace(reason=reason)))
@@ -72,7 +72,7 @@ def test_recovery_delete_pins_pod_and_matching_service(monkeypatch, provisioner_
     core.read_namespaced_service.return_value.metadata = SimpleNamespace(
         uid="service-uid",
         resource_version="12",
-        annotations={"deer-flow/pod-uid": service_owner},
+        annotations={"harbor/pod-uid": service_owner},
     )
     monkeypatch.setattr(provisioner_module, "core_v1", core)
 
@@ -111,7 +111,7 @@ def test_presence_only_attests_absence_on_kubernetes_not_found(monkeypatch, prov
 
 
 def test_provisioner_thread_id_pattern_matches_gateway_contract(provisioner_module) -> None:
-    from deerflow.utils.thread_id import THREAD_ID_PATTERN
+    from harbor.utils.thread_id import THREAD_ID_PATTERN
 
     assert provisioner_module.SAFE_THREAD_ID_PATTERN == THREAD_ID_PATTERN
 
@@ -214,7 +214,7 @@ def test_sandbox_capability_allowlist_matches_local_docker_backend(provisioner_m
     each list is maintained in its own file, so a one-sided change would pass
     every other test.
     """
-    local_backend = Path(__file__).resolve().parents[1] / "packages/harness/deerflow/community/aio_sandbox/local_backend.py"
+    local_backend = Path(__file__).resolve().parents[1] / "packages/harness/harbor/community/aio_sandbox/local_backend.py"
     docker_caps = set(re.findall(r"--cap-add=([A-Z0-9_]+)", local_backend.read_text(encoding="utf-8")))
     spec = provisioner_module.k8s_client.ApiClient().sanitize_for_serialization(provisioner_module._build_pod("sandbox-1", "thread-1"))["spec"]
     sandbox = next(container for container in spec["containers"] if container["name"] == "sandbox")
@@ -361,7 +361,7 @@ def test_provisioner_keeps_its_own_environment_keys(monkeypatch, provisioner_mod
     reserved = {
         "AIO_BASH_MAX_SESSIONS": "9999",
         "MAX_SHELL_SESSIONS": "13",
-        "DEERFLOW_LARK_BROKER_URL": "http://spoofed",
+        "HARBOR_LARK_BROKER_URL": "http://spoofed",
     }
 
     provisioner_module.create_sandbox(
@@ -378,7 +378,7 @@ def test_provisioner_keeps_its_own_environment_keys(monkeypatch, provisioner_mod
     assert env["AIO_BASH_MAX_SESSIONS"] == "10"
     # The provisioner only sets the shell limit when the request carries one.
     assert "MAX_SHELL_SESSIONS" not in env
-    assert "DEERFLOW_LARK_BROKER_URL" not in env
+    assert "HARBOR_LARK_BROKER_URL" not in env
     assert env["DISABLE_VNC"] == "true"
 
 
@@ -509,7 +509,7 @@ def test_pod_race_adoption_marks_the_pod_before_reporting_running(monkeypatch, p
     # One best-effort mark before the URL wait and one after the final
     # attestation; both name the same Pod.
     assert core.patched_pods == ["sandbox-existing", "sandbox-existing"]
-    assert core.pod_annotations["sandbox-existing"] == {"deer-flow/adopted": "pod-sandbox-existing-0"}
+    assert core.pod_annotations["sandbox-existing"] == {"harbor/adopted": "pod-sandbox-existing-0"}
     patch_events = [index for index, event in enumerate(core.events) if event == ("patch", "sandbox-existing")]
     response_index = core.events.index(("response", "sandbox-existing"))
     assert patch_events[0] < response_index
@@ -541,7 +541,7 @@ def test_pod_race_pre_adoption_keeps_the_pod_when_a_rollback_runs_during_the_url
     assert core.deleted_pods == []
     # The mark present during the wait is the Pod UID, not a bare "true": a
     # later replacement under the same name must not inherit it.
-    assert marks_seen_during_wait == [{"deer-flow/adopted": "pod-sandbox-existing-0"}]
+    assert marks_seen_during_wait == [{"harbor/adopted": "pod-sandbox-existing-0"}]
 
 
 def test_pod_race_pre_adoption_failure_does_not_block_the_final_adoption(monkeypatch, provisioner_module):
@@ -566,7 +566,7 @@ def test_pod_race_pre_adoption_failure_does_not_block_the_final_adoption(monkeyp
     # marks the Pod and reports it Running.
     assert response.status == "Running"
     assert core.patched_pods == ["sandbox-existing"]
-    assert core.pod_annotations["sandbox-existing"] == {"deer-flow/adopted": "pod-sandbox-existing-0"}
+    assert core.pod_annotations["sandbox-existing"] == {"harbor/adopted": "pod-sandbox-existing-0"}
 
 
 def test_pod_race_pre_adoption_read_failure_does_not_block_the_final_adoption(monkeypatch, provisioner_module):
@@ -591,7 +591,7 @@ def test_pod_race_pre_adoption_read_failure_does_not_block_the_final_adoption(mo
     # Pod, marks it, and reports it Running.
     assert response.status == "Running"
     assert core.patched_pods == ["sandbox-existing"]
-    assert core.pod_annotations["sandbox-existing"] == {"deer-flow/adopted": "pod-sandbox-existing-0"}
+    assert core.pod_annotations["sandbox-existing"] == {"harbor/adopted": "pod-sandbox-existing-0"}
 
 
 def test_pod_race_pre_adoption_read_transport_error_does_not_block_the_final_adoption(monkeypatch, provisioner_module):
@@ -616,7 +616,7 @@ def test_pod_race_pre_adoption_read_transport_error_does_not_block_the_final_ado
     # still marks the Pod and reports it Running.
     assert response.status == "Running"
     assert core.patched_pods == ["sandbox-existing"]
-    assert core.pod_annotations["sandbox-existing"] == {"deer-flow/adopted": "pod-sandbox-existing-0"}
+    assert core.pod_annotations["sandbox-existing"] == {"harbor/adopted": "pod-sandbox-existing-0"}
 
 
 def test_pod_race_pre_adoption_patch_transport_error_does_not_block_the_final_adoption(monkeypatch, provisioner_module):
@@ -641,7 +641,7 @@ def test_pod_race_pre_adoption_patch_transport_error_does_not_block_the_final_ad
     # still marks the Pod and reports it Running.
     assert response.status == "Running"
     assert core.patched_pods == ["sandbox-existing"]
-    assert core.pod_annotations["sandbox-existing"] == {"deer-flow/adopted": "pod-sandbox-existing-0"}
+    assert core.pod_annotations["sandbox-existing"] == {"harbor/adopted": "pod-sandbox-existing-0"}
 
 
 def test_adoption_mark_failure_reports_instead_of_running(monkeypatch, provisioner_module):
@@ -663,7 +663,7 @@ def test_fast_path_marks_the_existing_pod_before_reporting_running(monkeypatch, 
     response = provisioner_module.create_sandbox(provisioner_module.CreateSandboxRequest(sandbox_id="sandbox-existing"))
     assert response.status == "Running"
     assert core.patched_pods == ["sandbox-existing"]
-    assert core.pod_annotations["sandbox-existing"] == {"deer-flow/adopted": "pod-sandbox-existing-0"}
+    assert core.pod_annotations["sandbox-existing"] == {"harbor/adopted": "pod-sandbox-existing-0"}
     assert core.created_pods == []
 
 
@@ -723,7 +723,7 @@ def test_fast_path_does_not_report_running_or_overwrite_a_peers_mark_when_the_po
         # the time the adoption patch would land.
         response = original_response(*args, **kwargs)
         core.pod_uids["sandbox-existing"] = "pod-sandbox-existing-replacement"
-        core.pod_annotations["sandbox-existing"] = {"deer-flow/adopted": "pod-sandbox-existing-replacement"}
+        core.pod_annotations["sandbox-existing"] = {"harbor/adopted": "pod-sandbox-existing-replacement"}
         return response
 
     monkeypatch.setattr(provisioner_module, "_sandbox_response", replace_after_attestation)
@@ -735,7 +735,7 @@ def test_fast_path_does_not_report_running_or_overwrite_a_peers_mark_when_the_po
     # creator's mark. The patch carries the attested UID in metadata.uid, so
     # the API server rejects it and the replacement's mark must survive.
     assert core.patched_pods == []
-    assert core.pod_annotations["sandbox-existing"] == {"deer-flow/adopted": "pod-sandbox-existing-replacement"}
+    assert core.pod_annotations["sandbox-existing"] == {"harbor/adopted": "pod-sandbox-existing-replacement"}
 
 
 def test_fast_path_mark_preserves_other_annotations(monkeypatch, provisioner_module):
@@ -747,7 +747,7 @@ def test_fast_path_mark_preserves_other_annotations(monkeypatch, provisioner_mod
     # Strategic merge adds the adoption key; it does not replace the map.
     assert core.pod_annotations["sandbox-existing"] == {
         "peer/note": "keep",
-        "deer-flow/adopted": "pod-sandbox-existing-0",
+        "harbor/adopted": "pod-sandbox-existing-0",
     }
 
 
@@ -840,7 +840,7 @@ def test_create_marks_a_replacement_of_the_pod_it_created_before_reporting_runni
     assert response.status == "Running"
     assert response.container_id == "pod-sandbox-new-replacement"
     assert core.patched_pods == ["sandbox-new"]
-    assert core.pod_annotations["sandbox-new"] == {"deer-flow/adopted": "pod-sandbox-new-replacement"}
+    assert core.pod_annotations["sandbox-new"] == {"harbor/adopted": "pod-sandbox-new-replacement"}
 
 
 def test_create_a_new_pod_does_not_patch_it(monkeypatch, provisioner_module):
@@ -871,7 +871,7 @@ def test_rollback_keeps_pod_adopted_after_its_read_before_the_delete(monkeypatch
 
     def adopt_then_delete(name, namespace, body=None):
         # A peer adopts the Pod after this request confirmed the Service absent.
-        core.patch_namespaced_pod(name, namespace, {"metadata": {"annotations": {"deer-flow/adopted": "true"}}})
+        core.patch_namespaced_pod(name, namespace, {"metadata": {"annotations": {"harbor/adopted": "true"}}})
         return original_delete(name, namespace, body=body)
 
     delete_pod = MagicMock(side_effect=adopt_then_delete)
@@ -894,7 +894,7 @@ def test_rollback_keeps_pod_when_adoption_lands_before_its_read(monkeypatch, pro
         # A peer adopts the Pod after the 404 absence check but before the
         # rollback reads it. The new resourceVersion alone would satisfy the
         # delete precondition, so only the adoption mark can keep the Pod.
-        core.patch_namespaced_pod(name, namespace, {"metadata": {"annotations": {"deer-flow/adopted": "true"}}})
+        core.patch_namespaced_pod(name, namespace, {"metadata": {"annotations": {"harbor/adopted": "true"}}})
         return original_read(name, namespace)
 
     monkeypatch.setattr(core, "read_namespaced_pod", MagicMock(side_effect=adopt_before_read))
@@ -953,7 +953,7 @@ def test_create_sweep_keeps_orphan_adopted_between_listing_and_delete(monkeypatc
         # sweep re-read it. Deleting from the stale list would tear that
         # sandbox down.
         if name == "sandbox-sandbox-old":
-            core.patch_namespaced_pod(name, namespace, {"metadata": {"annotations": {"deer-flow/adopted": "true"}}})
+            core.patch_namespaced_pod(name, namespace, {"metadata": {"annotations": {"harbor/adopted": "true"}}})
         return original_read(name, namespace)
 
     monkeypatch.setattr(core, "read_namespaced_pod", MagicMock(side_effect=adopt_before_read))
@@ -1221,10 +1221,10 @@ async def test_capacity_upgrade_preserves_peer_pod_after_discovery_error(monkeyp
     """Discovery failure must not bypass ownership; a later safe retry replaces."""
     from test_sandbox_orphan_reconciliation import _make_provider_for_reconciliation, _make_shared_ownership_store
 
-    from deerflow.community.aio_sandbox import aio_sandbox_provider as provider_mod
-    from deerflow.community.aio_sandbox import remote_backend as remote_mod
-    from deerflow.config.paths import Paths
-    from deerflow.sandbox.ownership import compute_lease_ttl
+    from harbor.community.aio_sandbox import aio_sandbox_provider as provider_mod
+    from harbor.community.aio_sandbox import remote_backend as remote_mod
+    from harbor.config.paths import Paths
+    from harbor.sandbox.ownership import compute_lease_ttl
 
     shared = _make_shared_ownership_store()
     old = _make_provider_for_reconciliation(worker_id="old-gateway", store=shared)
@@ -1310,11 +1310,11 @@ async def test_quarantined_pod_cleanup_recovers_after_partial_delete(monkeypatch
     """A lost Service must not strand the fenced Pod after a temporary delete failure."""
     from test_sandbox_orphan_reconciliation import _make_provider_for_reconciliation
 
-    from deerflow.community.aio_sandbox import aio_sandbox_provider as provider_mod
-    from deerflow.community.aio_sandbox import remote_backend as remote_mod
-    from deerflow.community.aio_sandbox.quarantine import SandboxQuarantine
-    from deerflow.community.aio_sandbox.sandbox_info import SandboxInfo
-    from deerflow.config.paths import Paths
+    from harbor.community.aio_sandbox import aio_sandbox_provider as provider_mod
+    from harbor.community.aio_sandbox import remote_backend as remote_mod
+    from harbor.community.aio_sandbox.quarantine import SandboxQuarantine
+    from harbor.community.aio_sandbox.sandbox_info import SandboxInfo
+    from harbor.config.paths import Paths
 
     provider = _make_provider_for_reconciliation()
     sid = "sandbox-existing"
@@ -1357,7 +1357,7 @@ async def test_quarantined_pod_cleanup_recovers_after_partial_delete(monkeypatch
         service = original_read_service(*args)
         service.metadata.uid = "service-uid"
         service.metadata.resource_version = "1"
-        service.metadata.annotations = {"deer-flow/pod-uid": old_info.container_id}
+        service.metadata.annotations = {"harbor/pod-uid": old_info.container_id}
         return service
 
     def delete_service(*args, body=None):
@@ -1582,12 +1582,12 @@ class _RecordingCoreV1:
 
     def list_namespaced_pod(self, _namespace: str, *, label_selector: str):
         self._record_k8s_call()
-        assert label_selector == "app=deer-flow-sandbox"
+        assert label_selector == "app=harbor-sandbox"
         return SimpleNamespace(items=list(self.listed_pods))
 
     def list_namespaced_service(self, _namespace: str, *, label_selector: str):
         self._record_k8s_call()
-        assert label_selector == "app=deer-flow-sandbox"
+        assert label_selector == "app=harbor-sandbox"
         return SimpleNamespace(items=[_node_port_service("sandbox-listed")])
 
 
@@ -1732,7 +1732,7 @@ def test_create_sandbox_route_threads_custom_skills_root_into_pod(
             skills_container_path="/custom-skills",
             extra_mounts=[
                 provisioner_module.ExtraMount(
-                    host_path=(f"/.deer-flow/users/alice/threads/thread-1/skills_view/{category}"),
+                    host_path=(f"/.harbor/users/alice/threads/thread-1/skills_view/{category}"),
                     container_path=f"/custom-skills/{category}",
                     read_only=True,
                 )
@@ -1849,7 +1849,7 @@ async def test_auth_middleware_unset_key(monkeypatch: pytest.MonkeyPatch, provis
 
 
 PROVISIONER_README = Path(__file__).resolve().parents[2] / "docker" / "provisioner" / "README.md"
-README_KEY_ASSIGNMENT = "PROVISIONER_API_KEY=$(docker exec deer-flow-provisioner printenv PROVISIONER_API_KEY)"
+README_KEY_ASSIGNMENT = "PROVISIONER_API_KEY=$(docker exec harbor-provisioner printenv PROVISIONER_API_KEY)"
 
 
 def _readme_provisioner_api_requests() -> list[tuple[str, str, dict[str, str], str | None]]:
@@ -1864,7 +1864,7 @@ def _readme_provisioner_api_requests() -> list[tuple[str, str, dict[str, str], s
             # The commands send the key the provisioner container runs with.
             assert README_KEY_ASSIGNMENT in commands, section
         for command in commands:
-            match = re.search(r"docker exec deer-flow-provisioner (curl [^|)]*)", command)
+            match = re.search(r"docker exec harbor-provisioner (curl [^|)]*)", command)
             if not match or "/api/" not in match.group(1):
                 continue
             method, headers, body, url = "GET", {}, None, None
@@ -1917,7 +1917,7 @@ def test_readme_key_comparison_does_not_print_the_keys(provisioner_key: str, gat
     section = PROVISIONER_README.read_text(encoding="utf-8").split("### Issue: `401 Unauthorized` from `/api/*`", 1)[1]
     block = section.split("```bash\n", 1)[1].split("```", 1)[0]
     # `docker exec <container> printenv PROVISIONER_API_KEY` answers with that container's key.
-    stub = 'docker() { case "$2" in deer-flow-provisioner) printf %s "$PROVISIONER_SIDE" ;; deer-flow-gateway) printf %s "$GATEWAY_SIDE" ;; esac; }\n'
+    stub = 'docker() { case "$2" in harbor-provisioner) printf %s "$PROVISIONER_SIDE" ;; harbor-gateway) printf %s "$GATEWAY_SIDE" ;; esac; }\n'
     result = subprocess.run(
         [find_script_bash(), "-c", stub + block],
         env={"PATH": os.environ["PATH"], "PROVISIONER_SIDE": provisioner_key, "GATEWAY_SIDE": gateway_key},

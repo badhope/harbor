@@ -6,10 +6,10 @@ from sqlalchemy import event as sa_event
 from sqlalchemy.exc import DBAPIError, OperationalError
 from sqlalchemy.exc import TimeoutError as SqlTimeoutError
 
-from deerflow.runtime.events.store.base import RunEventStoreNotCommittedError
-from deerflow.runtime.events.store.jsonl import JsonlRunEventStore
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.runs.worker import _SubagentEventBuffer
+from harbor.runtime.events.store.base import RunEventStoreNotCommittedError
+from harbor.runtime.events.store.jsonl import JsonlRunEventStore
+from harbor.runtime.events.store.memory import MemoryRunEventStore
+from harbor.runtime.runs.worker import _SubagentEventBuffer
 
 
 def event(thread="t1", run="r1"):
@@ -79,8 +79,8 @@ async def test_jsonl_failed_rollback_remains_ambiguous(tmp_path, monkeypatch):
 async def sqlite_event_db(tmp_path):
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-    from deerflow.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
-    from deerflow.runtime.events.store.db import DbRunEventStore
+    from harbor.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
+    from harbor.runtime.events.store.db import DbRunEventStore
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'events.db'}", connect_args={"timeout": 0})
     try:
@@ -132,7 +132,7 @@ async def test_db_precommit_failure_classification(sqlite_event_db, failure, exp
 
 @pytest.mark.asyncio
 async def test_db_journal_retries_sqlite_contention_and_quarantines_schema_errors(sqlite_event_db):
-    from deerflow.runtime.journal import RunJournal
+    from harbor.runtime.journal import RunJournal
 
     engine, store = sqlite_event_db
     journal = RunJournal("r1", "t1", store, flush_threshold=100)
@@ -161,8 +161,8 @@ async def test_db_lost_commit_acknowledgement_remains_ambiguous(tmp_path):
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
     from sqlalchemy.orm import Session
 
-    from deerflow.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
-    from deerflow.runtime.events.store.db import DbRunEventStore
+    from harbor.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
+    from harbor.runtime.events.store.db import DbRunEventStore
 
     class LostAckSession(Session):
         pass
@@ -222,7 +222,7 @@ async def test_repeated_rejection_is_bounded_and_reported(caplog):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("failure", [OSError("temporary read failure"), ValueError("corrupt watermark")])
 async def test_jsonl_journal_transient_retry_and_deterministic_quarantine(tmp_path, monkeypatch, failure):
-    from deerflow.runtime.journal import RunJournal
+    from harbor.runtime.journal import RunJournal
 
     store = JsonlRunEventStore(tmp_path)
     load = store._ensure_seq_loaded

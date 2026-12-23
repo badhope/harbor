@@ -4,7 +4,7 @@ Combines the existing thread-local filesystem cleanup with LangGraph
 Platform-compatible thread management backed by the checkpointer.
 
 Channel values returned in state responses are serialized through
-:func:`deerflow.runtime.serialization.serialize_channel_values` to
+:func:`harbor.runtime.serialization.serialize_channel_values` to
 ensure LangChain message objects are converted to JSON-safe dicts
 matching the LangGraph Platform wire format expected by the
 ``useStream`` React hook.
@@ -67,26 +67,26 @@ from app.gateway.services import (
 )
 from app.gateway.share_fork import SHARE_IMPORT_COMPLETE_KEY, SHARE_IMPORT_HISTORY_MARKED_KEY, branch_share_provenance, mark_imported, prepare_share_copy_compaction
 from app.gateway.utils import sanitize_log_param
-from deerflow.agents.human_input import extract_unanswered_human_input_request
-from deerflow.agents.thread_state import THREAD_STATE_REDUCER_FIELDS
-from deerflow.config.app_config import AppConfig
-from deerflow.config.paths import Paths, get_paths
-from deerflow.config.summarization_config import ContextSize
-from deerflow.persistence.coordination.model import TaskStatus
-from deerflow.persistence.thread_meta import PROJECT_FILTER_UNSET, THREAD_ARCHIVED_METADATA_KEY, THREAD_PINNED_METADATA_KEY, THREAD_PROJECT_METADATA_KEY, ThreadMetaStore, ThreadOwnershipConflictError
-from deerflow.runtime import ThreadOperationKind, serialize_channel_values_for_api
-from deerflow.runtime.checkpoint_state import CheckpointStateRead, graph_reducer_channels, graph_state_schema, graph_writable_channels, validate_state_mutation_node
-from deerflow.runtime.checkpointer.seed import delete_thread_checkpoints
-from deerflow.runtime.context_compaction import (
+from harbor.agents.human_input import extract_unanswered_human_input_request
+from harbor.agents.thread_state import THREAD_STATE_REDUCER_FIELDS
+from harbor.config.app_config import AppConfig
+from harbor.config.paths import Paths, get_paths
+from harbor.config.summarization_config import ContextSize
+from harbor.persistence.coordination.model import TaskStatus
+from harbor.persistence.thread_meta import PROJECT_FILTER_UNSET, THREAD_ARCHIVED_METADATA_KEY, THREAD_PINNED_METADATA_KEY, THREAD_PROJECT_METADATA_KEY, ThreadMetaStore, ThreadOwnershipConflictError
+from harbor.runtime import ThreadOperationKind, serialize_channel_values_for_api
+from harbor.runtime.checkpoint_state import CheckpointStateRead, graph_reducer_channels, graph_state_schema, graph_writable_channels, validate_state_mutation_node
+from harbor.runtime.checkpointer.seed import delete_thread_checkpoints
+from harbor.runtime.context_compaction import (
     ContextCompactionDisabled,
     ContextCompactionFailed,
     ContextCompactionPendingWork,
     ThreadCompactionResult,
     compact_thread_context,
 )
-from deerflow.runtime.context_keys import CHECKPOINT_AGENT_NAME_METADATA_KEY, checkpoint_agent_binding_metadata
-from deerflow.runtime.events.message_seq import stamp_messages_with_seq
-from deerflow.runtime.goal import (
+from harbor.runtime.context_keys import CHECKPOINT_AGENT_NAME_METADATA_KEY, checkpoint_agent_binding_metadata
+from harbor.runtime.events.message_seq import stamp_messages_with_seq
+from harbor.runtime.goal import (
     DEFAULT_MAX_GOAL_CONTINUATIONS,
     GOAL_OUTCOME_CHANNEL,
     GoalWriteConflict,
@@ -98,25 +98,25 @@ from deerflow.runtime.goal import (
     write_initial_thread_checkpoint,
     write_thread_goal,
 )
-from deerflow.runtime.goal_synthesis import (
+from harbor.runtime.goal_synthesis import (
     GoalSynthesisError,
     GoalSynthesisUnclear,
     build_synthesis_context,
     synthesize_goal_objective,
 )
-from deerflow.runtime.journal import build_branch_history_seed_events
-from deerflow.runtime.run_origin import DEERFLOW_ORIGIN_KEY, admit_origin
-from deerflow.runtime.runs.manager import ConflictError, RunRecord
-from deerflow.runtime.runs.schemas import LatestRunStatus, ThreadExecutionStatus
-from deerflow.runtime.runs.worker import RUN_MESSAGE_IDS_METADATA_KEY, valid_duration_entry, valid_run_message_id_entry
-from deerflow.runtime.secret_context import redact_metadata_secrets
-from deerflow.runtime.serialization import serialize_lc_object
-from deerflow.runtime.user_context import get_effective_user_id
-from deerflow.uploads.companions import register_companion, resolve_companion
-from deerflow.utils.file_io import await_drained, run_file_io
-from deerflow.utils.messages import IMPORTED_HISTORY_CHANNEL
-from deerflow.utils.thread_id import ThreadId, resolve_thread_id, validate_thread_id
-from deerflow.utils.time import coerce_iso, now_iso
+from harbor.runtime.journal import build_branch_history_seed_events
+from harbor.runtime.run_origin import HARBOR_ORIGIN_KEY, admit_origin
+from harbor.runtime.runs.manager import ConflictError, RunRecord
+from harbor.runtime.runs.schemas import LatestRunStatus, ThreadExecutionStatus
+from harbor.runtime.runs.worker import RUN_MESSAGE_IDS_METADATA_KEY, valid_duration_entry, valid_run_message_id_entry
+from harbor.runtime.secret_context import redact_metadata_secrets
+from harbor.runtime.serialization import serialize_lc_object
+from harbor.runtime.user_context import get_effective_user_id
+from harbor.uploads.companions import register_companion, resolve_companion
+from harbor.utils.file_io import await_drained, run_file_io
+from harbor.utils.messages import IMPORTED_HISTORY_CHANNEL
+from harbor.utils.thread_id import ThreadId, resolve_thread_id, validate_thread_id
+from harbor.utils.time import coerce_iso, now_iso
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/threads", tags=["threads"])
@@ -139,10 +139,10 @@ def _optional_run_event_store(request: Request) -> Any:
 # owner identity through the API surface. Defense-in-depth — the
 # row-level invariant is still ``threads_meta.user_id`` populated from
 # the auth contextvar; this list closes the metadata-blob echo gap.
-# ``deerflow_origin`` marks a thread the server created for a schedule or an
+# ``harbor_origin`` marks a thread the server created for a schedule or an
 # extension; only the server sets it (``create_thread`` below, run admission).
 # The share-import keys decide whether run admission rewrites a copy's history.
-_SERVER_RESERVED_METADATA_KEYS: frozenset[str] = frozenset({"owner_id", "user_id", THREAD_PROJECT_METADATA_KEY, DEERFLOW_ORIGIN_KEY, SHARE_IMPORT_COMPLETE_KEY, SHARE_IMPORT_HISTORY_MARKED_KEY})
+_SERVER_RESERVED_METADATA_KEYS: frozenset[str] = frozenset({"owner_id", "user_id", THREAD_PROJECT_METADATA_KEY, HARBOR_ORIGIN_KEY, SHARE_IMPORT_COMPLETE_KEY, SHARE_IMPORT_HISTORY_MARKED_KEY})
 # Checkpoint metadata the server writes and later reads back as trusted:
 # LangGraph's lineage keys and delta counters (``step`` drives the next turn,
 # ``parents`` the history walk, and ``counters_since_delta_snapshot`` is read
@@ -150,8 +150,8 @@ _SERVER_RESERVED_METADATA_KEYS: frozenset[str] = frozenset({"owner_id", "user_id
 # writes. ``create_thread`` copies client metadata into the root checkpoint
 # without them; the thread row keeps the client's metadata as sent.
 _CHECKPOINT_OWNED_METADATA_KEYS: frozenset[str] = frozenset({"step", "source", "writes", "parents", "created_at", "counters_since_delta_snapshot", CHECKPOINT_AGENT_NAME_METADATA_KEY})
-_SIDECAR_METADATA_KEY = "deerflow_sidecar"
-_BRANCH_METADATA_KEY = "deerflow_branch"
+_SIDECAR_METADATA_KEY = "harbor_sidecar"
+_BRANCH_METADATA_KEY = "harbor_branch"
 _BRANCH_TITLE_SEQUENCE_METADATA_KEY = "branch_title_sequence"
 # Thread-scoped runtime channels a branch must NOT inherit from its parent:
 # ``sandbox.sandbox_id`` binds path mappings and the release lifecycle to the
@@ -546,11 +546,11 @@ class ThreadSearchRequest(BaseModel):
         """Reject filter entries the SQL backend cannot compile.
 
         Enforces consistent behaviour across SQL and memory backends.
-        See ``deerflow.persistence.json_compat`` for the shared validators.
+        See ``harbor.persistence.json_compat`` for the shared validators.
         """
         if not v:
             return v
-        from deerflow.persistence.json_compat import validate_metadata_filter_key, validate_metadata_filter_value
+        from harbor.persistence.json_compat import validate_metadata_filter_key, validate_metadata_filter_value
 
         bad_entries: list[str] = []
         for key, value in v.items():
@@ -587,7 +587,7 @@ class ThreadPatchRequest(BaseModel):
     @classmethod
     def validate_archive_flag(cls, value: dict[str, Any]) -> dict[str, Any]:
         if THREAD_ARCHIVED_METADATA_KEY in value and not isinstance(value[THREAD_ARCHIVED_METADATA_KEY], bool):
-            raise ValueError("deerflow_archived must be a boolean")
+            raise ValueError("harbor_archived must be a boolean")
         return value
 
 
@@ -712,8 +712,8 @@ class ThreadBranchResponse(BaseModel):
 
 
 def _prepare_sandbox_thread_storage_deletion(stack: ExitStack, thread_id: str, *, user_id: str | None, workspace_config: AppConfig | None) -> Callable[[], None] | None:
-    from deerflow.config.app_config import pop_current_app_config, push_current_app_config
-    from deerflow.sandbox.sandbox_provider import get_initialized_sandbox_provider, get_sandbox_provider
+    from harbor.config.app_config import pop_current_app_config, push_current_app_config
+    from harbor.sandbox.sandbox_provider import get_initialized_sandbox_provider, get_sandbox_provider
 
     provider = get_initialized_sandbox_provider()
     if provider is None:
@@ -737,7 +737,7 @@ async def _run_on_executor[**P, T](executor: ThreadPoolExecutor, func: Callable[
 
 
 async def _sandbox_deletion_step[**P, T](executor: ThreadPoolExecutor, thread_id: str, step: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
-    from deerflow.sandbox.exceptions import SandboxCapacityExceededError
+    from harbor.sandbox.exceptions import SandboxCapacityExceededError
 
     try:
         return await await_drained(_run_on_executor(executor, step, *args, **kwargs))
@@ -842,7 +842,7 @@ async def _ensure_thread_for_goal(thread_id: str, request: Request) -> None:
 async def delete_thread_data(thread_id: str, request: Request) -> ThreadDeleteResponse:
     """Delete local persisted filesystem data for a thread.
 
-    Cleans DeerFlow-managed thread directories, removes checkpoint data,
+    Cleans Harbor-managed thread directories, removes checkpoint data,
     and removes the thread_meta row from the configured ThreadMetaStore
     (sqlite or memory).
     """
@@ -917,7 +917,7 @@ async def _delete_thread_data_with_reservation(thread_id: str, request: Request)
             workspace_config=getattr(request.app.state, "thread_workspace_config", None),
         )
         if workers is not None:
-            from deerflow.persistence.coordination.sql import TaskCancelPermissionRequired
+            from harbor.persistence.coordination.sql import TaskCancelPermissionRequired
 
             try:
                 await await_drained(workers.stop_parent_workers(user_id, thread_id, allow_cancel=allow_cancel))
@@ -1047,7 +1047,7 @@ async def _delete_thread_data_with_reservation(thread_id: str, request: Request)
     # by thread_id, so leaving one alive after the owner deletes the thread lets
     # a later caller who guesses the id reuse the retained page/cookies.
     try:
-        from deerflow.community.browser_automation import get_browser_session_manager
+        from harbor.community.browser_automation import get_browser_session_manager
 
         await get_browser_session_manager().close_session(thread_id)
     except ImportError:
@@ -1057,7 +1057,7 @@ async def _delete_thread_data_with_reservation(thread_id: str, request: Request)
 
     # Tear down any process-local Computer Use session across all incarnations (best-effort).
     try:
-        from deerflow.computer import get_computer_session_manager
+        from harbor.computer import get_computer_session_manager
 
         await get_computer_session_manager().close_thread(user_id=user_id, thread_id=thread_id)
     except Exception:
@@ -1073,7 +1073,7 @@ async def _delete_thread_data_with_reservation(thread_id: str, request: Request)
     # the thread is gone, and reading the current incarnation here would race a
     # concurrently minted one. See #5188.
     try:
-        from deerflow.mcp.session_pool import get_session_pool
+        from harbor.mcp.session_pool import get_session_pool
 
         await get_session_pool().close_thread_scope(user_id=user_id, thread_id=thread_id)
     except Exception:
@@ -1156,7 +1156,7 @@ async def _create_thread_locked(body: ThreadCreateRequest, request: Request, thr
                 return _existing_thread_response(thread_id, current)
             # The SQL store projects the project ID into row metadata. Only
             # the admitted origin and ordinary client keys belong in a seed.
-            excluded = _CHECKPOINT_OWNED_METADATA_KEYS | (_SERVER_RESERVED_METADATA_KEYS - {DEERFLOW_ORIGIN_KEY})
+            excluded = _CHECKPOINT_OWNED_METADATA_KEYS | (_SERVER_RESERVED_METADATA_KEYS - {HARBOR_ORIGIN_KEY})
             initial_metadata = {key: value for key, value in (current.get("metadata") or {}).items() if key not in excluded}
 
             async def validate_seed() -> None:
@@ -1193,14 +1193,14 @@ async def _get_or_create_thread_record(
     # request.state is never HTTP input.
     metadata = dict(body.metadata)
     if (origin := admit_origin(getattr(request.state, "run_origin", None))) is not None:
-        metadata[DEERFLOW_ORIGIN_KEY] = origin
+        metadata[HARBOR_ORIGIN_KEY] = origin
 
     existing_record = await _resolve_existing_thread(thread_store, thread_id, thread_owner_user_id, thread_owner_kwargs)
     if existing_record is not None:
         return existing_record
 
     # Write thread_meta so the thread appears in /threads/search immediately
-    from deerflow.persistence.projects import ProjectNotAssignableError
+    from harbor.persistence.projects import ProjectNotAssignableError
 
     try:
         return await thread_store.create(
@@ -1329,7 +1329,7 @@ async def _branch_thread_with_reservation(
     # store re-validates the project inside the insert (same fail-closed path
     # as create/move), and the inherited id may be stale only when the project
     # was archived or deleted after the source read.
-    from deerflow.persistence.projects import ProjectNotAssignableError
+    from harbor.persistence.projects import ProjectNotAssignableError
 
     source_project_id = (source_metadata or {}).get(THREAD_PROJECT_METADATA_KEY)
 
@@ -1544,7 +1544,7 @@ async def search_threads(body: ThreadSearchRequest, request: Request) -> list[Th
     (SQL-backed for sqlite/postgres, Store-backed for memory mode).
     """
     from app.gateway.deps import get_thread_store
-    from deerflow.persistence.thread_meta import InvalidMetadataFilterError
+    from harbor.persistence.thread_meta import InvalidMetadataFilterError
 
     repo = get_thread_store(request)
     # Three-state project filter: key absent → no filter; explicit null →
@@ -2307,7 +2307,7 @@ async def _persist_run_history_metadata_background(
     audited_message_ids: set[str],
 ) -> None:
     """Best-effort history migration behind durable checkpoint admission."""
-    from deerflow.runtime.runs.worker import persist_run_history_metadata
+    from harbor.runtime.runs.worker import persist_run_history_metadata
 
     try:
         async with reserve_checkpoint_write(request, thread_id, user_id=user_id):

@@ -4,8 +4,8 @@ from unittest.mock import patch
 
 import pytest
 
-from deerflow.community.image_search import tools
-from deerflow.community.url_safety import safe_public_result_url
+from harbor.community.image_search import tools
+from harbor.community.url_safety import safe_public_result_url
 
 
 @pytest.mark.asyncio

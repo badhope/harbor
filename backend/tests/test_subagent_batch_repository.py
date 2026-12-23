@@ -13,19 +13,19 @@ from support.subagent_batches import batch_repository as batch_repository
 from support.subagent_batches import create_batch as _create
 from support.subagent_batches import fail_first_item as _fail_first_item
 
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
-from deerflow.persistence import bootstrap
-from deerflow.persistence.engine import close_engine, get_engine, get_session_factory, init_engine_from_config
-from deerflow.persistence.extension_leases.model import ExtensionExecutionLeaseRow
-from deerflow.persistence.subagent_batches import SubagentBatchRepository
-from deerflow.persistence.subagent_batches.model import SubagentBatchItemRow, SubagentBatchRow
-from deerflow.persistence.subagent_batches.sql import (
+from harbor.config.database_config import DatabaseConfig
+from harbor.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
+from harbor.persistence import bootstrap
+from harbor.persistence.engine import close_engine, get_engine, get_session_factory, init_engine_from_config
+from harbor.persistence.extension_leases.model import ExtensionExecutionLeaseRow
+from harbor.persistence.subagent_batches import SubagentBatchRepository
+from harbor.persistence.subagent_batches.model import SubagentBatchItemRow, SubagentBatchRow
+from harbor.persistence.subagent_batches.sql import (
     _PROVIDER_UNAVAILABLE_STREAK_KEY,
     MAX_ITEM_PROVIDER_RETRIES,
     provider_backoff_delay,
 )
-from deerflow.subagents.provider_failures import is_provider_outage
+from harbor.subagents.provider_failures import is_provider_outage
 
 _MISSING = object()
 
@@ -794,7 +794,7 @@ async def test_thread_batch_list_groups_counts_for_the_requested_page(batch_repo
         assert len(statements) == 1
 
         # Exercise a partial final chunk without inserting thousands of batches.
-        monkeypatch.setattr("deerflow.persistence.subagent_batches.sql._BATCH_COUNT_CHUNK", 2)
+        monkeypatch.setattr("harbor.persistence.subagent_batches.sql._BATCH_COUNT_CHUNK", 2)
         statements.clear()
         assert await repo.list_by_thread("thread", user_id="owner", limit=3) == expected
         assert len(statements) == 3
@@ -1621,7 +1621,7 @@ async def test_provider_backoff_columns_survive_a_migration_round_trip(batch_rep
 )
 def test_only_endpoint_reasons_count_as_a_provider_outage(reason, expected) -> None:
     """Quota, auth and rate limits need a human; waiting does not fix them."""
-    metadata = {"deerflow_error_fallback": True}
+    metadata = {"harbor_error_fallback": True}
     if reason is not None:
         metadata["error_reason"] = reason
     state = {"messages": [AIMessage(content="The configured LLM provider is unavailable.", additional_kwargs=metadata)]}

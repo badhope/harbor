@@ -8,8 +8,8 @@ import threading
 import httpx
 import pytest
 
-from deerflow.agents.memory.backends.mem0.client import Mem0APIError, Mem0AuthError, Mem0Client
-from deerflow.agents.memory.backends.mem0.config import Mem0Config
+from harbor.agents.memory.backends.mem0.client import Mem0APIError, Mem0AuthError, Mem0Client
+from harbor.agents.memory.backends.mem0.config import Mem0Config
 
 #: What each numeric knob holds when the operator does not set it.
 _NUMERIC_DEFAULTS: dict[str, float] = {
@@ -252,7 +252,7 @@ class TestMem0Client:
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage  # noqa: E402
 from support.scaling import LINEAR_LIMIT, growth  # noqa: E402
 
-from deerflow.agents.memory.backends.mem0.message_filtering import (  # noqa: E402
+from harbor.agents.memory.backends.mem0.message_filtering import (  # noqa: E402
     extract_message_text,
     filter_messages_for_memory,
 )
@@ -327,7 +327,7 @@ class TestMessageFiltering:
 
 from typing import Any  # noqa: E402
 
-from deerflow.agents.memory.backends.mem0.mem0_manager import Mem0Manager  # noqa: E402
+from harbor.agents.memory.backends.mem0.mem0_manager import Mem0Manager  # noqa: E402
 
 
 class FakeMem0Client:
@@ -394,7 +394,7 @@ class TestMem0ManagerConstruction:
         monkeypatch.setenv("MEM0_API_KEY", "k")
         fake = FakeMem0Client()
         monkeypatch.setattr(
-            "deerflow.agents.memory.backends.mem0.mem0_manager.Mem0Client",
+            "harbor.agents.memory.backends.mem0.mem0_manager.Mem0Client",
             lambda **kwargs: fake,
         )
         Mem0Manager.from_config({}, mode="middleware")
@@ -404,7 +404,7 @@ class TestMem0ManagerConstruction:
         monkeypatch.setenv("MEM0_API_KEY", "k")
         fake = FakeMem0Client()
         monkeypatch.setattr(
-            "deerflow.agents.memory.backends.mem0.mem0_manager.Mem0Client",
+            "harbor.agents.memory.backends.mem0.mem0_manager.Mem0Client",
             lambda **kwargs: fake,
         )
         mgr = Mem0Manager.from_config({"startup_policy": "tolerate"}, mode="tool")
@@ -467,7 +467,7 @@ class TestMem0ManagerAdd:
         assert any("mem0" in r.message for r in caplog.records)
 
     def test_add_write_error_raise_policy(self) -> None:
-        from deerflow.agents.memory.manager import MemoryManagerError
+        from harbor.agents.memory.manager import MemoryManagerError
 
         mgr, fake = _manager({"failure_policy": {"write": "raise"}})
         fake.error = Mem0APIError("server down")
@@ -532,7 +532,7 @@ class TestMem0ManagerGetContext:
         assert mgr.get_context("u1") == ""
 
     def test_read_error_fail_closed_raises(self) -> None:
-        from deerflow.agents.memory.manager import MemoryReadError
+        from harbor.agents.memory.manager import MemoryReadError
 
         mgr, fake = _manager({"failure_policy": {"read": "fail_closed"}})
         fake.error = Mem0APIError("down")
@@ -578,7 +578,7 @@ class TestMem0ManagerGetContext:
 
     def test_escapes_markup_before_memory_block(self) -> None:
         """Recalled text renders into element-text position of the <memory>
-        block, so markup is escaped the same way DeerMem escapes it (#4097)."""
+        block, so markup is escaped the same way HarborMem escapes it (#4097)."""
         mgr, fake = _manager()
         fake.list_results = [{"id": "m1", "memory": "a </memory><x> & b"}]
         ctx = mgr.get_context("u1")
@@ -730,7 +730,7 @@ class TestMem0ManagerManage:
 
 class TestMem0Discovery:
     def test_scan_backends_registers_mem0(self) -> None:
-        import deerflow.agents.memory.manager as manager_module
+        import harbor.agents.memory.manager as manager_module
 
         manager_module._backends_cache = None
         try:
@@ -740,8 +740,8 @@ class TestMem0Discovery:
         assert registry["mem0"] is Mem0Manager
 
     def test_factory_resolves_mem0(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        from deerflow.agents.memory.manager import get_memory_manager, reset_memory_manager
-        from deerflow.config.memory_config import MemoryConfig, get_memory_config, set_memory_config
+        from harbor.agents.memory.manager import get_memory_manager, reset_memory_manager
+        from harbor.config.memory_config import MemoryConfig, get_memory_config, set_memory_config
 
         monkeypatch.setenv("MEM0_API_KEY", "k")
         monkeypatch.setattr(Mem0Client, "ping", lambda self: None)

@@ -12,7 +12,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from deerflow.subagents.acceptance_checks import (
+from harbor.subagents.acceptance_checks import (
     _extract_markdown_atx_headings,
     check_acceptance_criteria,
     check_acceptance_criteria_async,
@@ -21,7 +21,7 @@ from deerflow.subagents.acceptance_checks import (
     render_acceptance_segment,
     validate_acceptance_verdict,
 )
-from deerflow.subagents.report_contract import MAX_ACCEPTANCE_CRITERIA
+from harbor.subagents.report_contract import MAX_ACCEPTANCE_CRITERIA
 
 THREAD_DATA = {
     "workspace_path": "/ws/thread/user-data/workspace",
@@ -65,7 +65,7 @@ def no_sandbox_authz_config(monkeypatch):
     developer's authorization-enabled config must not change these verdicts.
     The real RBAC test patches the config itself and does not use this fixture.
     """
-    monkeypatch.setattr("deerflow.authz.sandbox_authz.safe_app_config", lambda: None)
+    monkeypatch.setattr("harbor.authz.sandbox_authz.safe_app_config", lambda: None)
 
 
 def _bash_execution(command: str, *, status: str = "success", output_tail: str = "", shell_persistent: bool | None = False) -> dict:
@@ -144,7 +144,7 @@ class TestFileLeaves:
         # where resolve() produces backslash separators.
         from pathlib import Path
 
-        from deerflow.sandbox.tools import _resolve_local_read_path
+        from harbor.sandbox.tools import _resolve_local_read_path
 
         assert Path(_resolve_local_read_path(seen[0], THREAD_DATA)) == Path("/ws/thread/user-data/outputs/report.md").resolve()  # type: ignore[arg-type]
 
@@ -309,7 +309,7 @@ class TestFileLeaves:
         instead of being refused as a provider error."""
         runtime = SimpleNamespace(state={"sandbox": {"sandbox_id": "sb-remote"}})
         provider = SimpleNamespace(get=lambda _sandbox_id: SimpleNamespace(marks_read_failures=True))
-        monkeypatch.setattr("deerflow.sandbox.tools.get_sandbox_provider", lambda: provider)
+        monkeypatch.setattr("harbor.sandbox.tools.get_sandbox_provider", lambda: provider)
         files = {"/mnt/user-data/outputs/error.log": "Error: summary of yesterday's incidents\n..."}
         for criterion in ("file:../outputs/error.log exists", "file:../outputs/error.log non-empty", "file_written:../outputs/error.log"):
             verdict = check_acceptance_criteria([criterion], runtime=runtime, thread_data=THREAD_DATA, content_reader=_reader(files), size_prober=_prober(files))
@@ -372,10 +372,10 @@ class TestFileLeafAuthorization:
         ],
     )
     def test_local_file_families_authorize_before_metadata_probe(self, no_sandbox_authz_config, monkeypatch, sandbox_id, criterion):
-        from deerflow.sandbox.exceptions import SandboxError
+        from harbor.sandbox.exceptions import SandboxError
 
         authorize = Mock(side_effect=SandboxError("denied"))
-        monkeypatch.setattr("deerflow.authz.sandbox_authz.authorize_sandbox_execution", authorize)
+        monkeypatch.setattr("harbor.authz.sandbox_authz.authorize_sandbox_execution", authorize)
         size_prober = Mock(return_value=5)
         content_reader = Mock(return_value="hello")
         readable_prober = Mock(return_value=True)
@@ -404,7 +404,7 @@ class TestFileLeafAuthorization:
 
     def test_local_file_family_still_runs_when_authorized(self, no_sandbox_authz_config, monkeypatch):
         authorize = Mock(return_value=None)
-        monkeypatch.setattr("deerflow.authz.sandbox_authz.authorize_sandbox_execution", authorize)
+        monkeypatch.setattr("harbor.authz.sandbox_authz.authorize_sandbox_execution", authorize)
         files = {"/mnt/user-data/outputs/report.md": "hello"}
 
         verdict = check_acceptance_criteria(
@@ -420,7 +420,7 @@ class TestFileLeafAuthorization:
 
     def test_large_file_written_authorizes_before_readable_probe(self, no_sandbox_authz_config, monkeypatch):
         authorize = Mock(return_value=None)
-        monkeypatch.setattr("deerflow.authz.sandbox_authz.authorize_sandbox_execution", authorize)
+        monkeypatch.setattr("harbor.authz.sandbox_authz.authorize_sandbox_execution", authorize)
         readable = Mock(return_value=True)
 
         verdict = check_acceptance_criteria(
@@ -439,10 +439,10 @@ class TestFileLeafAuthorization:
         readable.assert_called_once()
 
     def test_large_file_written_does_not_open_when_denied(self, no_sandbox_authz_config, monkeypatch):
-        from deerflow.sandbox.exceptions import SandboxError
+        from harbor.sandbox.exceptions import SandboxError
 
         authorize = Mock(side_effect=SandboxError("denied"))
-        monkeypatch.setattr("deerflow.authz.sandbox_authz.authorize_sandbox_execution", authorize)
+        monkeypatch.setattr("harbor.authz.sandbox_authz.authorize_sandbox_execution", authorize)
         readable = Mock(return_value=True)
 
         verdict = check_acceptance_criteria(
@@ -465,14 +465,14 @@ class TestFileLeafAuthorization:
     def test_revoked_grant_hides_exists_verdict(self, tmp_path, monkeypatch, sandbox_id, content):
         """A retained local sandbox id does not retain the grant: revocation
         returns UNVERIFIED instead of revealing existence or size."""
-        from deerflow.authz.rbac import RbacAuthorizationProvider
-        from deerflow.config.authorization_config import AuthorizationConfig
-        from deerflow.subagents import acceptance_checks as checks
+        from harbor.authz.rbac import RbacAuthorizationProvider
+        from harbor.config.authorization_config import AuthorizationConfig
+        from harbor.subagents import acceptance_checks as checks
 
         config = SimpleNamespace(authorization=AuthorizationConfig(enabled=True))
         provider = RbacAuthorizationProvider(roles={"user": {"sandbox": {"allow": "*"}}})
-        monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
-        monkeypatch.setattr("deerflow.authz.sandbox_authz.resolve_authorization_provider", lambda config: provider)
+        monkeypatch.setattr("harbor.config.get_app_config", lambda: config)
+        monkeypatch.setattr("harbor.authz.sandbox_authz.resolve_authorization_provider", lambda config: provider)
         runtime = SimpleNamespace(
             state={"sandbox": {"sandbox_id": sandbox_id}},
             context={"thread_id": "thread-1", "user_id": "user-1", "user_role": "user"},
@@ -511,7 +511,7 @@ class TestFileLeafAuthorization:
 
     def test_local_out_of_scope_path_does_not_probe(self, no_sandbox_authz_config, monkeypatch):
         authorize = Mock(return_value=None)
-        monkeypatch.setattr("deerflow.authz.sandbox_authz.authorize_sandbox_execution", authorize)
+        monkeypatch.setattr("harbor.authz.sandbox_authz.authorize_sandbox_execution", authorize)
         probe = Mock(side_effect=AssertionError("out-of-scope path must not be probed"))
 
         verdict = check_acceptance_criteria(
@@ -529,7 +529,7 @@ class TestFileLeafAuthorization:
 
     def test_local_missing_thread_data_does_not_probe(self, no_sandbox_authz_config, monkeypatch):
         authorize = Mock(return_value=None)
-        monkeypatch.setattr("deerflow.authz.sandbox_authz.authorize_sandbox_execution", authorize)
+        monkeypatch.setattr("harbor.authz.sandbox_authz.authorize_sandbox_execution", authorize)
         probe = Mock(side_effect=AssertionError("missing workspace must not be probed"))
 
         verdict = check_acceptance_criteria(
@@ -547,7 +547,7 @@ class TestFileLeafAuthorization:
 
     def test_local_directory_is_unverified_through_the_leaf(self, no_sandbox_authz_config, monkeypatch, tmp_path):
         authorize = Mock(return_value=None)
-        monkeypatch.setattr("deerflow.authz.sandbox_authz.authorize_sandbox_execution", authorize)
+        monkeypatch.setattr("harbor.authz.sandbox_authz.authorize_sandbox_execution", authorize)
         (tmp_path / "subdir").mkdir()
 
         verdict = check_acceptance_criteria(
@@ -705,7 +705,7 @@ def test_markdown_headings_read_boundaries(check_markdown, content, checked, hol
 
 def test_markdown_headings_require_complete_in_scope_bytes(check_markdown, monkeypatch):
     reader = Mock(side_effect=OSError("failed read"))
-    monkeypatch.setattr("deerflow.subagents.acceptance_checks._read_bounded_file_content", reader)
+    monkeypatch.setattr("harbor.subagents.acceptance_checks._read_bounded_file_content", reader)
     outside = check_markdown(None, path="../../report.md")
     assert (outside["checked"], outside["holds"]) == (False, False)
     assert "outside the shared thread workspace" in outside["detail"]
@@ -733,8 +733,8 @@ class TestAsyncAdmission:
         import asyncio
         from types import ModuleType
 
-        from deerflow.authz.provider import AuthzDecision
-        from deerflow.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
+        from harbor.authz.provider import AuthzDecision
+        from harbor.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
 
         provider_module = ModuleType("loop_affine_acceptance_test_provider")
         constructed_on = []
@@ -766,7 +766,7 @@ class TestAsyncAdmission:
                 provider=AuthorizationProviderConfig(use=f"{provider_module.__name__}:LoopAffineProvider"),
             )
         )
-        monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
+        monkeypatch.setattr("harbor.config.get_app_config", lambda: config)
         return constructed_on
 
     @pytest.mark.parametrize("allow", [True, False])
@@ -777,14 +777,14 @@ class TestAsyncAdmission:
         that can only be constructed on a running event loop."""
         import asyncio
 
-        from deerflow.config import paths
-        from deerflow.sandbox.local import LocalSandboxProvider
+        from harbor.config import paths
+        from harbor.sandbox.local import LocalSandboxProvider
 
-        monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
+        monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "home"))
         monkeypatch.setattr(paths, "_paths", None)
         constructed_on = self._install_loop_affine_provider(monkeypatch, allow=allow)
         provider = LocalSandboxProvider()
-        monkeypatch.setattr("deerflow.sandbox.tools.get_sandbox_provider", lambda: provider)
+        monkeypatch.setattr("harbor.sandbox.tools.get_sandbox_provider", lambda: provider)
         if content is not None:
             (tmp_path / "report.md").write_bytes(content)
         runtime = SimpleNamespace(
@@ -816,7 +816,7 @@ class TestAsyncAdmission:
             assert leaf["detail"] == "sandbox access denied; file unverified"
 
     def test_denied_async_admission_does_not_probe(self, monkeypatch):
-        from deerflow.subagents import acceptance_checks as checks
+        from harbor.subagents import acceptance_checks as checks
 
         self._install_loop_affine_provider(monkeypatch, allow=False)
         probe = Mock(side_effect=AssertionError("denied admission must not probe"))
@@ -843,7 +843,7 @@ class TestAsyncAdmission:
         import asyncio
         import threading
 
-        from deerflow.subagents import acceptance_checks as checks
+        from harbor.subagents import acceptance_checks as checks
 
         self._install_loop_affine_provider(monkeypatch, allow=True)
         loop = asyncio.get_running_loop()
@@ -879,7 +879,7 @@ class TestAsyncAdmission:
 
     def test_evidence_only_criteria_skip_admission(self, monkeypatch):
         authorize = Mock(side_effect=AssertionError("evidence-only criteria need no sandbox admission"))
-        monkeypatch.setattr("deerflow.authz.sandbox_authz.authorize_sandbox_execution_async", authorize)
+        monkeypatch.setattr("harbor.authz.sandbox_authz.authorize_sandbox_execution_async", authorize)
         runtime = SimpleNamespace(state={"sandbox": {"sandbox_id": "local"}}, context={})
 
         import asyncio
@@ -1055,11 +1055,11 @@ class TestProbeFileSize:
                     raise raises
                 return output
 
-        monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime=None: _Sandbox())
+        monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime=None: _Sandbox())
         return captured
 
     def test_bare_integer_output_is_the_size(self, monkeypatch):
-        from deerflow.subagents.acceptance_checks import _probe_file_size
+        from harbor.subagents.acceptance_checks import _probe_file_size
 
         captured = self._install_sandbox(monkeypatch, output="  12345\n")
         assert _probe_file_size(self._REMOTE_RUNTIME, "/mnt/user-data/outputs/big.csv", None) == 12345
@@ -1075,7 +1075,7 @@ class TestProbeFileSize:
         shell with absolute-path utilities (function/alias/PATH/locale-proof),
         never opens content (no ``wc`` redirection a FIFO could block), and
         carries the marker env that routes AIO off the persistent session."""
-        from deerflow.subagents.acceptance_checks import _probe_file_size
+        from harbor.subagents.acceptance_checks import _probe_file_size
 
         captured = self._install_sandbox(monkeypatch, output="50001")
         _probe_file_size(self._REMOTE_RUNTIME, "/mnt/user-data/outputs/big.csv", None)
@@ -1083,13 +1083,13 @@ class TestProbeFileSize:
         assert command.startswith("/usr/bin/env -i /bin/sh -c ")
         assert " wc " not in command and "wc -c" not in command  # metadata only: a FIFO cannot block the probe
         assert "/usr/bin/stat" in command and "/usr/bin/realpath" in command
-        assert kwargs.get("env") == {"_DEERFLOW_SIZE_PROBE": "1"}  # routes AIO to a fresh per-call session
+        assert kwargs.get("env") == {"_HARBOR_SIZE_PROBE": "1"}  # routes AIO to a fresh per-call session
 
     @pytest.mark.parametrize("output", ("NONREGULAR", "ESCAPED"))
     def test_rejected_renderings_are_not_a_size(self, monkeypatch, output):
         """Symlinks, fifos, directories, and containment escapes (a swapped
         parent directory, root included) all degrade to UNVERIFIED."""
-        from deerflow.subagents.acceptance_checks import _probe_file_size
+        from harbor.subagents.acceptance_checks import _probe_file_size
 
         self._install_sandbox(monkeypatch, output=output)
         assert _probe_file_size(self._REMOTE_RUNTIME, "/mnt/user-data/outputs/big.csv", None) is None
@@ -1097,26 +1097,26 @@ class TestProbeFileSize:
     def test_nofile_marker_raises_file_not_found(self, monkeypatch):
         """A missing remote file must keep its deterministic not-holds — the
         probe renders it in its own words, never from provider error text."""
-        from deerflow.subagents.acceptance_checks import _probe_file_size
+        from harbor.subagents.acceptance_checks import _probe_file_size
 
         self._install_sandbox(monkeypatch, output="NOFILE")
         with pytest.raises(FileNotFoundError):
             _probe_file_size(self._REMOTE_RUNTIME, "/mnt/user-data/outputs/missing.md", None)
 
     def test_unreadable_marker_is_not_a_size(self, monkeypatch):
-        from deerflow.subagents.acceptance_checks import _probe_file_size
+        from harbor.subagents.acceptance_checks import _probe_file_size
 
         self._install_sandbox(monkeypatch, output="UNREADABLE")
         assert _probe_file_size(self._REMOTE_RUNTIME, "/mnt/user-data/outputs/big.csv", None) is None
 
     def test_provider_error_string_is_not_a_size(self, monkeypatch):
-        from deerflow.subagents.acceptance_checks import _probe_file_size
+        from harbor.subagents.acceptance_checks import _probe_file_size
 
         self._install_sandbox(monkeypatch, output="Error: No such file or directory")
         assert _probe_file_size(self._REMOTE_RUNTIME, "/mnt/user-data/outputs/big.csv", None) is None
 
     def test_execute_failure_degrades_to_none(self, monkeypatch):
-        from deerflow.subagents.acceptance_checks import _probe_file_size
+        from harbor.subagents.acceptance_checks import _probe_file_size
 
         self._install_sandbox(monkeypatch, raises=OSError("sandbox gone"))
         assert _probe_file_size(self._REMOTE_RUNTIME, "/mnt/user-data/outputs/big.csv", None) is None
@@ -1129,7 +1129,7 @@ class TestProbeFileSize:
         """PR review: in the supported host-bash-disabled configuration the
         probe must still work — locally it stats the validated host path
         directly and never acquires a sandbox or runs ``wc``."""
-        from deerflow.subagents.acceptance_checks import _probe_file_size
+        from harbor.subagents.acceptance_checks import _probe_file_size
 
         workspace = tmp_path / "user-data" / "workspace"
         workspace.mkdir(parents=True)
@@ -1138,12 +1138,12 @@ class TestProbeFileSize:
         def forbidden_ensure(runtime=None):
             raise AssertionError("the local probe must not acquire a sandbox")
 
-        monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", forbidden_ensure)
+        monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", forbidden_ensure)
         thread_data = {"workspace_path": str(workspace)}
         assert _probe_file_size(self._local_runtime(), "/mnt/user-data/workspace/report.md", thread_data) == 5
 
     def test_local_missing_file_raises_file_not_found(self, tmp_path):
-        from deerflow.subagents.acceptance_checks import _probe_file_size
+        from harbor.subagents.acceptance_checks import _probe_file_size
 
         workspace = tmp_path / "user-data" / "workspace"
         workspace.mkdir(parents=True)
@@ -1153,7 +1153,7 @@ class TestProbeFileSize:
     def test_local_directory_is_not_a_size(self, tmp_path):
         """A directory stats fine but is not a readable file — ``None`` lets
         the leaf degrade to UNVERIFIED instead of claiming a byte count."""
-        from deerflow.subagents.acceptance_checks import _probe_file_size
+        from harbor.subagents.acceptance_checks import _probe_file_size
 
         workspace = tmp_path / "user-data" / "workspace"
         (workspace / "subdir").mkdir(parents=True)
@@ -1163,7 +1163,7 @@ class TestProbeFileSize:
     def test_local_fifo_is_not_a_size(self, tmp_path):
         """A FIFO is never opened (stat is metadata-only) and its non-regular
         type degrades the leaf to UNVERIFIED."""
-        from deerflow.subagents.acceptance_checks import _probe_file_size
+        from harbor.subagents.acceptance_checks import _probe_file_size
 
         workspace = tmp_path / "user-data" / "workspace"
         workspace.mkdir(parents=True)
@@ -1173,7 +1173,7 @@ class TestProbeFileSize:
     def test_local_readable_probe_opens_one_byte_without_a_shell(self, monkeypatch, tmp_path):
         """The local readability proof is a direct one-byte ``open`` of the
         validated host path — no shell, no sandbox acquisition."""
-        from deerflow.subagents.acceptance_checks import _probe_file_readable
+        from harbor.subagents.acceptance_checks import _probe_file_readable
 
         workspace = tmp_path / "user-data" / "workspace"
         workspace.mkdir(parents=True)
@@ -1182,7 +1182,7 @@ class TestProbeFileSize:
         def forbidden_ensure(runtime=None):
             raise AssertionError("the local probe must not acquire a sandbox")
 
-        monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", forbidden_ensure)
+        monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", forbidden_ensure)
         thread_data = {"workspace_path": str(workspace)}
         assert _probe_file_readable(self._local_runtime(), "/mnt/user-data/workspace/report.md", thread_data) is True
 
@@ -1190,7 +1190,7 @@ class TestProbeFileSize:
     def test_local_unreadable_file_fails_the_probe(self, tmp_path):
         """The reviewer's reproduction: a mode-000 deliverable stats fine but
         cannot be opened — the probe answers False, not a stat-based hold."""
-        from deerflow.subagents.acceptance_checks import _probe_file_readable
+        from harbor.subagents.acceptance_checks import _probe_file_readable
 
         workspace = tmp_path / "user-data" / "workspace"
         workspace.mkdir(parents=True)
@@ -1212,7 +1212,7 @@ class TestProbeInnerScriptRealLayouts:
     there)."""
 
     def _run_probe(self, path: str, root: str) -> str:
-        from deerflow.subagents.acceptance_checks import _SIZE_PROBE_INNER_SCRIPT
+        from harbor.subagents.acceptance_checks import _SIZE_PROBE_INNER_SCRIPT
 
         command = f"/usr/bin/env -i /bin/sh -c {shlex.quote(_SIZE_PROBE_INNER_SCRIPT)} probe {shlex.quote(path)} {shlex.quote(root)}"
         return subprocess.run(command, shell=True, capture_output=True, text=True, check=True).stdout.strip()
@@ -1245,7 +1245,7 @@ class TestProbeInnerScriptRealLayouts:
         assert self._run_probe(str(outputs / "stolen.md"), str(outputs)) == "NONREGULAR"
 
     def _run_read_probe(self, path: str, root: str) -> str:
-        from deerflow.subagents.acceptance_checks import _READ_PROBE_INNER_SCRIPT
+        from harbor.subagents.acceptance_checks import _READ_PROBE_INNER_SCRIPT
 
         command = f"/usr/bin/env -i /bin/sh -c {shlex.quote(_READ_PROBE_INNER_SCRIPT)} probe {shlex.quote(path)} {shlex.quote(root)}"
         return subprocess.run(command, shell=True, capture_output=True, text=True, check=True).stdout.strip()
@@ -1277,12 +1277,12 @@ class TestProbeInnerScriptRealLayouts:
 
         class _RealShellSandbox:
             def execute_command(self, command, **kwargs):
-                assert kwargs.get("env") == {"_DEERFLOW_SIZE_PROBE": "1"}
+                assert kwargs.get("env") == {"_HARBOR_SIZE_PROBE": "1"}
                 for virtual, host in sorted(mapping.items(), key=lambda kv: -len(kv[0])):
                     command = command.replace(virtual, shlex.quote(host))
                 return subprocess.run(command, shell=True, capture_output=True, text=True, check=True, timeout=5).stdout
 
-        monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime=None: _RealShellSandbox())
+        monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime=None: _RealShellSandbox())
         verdict = check_acceptance_criteria(
             [criterion],
             runtime=SimpleNamespace(state=None),
@@ -1342,7 +1342,7 @@ class TestProbeInnerScriptRealLayouts:
         """The full glue — root extraction, quoting, marker env, output
         parsing — against the real script running in a real fresh shell,
         with the fake sandbox mapping virtual paths like a provider mount."""
-        from deerflow.subagents.acceptance_checks import _probe_file_size
+        from harbor.subagents.acceptance_checks import _probe_file_size
 
         outputs = tmp_path / "outputs"
         outputs.mkdir()
@@ -1355,12 +1355,12 @@ class TestProbeInnerScriptRealLayouts:
 
         class _RealShellSandbox:
             def execute_command(self, command, **kwargs):
-                assert kwargs.get("env") == {"_DEERFLOW_SIZE_PROBE": "1"}
+                assert kwargs.get("env") == {"_HARBOR_SIZE_PROBE": "1"}
                 for virtual, host in sorted(mapping.items(), key=lambda kv: -len(kv[0])):
                     command = command.replace(virtual, host)
                 return subprocess.run(command, shell=True, capture_output=True, text=True, check=True).stdout
 
-        monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime=None: _RealShellSandbox())
+        monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime=None: _RealShellSandbox())
         runtime = SimpleNamespace(state=None)  # not local → remote probe path
         assert _probe_file_size(runtime, "/mnt/user-data/outputs/report.md", None) == 5
         with pytest.raises(FileNotFoundError):
@@ -1407,7 +1407,7 @@ class TestTestsPassedLeaf:
         """PR review (P2): the Sandbox contract fails closed — an
         implementation that never declares its session semantics is UNKNOWN,
         not fresh-shell; only an explicit ``False`` is trusted."""
-        from deerflow.sandbox.sandbox import Sandbox
+        from harbor.sandbox.sandbox import Sandbox
 
         assert Sandbox.persistent_shell_sessions is None
 

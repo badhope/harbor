@@ -4,10 +4,10 @@ import { safeLocalStorage } from "@/core/settings/local";
 
 import { parseFavoriteNames, serializeFavoriteNames } from "./favorites";
 
-const EVENT = "deerflow:model-recent";
+const EVENT = "harbor:model-recent";
 const memory = new Map<string, string>();
 export const recentKey = (userId: string) =>
-  `deerflow.model-recent.v1:${encodeURIComponent(userId)}`;
+  `harbor.model-recent.v1:${encodeURIComponent(userId)}`;
 
 export function rememberModel(userId: string | null, name: string) {
   if (!userId || !name.trim()) return;

@@ -184,7 +184,7 @@ The Gateway can also mint a grant for an authenticated IM adapter after looking
 up the sender's current channel connection. Disconnecting or replacing the
 binding invalidates the grant. The adapter entry point runs inside the Gateway.
 IM commands and delivery are covered by a later stage of
-[RFC #8345](https://github.com/bytedance/deer-flow/issues/8345).
+[RFC #8345](https://github.com/badhope/harbor/issues/8345).
 
 On startup and periodically, the Gateway reconciles open tasks with grants.
 It observes live Runs, records results from committed terminal Run evidence,

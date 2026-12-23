@@ -24,22 +24,22 @@ from app.gateway.authz import SandboxRequestLease, require_permission, try_acqui
 from app.gateway.deps import get_run_manager
 from app.gateway.internal_auth import get_trusted_internal_owner_user_id
 from app.gateway.path_utils import normalize_outputs_virtual_path, resolve_outputs_confined_path, resolve_thread_virtual_path
-from deerflow.authz.sandbox_authz import safe_app_config_async
-from deerflow.config.paths import make_safe_user_id
-from deerflow.runtime import ConflictError, ThreadOperationKind
-from deerflow.runtime.user_context import get_effective_user_id
-from deerflow.sandbox.sandbox_provider import get_sandbox_provider
-from deerflow.utils.atomic_write import cleanup_failed_atomic_write
-from deerflow.utils.file_io import await_drained
-from deerflow.utils.text_detection import _is_active_content_mime_type, is_text_file_by_content
-from deerflow.utils.thread_id import ThreadId
+from harbor.authz.sandbox_authz import safe_app_config_async
+from harbor.config.paths import make_safe_user_id
+from harbor.runtime import ConflictError, ThreadOperationKind
+from harbor.runtime.user_context import get_effective_user_id
+from harbor.sandbox.sandbox_provider import get_sandbox_provider
+from harbor.utils.atomic_write import cleanup_failed_atomic_write
+from harbor.utils.file_io import await_drained
+from harbor.utils.text_detection import _is_active_content_mime_type, is_text_file_by_content
+from harbor.utils.thread_id import ThreadId
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["artifacts"])
 
 # Active-content MIME classification (``_is_active_content_mime_type``) lives
-# in ``deerflow.utils.text_detection``, shared with the project-document shelf.
+# in ``harbor.utils.text_detection``, shared with the project-document shelf.
 MAX_SKILL_ARCHIVE_MEMBER_BYTES = 16 * 1024 * 1024
 _SKILL_ARCHIVE_READ_CHUNK_SIZE = 64 * 1024
 MAX_EDITABLE_ARTIFACT_BYTES = 2 * 1024 * 1024
@@ -730,7 +730,7 @@ async def _get_viewed_image_blob_response(
     thread and virtual path. Metadata and bytes are revalidated before serving;
     an absent or unusable reference leaves the normal artifact 404 in place.
     """
-    from deerflow.storage import BlobRef, get_blob_store_if_enabled
+    from harbor.storage import BlobRef, get_blob_store_if_enabled
 
     virtual_path = f"/{path.lstrip('/')}"
     try:

@@ -10,8 +10,8 @@ from sqlalchemy import inspect, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from support.postgres import asyncpg_test_url
 
-from deerflow.persistence import bootstrap
-from deerflow.persistence.run.producer import activate_producer_fencing
+from harbor.persistence import bootstrap
+from harbor.persistence.run.producer import activate_producer_fencing
 
 REVISION = "0049_run_producer_fencing"
 PREVIOUS = "0048_extension_execution_leases"

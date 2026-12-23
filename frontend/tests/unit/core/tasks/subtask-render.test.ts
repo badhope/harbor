@@ -203,7 +203,7 @@ describe("collectRenderedSubtasks", () => {
     const prompt = {
       ...input,
       run_id: "active",
-      additional_kwargs: { deerflow_seq: 1 },
+      additional_kwargs: { harbor_seq: 1 },
     };
     expect(status([prompt, dispatch, input])).toBe("in_progress");
     expect(status([{ ...prompt, ...old }, dispatch, input])).toBe("failed");

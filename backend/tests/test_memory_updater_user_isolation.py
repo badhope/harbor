@@ -2,12 +2,12 @@
 
 from unittest.mock import MagicMock
 
-from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-from deerflow.agents.memory.backends.deermem.deermem.core.updater import MemoryUpdater
+from harbor.agents.memory.backends.harbormem.harbormem.config import HarborMemConfig
+from harbor.agents.memory.backends.harbormem.harbormem.core.updater import MemoryUpdater
 
 
 def _updater(storage: MagicMock) -> MemoryUpdater:
-    return MemoryUpdater(DeerMemConfig(), storage, None)
+    return MemoryUpdater(HarborMemConfig(), storage, None)
 
 
 def test_get_memory_data_passes_user_id():

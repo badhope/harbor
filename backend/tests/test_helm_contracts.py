@@ -1,4 +1,4 @@
-"""Helm chart rendering and secret/mount/prereq contract tests (`deploy/helm/deer-flow`), and the published images the chart pulls."""
+"""Helm chart rendering and secret/mount/prereq contract tests (`deploy/helm/harbor`), and the published images the chart pulls."""
 
 from __future__ import annotations
 
@@ -22,11 +22,11 @@ from _gateway_shutdown_budget import lifespan_shutdown_seconds
 from cryptography.fernet import Fernet
 from support.shell import require_posix_sh
 
-from deerflow.config.app_config import AppConfig
-from deerflow.config.credentials_key import CREDENTIALS_KEY_ENV_VAR, parse_credentials_keys
+from harbor.config.app_config import AppConfig
+from harbor.config.credentials_key import CREDENTIALS_KEY_ENV_VAR, parse_credentials_keys
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-CHART = REPO_ROOT / "deploy" / "helm" / "deer-flow"
+CHART = REPO_ROOT / "deploy" / "helm" / "harbor"
 VALUES = CHART / "values.yaml"
 APP_SECRET_TEMPLATE = CHART / "templates" / "secret-app.yaml"
 GATEWAY_TEMPLATE = CHART / "templates" / "gateway-deployment.yaml"
@@ -34,7 +34,7 @@ README = CHART / "README.md"
 NOTES = CHART / "templates" / "NOTES.txt"
 
 
-def _render_chart(*settings: str, release: str = "deer-flow", helm_args: tuple[str, ...] = ()) -> list[dict]:
+def _render_chart(*settings: str, release: str = "harbor", helm_args: tuple[str, ...] = ()) -> list[dict]:
     helm = shutil.which("helm")
     if helm is None:
         pytest.skip("helm is unavailable")
@@ -144,12 +144,12 @@ def test_docs_mention_the_key() -> None:
 
 # --- test_helm_database_secret_precedence ---
 
-RELEASE = "deer-flow"
+RELEASE = "harbor"
 
 
-@pytest.mark.parametrize(("component", "url_env"), [("postgres", "DATABASE_URL"), ("redis", "DEER_FLOW_STREAM_BRIDGE_REDIS_URL")])
+@pytest.mark.parametrize(("component", "url_env"), [("postgres", "DATABASE_URL"), ("redis", "HARBOR_STREAM_BRIDGE_REDIS_URL")])
 def test_bundled_names_fit_generated_pod_fields_and_match_connection_urls(component: str, url_env: str) -> None:
-    suffix = f"-deer-flow-{component}"
+    suffix = f"-harbor-{component}"
     boundary = "a" * (52 - len(suffix))
     service_boundary = "a" * (63 - len(suffix))
     longest = "a" * 53
@@ -176,7 +176,7 @@ def test_bundled_names_fit_generated_pod_fields_and_match_connection_urls(compon
         assert ref["name"] == secret["metadata"]["name"] == release + suffix
         assert urlsplit(secret["stringData"][ref["key"]]).hostname == name
         annotations = _gateway_deployment(documents)["spec"]["template"]["metadata"]["annotations"]
-        assert annotations[f"deerflow.tech/{component}-service"] == name
+        assert annotations[f"harbor.tech/{component}-service"] == name
         names[release] = name
 
     assert names[boundary] == boundary + suffix
@@ -247,13 +247,13 @@ def test_bundled_install_and_upgrade_detect_an_unmigrated_data_claim(helm_claim_
     objects, connection_args = helm_claim_api
     helm_args = connection_args + mode_args
     # A 53-character legacy StatefulSet can have a populated claim from an earlier revision.
-    release = "a" * (53 - len(f"-deer-flow-{component}"))
+    release = "a" * (53 - len(f"-harbor-{component}"))
     namespace = "bundled-data"
     docs = _render_chart(f"namespace={namespace}", release=release, helm_args=helm_args)
     workload = next(doc for doc in docs if doc["kind"] == "StatefulSet" and doc["metadata"]["labels"]["app.kubernetes.io/component"] == component)
     (claim,) = workload["spec"]["volumeClaimTemplates"]
     claim_prefix = claim["metadata"]["name"]
-    old = f"{claim_prefix}-{release}-deer-flow-{component}-0"
+    old = f"{claim_prefix}-{release}-harbor-{component}-0"
     new = f"{claim_prefix}-{workload['metadata']['name']}-0"
     assert old != new
     api = f"/api/v1/namespaces/{namespace}/persistentvolumeclaims/"
@@ -314,7 +314,7 @@ def test_external_postgres_url_ignores_bundled_password() -> None:
 
 def test_gateway_rolls_when_chart_managed_external_postgres_url_changes(helm_claim_api) -> None:
     objects, connection = helm_claim_api
-    key = "deerflow.tech/postgres-revision"
+    key = "harbor.tech/postgres-revision"
     dsn = "postgresql://user:example@db-a:5432/app"
 
     def render(url: str, *settings: str) -> tuple[dict, dict, str]:
@@ -371,7 +371,7 @@ def test_offline_external_postgres_rollout_revision() -> None:
 def test_gateway_ignores_external_postgres_url_with_user_secret(setting: str) -> None:
     documents = _render_chart("postgresql.enabled=false", "postgresql.external.databaseUrl=postgresql://unused/app", f"{setting}=custom-pg")
     annotations = _gateway_deployment(documents)["spec"]["template"]["metadata"]["annotations"]
-    assert "deerflow.tech/postgres-revision" not in annotations
+    assert "harbor.tech/postgres-revision" not in annotations
 
 
 @pytest.mark.parametrize(
@@ -426,7 +426,7 @@ def test_gateway_and_postgres_resolve_the_same_secret(settings: tuple[str, ...],
 # --- Bundled PostgreSQL data directory ---
 
 PG_VOLUME_ROOT = "/var/lib/postgresql/data"
-requires_postgres_docker = pytest.mark.skipif(os.getenv("DEERFLOW_TEST_HELM_POSTGRES") != "1", reason="set DEERFLOW_TEST_HELM_POSTGRES=1 to run the Docker-backed Helm tests")
+requires_postgres_docker = pytest.mark.skipif(os.getenv("HARBOR_TEST_HELM_POSTGRES") != "1", reason="set HARBOR_TEST_HELM_POSTGRES=1 to run the Docker-backed Helm tests")
 
 
 @pytest.mark.parametrize(
@@ -587,7 +587,7 @@ def test_postgres_reopens_the_same_database_on_its_volume(legacy_root: bool) -> 
 
 # --- test_helm_extensions_config_writable ---
 
-RUNTIME_CONFIG_PATH = "/app/backend/.deer-flow/extensions-config/extensions_config.json"
+RUNTIME_CONFIG_PATH = "/app/backend/.harbor/extensions-config/extensions_config.json"
 
 
 def _gateway_deployment(documents: list[dict]) -> dict:
@@ -617,18 +617,18 @@ def test_rendered_helm_extensions_config_is_writable_and_seeded(persistence_enab
     init_extensions = _named(pod_spec["initContainers"], "init-extensions")
 
     env = {item["name"]: item for item in gateway["env"]}
-    assert env["DEER_FLOW_EXTENSIONS_CONFIG_PATH"]["value"] == RUNTIME_CONFIG_PATH
+    assert env["HARBOR_EXTENSIONS_CONFIG_PATH"]["value"] == RUNTIME_CONFIG_PATH
 
     seed_mount = _named(init_extensions["volumeMounts"], "extensions-seed")
     assert seed_mount["mountPath"] == "/extensions-seed"
     assert seed_mount["readOnly"] is True
     runtime_mount = _named(init_extensions["volumeMounts"], "home")
     assert runtime_mount["mountPath"] == "/extensions-runtime"
-    assert runtime_mount["subPath"] == "deer-flow/extensions-config"
+    assert runtime_mount["subPath"] == "harbor/extensions-config"
 
     home_mount = _named(gateway["volumeMounts"], "home")
-    assert home_mount["mountPath"] == "/app/backend/.deer-flow"
-    assert home_mount["subPath"] == "deer-flow"
+    assert home_mount["mountPath"] == "/app/backend/.harbor"
+    assert home_mount["subPath"] == "harbor"
     assert "readOnly" not in home_mount
 
     volumes = {item["name"]: item for item in pod_spec["volumes"]}
@@ -696,7 +696,7 @@ def _init_containers(*settings: str) -> list[dict]:
     helm = shutil.which("helm")
     if helm is None:
         pytest.skip("helm is unavailable")
-    command = [helm, "template", "deer-flow", str(CHART)]
+    command = [helm, "template", "harbor", str(CHART)]
     for setting in settings:
         command.extend(["--set", setting])
     rendered = subprocess.run(command, check=True, capture_output=True, text=True, encoding="utf-8").stdout
@@ -729,7 +729,7 @@ def test_init_containers_use_configured_image_and_resources() -> None:
 CONFIG_EXAMPLE = REPO_ROOT / "config.example.yaml"
 
 
-INDEX_PATH = "/var/lib/deerflow/memory-index"
+INDEX_PATH = "/var/lib/harbor/memory-index"
 
 
 VOLUME_NAME = "memory-index"
@@ -739,7 +739,7 @@ def _gateway_pod(documents: list[dict]) -> dict:
     return _by_kind(documents, "Deployment", "-gateway")["spec"]["template"]["spec"]
 
 
-def test_default_config_points_deermem_at_the_pod_local_index() -> None:
+def test_default_config_points_harbormem_at_the_pod_local_index() -> None:
     memory = _rendered_config()["memory"]
     assert memory["backend_config"]["retrieval_index_path"] == INDEX_PATH
     assert "storage_path" not in memory, "the legacy file-style key was dropped with a warning at every Gateway start"
@@ -831,7 +831,7 @@ def test_app_secret_template_preserves_the_jwt_secret_across_upgrades() -> None:
 def test_readme_documents_the_multi_instance_knobs() -> None:
     readme = README.read_text(encoding="utf-8")
     assert re.search(r"do not raise\s+`gateway\.replicas` past 1", readme) is None
-    for needle in ("DEER_FLOW_MULTI_INSTANCE", "AUTH_JWT_SECRET", "gateway.multiInstance", "existingAppSecret", ".jwt_secret"):
+    for needle in ("HARBOR_MULTI_INSTANCE", "AUTH_JWT_SECRET", "gateway.multiInstance", "existingAppSecret", ".jwt_secret"):
         assert needle in readme, needle
 
 
@@ -842,7 +842,7 @@ def test_rendered_declaration_follows_the_replica_count(replicas: int) -> None:
     gateway = _container(documents, "-gateway", "gateway")
     multi_instance = replicas > 1
 
-    assert _env(gateway)["DEER_FLOW_MULTI_INSTANCE"]["value"] == str(multi_instance).lower()
+    assert _env(gateway)["HARBOR_MULTI_INSTANCE"]["value"] == str(multi_instance).lower()
     jwt = _secret_ref(gateway, "AUTH_JWT_SECRET")
     assert jwt["name"].endswith("-app")
     assert jwt["key"] == "AUTH_JWT_SECRET"
@@ -862,7 +862,7 @@ def test_explicit_multi_instance_declaration_wins_over_the_replica_count() -> No
     """kubectl scale and HPAs change the count without a Helm upgrade, so the operator declares it."""
     documents = _render_chart("gateway.replicas=1", "gateway.multiInstance=true")
     gateway = _container(documents, "-gateway", "gateway")
-    assert _env(gateway)["DEER_FLOW_MULTI_INSTANCE"]["value"] == "true"
+    assert _env(gateway)["HARBOR_MULTI_INSTANCE"]["value"] == "true"
     assert _secret_ref(gateway, "AUTH_JWT_SECRET")["optional"] is False
     assert _has_kind(documents, "PodDisruptionBudget")
 
@@ -878,7 +878,7 @@ def test_existing_app_secret_is_honored_by_every_consumer() -> None:
     documents = _render_chart("existingAppSecret=my-app-secret", "gateway.replicas=2")
     assert not any(document.get("kind") == "Secret" and document["metadata"]["name"].endswith("-app") for document in documents)
     gateway = _container(documents, "-gateway", "gateway")
-    assert _secret_ref(gateway, "DEER_FLOW_INTERNAL_AUTH_TOKEN")["name"] == "my-app-secret"
+    assert _secret_ref(gateway, "HARBOR_INTERNAL_AUTH_TOKEN")["name"] == "my-app-secret"
     assert _secret_ref(gateway, "AUTH_JWT_SECRET")["name"] == "my-app-secret"
     frontend = _container(documents, "-frontend", "frontend")
     assert _secret_ref(frontend, "BETTER_AUTH_SECRET")["name"] == "my-app-secret"
@@ -1004,10 +1004,10 @@ def test_disabled_provisioner_without_any_key_still_boots_the_gateway() -> None:
 
 # --- test_helm_provisioner_lark_cli_images ---
 
-INIT_IMAGE = "registry.example.com/deer-flow/lark-cli-init:v1.0.65"
+INIT_IMAGE = "registry.example.com/harbor/lark-cli-init:v1.0.65"
 
 
-BROKER_IMAGE = "registry.example.com/deer-flow/lark-cli-broker:v1.0.65"
+BROKER_IMAGE = "registry.example.com/harbor/lark-cli-broker:v1.0.65"
 
 
 LARK_CLI_ENV_VARS = ("LARK_CLI_INIT_IMAGE", "LARK_CLI_BROKER_IMAGE")
@@ -1091,7 +1091,7 @@ def _run_command(command: list[str], tmp_path: Path, password: str | None) -> li
 def test_chart_managed_redis_credentials_match_the_gateway(password: str, tmp_path: Path) -> None:
     documents = _render_chart(f"redis.auth.password={password}")
     redis = _container(documents, "redis")
-    gateway_ref = _secret_ref(_container(documents, "gateway"), "DEER_FLOW_STREAM_BRIDGE_REDIS_URL")
+    gateway_ref = _secret_ref(_container(documents, "gateway"), "HARBOR_STREAM_BRIDGE_REDIS_URL")
     secret = next(document for document in documents if document.get("kind") == "Secret" and document["metadata"]["name"] == gateway_ref["name"])
     url = urlsplit(secret["stringData"][gateway_ref["key"]])
     assert unquote(url.password or "") == password
@@ -1115,7 +1115,7 @@ def test_bundled_redis_uses_optional_existing_secret_password(password: str | No
     documents = _render_chart("redis.existingSecret=managed-redis", f"redis.auth.password={ignored_password}")
     redis = _container(documents, "redis")
     assert _secret_ref(redis, "REDIS_PASSWORD") == {"name": "managed-redis", "key": "redis-password", "optional": True}
-    assert _secret_ref(_container(documents, "gateway"), "DEER_FLOW_STREAM_BRIDGE_REDIS_URL") == {"name": "managed-redis", "key": "redis-url"}
+    assert _secret_ref(_container(documents, "gateway"), "HARBOR_STREAM_BRIDGE_REDIS_URL") == {"name": "managed-redis", "key": "redis-url"}
     assert not any(document.get("kind") == "Secret" and document["metadata"]["name"].endswith("-redis") for document in documents)
     if ignored_password:
         # The stale value must not leak into the manifest: it is the only input
@@ -1141,7 +1141,7 @@ def test_falsy_existing_secret_still_uses_the_chart_managed_secret(settings: tup
     # last operand even when falsy, so it would name the Secret `false` — and
     # nothing creates a Secret by that name, leaving both refs dangling.
     documents = _render_chart(*settings, f"redis.auth.password={PASSWORD}")
-    gateway_ref = _secret_ref(_container(documents, "gateway"), "DEER_FLOW_STREAM_BRIDGE_REDIS_URL")
+    gateway_ref = _secret_ref(_container(documents, "gateway"), "HARBOR_STREAM_BRIDGE_REDIS_URL")
     redis_ref = _secret_ref(_container(documents, "redis"), "REDIS_PASSWORD")
     assert isinstance(gateway_ref["name"], str)
     assert gateway_ref == {"name": redis_ref["name"], "key": "redis-url"}
@@ -1153,7 +1153,7 @@ def test_falsy_existing_secret_still_uses_the_chart_managed_secret(settings: tup
 def test_external_secret_precedence_is_unchanged(enabled: str) -> None:
     # The existing helper gives external.existingSecret precedence in both modes.
     documents = _render_chart(f"redis.enabled={enabled}", "redis.existingSecret=bundled-secret", "redis.external.existingSecret=external-secret")
-    assert _secret_ref(_container(documents, "gateway"), "DEER_FLOW_STREAM_BRIDGE_REDIS_URL") == {"name": "external-secret", "key": "redis-url"}
+    assert _secret_ref(_container(documents, "gateway"), "HARBOR_STREAM_BRIDGE_REDIS_URL") == {"name": "external-secret", "key": "redis-url"}
     if enabled == "true":
         assert _secret_ref(_container(documents, "redis"), "REDIS_PASSWORD") == {"name": "external-secret", "key": "redis-password", "optional": True}
     else:
@@ -1165,7 +1165,7 @@ def test_external_secret_precedence_is_unchanged(enabled: str) -> None:
 def test_external_redis_does_not_deploy_a_bundled_instance(setting: str) -> None:
     documents = _render_chart("redis.enabled=false", setting)
     assert not any(document.get("kind") == "StatefulSet" and document["metadata"]["name"].endswith("-redis") for document in documents)
-    ref = _secret_ref(_container(documents, "gateway"), "DEER_FLOW_STREAM_BRIDGE_REDIS_URL")
+    ref = _secret_ref(_container(documents, "gateway"), "HARBOR_STREAM_BRIDGE_REDIS_URL")
     if setting.startswith("redis.existingSecret="):
         assert ref == {"name": "managed-external", "key": "redis-url"}
     else:
@@ -1176,7 +1176,7 @@ def test_external_redis_does_not_deploy_a_bundled_instance(setting: str) -> None
 # --- test_helm_nginx_service_port ---
 
 
-def _render_notes(tmp_path: Path, *settings: str, release: str = "deer-flow") -> str:
+def _render_notes(tmp_path: Path, *settings: str, release: str = "harbor") -> str:
     """Render ``NOTES.txt`` through Helm's engine without a cluster.
 
     ``helm template`` never emits notes, and ``helm install --dry-run=client``
@@ -1196,7 +1196,7 @@ def _render_notes(tmp_path: Path, *settings: str, release: str = "deer-flow") ->
         encoding="utf-8",
         newline="\n",
     )
-    command = [helm, "template", release, str(chart), "--namespace", "deer-flow"]
+    command = [helm, "template", release, str(chart), "--namespace", "harbor"]
     for setting in settings:
         command.extend(["--set", setting])
     rendered = subprocess.run(command, check=True, capture_output=True, text=True, encoding="utf-8").stdout
@@ -1220,9 +1220,9 @@ def test_ingress_targets_the_nginx_service_named_port(port: int) -> None:
 @pytest.mark.parametrize("port", [2026, 8080], ids=["default-port", "custom-port"])
 def test_rendered_notes_use_the_configured_nginx_port(tmp_path: Path, port: int) -> None:
     notes = _render_notes(tmp_path, "ingress.enabled=true", f"nginx.service.port={port}")
-    assert f"kubectl -n deer-flow port-forward svc/nginx {port}:{port}" in notes
+    assert f"kubectl -n harbor port-forward svc/nginx {port}:{port}" in notes
     assert f"# then open http://localhost:{port}" in notes
-    assert "DeerFlow has been deployed.\n\n  namespace: deer-flow\n" in notes, "the deployment banner and namespace must stay on separate lines"
+    assert "Harbor has been deployed.\n\n  namespace: harbor\n" in notes, "the deployment banner and namespace must stay on separate lines"
     if port != 2026:
         assert "2026:2026" not in notes
 
@@ -1279,7 +1279,7 @@ def test_computer_desktop_render_gates(settings: tuple[str, ...], fragment: str)
 @pytest.mark.parametrize(
     ("settings", "expected_secret"),
     [
-        (("secrets.CUA_ENV_TOKEN=x",), "deer-flow-deer-flow-provider"),
+        (("secrets.CUA_ENV_TOKEN=x",), "harbor-harbor-provider"),
         (("existingSecret=operator-secrets",), "operator-secrets"),
         (("computerUse.desktop.token.secretName=desktop-token",), "desktop-token"),
     ],
@@ -1307,7 +1307,7 @@ def test_computer_desktop_ingress_admits_only_this_releases_gateway() -> None:
     # Every desktop object is labelled for the release; no sandbox label leaks
     # in, or the provisioner's orphan sweep would delete the desktop Pod.
     desktop_pod = _by_kind(documents, "Deployment", "-desktop")["spec"]["template"]["metadata"]["labels"]
-    assert desktop_pod.get("app") != "deer-flow-sandbox"
+    assert desktop_pod.get("app") != "harbor-sandbox"
     assert {document["kind"] for document in _desktop_objects(documents)} == {"NetworkPolicy", "Service", "Deployment"}
 
 
@@ -1320,7 +1320,7 @@ def test_computer_desktop_root_stays_read_only_unless_explicitly_relaxed() -> No
 
 def test_rendered_notes_print_the_desktop_base_url(tmp_path: Path) -> None:
     notes = _render_notes(tmp_path, *DESKTOP_ON, "secrets.CUA_ENV_TOKEN=x")
-    assert "base_url: http://deer-flow-deer-flow-desktop.deer-flow.svc.cluster.local:3211" in notes
+    assert "base_url: http://harbor-harbor-desktop.harbor.svc.cluster.local:3211" in notes
     assert "does not load" not in notes
     assert "base_url: http://" not in _render_notes(tmp_path / "off")
     # A separate token Secret is not in the Gateway's envFrom; the notes say so.
@@ -1400,4 +1400,4 @@ def test_readme_build_example_matches_the_published_backend_extras() -> None:
     # The README uses the comma form, optionally quoted.
     extras = re.search(r"UV_EXTRAS=[\"']?([^\s\"']+)", builds[0])
     assert extras is not None, f"{README}: the backend build example sets no UV_EXTRAS"
-    assert _split_uv_extras(extras.group(1)) == _release_backend_extras(), "deploy/helm/deer-flow/README.md's backend build example must use the published image's UV_EXTRAS"
+    assert _split_uv_extras(extras.group(1)) == _release_backend_extras(), "deploy/helm/harbor/README.md's backend build example must use the published image's UV_EXTRAS"

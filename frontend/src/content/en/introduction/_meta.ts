@@ -4,8 +4,8 @@ const meta: MetaRecord = {
   index: {
     title: "Introduction",
   },
-  "why-deerflow": {
-    title: "Why DeerFlow",
+  "why-harbor": {
+    title: "Why Harbor",
   },
   "core-concepts": {
     title: "Core Concepts",

@@ -15,7 +15,7 @@ from requests.exceptions import Timeout as RequestsTimeout
 from app.channels.base import Channel, ChannelUnavailable
 from app.channels.feishu import FeishuChannel
 from app.channels.message_bus import MessageBus
-from deerflow.persistence.channel_connections.sql import BindingConfirmation
+from harbor.persistence.channel_connections.sql import BindingConfirmation
 
 
 @pytest.fixture

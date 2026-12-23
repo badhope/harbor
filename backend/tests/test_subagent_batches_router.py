@@ -18,14 +18,14 @@ from support.subagent_batches import batch_repository as batch_repository
 from app.gateway.app import create_app
 from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
 from app.gateway.routers import subagent_batches
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.config.subagent_batches_config import SubagentBatchesConfig
-from deerflow.config.subagent_runtime_config import SubagentRuntimeConfig
-from deerflow.persistence.engine import close_engine, get_engine, get_session_factory, init_engine_from_config
-from deerflow.persistence.subagent_batches import SubagentBatchRepository
-from deerflow.persistence.subagent_batches.model import SubagentBatchItemRow
-from deerflow.persistence.thread_meta import ThreadMetaRepository
-from deerflow.subagents import batch_service
+from harbor.config.database_config import DatabaseConfig
+from harbor.config.subagent_batches_config import SubagentBatchesConfig
+from harbor.config.subagent_runtime_config import SubagentRuntimeConfig
+from harbor.persistence.engine import close_engine, get_engine, get_session_factory, init_engine_from_config
+from harbor.persistence.subagent_batches import SubagentBatchRepository
+from harbor.persistence.subagent_batches.model import SubagentBatchItemRow
+from harbor.persistence.thread_meta import ThreadMetaRepository
+from harbor.subagents import batch_service
 
 
 def _batch(**overrides):
@@ -295,7 +295,7 @@ async def retry_api(batch_repository, tmp_path, monkeypatch):
     monkeypatch.setattr(batch_service, "cleanup_background_task", lambda _: None)
     monkeypatch.setattr(batch_service, "request_cancel_background_task", cancel)
     monkeypatch.setattr(batch_service, "resolve_subagent_model_name", lambda *args, **kwargs: "fixed-model")
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **kwargs: [])
     state.service = batch_service.SubagentBatchService(
         repository=repo,
         config=SubagentBatchesConfig(lease_seconds=30, poll_interval_seconds=0.1),

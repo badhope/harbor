@@ -3,7 +3,7 @@
 
 Today AIO sandbox already accepts /mnt/user-data/... paths directly because the
 container has those paths bind-mounted per-thread. LocalSandbox, however,
-externalises that translation to ``deerflow.sandbox.tools`` via ``thread_data``,
+externalises that translation to ``harbor.sandbox.tools`` via ``thread_data``,
 so any caller that bypasses tools.py (e.g. ``uploads.py`` syncing files into a
 remote sandbox via ``sandbox.update_file(virtual_path, ...)``) sees inconsistent
 behaviour.
@@ -26,10 +26,10 @@ from unittest.mock import patch
 
 import pytest
 
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.sandbox.local.local_sandbox import LocalSandbox
-from deerflow.sandbox.local.local_sandbox_provider import LocalSandboxProvider
-from deerflow.sandbox.search import truncate_line
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.sandbox.local.local_sandbox import LocalSandbox
+from harbor.sandbox.local.local_sandbox_provider import LocalSandboxProvider
+from harbor.sandbox.search import truncate_line
 
 
 def _build_config(skills_dir: Path) -> SimpleNamespace:
@@ -38,9 +38,9 @@ def _build_config(skills_dir: Path) -> SimpleNamespace:
         skills=SimpleNamespace(
             container_path="/mnt/skills",
             get_skills_path=lambda: skills_dir,
-            use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage",
+            use="harbor.skills.storage.local_skill_storage:LocalSkillStorage",
         ),
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider", mounts=[]),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider", mounts=[]),
     )
 
 
@@ -49,10 +49,10 @@ def isolated_paths(monkeypatch, tmp_path):
     """Redirect ``get_paths().base_dir`` to ``tmp_path`` and reset its singleton.
 
     Without this, per-thread directories would be created under the developer's
-    real ``.deer-flow/`` tree.
+    real ``.harbor/`` tree.
     """
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    from deerflow.config import paths as paths_module
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    from harbor.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", None)
     yield tmp_path
@@ -65,7 +65,7 @@ def provider(isolated_paths, tmp_path):
     skills_dir = tmp_path / "skills"
     skills_dir.mkdir()
     cfg = _build_config(skills_dir)
-    with patch("deerflow.config.get_app_config", return_value=cfg):
+    with patch("harbor.config.get_app_config", return_value=cfg):
         yield LocalSandboxProvider()
 
 
@@ -101,7 +101,7 @@ def test_write_then_read_via_public_api_with_virtual_path(provider):
 
 def test_read_file_rejects_a_file_above_the_download_limit(provider, monkeypatch):
     """An unbounded full read could exhaust the Gateway; the gate needs EFBIG."""
-    import deerflow.sandbox.local.local_sandbox as local_module
+    import harbor.sandbox.local.local_sandbox as local_module
 
     monkeypatch.setattr(local_module, "DEFAULT_DOWNLOAD_LIMIT", 64)
     sbx = provider.get(provider.acquire("alpha"))
@@ -125,7 +125,7 @@ def test_read_file_rejects_a_file_above_the_download_limit(provider, monkeypatch
     ids=["full", "range-past-limit", "range-before-limit"],
 )
 def test_read_file_rejects_growth_after_size_check(provider, monkeypatch, bounds):
-    import deerflow.sandbox.local.local_sandbox as local_module
+    import harbor.sandbox.local.local_sandbox as local_module
 
     monkeypatch.setattr(local_module, "DEFAULT_DOWNLOAD_LIMIT", 64)
     sbx = provider.get(provider.acquire("alpha"))
@@ -267,8 +267,8 @@ def test_execute_command_lists_aggregate_user_data_root(provider):
 def test_ls_tool_lists_aggregate_user_data_root(provider, path):
     """The tool layer lists the root the provider maps, but only its three
     allowed dirs: files and directories planted directly under it stay hidden."""
-    from deerflow.config.paths import get_paths
-    from deerflow.sandbox.tools import ls_tool
+    from harbor.config.paths import get_paths
+    from harbor.sandbox.tools import ls_tool
 
     sandbox_id = provider.acquire("alpha", user_id="alice")
     sbx = provider.get(sandbox_id)
@@ -289,7 +289,7 @@ def test_ls_tool_lists_aggregate_user_data_root(provider, path):
         context={"thread_id": "alpha", "user_id": "alice"},
     )
 
-    with patch("deerflow.sandbox.tools.ensure_sandbox_initialized", return_value=sbx):
+    with patch("harbor.sandbox.tools.ensure_sandbox_initialized", return_value=sbx):
         result = ls_tool.func(runtime=runtime, description="list user data", path=path)
 
     for name in ("workspace", "uploads", "outputs"):
@@ -461,7 +461,7 @@ def test_reset_clears_both_generic_and_per_thread_caches(provider):
 
 
 def test_is_local_sandbox_accepts_generic_and_per_thread_id_formats():
-    from deerflow.sandbox.tools import is_local_sandbox
+    from harbor.sandbox.tools import is_local_sandbox
 
     generic = SimpleNamespace(state={"sandbox": {"sandbox_id": "local"}}, context={})
     per_thread = SimpleNamespace(state={"sandbox": {"sandbox_id": "local:default:alpha"}}, context={})
@@ -490,7 +490,7 @@ def test_concurrent_acquire_same_thread_yields_single_instance(provider):
     import threading
     import time
 
-    from deerflow.sandbox.local import local_sandbox as local_sandbox_module
+    from harbor.sandbox.local import local_sandbox as local_sandbox_module
 
     # Force a wide race window by slowing the LocalSandbox constructor down.
     original_init = local_sandbox_module.LocalSandbox.__init__
@@ -560,7 +560,7 @@ def test_thread_sandbox_cache_is_bounded(isolated_paths, tmp_path):
     skills_dir.mkdir()
     cfg = _build_config(skills_dir)
 
-    with patch("deerflow.config.get_app_config", return_value=cfg):
+    with patch("harbor.config.get_app_config", return_value=cfg):
         provider = LocalSandboxProvider(max_cached_threads=3)
 
     for i in range(5):
@@ -579,7 +579,7 @@ def test_lru_promotes_recently_used_thread(isolated_paths, tmp_path):
     skills_dir.mkdir()
     cfg = _build_config(skills_dir)
 
-    with patch("deerflow.config.get_app_config", return_value=cfg):
+    with patch("harbor.config.get_app_config", return_value=cfg):
         provider = LocalSandboxProvider(max_cached_threads=3)
 
     for name in ["a", "b", "c"]:

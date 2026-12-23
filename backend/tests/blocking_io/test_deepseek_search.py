@@ -9,12 +9,12 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from deerflow.config.pii_redaction_config import PiiRedactionConfig
+from harbor.config.pii_redaction_config import PiiRedactionConfig
 
 
 @pytest.fixture
 def provider(monkeypatch):
-    module = importlib.import_module("deerflow.community.deepseek.tools")
+    module = importlib.import_module("harbor.community.deepseek.tools")
     threads = []
 
     def config():

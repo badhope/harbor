@@ -31,8 +31,8 @@ type WhatsNewCopy = {
 
 const WHATS_NEW_COPY: Record<Locale, WhatsNewCopy> = {
   "en-US": {
-    eyebrow: "DeerFlow 2.0",
-    title: "What's New in DeerFlow 2.0",
+    eyebrow: "Harbor 2.0",
+    title: "What's New in Harbor 2.0",
     subtitle:
       "Evolved from a Deep Research prototype into an extensible, batteries-included Super Agent harness built for real production workflows.",
     features: [
@@ -92,13 +92,13 @@ const WHATS_NEW_COPY: Record<Locale, WhatsNewCopy> = {
         description:
           "Self-hosted with full operator control, transparent harness internals, and an extensible plugin contract.",
         linkLabel: "View on GitHub",
-        externalHref: "https://github.com/bytedance/deer-flow",
+        externalHref: "https://github.com/badhope/harbor",
       },
     ],
   },
   "zh-CN": {
-    eyebrow: "DeerFlow 2.0",
-    title: "DeerFlow 2.0 新特性",
+    eyebrow: "Harbor 2.0",
+    title: "Harbor 2.0 新特性",
     subtitle:
       "从深度研究框架全面演进为开箱即用、高度可扩展的超级智能体运行时（Super Agent Harness），为真实生产工作流而生。",
     features: [
@@ -158,7 +158,7 @@ const WHATS_NEW_COPY: Record<Locale, WhatsNewCopy> = {
         description:
           "完全自托管、架构透明、支持插件契约扩展，把数据与控制权交还给开发者与团队。",
         linkLabel: "访问 GitHub",
-        externalHref: "https://github.com/bytedance/deer-flow",
+        externalHref: "https://github.com/badhope/harbor",
       },
     ],
   },
@@ -192,10 +192,10 @@ export function WhatsNewSection({
             <article
               key={feature.title}
               className={cn(
-                "flex h-full min-w-0 flex-col border border-[var(--df-border)] transition-all duration-200",
+                "flex h-full min-w-0 flex-col border border-[var(--harbor-border)] transition-all duration-200",
                 isFeatured
-                  ? "rounded-2xl border-t-2 border-t-[var(--df-accent)] bg-[var(--df-panel)] p-6 shadow-[0_6px_22px_var(--df-shadow)] sm:p-8 lg:col-span-6"
-                  : "rounded-xl bg-[var(--df-surface)] p-5 hover:border-[var(--df-accent)]/50 hover:bg-[var(--df-panel)] sm:p-6 lg:col-span-3",
+                  ? "rounded-2xl border-t-2 border-t-[var(--harbor-accent)] bg-[var(--harbor-panel)] p-6 shadow-[0_6px_22px_var(--harbor-shadow)] sm:p-8 lg:col-span-6"
+                  : "rounded-xl bg-[var(--harbor-surface)] p-5 hover:border-[var(--harbor-accent)]/50 hover:bg-[var(--harbor-panel)] sm:p-6 lg:col-span-3",
               )}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -203,24 +203,24 @@ export function WhatsNewSection({
                   className={cn(
                     "inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium",
                     isFeatured
-                      ? "bg-[var(--df-accent-soft,rgba(28,93,74,0.09))] text-[var(--df-accent)]"
-                      : "border border-[var(--df-border)] bg-[var(--df-panel)] text-[var(--df-text-soft)]",
+                      ? "bg-[var(--harbor-accent-soft,rgba(28,93,74,0.09))] text-[var(--harbor-accent)]"
+                      : "border border-[var(--harbor-border)] bg-[var(--harbor-panel)] text-[var(--harbor-text-soft)]",
                   )}
                 >
                   {feature.badge}
                 </span>
-                <span className="font-mono text-[11px] text-[var(--df-muted-fg)] tabular-nums">
+                <span className="font-mono text-[11px] text-[var(--harbor-muted-fg)] tabular-nums">
                   {String(idx + 1).padStart(2, "0")}
                 </span>
               </div>
 
-              <p className="mt-3 font-mono text-[11px] tracking-[0.06em] text-[var(--df-muted-fg)]">
+              <p className="mt-3 font-mono text-[11px] tracking-[0.06em] text-[var(--harbor-muted-fg)]">
                 {feature.meta}
               </p>
 
               <h3
                 className={cn(
-                  "mt-2 leading-snug text-[var(--df-ink)]",
+                  "mt-2 leading-snug text-[var(--harbor-ink)]",
                   isFeatured
                     ? "font-landing-serif text-2xl font-medium tracking-[-0.015em] sm:text-[26px]"
                     : "text-base font-semibold sm:text-lg",
@@ -231,7 +231,7 @@ export function WhatsNewSection({
 
               <p
                 className={cn(
-                  "mt-2.5 text-sm text-[var(--df-muted-fg)]",
+                  "mt-2.5 text-sm text-[var(--harbor-muted-fg)]",
                   isFeatured ? "leading-7 sm:text-[15px]" : "leading-6",
                 )}
               >
@@ -243,7 +243,7 @@ export function WhatsNewSection({
                   {feature.pills.map((pill) => (
                     <span
                       key={pill}
-                      className="rounded-lg border border-[var(--df-border-soft)] bg-[var(--df-surface)] px-2.5 py-1 font-mono text-[11px] text-[var(--df-text-soft)]"
+                      className="rounded-lg border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)] px-2.5 py-1 font-mono text-[11px] text-[var(--harbor-text-soft)]"
                     >
                       {pill}
                     </span>
@@ -257,7 +257,7 @@ export function WhatsNewSection({
                     href={feature.externalHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="focus-visible:ring-ring/50 inline-flex items-center gap-1.5 rounded font-mono text-xs font-medium text-[var(--df-accent)] transition-colors duration-150 hover:text-[var(--df-accent-strong)] focus-visible:ring-2 focus-visible:outline-none"
+                    className="focus-visible:ring-ring/50 inline-flex items-center gap-1.5 rounded font-mono text-xs font-medium text-[var(--harbor-accent)] transition-colors duration-150 hover:text-[var(--harbor-accent-strong)] focus-visible:ring-2 focus-visible:outline-none"
                   >
                     <span>{feature.linkLabel}</span>
                     <ArrowUpRight className="size-3.5" aria-hidden="true" />
@@ -265,7 +265,7 @@ export function WhatsNewSection({
                 ) : (
                   <Link
                     href={`/${lang}${feature.hrefPath ?? "/docs"}`}
-                    className="focus-visible:ring-ring/50 inline-flex items-center gap-1.5 rounded font-mono text-xs font-medium text-[var(--df-accent)] transition-colors duration-150 hover:text-[var(--df-accent-strong)] focus-visible:ring-2 focus-visible:outline-none"
+                    className="focus-visible:ring-ring/50 inline-flex items-center gap-1.5 rounded font-mono text-xs font-medium text-[var(--harbor-accent)] transition-colors duration-150 hover:text-[var(--harbor-accent-strong)] focus-visible:ring-2 focus-visible:outline-none"
                   >
                     <span>{feature.linkLabel}</span>
                     <ArrowUpRight className="size-3.5" aria-hidden="true" />

@@ -1,52 +1,52 @@
-# DeerFlow extensions
+# Harbor extensions
 
-Use the [reference extension](deerflow-extension-example/README.md) for backend
-contributions and the [conversation bookmarks example](deerflow-extension-bookmarks/README.md)
-for full-stack contributions. Both use the public `deerflow-extension-api` contract.
+Use the [reference extension](harbor-extension-example/README.md) for backend
+contributions and the [conversation bookmarks example](harbor-extension-bookmarks/README.md)
+for full-stack contributions. Both use the public `harbor-extension-api` contract.
 
-To contribute a new extension, start with an [Extension proposal](https://github.com/bytedance/deer-flow/issues/new?template=extension-proposal.yml).
+To contribute a new extension, start with an [Extension proposal](https://github.com/badhope/harbor/issues/new?template=extension-proposal.yml).
 After discussion, develop the package in an independent repository. See the
 [contribution process](../CONTRIBUTING.md#propose-a-new-extension) for hosting and
 community support.
 
 ## Published extensions
 
-Browse the [Marketplace](https://deer-flow.github.io/deer-flow-registry/) for the
-current [Registry](https://github.com/deer-flow/deer-flow-registry) listings.
+Browse the [Marketplace](https://harbor.github.io/harbor-registry/) for the
+current [Registry](https://github.com/harbor/harbor-registry) listings.
 Only Bookmarks and the reference example remain in this checkout. Run package
 tests, including integration and browser tests, in the linked repositories.
 
 Each independent repository documents compatibility, configuration and validation.
-Use the version supported by your DeerFlow deployment.
+Use the version supported by your Harbor deployment.
 
 | Repository | PyPI package | What it does |
 | --- | --- | --- |
-| [agent-teams](https://github.com/deer-flow/deerflow-extension-agent-teams#readme) | [`deerflow-extension-agent-teams`](https://pypi.org/project/deerflow-extension-agent-teams/) | Coordinate independent Custom Agents in teams. |
-| [jev-classify](https://github.com/deer-flow/deerflow-extension-jev-classify#readme) | [`deerflow-extension-jev-classify`](https://pypi.org/project/deerflow-extension-jev-classify/) | Classify text lists for agent workflows. |
-| [jev-context](https://github.com/deer-flow/deerflow-extension-jev-context#readme) | [`deerflow-extension-jev-context`](https://pypi.org/project/deerflow-extension-jev-context/) | Prune old read-only tool results. |
-| [jev-screening](https://github.com/deer-flow/deerflow-extension-jev-screening#readme) | [`deerflow-extension-jev-screening`](https://pypi.org/project/deerflow-extension-jev-screening/) | Flag potentially unsafe instructions in fetched content. |
-| [knowledge](https://github.com/deer-flow/deerflow-extension-knowledge#readme) | [`deerflow-extension-knowledge`](https://pypi.org/project/deerflow-extension-knowledge/) | Try a synthetic read-only knowledge provider. |
-| [knowledge-center](https://github.com/deer-flow/deerflow-extension-knowledge-center#readme) | [`deerflow-extension-knowledge-center`](https://pypi.org/project/deerflow-extension-knowledge-center/) | Browse authorized knowledge spaces and submit documents. |
-| [knowledge-management](https://github.com/deer-flow/deerflow-extension-knowledge-management#readme) | [`deerflow-extension-knowledge-management`](https://pypi.org/project/deerflow-extension-knowledge-management/) | Ingest and manage knowledge documents. |
-| [knowledge-platform](https://github.com/deer-flow/deerflow-extension-knowledge-platform#readme) | [`deerflow-extension-knowledge-platform`](https://pypi.org/project/deerflow-extension-knowledge-platform/) | Manage knowledge connections, spaces, policies and sharing. |
-| [knowledge-suite](https://github.com/deer-flow/deerflow-extension-knowledge-suite#readme) | [`deerflow-extension-knowledge-suite`](https://pypi.org/project/deerflow-extension-knowledge-suite/) | Combine knowledge extensions in one package. |
-| [lightrag](https://github.com/deer-flow/deerflow-extension-lightrag#readme) | [`deerflow-extension-lightrag`](https://pypi.org/project/deerflow-extension-lightrag/) | Retrieve LightRAG documents and entity relations. |
-| [office-preview](https://github.com/deer-flow/deerflow-extension-office-preview#readme) | [`deerflow-extension-office-preview`](https://pypi.org/project/deerflow-extension-office-preview/) | Preview Word, Excel and PowerPoint artifacts. |
-| [report-sections](https://github.com/deer-flow/deerflow-extension-report-sections#readme) | [`deerflow-extension-report-sections`](https://pypi.org/project/deerflow-extension-report-sections/) | Write and assemble long reports by section. |
-| [retrieval](https://github.com/deer-flow/deerflow-extension-retrieval#readme) | [`deerflow-extension-retrieval`](https://pypi.org/project/deerflow-extension-retrieval/) | Try offline scoped retrieval and tool artifacts. |
-| [run-postmortem](https://github.com/deer-flow/deerflow-extension-run-postmortem#readme) | [`deerflow-extension-run-postmortem`](https://pypi.org/project/deerflow-extension-run-postmortem/) | Generate reports from completed-run evidence. |
-| [skill-evolution](https://github.com/deer-flow/deerflow-extension-skill-evolution#readme) | [`deerflow-extension-skill-evolution`](https://pypi.org/project/deerflow-extension-skill-evolution/) | Evaluate and apply evidence-gated skill changes. |
-| [weknora](https://github.com/deer-flow/deerflow-extension-weknora#readme) | [`deerflow-extension-weknora`](https://pypi.org/project/deerflow-extension-weknora/) | Retrieve from WeKnora with dataset and document scoping. |
-| [workflows](https://github.com/deer-flow/deerflow-extension-workflows#readme) | [`deerflow-extension-workflows`](https://pypi.org/project/deerflow-extension-workflows/) | Orchestrate AgentRuns with JavaScript workflows. |
-| [workspace-search](https://github.com/deer-flow/deerflow-extension-workspace-search#readme) | [`deerflow-extension-workspace-search`](https://pypi.org/project/deerflow-extension-workspace-search/) | Search visible conversation message text. |
+| [agent-teams](https://github.com/harbor/harbor-extension-agent-teams#readme) | [`harbor-extension-agent-teams`](https://pypi.org/project/harbor-extension-agent-teams/) | Coordinate independent Custom Agents in teams. |
+| [jev-classify](https://github.com/harbor/harbor-extension-jev-classify#readme) | [`harbor-extension-jev-classify`](https://pypi.org/project/harbor-extension-jev-classify/) | Classify text lists for agent workflows. |
+| [jev-context](https://github.com/harbor/harbor-extension-jev-context#readme) | [`harbor-extension-jev-context`](https://pypi.org/project/harbor-extension-jev-context/) | Prune old read-only tool results. |
+| [jev-screening](https://github.com/harbor/harbor-extension-jev-screening#readme) | [`harbor-extension-jev-screening`](https://pypi.org/project/harbor-extension-jev-screening/) | Flag potentially unsafe instructions in fetched content. |
+| [knowledge](https://github.com/harbor/harbor-extension-knowledge#readme) | [`harbor-extension-knowledge`](https://pypi.org/project/harbor-extension-knowledge/) | Try a synthetic read-only knowledge provider. |
+| [knowledge-center](https://github.com/harbor/harbor-extension-knowledge-center#readme) | [`harbor-extension-knowledge-center`](https://pypi.org/project/harbor-extension-knowledge-center/) | Browse authorized knowledge spaces and submit documents. |
+| [knowledge-management](https://github.com/harbor/harbor-extension-knowledge-management#readme) | [`harbor-extension-knowledge-management`](https://pypi.org/project/harbor-extension-knowledge-management/) | Ingest and manage knowledge documents. |
+| [knowledge-platform](https://github.com/harbor/harbor-extension-knowledge-platform#readme) | [`harbor-extension-knowledge-platform`](https://pypi.org/project/harbor-extension-knowledge-platform/) | Manage knowledge connections, spaces, policies and sharing. |
+| [knowledge-suite](https://github.com/harbor/harbor-extension-knowledge-suite#readme) | [`harbor-extension-knowledge-suite`](https://pypi.org/project/harbor-extension-knowledge-suite/) | Combine knowledge extensions in one package. |
+| [lightrag](https://github.com/harbor/harbor-extension-lightrag#readme) | [`harbor-extension-lightrag`](https://pypi.org/project/harbor-extension-lightrag/) | Retrieve LightRAG documents and entity relations. |
+| [office-preview](https://github.com/harbor/harbor-extension-office-preview#readme) | [`harbor-extension-office-preview`](https://pypi.org/project/harbor-extension-office-preview/) | Preview Word, Excel and PowerPoint artifacts. |
+| [report-sections](https://github.com/harbor/harbor-extension-report-sections#readme) | [`harbor-extension-report-sections`](https://pypi.org/project/harbor-extension-report-sections/) | Write and assemble long reports by section. |
+| [retrieval](https://github.com/harbor/harbor-extension-retrieval#readme) | [`harbor-extension-retrieval`](https://pypi.org/project/harbor-extension-retrieval/) | Try offline scoped retrieval and tool artifacts. |
+| [run-postmortem](https://github.com/harbor/harbor-extension-run-postmortem#readme) | [`harbor-extension-run-postmortem`](https://pypi.org/project/harbor-extension-run-postmortem/) | Generate reports from completed-run evidence. |
+| [skill-evolution](https://github.com/harbor/harbor-extension-skill-evolution#readme) | [`harbor-extension-skill-evolution`](https://pypi.org/project/harbor-extension-skill-evolution/) | Evaluate and apply evidence-gated skill changes. |
+| [weknora](https://github.com/harbor/harbor-extension-weknora#readme) | [`harbor-extension-weknora`](https://pypi.org/project/harbor-extension-weknora/) | Retrieve from WeKnora with dataset and document scoping. |
+| [workflows](https://github.com/harbor/harbor-extension-workflows#readme) | [`harbor-extension-workflows`](https://pypi.org/project/harbor-extension-workflows/) | Orchestrate AgentRuns with JavaScript workflows. |
+| [workspace-search](https://github.com/harbor/harbor-extension-workspace-search#readme) | [`harbor-extension-workspace-search`](https://pypi.org/project/harbor-extension-workspace-search/) | Search visible conversation message text. |
 
 ## Install a published extension
 
-From the root of your DeerFlow checkout, use the extension manager with a version
+From the root of your Harbor checkout, use the extension manager with a version
 listed on PyPI. For example:
 
 ```bash
-make extension-install SOURCE="deerflow-extension-report-sections==0.1.1"
+make extension-install SOURCE="harbor-extension-report-sections==0.1.1"
 make extension-list
 ```
 
@@ -58,7 +58,7 @@ for Git and local development sources.
 
 ## Describe the extension
 
-Package `deerflow-extension.json` beside the entrypoint's Python module (beside
+Package `harbor-extension.json` beside the entrypoint's Python module (beside
 `__init__.py` for a package). Capability Center renders this public description
 without requiring a browser module. Use the full-stack plugin namespace as `id`,
 or a unique stable ID for a backend-only extension. A v1 document requires an ID,
@@ -67,7 +67,7 @@ at least one locale, and a nonempty **title**, **description** (purpose) and
 `docs_url` are optional; omit requirements when none apply. Supported `category`
 values are `orchestration`, `knowledge`, `workspace`, `governance`, and `examples`
 (omitted or unrecognized categories fall back to "Other" in Capability Center),
-and `icon` selects a curated icon name from `deerflow.extensions.documentation.ICONS`.
+and `icon` selects a curated icon name from `harbor.extensions.documentation.ICONS`.
 Keep secrets and deployment configuration out
 of this file. Names, purposes and instructions are authored by the package;
 loaded/enabled state and registered tools come from the host.
@@ -105,15 +105,15 @@ package copy takes precedence. Backend tests check that the snapshot is current.
 
 ## Edit, test, check, then install
 
-1. Copy the selected example outside the DeerFlow checkout. Rename its Python
-   package, distribution and `deerflow.extensions` entry point. For a full-stack
+1. Copy the selected example outside the Harbor checkout. Rename its Python
+   package, distribution and `harbor.extensions` entry point. For a full-stack
    plugin, also choose its own namespace and browser module name.
 2. Follow the example's README to configure its dependencies and run its tests.
    Keep package behavior tests alongside the extension. For a bundled example
    with a `tests/` directory, CI installs the package with its `dev` extra next
-   to this checkout's `deerflow-extension-api`, then runs `pytest`, `ruff check`
+   to this checkout's `harbor-extension-api`, then runs `pytest`, `ruff check`
    and `ruff format --check`.
-3. From the DeerFlow checkout root, prepare the backend environment with
+3. From the Harbor checkout root, prepare the backend environment with
    `make -C backend install`, then check the package:
 
    ```bash
@@ -123,7 +123,7 @@ package copy takes precedence. Backend tests check that the snapshot is current.
    To try the checker on an unchanged example:
 
    ```bash
-   uv run --project backend --no-sync python scripts/check_extension.py examples/deerflow-extension-bookmarks
+   uv run --project backend --no-sync python scripts/check_extension.py examples/harbor-extension-bookmarks
    ```
 
 4. Follow that example's deployment and try-it instructions. Restart Gateway,

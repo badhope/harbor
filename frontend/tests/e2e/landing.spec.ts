@@ -9,10 +9,10 @@ test.describe("Landing page", () => {
     await page.goto("/");
 
     await expect(
-      page.locator("header").first().getByText("DeerFlow", { exact: true }),
+      page.locator("header").first().getByText("Harbor", { exact: true }),
     ).toBeVisible();
     await expect(page.locator("h1")).toHaveCount(1);
-    await expect(page.locator("h1")).toContainText("DeerFlow");
+    await expect(page.locator("h1")).toContainText("Harbor");
 
     // "Get Started" call-to-action button in hero
     await expect(
@@ -56,7 +56,7 @@ test.describe("Landing page", () => {
     await page.goto("/");
 
     await expect(page.locator("h1")).toContainText(
-      "DeerFlow: Open-Source SuperAgent Harness.",
+      "Harbor: Open-Source SuperAgent Harness.",
     );
 
     await page.getByRole("button", { name: /switch language/i }).click();
@@ -64,7 +64,7 @@ test.describe("Landing page", () => {
     await expect(page.getByRole("menu")).toBeHidden();
 
     await expect(page.locator("h1")).toContainText(
-      "DeerFlow：开源超级智能体引擎",
+      "Harbor：开源超级智能体引擎",
     );
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
 
@@ -73,7 +73,7 @@ test.describe("Landing page", () => {
     await expect(page.getByRole("menu")).toBeHidden();
 
     await expect(page.locator("h1")).toContainText(
-      "DeerFlow: Open-Source SuperAgent Harness.",
+      "Harbor: Open-Source SuperAgent Harness.",
     );
     await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
   });
@@ -89,7 +89,7 @@ test.describe("Landing page", () => {
       .poll(() =>
         page.evaluate(() =>
           getComputedStyle(document.documentElement)
-            .getPropertyValue("--df-header-height")
+            .getPropertyValue("--harbor-header-height")
             .trim(),
         ),
       )
@@ -101,7 +101,7 @@ test.describe("Landing page", () => {
       .poll(() =>
         page.evaluate(() =>
           getComputedStyle(document.documentElement)
-            .getPropertyValue("--df-header-height")
+            .getPropertyValue("--harbor-header-height")
             .trim(),
         ),
       )

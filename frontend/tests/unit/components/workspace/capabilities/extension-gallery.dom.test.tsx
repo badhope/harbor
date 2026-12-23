@@ -61,12 +61,12 @@ const registry = parseRegistry({
     ] as const
   ).map(([name, namespace, category, en]) => ({
     kind: "extension",
-    id: "deer-flow/deerflow-extension-" + name,
+    id: "harbor/harbor-extension-" + name,
     namespace,
     category,
-    distribution: { type: "pypi", package: "deerflow-extension-" + name },
+    distribution: { type: "pypi", package: "harbor-extension-" + name },
     repository_url:
-      "https://github.com/deer-flow/deerflow-extension-" + name + "#readme",
+      "https://github.com/harbor/harbor-extension-" + name + "#readme",
     locales: { en },
   })),
 });
@@ -210,7 +210,7 @@ describe("extension detail", () => {
 
     expect(screen.getByRole("heading", { name: team.title })).toBeTruthy();
     expect(screen.getByText(team.description)).toBeTruthy();
-    expect(screen.getByText("deerflow-extension-agent-teams")).toBeTruthy();
+    expect(screen.getByText("harbor-extension-agent-teams")).toBeTruthy();
     expect(screen.getByRole("button", { name: copy.all })).toBeTruthy();
     fireEvent.click(screen.getByText(copy.detail.technicalDetails));
     expect(
@@ -223,7 +223,7 @@ describe("extension detail", () => {
       within(notice)
         .getByRole("link", { name: copy.detail.guide })
         .getAttribute("href"),
-    ).toMatch(/deerflow-extension-agent-teams#readme$/);
+    ).toMatch(/harbor-extension-agent-teams#readme$/);
   });
 
   it.each([
@@ -258,7 +258,7 @@ describe("extension detail", () => {
 
     expect(screen.getByRole("heading", { name: "Loaded title" })).toBeTruthy();
     expect(screen.queryByRole("link")).toBeNull();
-    expect(screen.queryByText(/deerflow-extension-/)).toBeNull();
+    expect(screen.queryByText(/harbor-extension-/)).toBeNull();
   });
 
   it("keeps the way back when the extension is unknown", () => {
@@ -287,7 +287,7 @@ describe("extension detail", () => {
 });
 
 describe("extension directory", () => {
-  it.each(["deerflow-extension-agent-teams", "Agent teams"])(
+  it.each(["harbor-extension-agent-teams", "Agent teams"])(
     "finds the installed plugin by Registry metadata %s without relabeling it",
     (query) => {
       galleryMock.search = "tab=extensions";

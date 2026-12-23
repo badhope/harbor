@@ -293,7 +293,7 @@ describe("ComputerUsePluginSettings", () => {
   it.each([
     [
       "LOCAL_MULTI_USER",
-      "The local driver requires single-user local mode (DEER_FLOW_AUTH_DISABLED=1 outside production). Multi-user deployments use a remote desktop runtime.",
+      "The local driver requires single-user local mode (HARBOR_AUTH_DISABLED=1 outside production). Multi-user deployments use a remote desktop runtime.",
     ],
     [
       "LOCAL_PRODUCTION",

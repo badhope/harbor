@@ -227,10 +227,10 @@ def test_official_entrypoints_route_pnpm_through_shared_runner():
 
     assert "cd frontend && $(FRONTEND_PNPM) install" in root_makefile
     assert "PNPM = $(PYTHON) ../scripts/pnpm.py" in frontend_makefile
-    assert '"$DEERFLOW_PNPM_PYTHON" "$DEERFLOW_PNPM_RUNNER" install --silent' in serve_script
-    assert 'DEERFLOW_PNPM_RUNNER="$REPO_ROOT/scripts/pnpm.py"' in serve_script
-    assert 'FRONTEND_CMD=\'env PORT=3000 "$DEERFLOW_PNPM_PYTHON" "$DEERFLOW_PNPM_RUNNER" run dev --hostname 127.0.0.1\'' in serve_script
-    assert '"\\$DEERFLOW_PNPM_RUNNER\\" run preview --hostname 127.0.0.1"' in serve_script
+    assert '"$HARBOR_PNPM_PYTHON" "$HARBOR_PNPM_RUNNER" install --silent' in serve_script
+    assert 'HARBOR_PNPM_RUNNER="$REPO_ROOT/scripts/pnpm.py"' in serve_script
+    assert 'FRONTEND_CMD=\'env PORT=3000 "$HARBOR_PNPM_PYTHON" "$HARBOR_PNPM_RUNNER" run dev --hostname 127.0.0.1\'' in serve_script
+    assert '"\\$HARBOR_PNPM_RUNNER\\" run preview --hostname 127.0.0.1"' in serve_script
     assert 'Path(__file__).resolve().with_name("pnpm.py")' in doctor_script
     assert 'project_root / "scripts" / "pnpm.py"' in support_bundle_script
 

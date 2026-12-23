@@ -305,27 +305,27 @@
   --sidebar-ring: oklch(0.708 0 0);
 
   /* Landing & shared editorial shell tokens (warm alabaster & Deep Forest Pine) */
-  --df-header-height: 100px;
-  --df-bg: #faf9f6;
-  --df-bg-soft: #f2f0ea;
-  --df-surface: #f6f4ee;
-  --df-panel: #ffffff;
-  --df-muted: #ece9e1;
-  --df-muted-2: #e3dfd5;
-  --df-border: #e2ddd3;
-  --df-border-soft: #ebe7de;
-  --df-border-strong: #c7c0b3;
-  --df-ink: #161614;
-  --df-text-soft: #36342f;
-  --df-muted-fg: #5d5a52;
-  --df-accent: #1c5d4a;
-  --df-accent-soft: #e6f2ee;
-  --df-accent-strong: #134637;
-  --df-cta: #1c5d4a;
-  --df-cta-hover: #144939;
-  --df-cta-fg: #ffffff;
-  --df-dot: rgba(22, 22, 20, 0.11);
-  --df-shadow: rgba(22, 22, 20, 0.07);
+  --harbor-header-height: 100px;
+  --harbor-bg: #faf9f6;
+  --harbor-bg-soft: #f2f0ea;
+  --harbor-surface: #f6f4ee;
+  --harbor-panel: #ffffff;
+  --harbor-muted: #ece9e1;
+  --harbor-muted-2: #e3dfd5;
+  --harbor-border: #e2ddd3;
+  --harbor-border-soft: #ebe7de;
+  --harbor-border-strong: #c7c0b3;
+  --harbor-ink: #161614;
+  --harbor-text-soft: #36342f;
+  --harbor-muted-fg: #5d5a52;
+  --harbor-accent: #1c5d4a;
+  --harbor-accent-soft: #e6f2ee;
+  --harbor-accent-strong: #134637;
+  --harbor-cta: #1c5d4a;
+  --harbor-cta-hover: #144939;
+  --harbor-cta-fg: #ffffff;
+  --harbor-dot: rgba(22, 22, 20, 0.11);
+  --harbor-shadow: rgba(22, 22, 20, 0.07);
 }
 
 html.dark .shiki span {
@@ -369,26 +369,26 @@ html.dark .shiki span {
   font-weight: 300;
 
   /* Landing & shared editorial shell tokens (warm obsidian & Luminous Sage Pine) */
-  --df-bg: #111110;
-  --df-bg-soft: #171715;
-  --df-surface: #1b1b18;
-  --df-panel: #20201d;
-  --df-muted: #282723;
-  --df-muted-2: #31302b;
-  --df-border: #2e2d28;
-  --df-border-soft: #252420;
-  --df-border-strong: #49473f;
-  --df-ink: #f4f2ec;
-  --df-text-soft: #d5d1c7;
-  --df-muted-fg: #a9a499;
-  --df-accent: #58b89c;
-  --df-accent-soft: rgba(88, 184, 156, 0.14);
-  --df-accent-strong: #7fd0b7;
-  --df-cta: #1f6b55;
-  --df-cta-hover: #268066;
-  --df-cta-fg: #ffffff;
-  --df-dot: rgba(244, 242, 236, 0.1);
-  --df-shadow: rgba(0, 0, 0, 0.36);
+  --harbor-bg: #111110;
+  --harbor-bg-soft: #171715;
+  --harbor-surface: #1b1b18;
+  --harbor-panel: #20201d;
+  --harbor-muted: #282723;
+  --harbor-muted-2: #31302b;
+  --harbor-border: #2e2d28;
+  --harbor-border-soft: #252420;
+  --harbor-border-strong: #49473f;
+  --harbor-ink: #f4f2ec;
+  --harbor-text-soft: #d5d1c7;
+  --harbor-muted-fg: #a9a499;
+  --harbor-accent: #58b89c;
+  --harbor-accent-soft: rgba(88, 184, 156, 0.14);
+  --harbor-accent-strong: #7fd0b7;
+  --harbor-cta: #1f6b55;
+  --harbor-cta-hover: #268066;
+  --harbor-cta-fg: #ffffff;
+  --harbor-dot: rgba(244, 242, 236, 0.1);
+  --harbor-shadow: rgba(0, 0, 0, 0.36);
 }
 
 @layer base {
@@ -598,7 +598,7 @@ html.dark .shiki span {
 
 /* 24px architectural dot-matrix canvas */
 .landing-dot-bg {
-  background-image: radial-gradient(var(--df-dot) 1px, transparent 1px);
+  background-image: radial-gradient(var(--harbor-dot) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 

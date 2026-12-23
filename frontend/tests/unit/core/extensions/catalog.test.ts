@@ -28,7 +28,7 @@ const contribution: LoadedContribution = {
 
 test("catalog covers every bundled extension package even without runtime registrations", () => {
   const packages = readdirSync(resolve(process.cwd(), "../examples")).filter(
-    (name) => name.startsWith("deerflow-extension-"),
+    (name) => name.startsWith("harbor-extension-"),
   );
   expect(extensionCatalog.map((entry) => entry.package).sort()).toEqual(
     packages.sort(),
@@ -64,7 +64,7 @@ test("merges by namespace without duplicating catalog entries or guessing backen
       ?.settings.enabled,
   ).toBe(false);
   expect(
-    entries.find((entry) => entry.package === "deerflow-extension-example")
+    entries.find((entry) => entry.package === "harbor-extension-example")
       ?.loaded,
   ).toBeUndefined();
 });
@@ -107,7 +107,7 @@ test("installed documentation clears bundled requirements while retaining the RE
     )!;
     expect(entry.title).toBe("Installed");
     expect(entry.requirements ?? []).toEqual([]);
-    expect(entry.guide).toContain("deerflow-extension-bookmarks#readme");
+    expect(entry.guide).toContain("harbor-extension-bookmarks#readme");
   }
 });
 
@@ -211,7 +211,7 @@ test("frontend categories and icons stay in lockstep with backend documentation 
   const source = readFileSync(
     resolve(
       process.cwd(),
-      "../backend/packages/harness/deerflow/extensions/documentation.py",
+      "../backend/packages/harness/harbor/extensions/documentation.py",
     ),
     "utf8",
   );

@@ -12,13 +12,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from support.postgres import asyncpg_test_url
 from test_run_producer_cutover import cutover_db as cutover_db
 
-from deerflow.persistence.run.producer import activate_producer_fencing
-from deerflow.persistence.run.sql import RunRepository
-from deerflow.runtime.events.store.base import RunEventStoreNotCommittedError
-from deerflow.runtime.events.store.db import DbRunEventStore
+from harbor.persistence.run.producer import activate_producer_fencing
+from harbor.persistence.run.sql import RunRepository
+from harbor.runtime.events.store.base import RunEventStoreNotCommittedError
+from harbor.runtime.events.store.db import DbRunEventStore
 
 INSERT = text("INSERT INTO run_events(thread_id,run_id,user_id,event_type,category,content,event_metadata,seq,created_at) VALUES ('thread','run','alice','middleware:off','trace','','{}',:seq,clock_timestamp())")
-GATE = "SELECT pg_advisory_xact_lock(hashtext('deerflow.event_fence/' || current_schema())::bigint)"
+GATE = "SELECT pg_advisory_xact_lock(hashtext('harbor.event_fence/' || current_schema())::bigint)"
 
 
 @pytest_asyncio.fixture(params=["missing", "false"])

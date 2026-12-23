@@ -1,4 +1,4 @@
-"""Opt-in API checks. Set DEER_FLOW_RUN_LIVE_TESTS=1 and DEEPSEEK_API_KEY."""
+"""Opt-in API checks. Set HARBOR_RUN_LIVE_TESTS=1 and DEEPSEEK_API_KEY."""
 
 import json
 import os
@@ -6,12 +6,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.community.deepseek import tools as deepseek
-from deerflow.config.pii_redaction_config import PiiRedactionConfig
+from harbor.community.deepseek import tools as deepseek
+from harbor.config.pii_redaction_config import PiiRedactionConfig
 
 pytestmark = [
     pytest.mark.live,
-    pytest.mark.skipif(os.getenv("DEER_FLOW_RUN_LIVE_TESTS") != "1", reason="Live DeepSeek requests are opt-in"),
+    pytest.mark.skipif(os.getenv("HARBOR_RUN_LIVE_TESTS") != "1", reason="Live DeepSeek requests are opt-in"),
     pytest.mark.skipif(not os.getenv("DEEPSEEK_API_KEY"), reason="DEEPSEEK_API_KEY is required"),
 ]
 

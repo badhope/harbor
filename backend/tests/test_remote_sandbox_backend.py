@@ -13,15 +13,15 @@ import pytest
 import requests
 import yaml
 
-import deerflow.skills.storage as storage_mod
-from deerflow.community.aio_sandbox import remote_backend as remote_backend_mod
-from deerflow.community.aio_sandbox.backend import SandboxCreationError
-from deerflow.community.aio_sandbox.remote_backend import RemoteSandboxBackend
-from deerflow.community.aio_sandbox.sandbox_info import SandboxInfo
-from deerflow.config.app_config import AppConfig
-from deerflow.config.paths import SkillSandboxScope
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.skills.types import SkillCategory
+import harbor.skills.storage as storage_mod
+from harbor.community.aio_sandbox import remote_backend as remote_backend_mod
+from harbor.community.aio_sandbox.backend import SandboxCreationError
+from harbor.community.aio_sandbox.remote_backend import RemoteSandboxBackend
+from harbor.community.aio_sandbox.sandbox_info import SandboxInfo
+from harbor.config.app_config import AppConfig
+from harbor.config.paths import SkillSandboxScope
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.skills.types import SkillCategory
 
 _PAYLOAD_UNSET = object()
 
@@ -866,7 +866,7 @@ def test_discover_failure_redacts_key_from_log(monkeypatch, caplog):
 
     monkeypatch.setattr(requests, "get", mock_get)
 
-    with caplog.at_level(logging.DEBUG, logger="deerflow.community.aio_sandbox.remote_backend"):
+    with caplog.at_level(logging.DEBUG, logger="harbor.community.aio_sandbox.remote_backend"):
         assert backend.discover("abc123") is None
     assert "secret" not in caplog.text
     assert "[REDACTED]" in caplog.text
@@ -1287,7 +1287,7 @@ def test_broker_create_requires_attested_mode(monkeypatch, reported):
 @pytest.mark.parametrize("status", [409, 503])
 def test_create_config_conflict_marker_drops_cached_lark_broker_mode(monkeypatch, status):
     """A marked 409/503 means the provisioner's lark config changed: re-probe next acquire."""
-    from deerflow.integrations import lark_cli
+    from harbor.integrations import lark_cli
 
     backend = RemoteSandboxBackend("http://provisioner:8002", api_key="test-key")
     monkeypatch.setattr(remote_backend_mod, "user_should_see_legacy_skills", lambda _user_id: False)
@@ -1305,7 +1305,7 @@ def test_create_config_conflict_marker_drops_cached_lark_broker_mode(monkeypatch
 
 def test_create_coordination_conflict_keeps_cached_lark_broker_mode(monkeypatch):
     """A marker-less 409 (capacity / incompatible Pod / terminating) is not a config change."""
-    from deerflow.integrations import lark_cli
+    from harbor.integrations import lark_cli
 
     backend = RemoteSandboxBackend("http://provisioner:8002", api_key="test-key")
     monkeypatch.setattr(remote_backend_mod, "user_should_see_legacy_skills", lambda _user_id: False)
@@ -1321,7 +1321,7 @@ def test_create_coordination_conflict_keeps_cached_lark_broker_mode(monkeypatch)
 
 
 def test_create_request_error_without_response_keeps_cached_lark_broker_mode(monkeypatch):
-    from deerflow.integrations import lark_cli
+    from harbor.integrations import lark_cli
 
     backend = RemoteSandboxBackend("http://provisioner:8002", api_key="test-key")
     monkeypatch.setattr(remote_backend_mod, "user_should_see_legacy_skills", lambda _user_id: False)
@@ -1622,7 +1622,7 @@ def test_provisioner_health_rejects_a_redirected_status(monkeypatch):
 
 @pytest.mark.parametrize("phase", ["Pending", "Terminating"])
 def test_provisioner_defers_reuse_of_non_serving_pod(monkeypatch, phase):
-    from deerflow.sandbox.exceptions import SandboxRecoveryDeferredError
+    from harbor.sandbox.exceptions import SandboxRecoveryDeferredError
 
     backend = RemoteSandboxBackend("http://provisioner:8002")
     monkeypatch.setattr(requests, "get", lambda *_args, **_kwargs: _StubResponse(payload={"status": phase}))
@@ -1649,7 +1649,7 @@ def test_generation_delete_accepts_confirmed_2xx(monkeypatch, status_code):
 
 @pytest.mark.parametrize("status", [404, 409])
 def test_generation_delete_does_not_fall_back_to_name_only(monkeypatch, status):
-    from deerflow.sandbox.exceptions import SandboxRecoveryDeferredError
+    from harbor.sandbox.exceptions import SandboxRecoveryDeferredError
 
     backend = RemoteSandboxBackend("http://provisioner:8002")
     delete = Mock(return_value=_StubResponse(status_code=status))
@@ -1662,7 +1662,7 @@ def test_generation_delete_does_not_fall_back_to_name_only(monkeypatch, status):
 
 @pytest.mark.parametrize("pod_exists", [False, True], ids=["pod-missing", "service-missing"])
 def test_provisioner_verifies_pod_absence_after_status_404(monkeypatch, pod_exists):
-    from deerflow.sandbox.exceptions import SandboxRecoveryDeferredError
+    from harbor.sandbox.exceptions import SandboxRecoveryDeferredError
 
     backend = RemoteSandboxBackend("http://provisioner:8002")
 
@@ -1681,7 +1681,7 @@ def test_provisioner_verifies_pod_absence_after_status_404(monkeypatch, pod_exis
 
 @pytest.mark.parametrize("absent", [False, True], ids=["still-present", "removed"])
 def test_wait_for_pod_removal_verifies_presence_across_polls(monkeypatch, absent):
-    from deerflow.community.aio_sandbox import remote_backend
+    from harbor.community.aio_sandbox import remote_backend
 
     backend = RemoteSandboxBackend("http://provisioner:8002")
     presence = iter((False, absent))
@@ -1791,7 +1791,7 @@ def test_provisioner_discover_treats_a_redirect_as_unavailable(monkeypatch, capl
     backend = RemoteSandboxBackend("http://provisioner:8002")
     monkeypatch.setattr(requests, "get", lambda *_args, **_kwargs: _StubResponse(status_code=302))
 
-    with caplog.at_level(logging.DEBUG, logger="deerflow.community.aio_sandbox.remote_backend"):
+    with caplog.at_level(logging.DEBUG, logger="harbor.community.aio_sandbox.remote_backend"):
         assert backend._provisioner_discover("abc123") is None
 
     assert "unconfirmed HTTP 302" in caplog.text
@@ -1908,7 +1908,7 @@ def test_provisioner_create_leaves_owned_settings_to_dedicated_fields(monkeypatc
             **operator,
             "AIO_BASH_MAX_SESSIONS": "50",
             "MAX_SHELL_SESSIONS": "13",
-            "DEERFLOW_LARK_BROKER_URL": "http://spoofed",
+            "HARBOR_LARK_BROKER_URL": "http://spoofed",
         },
     )
     monkeypatch.setattr(remote_backend_mod, "user_should_see_legacy_skills", lambda _user_id: False)

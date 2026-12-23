@@ -23,17 +23,17 @@ from types import SimpleNamespace
 import pytest
 import pytest_asyncio
 from blockbuster import BlockingError
-from deerflow_extension_api.agent_runs import AgentRunError
+from harbor_extension_api.agent_runs import AgentRunError
 from test_extension_agent_runs import host, runtime  # noqa: F401  (fixtures)
 
 import app.gateway.services as services  # the runtime fixture imports it lazily; import before the gate
-from deerflow.config.app_config import get_app_config, reset_app_config
-from deerflow.config.extensions_config import reset_extensions_config
+from harbor.config.app_config import get_app_config, reset_app_config
+from harbor.config.extensions_config import reset_extensions_config
 
 pytestmark = pytest.mark.asyncio
 
 _CONFIG_YAML = """sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: harbor.sandbox.local:LocalSandboxProvider
 recursion_limit: 37
 scheduler:
   recursion_limit: 23
@@ -55,8 +55,8 @@ def _write_configs(directory: Path) -> tuple[Path, Path]:
 @pytest_asyncio.fixture
 async def runs(runtime, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):  # noqa: F811
     config_path, extensions_path = await asyncio.to_thread(_write_configs, tmp_path)
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions_path))
     # Replace the fixture's injected config with the files on disk, and load
     # them once off the loop: each run start then pays the per-call revalidation.
     reset_app_config()

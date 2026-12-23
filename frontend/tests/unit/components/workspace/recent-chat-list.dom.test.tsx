@@ -89,7 +89,7 @@ const THREADS: AgentThread[] = [
   thread(
     RUN_THREAD,
     "Release checklist reminder · 10-05 20:21",
-    { deerflow_origin: { kind: "schedule" }, scheduled_task_id: "task-1" },
+    { harbor_origin: { kind: "schedule" }, scheduled_task_id: "task-1" },
     true,
   ),
   thread(
@@ -102,7 +102,7 @@ const THREADS: AgentThread[] = [
     GITHUB_THREAD,
     "Review the docs PR",
     {
-      deerflow_origin: { kind: "github", provider: "github" },
+      harbor_origin: { kind: "github", provider: "github" },
       channel_source: { type: "im_channel", provider: "github" },
     },
     false,
@@ -562,7 +562,7 @@ describe("RecentChatList execution status", () => {
       : `shows the latest run without hiding unread or older chats (${locale})`;
     test(name, () => {
       const metadata = scheduled
-        ? { deerflow_origin: { kind: "schedule" } }
+        ? { harbor_origin: { kind: "schedule" } }
         : {};
       const rows = statuses.map(([execution_status], index) => ({
         ...thread(`status-${index}`, `Report ${index}`, metadata, true),
@@ -687,7 +687,7 @@ describe("configured schedule rows", () => {
         ...thread(
           OWN_THREAD,
           "Daily report",
-          { deerflow_origin: { kind: "schedule" } },
+          { harbor_origin: { kind: "schedule" } },
           unread,
         ),
         execution_status: "completed" as const,
@@ -764,7 +764,7 @@ describe("configured schedule rows", () => {
       ...thread(
         OWN_THREAD,
         "Daily report",
-        { deerflow_origin: { kind: "schedule" } },
+        { harbor_origin: { kind: "schedule" } },
         true,
       ),
       execution_status: "completed" as const,
@@ -848,7 +848,7 @@ describe("configured schedule rows", () => {
         ...thread(
           OWN_THREAD,
           "Daily report",
-          hasOrigin ? { deerflow_origin: { kind: "schedule" } } : {},
+          hasOrigin ? { harbor_origin: { kind: "schedule" } } : {},
           false,
         ),
         execution_status: "completed" as const,

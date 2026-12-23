@@ -2,10 +2,10 @@
 
 Skipped unless explicitly enabled; they create and delete real machines:
 
-    DEER_FLOW_RUN_LIVE_TESTS=1 BOXD_API_KEY=... PYTHONPATH=. uv run pytest tests/test_boxd_sandbox_live.py -v -s
+    HARBOR_RUN_LIVE_TESTS=1 BOXD_API_KEY=... PYTHONPATH=. uv run pytest tests/test_boxd_sandbox_live.py -v -s
 
 Optional: ``BOXD_ORG``, ``BOXD_TEST_REGION`` (fra or nyc), ``BOXD_TEST_NAME_PREFIX``
-(default ``deer-flow-test-``) and ``BOXD_TEST_LABELS`` (``key=value,key=value``).
+(default ``harbor-test-``) and ``BOXD_TEST_LABELS`` (``key=value,key=value``).
 The module shares one provider; its shutdown deletes every machine the tests
 created and checks that each one is gone.
 """
@@ -25,8 +25,8 @@ pytestmark = pytest.mark.live
 _skip_reason = None
 if os.environ.get("CI"):
     _skip_reason = "Live tests skipped in CI"
-elif os.environ.get("DEER_FLOW_RUN_LIVE_TESTS") != "1":
-    _skip_reason = "Set DEER_FLOW_RUN_LIVE_TESTS=1 to run live tests with real external APIs"
+elif os.environ.get("HARBOR_RUN_LIVE_TESTS") != "1":
+    _skip_reason = "Set HARBOR_RUN_LIVE_TESTS=1 to run live tests with real external APIs"
 elif not os.environ.get("BOXD_API_KEY"):
     _skip_reason = "Set BOXD_API_KEY to run the boxd live tests"
 if _skip_reason:
@@ -34,8 +34,8 @@ if _skip_reason:
 
 pytest.importorskip("boxd")
 
-from deerflow.community.boxd_sandbox import BoxdSandboxProvider  # noqa: E402
-from deerflow.config.paths import Paths  # noqa: E402
+from harbor.community.boxd_sandbox import BoxdSandboxProvider  # noqa: E402
+from harbor.config.paths import Paths  # noqa: E402
 
 THREAD = "live-thread"
 USER = "live-user"
@@ -48,26 +48,26 @@ def _labels() -> dict[str, str]:
 
 @pytest.fixture(scope="module")
 def live(tmp_path_factory: pytest.TempPathFactory):
-    paths = Paths(base_dir=tmp_path_factory.mktemp("deer-flow-home"))
+    paths = Paths(base_dir=tmp_path_factory.mktemp("harbor-home"))
     sandbox_options = {
-        "use": "deerflow.community.boxd_sandbox:BoxdSandboxProvider",
+        "use": "harbor.community.boxd_sandbox:BoxdSandboxProvider",
         "org": os.environ.get("BOXD_ORG"),
         "region": os.environ.get("BOXD_TEST_REGION", "fra"),
         "vcpu": 1,
-        "name_prefix": os.environ.get("BOXD_TEST_NAME_PREFIX", "deer-flow-test-"),
+        "name_prefix": os.environ.get("BOXD_TEST_NAME_PREFIX", "harbor-test-"),
         "labels": _labels(),
         "idle_timeout": 0,
-        "environment": {"DEERFLOW_LIVE": "static"},
+        "environment": {"HARBOR_LIVE": "static"},
     }
     config = types.SimpleNamespace(sandbox=types.SimpleNamespace(**sandbox_options), skills=types.SimpleNamespace(container_path="/mnt/skills"))
     patch = pytest.MonkeyPatch()
-    patch.setattr("deerflow.community.boxd_sandbox.boxd_sandbox_provider.get_app_config", lambda: config)
-    patch.setattr("deerflow.config.paths.get_paths", lambda: paths)
+    patch.setattr("harbor.community.boxd_sandbox.boxd_sandbox_provider.get_app_config", lambda: config)
+    patch.setattr("harbor.config.paths.get_paths", lambda: paths)
 
     def no_shared_skills(*args, **kwargs):
         raise RuntimeError("shared skills are not part of this test")
 
-    patch.setattr("deerflow.skills.storage.get_or_new_user_skill_storage", no_shared_skills)
+    patch.setattr("harbor.skills.storage.get_or_new_user_skill_storage", no_shared_skills)
     uploads = paths.sandbox_uploads_dir(THREAD, user_id=USER)
     uploads.mkdir(parents=True)
     (uploads / "input.csv").write_text("a,b\n1,2\n")
@@ -98,7 +98,7 @@ def test_machine_is_isolated(live) -> None:
     client = live.provider._get_client()
     machine = client.machines.get(_sandbox(live).machine_id)
     assert machine.networking.isolated is True
-    assert machine.labels["deer-flow-scope"] == live.sandbox_id
+    assert machine.labels["harbor-scope"] == live.sandbox_id
 
 
 def test_restored_upload_is_visible(live) -> None:
@@ -108,7 +108,7 @@ def test_restored_upload_is_visible(live) -> None:
 def test_exec_env_streams_and_exit_code(live) -> None:
     sandbox = _sandbox(live)
     started = time.monotonic()
-    output = sandbox.execute_command('echo "$DEERFLOW_LIVE $REQUEST_TOKEN"; echo warn >&2; exit 3', env={"REQUEST_TOKEN": "per-call"})
+    output = sandbox.execute_command('echo "$HARBOR_LIVE $REQUEST_TOKEN"; echo warn >&2; exit 3', env={"REQUEST_TOKEN": "per-call"})
     print(f"exec: {time.monotonic() - started:.2f}s")
     assert output == "static per-call\n\nwarn\n\nExit Code: 3"
     assert sandbox.execute_command("cat") == "(no output)"  # stdin is closed

@@ -52,13 +52,13 @@ test("re-staging the same document refreshes its entry instead of duplicating it
 
 test("a corrupt staged payload is dropped, not thrown", () => {
   window.sessionStorage.setItem(
-    "deerflow.project-attachment.thread-1",
+    "harbor.project-attachment.thread-1",
     "{not json",
   );
   expect(readProjectAttachments("thread-1")).toEqual([]);
   // The corrupt entry was cleared along the way.
   expect(
-    window.sessionStorage.getItem("deerflow.project-attachment.thread-1"),
+    window.sessionStorage.getItem("harbor.project-attachment.thread-1"),
   ).toBeNull();
 });
 
@@ -126,7 +126,7 @@ test("quota failures do not interrupt staging or retirement of a partial list", 
 
 test("a failed cleanup does not interrupt reading a corrupt payload", () => {
   window.sessionStorage.setItem(
-    "deerflow.project-attachment.thread-1",
+    "harbor.project-attachment.thread-1",
     "{not json",
   );
   rs.spyOn(window.sessionStorage, "removeItem").mockImplementation(() => {
@@ -175,7 +175,7 @@ test("retirement keeps later attachments and other threads' pending lists", () =
 
 test("the pre-list single-object payload shape reads as a one-element list", () => {
   window.sessionStorage.setItem(
-    "deerflow.project-attachment.thread-1",
+    "harbor.project-attachment.thread-1",
     JSON.stringify(ATTACHMENT),
   );
 

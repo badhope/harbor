@@ -19,7 +19,7 @@ inline citations. When a tool-output budget applies, only complete evidence
 entries that fit remain citable; omitted sources are reported rather than
 retaining a source record for a cut-off excerpt.
 
-DeerFlow can optionally connect to a tenant-scoped RAGFlow deployment. The
+Harbor can optionally connect to a tenant-scoped RAGFlow deployment. The
 `knowledge_search` Agent tool resolves the configured dataset scope, groups
 datasets by embedding model, and retrieves those groups in parallel so mixed
 embedding models do not cause a provider error. Dataset IDs and API keys are
@@ -88,10 +88,10 @@ selector snapshot wins; clients that omit it inherit the prior turn's accepted
 scope. Edit-and-regenerate follows the same fallback, and the file catalog is
 loaded only after a dataset is switched from all files to selected files.
 This release does not add an independent Knowledge item to the workspace
-sidebar or a DeerFlow knowledge-management page; create, upload, parse, and
+sidebar or a Harbor knowledge-management page; create, upload, parse, and
 delete datasets and documents directly in RAGFlow.
 
-Each message can still select up to 1000 documents. When more than 100 documents are selected from a single dataset, DeerFlow validates them in batches of at most 100 while preserving the complete selection. If any batch contains an inaccessible or non-searchable document, retrieval is rejected.
+Each message can still select up to 1000 documents. When more than 100 documents are selected from a single dataset, Harbor validates them in batches of at most 100 while preserving the complete selection. If any batch contains an inaccessible or non-searchable document, retrieval is rejected.
 
 Advanced deployments can enable pluggable authorization with `authorization.enabled` in `config.yaml`. A configured `AuthorizationProvider` filters denied tools before they reach the model or deferred-tool catalog, then the same provider is checked again before every business-tool execution through the existing guardrail middleware. Gateway `threads:*` and `runs:*` route permissions are derived from the same provider, while existing owner checks and admin-only management gates remain in force. Every HTTP route that starts or enables a future Agent run requires `runs:create`: this includes the stateless `POST /api/runs/stream` and `POST /api/runs/wait` endpoints plus scheduled-task create, update, resume, and manual-trigger mutations. Scheduled-task mutations retain their existing `threads:write` requirement, and the stateless routes separately enforce ownership when the optional thread ID is supplied in the request body. A generated `tool_search` may bypass the second tool check only when it fronts the current build's already-filtered deferred catalog. Model access follows the same provider: the Gateway `models` list is filtered per principal, `model:use` is enforced on model detail requests and again when the runtime resolves the agent's model, and a denied default model falls back to the first remaining candidate that also passes `model:use`. The built-in RBAC provider supports per-role `tools`, `routes`, `models`, `skills`, and `sandbox` allow/deny policies and validates that `default_role` names a configured role; authorization is disabled by default. Custom roles declared in the provider's `roles` mapping become reachable by assigning them to a user through the admin API (`GET /api/v1/admin/users`, `PATCH /api/v1/admin/users/{id}`; admin-only, last-admin demotion protected) — a declared role nobody holds grants nothing. Edits to the `authorization` section apply to Gateway route permissions and the assignable role list on the next request after the Gateway reloads `config.yaml`, without a restart, however many reloads happen in between. See `config.example.yaml` and the [authorization RFC](../../docs/plans/2026-07-10-pluggable-authorization-rfc.md).
 
@@ -104,9 +104,9 @@ Follow-up suggestions also check `model:use` before calling the selected model, 
 For vision-capable agents, `view_image` and the subsequent model-context image read also require `sandbox:execute`. Allowing the tool name alone does not grant image-file access; a role denied sandbox execution cannot reread previously recorded image metadata after its permissions change. External run input and thread-state updates cannot set `viewed_images` or `thread_data`; when a saved image is read from a host copy, its path must resolve to the current user's thread and the recorded virtual image path.
 Each model request includes at most four recently viewed images and 28 MiB of base64 image data. Images excluded by these limits are reported as omitted; the agent can call `view_image` again to bring one back into context.
 
-Advanced deployments can also extend the agent runtime itself by declaring `AgentMiddleware` classes under `extensions.middlewares` in `config.yaml` or `extensions_config.json`. Each entry is a `module.path:ClassName` string (zero-argument constructor) or an object `{class, kwargs, apply_to}` whose `kwargs` are passed to the constructor. Optional `apply_to` selects `both` (default), `lead`, or `subagent`; legacy strings still apply to both chains. `kwargs` values must be JSON types (object, array, string, number, boolean, or null); YAML dates and timestamps are coerced to ISO strings so they match JSON. DeerFlow loads the selected configured entries into the lead-agent and subagent pipelines after their built-in runtime middlewares and loop/token guards, but before the terminal-response/safety/clarification tail, so enterprise forks can add domain guardrails, tool-call governance, or observability hooks without patching the built-in middleware builders. Missing packages, invalid classes, broken modules, and constructor errors fail loudly at agent creation. Treat `config.yaml` and `extensions_config.json` as trusted operator-controlled files: middleware paths are code execution, just like custom tool, model, sandbox, guardrail, MCP server, and MCP interceptor declarations. Gateway skill/MCP toggle endpoints preserve this field but do not expose an API write path for `extensions.middlewares`. Entries excluded from a chain are not imported or constructed there. Invalid scope values fail configuration validation, and selected entries retain their relative order. Packaged extensions continue to use their existing `AgentScope` contract.
+Advanced deployments can also extend the agent runtime itself by declaring `AgentMiddleware` classes under `extensions.middlewares` in `config.yaml` or `extensions_config.json`. Each entry is a `module.path:ClassName` string (zero-argument constructor) or an object `{class, kwargs, apply_to}` whose `kwargs` are passed to the constructor. Optional `apply_to` selects `both` (default), `lead`, or `subagent`; legacy strings still apply to both chains. `kwargs` values must be JSON types (object, array, string, number, boolean, or null); YAML dates and timestamps are coerced to ISO strings so they match JSON. Harbor loads the selected configured entries into the lead-agent and subagent pipelines after their built-in runtime middlewares and loop/token guards, but before the terminal-response/safety/clarification tail, so enterprise forks can add domain guardrails, tool-call governance, or observability hooks without patching the built-in middleware builders. Missing packages, invalid classes, broken modules, and constructor errors fail loudly at agent creation. Treat `config.yaml` and `extensions_config.json` as trusted operator-controlled files: middleware paths are code execution, just like custom tool, model, sandbox, guardrail, MCP server, and MCP interceptor declarations. Gateway skill/MCP toggle endpoints preserve this field but do not expose an API write path for `extensions.middlewares`. Entries excluded from a chain are not imported or constructed there. Invalid scope values fail configuration validation, and selected entries retain their relative order. Packaged extensions continue to use their existing `AgentScope` contract.
 
-For packaged and configurable runtime integrations, use DeerFlow's extension manager.
+For packaged and configurable runtime integrations, use Harbor's extension manager.
 See the [published extension directory](../../examples/README.md#published-extensions)
 for package names, repositories and compatible versions.
 It accepts a Python package requirement, a public HTTPS Git URL, or a local directory, installs the
@@ -116,17 +116,17 @@ in `config.yaml`:
 
 ```bash
 # PyPI — pin a version for a reproducible deployment
-make extension-install SOURCE="deerflow-extension-retrieval==0.1.0"
+make extension-install SOURCE="harbor-extension-retrieval==0.1.0"
 
 # Public HTTPS Git — pin an immutable commit
 make extension-install \
-  SOURCE="git+https://github.com/acme/deerflow-extension-acme.git@0123456789abcdef0123456789abcdef01234567"
+  SOURCE="git+https://github.com/acme/harbor-extension-acme.git@0123456789abcdef0123456789abcdef01234567"
 
 # Local package — an absolute path avoids Make's backend-relative working directory
-make extension-install SOURCE="$PWD/examples/deerflow-extension-example"
+make extension-install SOURCE="$PWD/examples/harbor-extension-example"
 
 make extension-list
-make extension-upgrade SOURCE="$PWD/examples/deerflow-extension-example"
+make extension-upgrade SOURCE="$PWD/examples/harbor-extension-example"
 make extension-disable NAME=acme
 make extension-enable NAME=acme
 make extension-remove NAME=acme
@@ -135,10 +135,10 @@ make extension-remove NAME=acme
 Installation is interactive because package installation can execute Python build hooks,
 and the loaded extension later runs with Gateway privileges. For an already-reviewed
 source, automation can acknowledge that boundary explicitly with
-`cd backend && uv run --frozen --no-group extensions deerflow extensions install <source> --yes`.
+`cd backend && uv run --frozen --no-group extensions harbor extensions install <source> --yes`.
 The manager requires uv 0.8.0 or newer; the provided Docker images pin uv 0.11.1.
 The other direct
-commands are `deerflow extensions upgrade SOURCE`, `list`, `enable NAME`, `disable NAME`, and `remove NAME`;
+commands are `harbor extensions upgrade SOURCE`, `list`, `enable NAME`, `disable NAME`, and `remove NAME`;
 `NAME` may be the extension name, Python distribution, or `module:install` value. Do not
 put credentials in a source URL — a URL carrying embedded userinfo or a credential-looking
 query parameter is rejected before uv runs. Remote Git sources must use public HTTPS; SSH
@@ -146,14 +146,14 @@ Git URLs are rejected because the stock Docker builder does not forward host SSH
 credentials. Installing from a loopback URL is allowed for local tooling but warns, because
 `127.0.0.1` recorded in the lock is a different machine inside the Docker builder.
 
-For scripts, `deerflow extensions list --json` returns a JSON array in configuration
+For scripts, `harbor extensions list --json` returns a JSON array in configuration
 order, with `name`, `package`, `entry_point`, `enabled`, and `required` fields. An
 unspecified package is `"-"`; an empty inventory is `[]`. Private plugin configuration
 and source metadata are excluded. The default `list` output remains a table.
 For example, from `backend/`, check that `demo` is configured as enabled and required:
 
 ```bash
-inventory=$(uv run --frozen --no-group extensions deerflow extensions list --json) || exit 1
+inventory=$(uv run --frozen --no-group extensions harbor extensions list --json) || exit 1
 printf '%s\n' "$inventory" |
   jq -e 'any(.[]; .name == "demo" and .enabled == true and .required == true)'
 ```
@@ -165,13 +165,13 @@ exit non-zero with diagnostics on stderr and no inventory on stdout.
 A managed package declares exactly one standard PEP 621 entry point:
 
 ```toml
-[project.entry-points."deerflow.extensions"]
-acme = "acme_deerflow_extension:install"
+[project.entry-points."harbor.extensions"]
+acme = "acme_harbor_extension:install"
 ```
 
-That callable uses the standalone `deerflow-extension-api` contract and can register several
+That callable uses the standalone `harbor-extension-api` contract and can register several
 contribution kinds: isolated middleware at semantic lead/subagent model or tool positions,
-lead and subagent task-lifecycle hooks, observers for DeerFlow-owned model calls that are
+lead and subagent task-lifecycle hooks, observers for Harbor-owned model calls that are
 not wrapped by middleware model-call hooks (goal, memory, title, and summarization),
 Gateway-lifetime services, and eager FastAPI HTTP routers. The contract package has no
 framework dependencies; extensions must declare FastAPI, LangChain, LangGraph, or other
@@ -179,7 +179,7 @@ libraries they import.
 Cancelled subagents report `aborted` to task-lifecycle hooks after stream cleanup;
 synchronous timeouts remain failures, and background hard timeouts retain their
 failure outcome.
-The [fetched-content screening example](https://github.com/deer-flow/deerflow-extension-jev-screening#readme)
+The [fetched-content screening example](https://github.com/harbor/harbor-extension-jev-screening#readme)
 contributes one such middleware at the visible tool position. After operator opt-in it
 classifies the sanitized text a remote tool result shows the model, PII-redacted when
 `pii_redaction` is enabled, and adds an advisory warning through a lifecycle state
@@ -191,7 +191,7 @@ existing user-custom skills through `host_access` in operator-controlled
 contents, and publish with version conflict detection and crash recovery. They
 do **not** implement a learning/evolution plugin. Automatic changes are limited to
 the body and description of `SKILL.md`; changing permissions, supporting files,
-or enabled state is out of scope. The host contract requires `deerflow-extension-api==0.2.7`. See [Skill evolution host API](../../docs/skill-evolution-host.md)
+or enabled state is out of scope. The host contract requires `harbor-extension-api==0.2.7`. See [Skill evolution host API](../../docs/skill-evolution-host.md)
 for deployment requirements, grants, recovery, and the plugin integration flow.
 Once an owner is enrolled, use the Gateway for skill management: standalone SDK
 processes without its durable mutation runtime refuse enrolled skill access,
@@ -200,19 +200,19 @@ publications before scanning.
 Skill discovery preserves user scope when the caller uses the default configuration.
 Admin operation lists return `next_cursor: null` at the end of pagination.
 Keyed resume retries preserve the original run's evidence origin and agent identity.
-This host slice follows up the [Skill Self-Evolution RFC](https://github.com/bytedance/deer-flow/issues/1865)
-and the bilingual [Plugin Host APIs RFC](https://github.com/bytedance/deer-flow/issues/5539).
+This host slice follows up the [Skill Self-Evolution RFC](https://github.com/badhope/harbor/issues/1865)
+and the bilingual [Plugin Host APIs RFC](https://github.com/badhope/harbor/issues/5539).
 
 Full-stack contributions can additionally provide browser pages, conversation actions,
 authenticated backend operations and model tools through the
 [plugin APIs](../../docs/full-stack-plugins.md). The independent
-[bookmarks example](../../examples/deerflow-extension-bookmarks/README.md) demonstrates
+[bookmarks example](../../examples/harbor-extension-bookmarks/README.md) demonstrates
 one package with persistent user data, its own sidebar page and a read-only search tool.
 Model tools can opt into separate structured artifacts with
 `response_format="content_and_artifact"` and `PluginToolResult` (extension-api
 0.2.6). Artifact object keys must be strings at every depth. Existing tools keep
 their JSON text output. The
-[local retrieval example](https://github.com/deer-flow/deerflow-extension-retrieval#readme)
+[local retrieval example](https://github.com/harbor/harbor-extension-retrieval#readme)
 demonstrates bounded, read-only results and checkpoint replay without an external
 knowledge service; artifacts do not automatically enable citations.
 
@@ -225,9 +225,9 @@ status.
 Reopening a bookmark resolves the conversation's current agent through the host, so
 custom-agent conversations retain their original chat entry point, including older bookmarks.
 An enabled extension’s detail page links directly to its registered workspace pages. The page also includes usage guidance and keeps package details under **Technical details**.
-Extension packages can provide localized purpose and usage steps in `deerflow-extension.json`, including optional prerequisites. The same detail page supports background extensions without a browser module. All bundled examples include this description; see the [authoring contract](../../examples/README.md#describe-the-extension).
+Extension packages can provide localized purpose and usage steps in `harbor-extension.json`, including optional prerequisites. The same detail page supports background extensions without a browser module. All bundled examples include this description; see the [authoring contract](../../examples/README.md#describe-the-extension).
 
-The independent [Agent teams example](https://github.com/deer-flow/deerflow-extension-agent-teams#readme)
+The independent [Agent teams example](https://github.com/harbor/harbor-extension-agent-teams#readme)
 lets full Custom Agents collaborate through native `@` mentions, shared messages and
 asynchronous peer requests, with a separate team page and persistent member conversations.
 Capability Center lists the example with localized installation information even before it is installed.
@@ -236,7 +236,7 @@ information and status. Browser code runs as trusted same-origin code.
 The browser API and inline `BrowserModule.code` transport are experimental. The
 plugin guide describes an additive path to manifests and packaged static resources.
 
-DeerFlow allocates a task-scoped extension store only for middleware, lifecycle, or
+Harbor allocates a task-scoped extension store only for middleware, lifecycle, or
 system-model observation. Services receive app-scoped runtime dependencies after Gateway
 persistence is ready and stop in reverse order after active runs drain. The optional
 `ExtensionRuntimeDeps.run_evidence_reader` is a stable, read-only interface for audit,
@@ -261,7 +261,7 @@ prefix list that extensions cannot enter, **every contributed endpoint requires 
 authenticated session** — there is currently no way for an extension to expose an
 unauthenticated route, so inbound provider webhooks and public status endpoints are out of
 scope for this release. Within that, an extension distinguishes an ordinary user from an
-administrator through `deerflow_extension_api.auth`: `resolve_principal(request)` returns
+administrator through `harbor_extension_api.auth`: `resolve_principal(request)` returns
 the caller, `require_admin(request)` raises `PermissionError` for anyone else and fails
 closed when identity cannot be determined. Extensions receive a projection — user id, admin
 flag, internal flag, roles — never the host's auth context. Router startup/shutdown hooks,
@@ -271,7 +271,7 @@ authentication/Origin wrapper. Lifecycle and system-model callbacks use the Gate
 canonical notification loop, including subagents on isolated loops.
 
 User-facing extension routes can call
-`deerflow_extension_api.require_run_evidence_reader(request)` (extension API 0.2.2+).
+`harbor_extension_api.require_run_evidence_reader(request)` (extension API 0.2.2+).
 The Gateway requires authenticated `runs:read` permission and fixes the reader's scope
 to that user, including administrators and internal callers. Caller-supplied IDs cannot
 change that scope. Invisible and missing runs return the same result; changed-run cursors
@@ -338,7 +338,7 @@ before enabling the extension: any local reference the stock image build cannot 
 rolls back the entire install or removal.
 Rebuild with `make up` after changing the managed extension set. See
 `config.example.yaml` and the
-[reference extension](../../examples/deerflow-extension-example/) for a complete example.
+[reference extension](../../examples/harbor-extension-example/) for a complete example.
 
 Gateway-generated follow-up suggestions now normalize both plain-string model output and block/list-style rich content before parsing the JSON array response, so provider-specific content wrappers do not silently drop suggestions. Follow-up suggestions and input polishing skip content blocks with non-string types, preserving the surrounding text instead of failing the request
 
@@ -422,6 +422,6 @@ While a response streams, reasoning-only messages stay in the processing panel, 
 
 Literal `<think>` tags in fenced, indented, or inline code remain part of the answer and its copied text, rather than being moved into the reasoning disclosure. This includes fences opened on list-item lines: real reasoning after the code is still extracted. Unfinished inline code spans are preserved while streaming within a paragraph, but end at a blank line or an interrupting heading, list, thematic break or fence. Indented paragraph continuations do not start a code block.
 
-In the Web UI, the latest completed user turn can also be edited and rerun from the message toolbar. DeerFlow restores the conversation checkpoint before that user message, submits the edited text as a new user message, and hides the superseded turn once the replay is in progress or succeeds. This is a conversation-state replay only: files, memory updates, and external tool side effects are not undone.
+In the Web UI, the latest completed user turn can also be edited and rerun from the message toolbar. Harbor restores the conversation checkpoint before that user message, submits the edited text as a new user message, and hides the superseded turn once the replay is in progress or succeeds. This is a conversation-state replay only: files, memory updates, and external tool side effects are not undone.
 
 Web UI chat links percent-encode custom thread identifiers before placing them in route segments, so reserved URL characters such as `#` and `?` do not change which conversation is opened.

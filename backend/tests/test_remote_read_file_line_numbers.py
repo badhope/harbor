@@ -19,9 +19,9 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from deerflow.sandbox.local.local_sandbox import LocalSandbox
-from deerflow.sandbox.read_file_contract import READ_FILE_TRUNCATION_PREFIX, count_file_lines
-from deerflow.sandbox.tools import _truncate_read_file_output
+from harbor.sandbox.local.local_sandbox import LocalSandbox
+from harbor.sandbox.read_file_contract import READ_FILE_TRUNCATION_PREFIX, count_file_lines
+from harbor.sandbox.tools import _truncate_read_file_output
 
 # Four lines by the "\n"-only rule; splitlines() sees eight.
 _CONTENT = "progress 10%\rprogress 100%\npage one\fpage two\nhead\u2028tail\r\nnext\x85line\n"
@@ -40,13 +40,13 @@ def _remote_sandbox(name: str, monkeypatch: pytest.MonkeyPatch, remote_files: di
         return read_bytes(path).decode("utf-8")
 
     if name == "e2b":
-        from deerflow.community.e2b_sandbox.e2b_sandbox import E2BSandbox
+        from harbor.community.e2b_sandbox.e2b_sandbox import E2BSandbox
 
         # read_file asks for format="bytes"; returning a str would not exercise
         # the adapter's strict decode.
         return E2BSandbox("line-contract", SimpleNamespace(files=SimpleNamespace(read=lambda path, **_kwargs: read_bytes(path))))
     if name == "boxlite":
-        from deerflow.community.boxlite.box import BoxliteBox
+        from harbor.community.boxlite.box import BoxliteBox
 
         sandbox = BoxliteBox("line-contract", SimpleNamespace(), run=None)
         monkeypatch.setattr(
@@ -56,13 +56,13 @@ def _remote_sandbox(name: str, monkeypatch: pytest.MonkeyPatch, remote_files: di
         )
         return sandbox
     if name == "tenki":
-        from deerflow.community.tenki.sandbox import TenkiSandbox
+        from harbor.community.tenki.sandbox import TenkiSandbox
 
         sandbox = TenkiSandbox("line-contract", SimpleNamespace())
         monkeypatch.setattr(sandbox, "_fs_op", lambda op: op(SimpleNamespace(read_text=read_text, read_bytes=read_bytes)))
         return sandbox
     if name == "opensandbox":
-        from deerflow.community.opensandbox.sandbox import OpenSandboxSandbox
+        from harbor.community.opensandbox.sandbox import OpenSandboxSandbox
 
         sandbox = OpenSandboxSandbox("line-contract", SimpleNamespace(), run_command_opts_cls=SimpleNamespace)
         monkeypatch.setattr(sandbox, "_file_op", lambda operation, **_kwargs: operation(SimpleNamespace(read_file=lambda path, **_kwargs: read_text(path))))
@@ -108,7 +108,7 @@ def test_remote_read_continues_at_the_line_a_truncation_marker_names(provider, t
     ["", "\n", "one", "one\n", "one\n\n", "a\rb\n", "a\r\nb", "a\fb\vc\x1cd\x85e\u2028f\u2029g\n", "trailing cr\r"],
 )
 def test_split_file_lines_agrees_with_count_file_lines(content):
-    from deerflow.sandbox.read_file_contract import split_file_lines
+    from harbor.sandbox.read_file_contract import split_file_lines
 
     assert len(split_file_lines(content)) == count_file_lines(content)
 
@@ -122,7 +122,7 @@ def test_split_file_lines_agrees_with_count_file_lines(content):
 def test_slice_file_lines_equals_joining_the_split_lines(content, start_line, end_line):
     # slice_file_lines copies only the selected lines; it must return what
     # slicing the full split_file_lines list returns, with LocalSandbox's clamping.
-    from deerflow.sandbox.read_file_contract import slice_file_lines, split_file_lines
+    from harbor.sandbox.read_file_contract import slice_file_lines, split_file_lines
 
     lines = split_file_lines(content)
     start = max(start_line or 1, 1)
@@ -132,7 +132,7 @@ def test_slice_file_lines_equals_joining_the_split_lines(content, start_line, en
 
 
 def test_slice_file_lines_finds_lines_beyond_one_counting_block():
-    from deerflow.sandbox.read_file_contract import slice_file_lines
+    from harbor.sandbox.read_file_contract import slice_file_lines
 
     content = "".join(f"{n}\r\n" for n in range(1, 200_001))
 

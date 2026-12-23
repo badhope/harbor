@@ -7,14 +7,14 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from deerflow.config.sandbox_config import SandboxConfig
+from harbor.config.sandbox_config import SandboxConfig
 
 
 @pytest.mark.parametrize("auto_restart", [True, False])
 def test_load_config_preserves_auto_restart(auto_restart, monkeypatch):
-    module = importlib.import_module("deerflow.community.aio_sandbox.aio_sandbox_provider")
+    module = importlib.import_module("harbor.community.aio_sandbox.aio_sandbox_provider")
     app_config = SimpleNamespace(
-        sandbox=SandboxConfig(use="deerflow.community.aio_sandbox:AioSandboxProvider", auto_restart=auto_restart),
+        sandbox=SandboxConfig(use="harbor.community.aio_sandbox:AioSandboxProvider", auto_restart=auto_restart),
         stream_bridge=None,
     )
     monkeypatch.setattr(module, "get_app_config", lambda: app_config)
@@ -28,7 +28,7 @@ def test_load_config_preserves_auto_restart(auto_restart, monkeypatch):
     [(True, True, 1, True), (True, False, 1, False), (False, False, 0, True)],
 )
 def test_cached_container_health_check_respects_auto_restart(auto_restart, alive, expected_checks, expected_alive):
-    module = importlib.import_module("deerflow.community.aio_sandbox.aio_sandbox_provider")
+    module = importlib.import_module("harbor.community.aio_sandbox.aio_sandbox_provider")
     provider = module.AioSandboxProvider.__new__(module.AioSandboxProvider)
     provider._config = {"auto_restart": auto_restart}
     provider._backend = MagicMock()
@@ -40,7 +40,7 @@ def test_cached_container_health_check_respects_auto_restart(auto_restart, alive
 
 
 def test_get_remains_in_memory_lookup():
-    module = importlib.import_module("deerflow.community.aio_sandbox.aio_sandbox_provider")
+    module = importlib.import_module("harbor.community.aio_sandbox.aio_sandbox_provider")
     provider = module.AioSandboxProvider.__new__(module.AioSandboxProvider)
     provider._lock = threading.Lock()
     sandbox = MagicMock()
@@ -54,9 +54,9 @@ def test_get_remains_in_memory_lookup():
 
 @pytest.mark.parametrize("policy", ["compatible", "mismatch", "unavailable"])
 def test_restricted_network_policy_is_checked_with_auto_restart_disabled(monkeypatch, policy):
-    from deerflow.community.aio_sandbox import aio_sandbox_provider as module
-    from deerflow.community.aio_sandbox.local_backend import LocalContainerBackend
-    from deerflow.community.aio_sandbox.sandbox_info import SandboxInfo
+    from harbor.community.aio_sandbox import aio_sandbox_provider as module
+    from harbor.community.aio_sandbox.local_backend import LocalContainerBackend
+    from harbor.community.aio_sandbox.sandbox_info import SandboxInfo
 
     provider = module.AioSandboxProvider.__new__(module.AioSandboxProvider)
     provider._config = {"auto_restart": False}

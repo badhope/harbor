@@ -9,14 +9,14 @@ from pathlib import Path
 
 import pytest
 
-import deerflow.workspace_changes.recorder as recorder
-import deerflow.workspace_changes.scanner as scanner
-from deerflow.config.paths import Paths
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.runs.manager import RunManager
-from deerflow.runtime.runs.worker import RunContext, run_agent
-from deerflow.runtime.user_context import get_effective_user_id
-from deerflow.workspace_changes import (
+import harbor.workspace_changes.recorder as recorder
+import harbor.workspace_changes.scanner as scanner
+from harbor.config.paths import Paths
+from harbor.runtime.events.store.memory import MemoryRunEventStore
+from harbor.runtime.runs.manager import RunManager
+from harbor.runtime.runs.worker import RunContext, run_agent
+from harbor.runtime.user_context import get_effective_user_id
+from harbor.workspace_changes import (
     WorkspaceChangeLimits,
     WorkspaceRoot,
     capture_workspace_snapshot,
@@ -26,8 +26,8 @@ from deerflow.workspace_changes import (
     record_workspace_changes,
     scan_workspace_roots,
 )
-from deerflow.workspace_changes.api import get_workspace_changes_response
-from deerflow.workspace_changes.scanner import (
+from harbor.workspace_changes.api import get_workspace_changes_response
+from harbor.workspace_changes.scanner import (
     SAMPLE_BYTES,
     _normalize_symlink_target,
     is_sensitive_workspace_path,
@@ -322,7 +322,7 @@ def test_compare_snapshots_keeps_nul_bytes_classified_as_binary(tmp_path):
 
 
 def test_count_diff_lines_ignores_only_real_headers():
-    from deerflow.workspace_changes.diff import _count_diff_lines
+    from harbor.workspace_changes.diff import _count_diff_lines
 
     lines = [
         "--- a/mnt/user-data/workspace/file.txt",
@@ -350,7 +350,7 @@ def test_count_diff_lines_counts_content_starting_with_dashes_or_pluses():
     """
     import difflib
 
-    from deerflow.workspace_changes.diff import _count_diff_lines
+    from harbor.workspace_changes.diff import _count_diff_lines
 
     lines = list(
         difflib.unified_diff(
@@ -745,7 +745,7 @@ async def test_workspace_changes_response_is_empty_when_no_event_exists():
 
 @pytest.mark.anyio
 async def test_run_agent_records_workspace_changes_event(tmp_path, monkeypatch):
-    from deerflow.config import paths as paths_module
+    from harbor.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", Paths(tmp_path))
 
@@ -798,7 +798,7 @@ async def test_run_agent_records_workspace_changes_event(tmp_path, monkeypatch):
 
 @pytest.mark.anyio
 async def test_record_workspace_changes_content_uses_total_changed_count(tmp_path, monkeypatch):
-    from deerflow.config import paths as paths_module
+    from harbor.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", Paths(tmp_path))
     user_id = get_effective_user_id()
@@ -835,7 +835,7 @@ async def test_record_workspace_changes_content_uses_total_changed_count(tmp_pat
 
 @pytest.mark.anyio
 async def test_record_workspace_changes_uses_cached_baseline_for_modified_diff(tmp_path, monkeypatch):
-    from deerflow.config import paths as paths_module
+    from harbor.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", Paths(tmp_path))
     user_id = get_effective_user_id()
@@ -869,7 +869,7 @@ async def test_record_workspace_changes_uses_cached_baseline_for_modified_diff(t
 
 @pytest.mark.anyio
 async def test_record_workspace_changes_reloads_text_for_late_changes(tmp_path, monkeypatch):
-    from deerflow.config import paths as paths_module
+    from harbor.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", Paths(tmp_path))
     user_id = get_effective_user_id()
@@ -926,7 +926,7 @@ async def test_record_workspace_changes_reloads_text_for_late_changes(tmp_path, 
 @pytest.mark.anyio
 @pytest.mark.parametrize("force_fallback", [False, True], ids=["retry", "fallback"])
 async def test_record_workspace_changes_releases_discarded_snapshot_before_rescan(tmp_path, monkeypatch, force_fallback):
-    from deerflow.config import paths as paths_module
+    from harbor.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", Paths(tmp_path))
     user_id = get_effective_user_id()
@@ -984,7 +984,7 @@ async def test_record_workspace_changes_releases_discarded_snapshot_before_resca
 
 @pytest.mark.anyio
 async def test_record_workspace_changes_does_not_retry_for_baseline_unavailable_reason(tmp_path, monkeypatch):
-    from deerflow.config import paths as paths_module
+    from harbor.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", Paths(tmp_path))
     user_id = get_effective_user_id()
@@ -1025,7 +1025,7 @@ async def test_record_workspace_changes_does_not_retry_for_baseline_unavailable_
 @pytest.mark.anyio
 @pytest.mark.parametrize("kind", ["deleted", "binary", "large", "sensitive", "symlink"])
 async def test_record_workspace_changes_does_not_retry_for_changes_without_text(tmp_path, monkeypatch, kind):
-    from deerflow.config import paths as paths_module
+    from harbor.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", Paths(tmp_path))
     user_id = get_effective_user_id()
@@ -1073,7 +1073,7 @@ async def test_record_workspace_changes_does_not_retry_for_changes_without_text(
 
 @pytest.mark.anyio
 async def test_record_workspace_changes_fallback_loads_only_changed_text(tmp_path, monkeypatch):
-    from deerflow.config import paths as paths_module
+    from harbor.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", Paths(tmp_path))
     user_id = get_effective_user_id()
@@ -1124,7 +1124,7 @@ async def test_record_workspace_changes_fallback_loads_only_changed_text(tmp_pat
 
 @pytest.mark.anyio
 async def test_record_workspace_changes_fallback_diffs_paths_changed_at_fallback_start(tmp_path, monkeypatch):
-    from deerflow.config import paths as paths_module
+    from harbor.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", Paths(tmp_path))
     user_id = get_effective_user_id()
@@ -1187,7 +1187,7 @@ async def test_record_workspace_changes_diffs_in_a_worker_thread(tmp_path, monke
     The blocking-IO gate only sees the cached-baseline reads, so a diff of new
     files (inline text, no cache read) is pinned here by thread identity.
     """
-    from deerflow.config import paths as paths_module
+    from harbor.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", Paths(tmp_path))
     user_id = get_effective_user_id()
@@ -1252,7 +1252,7 @@ async def test_workspace_changes_route_forwards_include_files_flag():
 
     class FakeRequest:
         app = FakeApp()
-        _deerflow_test_bypass_auth = True
+        _harbor_test_bypass_auth = True
         cookies: dict = {}
 
     response = await get_run_workspace_changes(
@@ -1319,7 +1319,7 @@ def test_same_file_compares_symlink_status_and_target(tmp_path):
     used to fall through to the size/mtime comparison and was reported
     unchanged.
     """
-    from deerflow.workspace_changes import FileSnapshot, WorkspaceSnapshot
+    from harbor.workspace_changes import FileSnapshot, WorkspaceSnapshot
 
     def snap(*, symlink: bool, target: str | None, mtime_ns: int = 1_000) -> FileSnapshot:
         return FileSnapshot(

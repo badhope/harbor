@@ -13,15 +13,15 @@ from sqlalchemy.orm import Session
 from support.subagent_batches import batch_repository as batch_repository
 from support.subagent_batches import create_batch, finalize_item, item_state
 
-from deerflow.config.subagent_batches_config import SubagentBatchesConfig
-from deerflow.config.subagent_runtime_config import SubagentRuntimeConfig
-from deerflow.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
-from deerflow.persistence.engine import get_session_factory
-from deerflow.subagents import batch_service as service_module
-from deerflow.subagents.batch_runtime import BatchSubmitRequest
-from deerflow.subagents.batch_service import SubagentBatchService
-from deerflow.subagents.capacity import SubagentExecutionCapacity
-from deerflow.utils import assembly_io
+from harbor.config.subagent_batches_config import SubagentBatchesConfig
+from harbor.config.subagent_runtime_config import SubagentRuntimeConfig
+from harbor.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
+from harbor.persistence.engine import get_session_factory
+from harbor.subagents import batch_service as service_module
+from harbor.subagents.batch_runtime import BatchSubmitRequest
+from harbor.subagents.batch_service import SubagentBatchService
+from harbor.subagents.capacity import SubagentExecutionCapacity
+from harbor.utils import assembly_io
 
 _MISSING = object()
 
@@ -67,7 +67,7 @@ class FakeStatus(Enum):
     ],
 )
 def test_provider_outage_detection_uses_the_llm_fallback_marker(reason, status_code, error_code, expected):
-    metadata = {"deerflow_error_fallback": True}
+    metadata = {"harbor_error_fallback": True}
     if reason is not None:
         metadata["error_reason"] = reason
     if status_code is not None:
@@ -249,9 +249,9 @@ async def test_browser_evidence_bounds_legacy_rows(field, limit, oversized):
 def test_browser_evidence_counts_valid_captured_excerpt_filtered_at_read():
     from langchain_core.messages import ToolMessage
 
-    from deerflow.community.ragflow.formatting import format_retrieval_sources
-    from deerflow.community.ragflow.sources import durable_source_artifact
-    from deerflow.subagents.step_events import capture_step_message
+    from harbor.community.ragflow.formatting import format_retrieval_sources
+    from harbor.community.ragflow.sources import durable_source_artifact
+    from harbor.subagents.step_events import capture_step_message
 
     content, artifact = format_retrieval_sources(
         {"chunks": [{"id": "chunk", "dataset_id": "kb", "document_id": "doc", "content": "x" * 17_000}]},
@@ -410,7 +410,7 @@ async def test_execute_item_marks_real_running_then_persists_terminal_result(
                     {
                         "type": "ai",
                         "additional_kwargs": {
-                            "deerflow_error_fallback": True,
+                            "harbor_error_fallback": True,
                             **fallback_metadata,
                         },
                     }
@@ -448,7 +448,7 @@ async def test_execute_item_marks_real_running_then_persists_terminal_result(
     monkeypatch.setattr(service_module, "SubagentStatus", FakeStatus)
     monkeypatch.setattr(service_module, "get_background_task_result", lambda _execution_id: result)
     monkeypatch.setattr(service_module, "cleanup_background_task", lambda _execution_id: None)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", assemble_tools)
+    monkeypatch.setattr("harbor.tools.get_available_tools", assemble_tools)
     service = SubagentBatchService(
         repository=repository,
         config=SubagentBatchesConfig(),
@@ -543,7 +543,7 @@ async def test_execute_item_polls_completion_without_waiting_for_lease_renewal(m
     monkeypatch.setattr(service_module, "SubagentStatus", FakeStatus)
     monkeypatch.setattr(service_module, "get_background_task_result", read_result)
     monkeypatch.setattr(service_module, "cleanup_background_task", lambda _execution_id: None)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **_kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **_kwargs: [])
     service = SubagentBatchService(
         repository=repository,
         config=SubagentBatchesConfig(poll_interval_seconds=0.1, lease_seconds=120),
@@ -617,7 +617,7 @@ async def test_failed_finalize_keeps_the_attempts_token_usage(monkeypatch) -> No
     monkeypatch.setattr(service_module, "SubagentStatus", FakeStatus)
     monkeypatch.setattr(service_module, "get_background_task_result", lambda _execution_id: result)
     monkeypatch.setattr(service_module, "cleanup_background_task", lambda _execution_id: None)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **_kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **_kwargs: [])
     service = SubagentBatchService(
         repository=repository,
         config=SubagentBatchesConfig(poll_interval_seconds=0.1, lease_seconds=120),
@@ -715,7 +715,7 @@ def _running_item_service(monkeypatch, registry: _Registry, *, mark_item_running
     monkeypatch.setattr(service_module, "get_app_config", lambda: SimpleNamespace())
     monkeypatch.setattr(service_module, "resolve_subagent_model_name", lambda *_args, **_kwargs: "model-a")
     monkeypatch.setattr(service_module, "SubagentExecutor", Executor)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **_kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **_kwargs: [])
     service = SubagentBatchService(
         repository=Repository(),
         config=SubagentBatchesConfig(poll_interval_seconds=0.1, lease_seconds=120),
@@ -907,7 +907,7 @@ async def test_executor_admission_failure_requeues_instead_of_finalizing(monkeyp
     monkeypatch.setattr(service_module, "SubagentStatus", FakeStatus)
     monkeypatch.setattr(service_module, "get_background_task_result", lambda _execution_id: result)
     monkeypatch.setattr(service_module, "cleanup_background_task", lambda _execution_id: None)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **_kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **_kwargs: [])
     service = SubagentBatchService(
         repository=repository,
         config=SubagentBatchesConfig(),
@@ -953,7 +953,7 @@ async def test_executor_provider_outage_waits_instead_of_spending_the_attempt(mo
             {
                 "type": "ai",
                 "additional_kwargs": {
-                    "deerflow_error_fallback": True,
+                    "harbor_error_fallback": True,
                     "error_reason": "transient",
                     "error_status_code": status_code,
                     "error_code": error_code,
@@ -1012,7 +1012,7 @@ async def test_executor_provider_outage_waits_instead_of_spending_the_attempt(mo
     monkeypatch.setattr(service_module, "SubagentStatus", FakeStatus)
     monkeypatch.setattr(service_module, "get_background_task_result", lambda _execution_id: result)
     monkeypatch.setattr(service_module, "cleanup_background_task", lambda _execution_id: None)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **_kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **_kwargs: [])
     service = SubagentBatchService(
         repository=repository,
         config=SubagentBatchesConfig(),
@@ -1049,9 +1049,9 @@ async def test_cancel_during_tool_assembly_skips_launch(monkeypatch, tmp_path) -
     import threading
     from datetime import UTC, datetime
 
-    from deerflow.config.database_config import DatabaseConfig
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-    from deerflow.persistence.subagent_batches import SubagentBatchRepository
+    from harbor.config.database_config import DatabaseConfig
+    from harbor.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+    from harbor.persistence.subagent_batches import SubagentBatchRepository
 
     await init_engine_from_config(DatabaseConfig(backend="sqlite", sqlite_dir=str(tmp_path)))
     try:
@@ -1103,7 +1103,7 @@ async def test_cancel_during_tool_assembly_skips_launch(monkeypatch, tmp_path) -
             assembly_release.wait(timeout=15)
             return []
 
-        monkeypatch.setattr("deerflow.tools.get_available_tools", _blocking_assembly)
+        monkeypatch.setattr("harbor.tools.get_available_tools", _blocking_assembly)
         monkeypatch.setattr(service_module, "SubagentStatus", FakeStatus)
         monkeypatch.setattr(service_module, "resolve_subagent_model_name", lambda *_a, **_k: "test-model")
         monkeypatch.setattr(service_module, "request_cancel_background_task", lambda _execution_id: None)
@@ -1627,7 +1627,7 @@ def _view_pin_service(monkeypatch, *, pin, finish_on_running=True, shares_view=N
     monkeypatch.setattr(service_module, "get_background_task_result", lambda _execution_id: result)
     monkeypatch.setattr(service_module, "cleanup_background_task", lambda _execution_id: None)
     monkeypatch.setattr(service_module, "request_cancel_background_task", cancel)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **_kwargs: [])
+    monkeypatch.setattr("harbor.tools.get_available_tools", lambda **_kwargs: [])
     service = SubagentBatchService(
         repository=repository,
         config=SubagentBatchesConfig(poll_interval_seconds=0.1),
@@ -1789,8 +1789,8 @@ def test_pin_parent_view_only_where_the_item_can_share_it(monkeypatch, item_skil
         return "pin"
 
     monkeypatch.setattr(service_module, "pin_thread_skill_view", pin_thread_skill_view)
-    monkeypatch.setattr("deerflow.sandbox.sandbox_provider.get_sandbox_provider", lambda: Provider())
-    monkeypatch.setattr("deerflow.skills.storage.get_or_new_user_skill_storage", lambda *_args, **_kwargs: "storage")
+    monkeypatch.setattr("harbor.sandbox.sandbox_provider.get_sandbox_provider", lambda: Provider())
+    monkeypatch.setattr("harbor.skills.storage.get_or_new_user_skill_storage", lambda *_args, **_kwargs: "storage")
     app_config = SimpleNamespace(authorization=SimpleNamespace(enabled=authorization))
 
     pinned = service_module.pin_parent_sandbox_skill_view(recorded, item_skills=item_skills, thread_id="thread-1", user_id="user-1", app_config=app_config, owner="item-1:w", holder="batch b", ttl_seconds=240)
@@ -1805,7 +1805,7 @@ def test_pin_parent_view_only_where_the_item_can_share_it(monkeypatch, item_skil
 def test_pin_parent_view_only_on_a_provider_that_pins_views(monkeypatch) -> None:
     calls = []
     monkeypatch.setattr(service_module, "pin_thread_skill_view", lambda *args, **kwargs: calls.append(args) or "pin")
-    monkeypatch.setattr("deerflow.sandbox.sandbox_provider.get_sandbox_provider", lambda: SimpleNamespace(supports_skill_view_pinning=False))
+    monkeypatch.setattr("harbor.sandbox.sandbox_provider.get_sandbox_provider", lambda: SimpleNamespace(supports_skill_view_pinning=False))
     app_config = SimpleNamespace(authorization=SimpleNamespace(enabled=False))
 
     pinned = service_module.pin_parent_sandbox_skill_view(_RECORDED_VIEW, item_skills=["my-skill"], thread_id="thread-1", user_id="user-1", app_config=app_config, owner="item-1:w", holder="batch b", ttl_seconds=240)

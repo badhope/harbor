@@ -17,14 +17,14 @@ import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-CHART = REPO_ROOT / "deploy" / "helm" / "deer-flow"
+CHART = REPO_ROOT / "deploy" / "helm" / "harbor"
 
 
 def _strategies(chart: Path, *settings: str) -> dict[str, dict]:
     helm = shutil.which("helm")
     if helm is None:
         pytest.skip("helm is unavailable")
-    command = [helm, "template", "deer-flow", str(chart)]
+    command = [helm, "template", "harbor", str(chart)]
     for setting in settings:
         command.extend(["--set", setting])
     rendered = subprocess.run(command, check=True, capture_output=True, text=True, encoding="utf-8").stdout
@@ -47,7 +47,7 @@ def test_recreate_drops_rolling_update(component: str) -> None:
 
 def test_recreate_from_a_parent_chart(tmp_path: Path) -> None:
     parent = tmp_path / "parent"
-    shutil.copytree(CHART, parent / "charts" / "deer-flow")
-    (parent / "Chart.yaml").write_text('apiVersion: v2\nname: parent\nversion: 0.0.1\ndependencies:\n  - name: deer-flow\n    version: "*"\n')
-    (parent / "values.yaml").write_text("deer-flow:\n  gateway:\n    strategy:\n      type: Recreate\n      rollingUpdate: null\n")
+    shutil.copytree(CHART, parent / "charts" / "harbor")
+    (parent / "Chart.yaml").write_text('apiVersion: v2\nname: parent\nversion: 0.0.1\ndependencies:\n  - name: harbor\n    version: "*"\n')
+    (parent / "values.yaml").write_text("harbor:\n  gateway:\n    strategy:\n      type: Recreate\n      rollingUpdate: null\n")
     assert _strategies(parent)["gateway"] == {"type": "Recreate"}

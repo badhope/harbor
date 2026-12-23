@@ -14,7 +14,7 @@ from langgraph.graph import StateGraph
 from langgraph.types import Command, Interrupt, Send, interrupt
 from pydantic import BaseModel
 
-from deerflow.runtime.checkpoint_state import CheckpointStateAccessor, CheckpointStateUnavailable, build_state_mutation_graph
+from harbor.runtime.checkpoint_state import CheckpointStateAccessor, CheckpointStateUnavailable, build_state_mutation_graph
 
 _HEAD_ID = "00000000000000000000000000000001"
 _REPLACEMENT_ID = "00000000000000000000000000000002"
@@ -95,7 +95,7 @@ async def test_pending_read_uses_pinned_materializer_once_and_copies_saver_state
     assert len(graph.calls) == 1
     prepared, saved, bound_saver, recurse, live = graph.calls[0]
     assert prepared is not config
-    assert prepared["configurable"]["__deerflow_checkpoint_channel_mode"] == "full"
+    assert prepared["configurable"]["__harbor_checkpoint_channel_mode"] == "full"
     assert saved is not original
     assert saved.checkpoint is not original.checkpoint
     assert saved.metadata is not original.metadata
@@ -239,7 +239,7 @@ async def test_full_high_level_fallback_preserves_live_selected_checkpoint():
 
     assert len(graph.configs) == 1
     assert "checkpoint_id" not in graph.configs[0]["configurable"]
-    assert graph.configs[0]["configurable"]["__deerflow_checkpoint_channel_mode"] == "full"
+    assert graph.configs[0]["configurable"]["__harbor_checkpoint_channel_mode"] == "full"
     assert result.materialized is True
     assert result.tasks_known is True
     assert result.snapshot.values["messages"] == messages
@@ -452,7 +452,7 @@ async def test_degraded_full_interrupted_head_preserves_raw_approval_with_resume
 @pytest.mark.anyio
 async def test_non_dataclass_resume_status_degrades_known_instead_of_escaping(monkeypatch):
     status = SimpleNamespace(output=[], error=None, interrupts=(Interrupt(id="old", value="old"),))
-    monkeypatch.setattr("deerflow.runtime.checkpoint_state.read_task_statuses", lambda writes: {"task": status})
+    monkeypatch.setattr("harbor.runtime.checkpoint_state.read_task_statuses", lambda writes: {"task": status})
     head = _tuple(pending_writes=[("task", RESUME, {"answer": "yes"}), ("task", INTERRUPT, status.interrupts[0])])
 
     result = await CheckpointStateAccessor.bind(_Graph(), _Saver(head)).aget_with_pending_writes({"configurable": {"thread_id": "thread"}})
@@ -486,7 +486,7 @@ async def test_task_status_helper_failure_preserves_snapshot_tasks(monkeypatch):
     graph = _Graph()
     graph.tasks = (SimpleNamespace(id="snapshot-task", interrupts=(snapshot_interrupt,)),)
     head = _tuple(pending_writes=[("raw-task", INTERRUPT, Interrupt(id="raw", value={"kind": "hitl_approval"}))])
-    monkeypatch.setattr("deerflow.runtime.checkpoint_state.read_task_statuses", lambda writes: (_ for _ in ()).throw(RuntimeError("incompatible")))
+    monkeypatch.setattr("harbor.runtime.checkpoint_state.read_task_statuses", lambda writes: (_ for _ in ()).throw(RuntimeError("incompatible")))
 
     result = await CheckpointStateAccessor.bind(graph, _Saver(head)).aget_with_pending_writes({"configurable": {"thread_id": "thread"}})
 
@@ -942,7 +942,7 @@ async def test_real_delta_graph_materializes_with_supported_langgraph_signature(
 
 @pytest.mark.anyio
 async def test_empty_writes_are_known_without_task_status_helper(monkeypatch):
-    import deerflow.runtime.checkpoint_state as checkpoint_state
+    import harbor.runtime.checkpoint_state as checkpoint_state
 
     monkeypatch.setattr(checkpoint_state, "read_task_statuses", None)
     result = await CheckpointStateAccessor.bind(_Graph(), _Saver(_tuple(pending_writes=[]))).aget_with_pending_writes({"configurable": {"thread_id": "thread"}})

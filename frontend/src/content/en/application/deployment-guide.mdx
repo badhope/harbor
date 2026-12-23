@@ -1,17 +1,17 @@
 ---
 title: Deployment Guide
-description: "This guide covers all supported deployment methods for DeerFlow App: local development, Docker Compose, and production with Kubernetes-managed sandboxes."
+description: "This guide covers all supported deployment methods for Harbor App: local development, Docker Compose, and production with Kubernetes-managed sandboxes."
 ---
 
 import { Callout, Steps, Tabs } from "nextra/components";
 
 # Deployment Guide
 
-This guide covers all supported deployment methods for DeerFlow App: local development, Docker Compose, and production with Kubernetes-managed sandboxes.
+This guide covers all supported deployment methods for Harbor App: local development, Docker Compose, and production with Kubernetes-managed sandboxes.
 
 ## Local development deployment
 
-The local workflow is the fastest way to run DeerFlow. All services run as native processes on your machine.
+The local workflow is the fastest way to run Harbor. All services run as native processes on your machine.
 
 <Tabs items={["Start", "Stop", "Logs"]}>
   <Tabs.Tab>
@@ -28,7 +28,7 @@ Services started:
 | nginx       | 2026 | Unified reverse proxy    |
 
 Open the workspace at [http://localhost:2026/workspace](http://localhost:2026/workspace).
-If you see the DeerFlow landing page at `http://localhost:2026`, go to `/workspace`
+If you see the Harbor landing page at `http://localhost:2026`, go to `/workspace`
 to enter the app.
 
   </Tabs.Tab>
@@ -68,8 +68,8 @@ Docker Compose runs all services in containers. Use this for a more production-l
 ### Development compose
 
 ```bash
-# Set the absolute path to your deer-flow repo root
-export DEER_FLOW_ROOT=/path/to/deer-flow
+# Set the absolute path to your harbor repo root
+export HARBOR_ROOT=/path/to/harbor
 
 docker compose -f docker/docker-compose-dev.yaml up --build
 ```
@@ -77,7 +77,7 @@ docker compose -f docker/docker-compose-dev.yaml up --build
 Services: nginx, frontend, gateway, and optionally provisioner (for K8s-managed sandboxes).
 
 Open the workspace at [http://localhost:2026/workspace](http://localhost:2026/workspace).
-If you see the DeerFlow landing page at `http://localhost:2026`, go to `/workspace`
+If you see the Harbor landing page at `http://localhost:2026`, go to `/workspace`
 to enter the app. Complete initial setup at `/setup` or sign in if prompted.
 
 ### Environment variables
@@ -87,7 +87,7 @@ Create a `.env` file in the repo root for secrets and runtime configuration:
 ```bash
 # .env
 OPENAI_API_KEY=sk-...
-DEER_FLOW_ROOT=/absolute/path/to/deer-flow
+HARBOR_ROOT=/absolute/path/to/harbor
 BETTER_AUTH_SECRET=your-secret-here-min-32-chars
 ```
 
@@ -101,10 +101,10 @@ The `docker-compose*.yaml` files include an `env_file: ../.env` directive that l
 
 ### Data persistence
 
-Both bundled Compose stacks use `/app/backend/.deer-flow` as the Gateway's runtime directory. The host path depends on how you start the stack.
+Both bundled Compose stacks use `/app/backend/.harbor` as the Gateway's runtime directory. The host path depends on how you start the stack.
 
-- With development Compose (`make docker-start`), the checkout's `backend/` directory is bind-mounted at `/app/backend/`, so runtime files are under `backend/.deer-flow/` on the host.
-- With production Compose (`make up`), the host directory selected by `DEER_FLOW_HOME` is bind-mounted at `/app/backend/.deer-flow`. The launcher defaults to the checkout's `backend/.deer-flow/`. To use a different location, pass an absolute, writable host path in the shell, for example `DEER_FLOW_HOME=/srv/deer-flow-data make up`.
+- With development Compose (`make docker-start`), the checkout's `backend/` directory is bind-mounted at `/app/backend/`, so runtime files are under `backend/.harbor/` on the host.
+- With production Compose (`make up`), the host directory selected by `HARBOR_HOME` is bind-mounted at `/app/backend/.harbor`. The launcher defaults to the checkout's `backend/.harbor/`. To use a different location, pass an absolute, writable host path in the shell, for example `HARBOR_HOME=/srv/harbor-data make up`.
 
 Keep and back up the entire host runtime directory. It contains user-scoped thread files under `users/<user-id>/threads/` and legacy thread files under `threads/`.
 
@@ -117,7 +117,7 @@ Keep and back up the entire host runtime directory. It contains user-scoped thre
 | `LocalSandboxProvider`                 | Single-user, trusted local workflows       |
 | `AioSandboxProvider` (Docker)          | Multi-user, moderate isolation requirement |
 | `E2BSandboxProvider` (e2b cloud)       | Hosted/serverless, no Docker/K8s ops, instant Jupyter |
-| `VeFaaSSandboxProvider` ([BytePlus veFaaS](https://www.byteplus.com/en/product/vefaas?utm_campaign=deer_flow&utm_content=deer_flow&utm_medium=devrel&utm_source=OWO&utm_term=deer_flow)) | Serverless AIO cloud sandbox with prewarm, pause/resume, snapshots, and TOS mounts |
+| `VeFaaSSandboxProvider` ([BytePlus veFaaS](https://www.byteplus.com/en/product/vefaas?utm_campaign=harbor&utm_content=harbor&utm_medium=devrel&utm_source=OWO&utm_term=harbor)) | Serverless AIO cloud sandbox with prewarm, pause/resume, snapshots, and TOS mounts |
 | `AioSandboxProvider` + K8s Provisioner | Production, strong isolation, multi-user   |
 
 For any deployment with more than one concurrent user, use a container-based sandbox to prevent users from interfering with each other's execution environments.
@@ -126,17 +126,17 @@ For any deployment with more than one concurrent user, use a container-based san
 
 SQLite is convenient for local development and single-user deployments, but it is not a production backend for concurrent users.
 
-In SQLite mode, DeerFlow stores LangGraph checkpoint data and application data in one `deerflow.db` file. WAL mode allows concurrent reads, but SQLite still permits only one writer at a time. When several users run agents at once, checkpoint writes and application writes can contend for the same file and raise `sqlite3.OperationalError: database is locked`.
+In SQLite mode, Harbor stores LangGraph checkpoint data and application data in one `harbor.db` file. WAL mode allows concurrent reads, but SQLite still permits only one writer at a time. When several users run agents at once, checkpoint writes and application writes can contend for the same file and raise `sqlite3.OperationalError: database is locked`.
 
 For production or any multi-user deployment, use PostgreSQL. For a single host,
-the [optional production Compose overlay](https://github.com/bytedance/deer-flow/blob/main/docs/guide/deployment.md#bundled-postgresql-on-one-host)
+the [optional production Compose overlay](https://github.com/badhope/harbor/blob/main/docs/guide/deployment.md#bundled-postgresql-on-one-host)
 starts a database on the Docker network through `make up`.
 
 For an external PostgreSQL server, use its address as seen from the Gateway container.
 
 ```bash
 # .env
-DATABASE_URL=postgresql://user:password@db.example.com:5432/deerflow
+DATABASE_URL=postgresql://user:password@db.example.com:5432/harbor
 UV_EXTRAS=postgres
 ```
 
@@ -161,7 +161,7 @@ The Helm chart ships `gateway.replicas: 1`. Raising it is supported for the web 
 - `run_ownership.heartbeat_enabled: true`, so a starting Pod only reclaims runs whose owner is really gone
 - `stream_bridge.type: redis`, so SSE streams and reconnects work from any Pod (sandbox ownership leases are inferred from it)
 
-The chart exports `DEER_FLOW_MULTI_INSTANCE=true` when `gateway.replicas > 1`, and the Gateway refuses to start if any of these is missing. If you scale with `kubectl scale` or an HPA instead of `gateway.replicas`, set `gateway.multiInstance: true` first so the declaration, the PodDisruptionBudget and the required shared `AUTH_JWT_SECRET` do not keep their single-replica rendering (the PodDisruptionBudget then blocks node drains of the single Pod until the scale-up happens; disable it with `gateway.podDisruptionBudget.enabled: false` for that interim if needed). On multi-node clusters also set `persistence.home.accessMode: ReadWriteMany` (uploads, outputs, memory and `extensions_config.json` live on that volume; MCP and skill changes made through one Pod are then visible to the others on their next request) and `agent_storage.backend: db` so custom agents are visible on every Pod.
+The chart exports `HARBOR_MULTI_INSTANCE=true` when `gateway.replicas > 1`, and the Gateway refuses to start if any of these is missing. If you scale with `kubectl scale` or an HPA instead of `gateway.replicas`, set `gateway.multiInstance: true` first so the declaration, the PodDisruptionBudget and the required shared `AUTH_JWT_SECRET` do not keep their single-replica rendering (the PodDisruptionBudget then blocks node drains of the single Pod until the scale-up happens; disable it with `gateway.podDisruptionBudget.enabled: false` for that interim if needed). On multi-node clusters also set `persistence.home.accessMode: ReadWriteMany` (uploads, outputs, memory and `extensions_config.json` live on that volume; MCP and skill changes made through one Pod are then visible to the others on their next request) and `agent_storage.backend: db` so custom agents are visible on every Pod.
 
 IM channels work on several replicas through `channels.leader_lease` in `config` (default `auto`): one Pod holds each platform connection, and when it dies another Pod takes over within `lease_seconds + grace_seconds` plus one renewal interval (50 seconds by default). The startup gate refuses `enabled: false` while channels are enabled. Channel credentials saved from the web UI on any Pod are stored encrypted in the database and reach the Pod holding that platform within one renewal interval; a takeover loses the IM replies the old Pod was still delivering, although the runs themselves finish and their threads stay readable in the web UI. Still single-instance: the WeChat QR login and browser tools. Keep one replica while those are enabled.
 
@@ -176,9 +176,9 @@ The provisioner manages sandbox Pods in a Kubernetes cluster. It is included in 
 Set required environment variables in your `.env` or compose override:
 
 ```bash
-K8S_NAMESPACE=deer-flow
+K8S_NAMESPACE=harbor
 SANDBOX_IMAGE=enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest
-DEER_FLOW_ROOT=/absolute/path/to/deer-flow
+HARBOR_ROOT=/absolute/path/to/harbor
 ```
 
 #### Configure the sandbox provider
@@ -186,7 +186,7 @@ DEER_FLOW_ROOT=/absolute/path/to/deer-flow
 ```yaml
 # config.yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: harbor.community.aio_sandbox:AioSandboxProvider
   provisioner_url: http://provisioner:8002
 ```
 
@@ -196,11 +196,11 @@ For production, use PVCs instead of hostPath volumes:
 
 ```bash
 # In .env or compose environment
-USERDATA_PVC_NAME=deer-flow-userdata-pvc
-SKILLS_PVC_NAME=deer-flow-skills-pvc
+USERDATA_PVC_NAME=harbor-userdata-pvc
+SKILLS_PVC_NAME=harbor-skills-pvc
 ```
 
-When `USERDATA_PVC_NAME` is set, the provisioner automatically uses subPath (`deer-flow/users/{user_id}/threads/{thread_id}/user-data`) so each user's threads get their own directories in the PVC.
+When `USERDATA_PVC_NAME` is set, the provisioner automatically uses subPath (`harbor/users/{user_id}/threads/{thread_id}/user-data`) so each user's threads get their own directories in the PVC.
 
 </Steps>
 
@@ -210,7 +210,7 @@ nginx routes all traffic to the frontend or Gateway. `/api/langgraph/*` is rewri
 
 ### Authentication
 
-DeerFlow App uses [Better Auth](https://www.better-auth.com/) for session management. In production:
+Harbor App uses [Better Auth](https://www.better-auth.com/) for session management. In production:
 
 1. Set `BETTER_AUTH_SECRET` to a strong random string (minimum 32 characters).
 2. Set `BETTER_AUTH_URL` to your public-facing URL (e.g., `https://your-domain.com`).
@@ -230,7 +230,7 @@ openssl rand -base64 32
 
 ## Deployment verification
 
-From the host, check Gateway readiness through the nginx address you use for the workspace. The example uses the default `localhost:2026`. If you changed the Compose port, use the host port reported by `docker port deer-flow-nginx 2026/tcp`.
+From the host, check Gateway readiness through the nginx address you use for the workspace. The example uses the default `localhost:2026`. If you changed the Compose port, use the host port reported by `docker port harbor-nginx 2026/tcp`.
 
 ```bash
 curl -i http://localhost:2026/health/ready

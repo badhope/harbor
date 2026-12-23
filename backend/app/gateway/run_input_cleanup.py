@@ -10,11 +10,11 @@ from pathlib import Path
 from time import time
 
 from app.gateway.run_input_files import QUEUED_UPLOADS_DIR, is_staging_id
-from deerflow.config.paths import Paths, thread_id_from_directory
-from deerflow.runtime.runs.store.base import RunStore
-from deerflow.uploads.manager import UPLOAD_STAGING_MIN_AGE
-from deerflow.utils.file_io import await_drained, run_file_io
-from deerflow.utils.host_paths import extended_length_path
+from harbor.config.paths import Paths, thread_id_from_directory
+from harbor.runtime.runs.store.base import RunStore
+from harbor.uploads.manager import UPLOAD_STAGING_MIN_AGE
+from harbor.utils.file_io import await_drained, run_file_io
+from harbor.utils.host_paths import extended_length_path
 
 logger = logging.getLogger(__name__)
 

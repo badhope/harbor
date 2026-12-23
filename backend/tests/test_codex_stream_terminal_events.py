@@ -11,11 +11,11 @@ import pytest
 from langchain.agents import create_agent
 from langchain_core.messages import HumanMessage
 
-from deerflow.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
-from deerflow.config.app_config import AppConfig, LlmCallConfig
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.models import openai_codex_provider as provider
-from deerflow.models.credential_loader import CodexCliCredential
+from harbor.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
+from harbor.config.app_config import AppConfig, LlmCallConfig
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.models import openai_codex_provider as provider
+from harbor.models.credential_loader import CodexCliCredential
 
 
 class EventStream(httpx.SyncByteStream, httpx.AsyncByteStream):
@@ -366,7 +366,7 @@ def test_completed_refusal_is_not_retried_by_error_middleware(model, serve_event
 
     assert result.content == REFUSAL_TEXT
     assert result.additional_kwargs["refusal"] == REFUSAL_TEXT
-    assert "deerflow_error_fallback" not in result.additional_kwargs
+    assert "harbor_error_fallback" not in result.additional_kwargs
     assert len(requests) == 1
     assert stream.closed
 
@@ -384,7 +384,7 @@ async def test_async_completed_refusal_is_not_retried_by_error_middleware(model,
 
     assert result.content == REFUSAL_TEXT
     assert result.additional_kwargs["refusal"] == REFUSAL_TEXT
-    assert "deerflow_error_fallback" not in result.additional_kwargs
+    assert "harbor_error_fallback" not in result.additional_kwargs
     assert len(requests) == 1
     assert stream.closed
 
@@ -401,6 +401,6 @@ def test_agent_turn_preserves_completed_codex_refusal(model, serve_events):
     final_message = state["messages"][-1]
     assert final_message.content == REFUSAL_TEXT
     assert final_message.additional_kwargs["refusal"] == REFUSAL_TEXT
-    assert "deerflow_error_fallback" not in final_message.additional_kwargs
+    assert "harbor_error_fallback" not in final_message.additional_kwargs
     assert len(requests) == 1
     assert stream.closed

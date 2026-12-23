@@ -9,13 +9,13 @@ writes are never retried. Gateway returns 409 for stale viewer headers before
 extension dispatch. This is not an authorization grant: contributed routes must
 retain all principal, plugin and resource checks. Older hosts omit this service;
 modules must render an unavailable state. The independent
-[knowledge center](https://github.com/deer-flow/deerflow-extension-knowledge-center#readme)
+[knowledge center](https://github.com/harbor/harbor-extension-knowledge-center#readme)
 demonstrates capability-aware ingestion and status views using existing APIs.
 
 A deployment-installed Python extension can register a `PluginContribution` with
 optional browser code, authenticated backend actions and model tools. This extends
 the existing `install(registry, config)` workflow. MCP and Skills keep their existing
-APIs and lifecycles. Public contracts live in `deerflow_extension_api` (0.2.7).
+APIs and lifecycles. Public contracts live in `harbor_extension_api` (0.2.7).
 
 Backend actions and model tools may use the optional host-bound
 `context.agent_runs` capability to create, continue, inspect, resume, and cancel
@@ -30,11 +30,11 @@ without changing the page/action API or requiring a host frontend rebuild.
 
 Capability Center has an **Extensions** tab with read-only information and deployment
 status. A plugin can add a conversation action, its own workspace page and an optional
-sidebar entry. The [bookmarks example](../examples/deerflow-extension-bookmarks/README.md)
+sidebar entry. The [bookmarks example](../examples/harbor-extension-bookmarks/README.md)
 uses all three: save the last visible answer, then search, rename or delete it under
 **My bookmarks**. Existing notification and Markdown/JSON export behavior is unchanged.
 
-The [Jev context pruning example](https://github.com/deer-flow/deerflow-extension-jev-context#readme)
+The [Jev context pruning example](https://github.com/harbor/harbor-extension-jev-context#readme)
 combines a catalog contribution with public middleware hooks to shorten old read-only
 tool results. It requires deployment opt-in and a separate Jev API key.
 
@@ -77,7 +77,7 @@ metadata, declare the keyword-only `response_format="content_and_artifact"` and
 return `PluginToolResult` from the async handler:
 
 ```python
-from deerflow_extension_api import ModelTool, PluginToolResult
+from harbor_extension_api import ModelTool, PluginToolResult
 
 async def search(payload, context):
     return PluginToolResult(
@@ -106,11 +106,11 @@ Use the matching host and extension-api 0.2.6 or newer, and declare that API flo
 through the existing extension decorator and package requirement. Artifacts can
 be persisted and exposed to host clients; they are not secret storage. Generic
 artifact support does not grant citation trust or change native RAGFlow tool-name
-checks. See the [local retrieval example](https://github.com/deer-flow/deerflow-extension-retrieval#readme)
+checks. See the [local retrieval example](https://github.com/harbor/harbor-extension-retrieval#readme)
 for a small, default-disabled plugin without a knowledge-management service.
 
 A plugin can also contribute tools alone. The
-[text classification example](https://github.com/deer-flow/deerflow-extension-jev-classify#readme)
+[text classification example](https://github.com/harbor/harbor-extension-jev-classify#readme)
 registers one model tool and a status action, no browser code: the agent labels a
 list of texts through a deployment-configured Jev or chat-model backend, and the
 plugin keeps the whole call inside those bounds with its own batch and deadline
@@ -201,7 +201,7 @@ Register a package-owned directory alongside the Python implementation:
 
 ```python
 from pathlib import Path
-from deerflow_extension_api import BrowserAssets, PluginContribution
+from harbor_extension_api import BrowserAssets, PluginContribution
 
 registry.plugin(PluginContribution(
     namespace="community.example",
@@ -211,7 +211,7 @@ registry.plugin(PluginContribution(
 ```
 
 Place `ui_manifest.json` at that root, and include it and every listed file in the
-installed wheel. The [bookmarks package](../examples/deerflow-extension-bookmarks/README.md)
+installed wheel. The [bookmarks package](../examples/harbor-extension-bookmarks/README.md)
 is a working example. Its manifest uses this schema:
 
 ```json
@@ -309,7 +309,7 @@ unchanged, on every entry point.
 | Registered backend action | `plugin_action` | `invoke` | `<namespace>/<action-name>` |
 | Enterprise management route | `plugin_management` | `read` / `write` | `<namespace>/permissions.read` / `<namespace>/permissions.write` |
 
-Targets are composed and validated by `deerflow.authz.plugin_targets`; the left
+Targets are composed and validated by `harbor.authz.plugin_targets`; the left
 side is always a host-validated plugin namespace. Read and write management
 authority are separate **targets** (the built-in provider ignores `action`), and
 page access never implies write authority.
@@ -356,7 +356,7 @@ A contributed router is not covered by the registered-action dispatcher, so it
 asks for plugin-scoped authority itself:
 
 ```python
-from deerflow_extension_api import arequire_plugin_management, require_admin
+from harbor_extension_api import arequire_plugin_management, require_admin
 from fastapi import HTTPException, Request
 
 @router.get("/{namespace}/permissions")
@@ -421,7 +421,7 @@ async def write_permissions(namespace: str, request: Request):
   through `request.tools` inside `wrap_model_call`, and model calls naming a tool
   absent from the bound tool set, are not part of assembly-time narrowing; the
   execution-time provider decides each call by name, like every other tool call.
-- **`create_deerflow_agent` (`deerflow.agents.factory`) still performs no
+- **`create_harbor_agent` (`harbor.agents.factory`) still performs no
   authorization.** Pre-existing and unchanged by this work.
 - **Durable tasks keep today's contract.** Only the exposed submission wrapper is
   checked; raw status/cancel service calls and their ownership checks are
@@ -459,7 +459,7 @@ Inline modules use authenticated fetch plus a released Blob URL. Manifest assets
 native credentialed module scripts, preserving relative imports and resource URLs.
 Both honor the backend base and prefixes; transport and cache semantics are documented in
 `docs/full-stack-plugins.md`. Host UI labels belong in the typed locale dictionaries;
-package purpose and usage come from `deerflow-extension.json` (see the
+package purpose and usage come from `harbor-extension.json` (see the
 [authoring contract](../examples/README.md#describe-the-extension)). Installed copy
 takes precedence over the generated bundled snapshot; omit empty prerequisites.
 Conversation action factories, shapes and availability callbacks are guarded per plugin;
@@ -494,7 +494,7 @@ The example uses single-host storage, not a multi-node persistence contract.
 plus direct SVG navigation through the real Gateway asset route. Its script-execution
 control removes the sandbox header from the same SVG to verify the restriction.
 To exercise the actual Turbopack development build, start the frontend with
-`DEER_FLOW_DEV_BUNDLER=turbo pnpm dev`, then run
+`HARBOR_DEV_BUNDLER=turbo pnpm dev`, then run
 `PLAYWRIGHT_SKIP_WEB_SERVER=1 pnpm exec playwright test tests/e2e/bookmark-plugin.spec.ts`.
 Set `PLAYWRIGHT_BASE_URL` if the development server uses a port other than 3000.
 

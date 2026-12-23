@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.sandbox.command_scope import command_owner
-from deerflow.sandbox.lease import run_sync_lifecycle_operation, sandbox_lease_owner
-from deerflow.sandbox.local.local_sandbox import LocalSandbox, PathMapping
+from harbor.sandbox.command_scope import command_owner
+from harbor.sandbox.lease import run_sync_lifecycle_operation, sandbox_lease_owner
+from harbor.sandbox.local.local_sandbox import LocalSandbox, PathMapping
 
 
 def _alive(pid: int) -> bool:
@@ -172,10 +172,10 @@ class _Shell:
 def _aio(monkeypatch):
     from types import SimpleNamespace as N
 
-    from deerflow.community.aio_sandbox.aio_sandbox import AioSandbox
+    from harbor.community.aio_sandbox.aio_sandbox import AioSandbox
 
     shell = _Shell()
-    monkeypatch.setattr("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient", lambda **_: N(shell=shell))
+    monkeypatch.setattr("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient", lambda **_: N(shell=shell))
     return AioSandbox("aio", "http://127.0.0.1:9", home_dir="/tmp"), shell
 
 
@@ -229,11 +229,11 @@ async def test_worker_stops_owned_provider_processes_before_release(tmp_path, ou
     from types import SimpleNamespace as N
     from unittest.mock import AsyncMock, MagicMock
 
-    from deerflow.runtime.runs.manager import RunManager
-    from deerflow.runtime.runs.worker import RunContext, run_agent
-    from deerflow.sandbox.lease import get_sandbox_lease_manager
-    from deerflow.sandbox.sandbox_provider import reset_sandbox_provider, set_sandbox_provider
-    from deerflow.sandbox.tools import _execute_bash_command, ensure_sandbox_initialized_async
+    from harbor.runtime.runs.manager import RunManager
+    from harbor.runtime.runs.worker import RunContext, run_agent
+    from harbor.sandbox.lease import get_sandbox_lease_manager
+    from harbor.sandbox.sandbox_provider import reset_sandbox_provider, set_sandbox_provider
+    from harbor.sandbox.tools import _execute_bash_command, ensure_sandbox_initialized_async
 
     sandbox = LocalSandbox("local:worker-cancel", [PathMapping("/mnt/user-data/workspace", str(tmp_path))])
     provider = MagicMock()
@@ -361,7 +361,7 @@ def test_aio_env_command_keeps_output_exit_and_cleans_its_session(monkeypatch, c
 
 
 def test_aio_cleanup_does_not_report_success_without_pidfd_support():
-    from deerflow.community.aio_sandbox.command_cleanup import cleanup_command
+    from harbor.community.aio_sandbox.command_cleanup import cleanup_command
 
     command = shlex.split(cleanup_command("a" * 32))
     # Run the actual controller with an unsupported-kernel response; no real
@@ -374,7 +374,7 @@ def test_aio_cleanup_does_not_report_success_without_pidfd_support():
 
 
 def _marked_process(token: str) -> int:
-    needle = f"DEERFLOW_COMMAND_OWNER={token}".encode()
+    needle = f"HARBOR_COMMAND_OWNER={token}".encode()
     for _ in range(1000):
         for name in os.listdir("/proc"):
             try:
@@ -394,7 +394,7 @@ def test_aio_cleanup_stops_the_rest_of_a_persistent_shell_command(tmp_path, job_
     import pty
     import uuid
 
-    from deerflow.community.aio_sandbox.command_cleanup import cleanup_command
+    from harbor.community.aio_sandbox.command_cleanup import cleanup_command
 
     # The AIO persistent shell is an interactive bash on a PTY that exports the
     # marker itself, so only its children carry it.
@@ -413,7 +413,7 @@ def test_aio_cleanup_stops_the_rest_of_a_persistent_shell_command(tmp_path, job_
     threading.Thread(target=drain, daemon=True).start()
     state = tmp_path / "state.txt"
     try:
-        os.write(terminal, f"cd {shlex.quote(str(tmp_path))}\nexport DEERFLOW_COMMAND_OWNER={token}; sleep 30; echo tail > tail.txt\n".encode())
+        os.write(terminal, f"cd {shlex.quote(str(tmp_path))}\nexport HARBOR_COMMAND_OWNER={token}; sleep 30; echo tail > tail.txt\n".encode())
         _marked_process(token)
         command = shlex.split(cleanup_command(token))
         receipt = subprocess.run([sys.executable, *command[1:]], capture_output=True, text=True, timeout=15, check=True)
@@ -422,7 +422,7 @@ def test_aio_cleanup_stops_the_rest_of_a_persistent_shell_command(tmp_path, job_
         # The shell reads lines in order, so once it answers this probe the
         # cancelled line has either run its tail or been abandoned.
         for _ in range(10):
-            os.write(terminal, b'echo "$PWD|$DEERFLOW_COMMAND_OWNER" > state.txt\n')
+            os.write(terminal, b'echo "$PWD|$HARBOR_COMMAND_OWNER" > state.txt\n')
             for _ in range(100):
                 if state.exists() and state.read_text().strip():
                     break
@@ -446,12 +446,12 @@ def test_aio_cleanup_stops_the_rest_of_a_one_off_bash_command(tmp_path):
     import json
     import uuid
 
-    from deerflow.community.aio_sandbox.command_cleanup import cleanup_command
+    from harbor.community.aio_sandbox.command_cleanup import cleanup_command
 
     # AIO bash.exec runs each env-bearing command as its own `bash -c` session
     # without a terminal; the script exports the marker after bash started.
     token = uuid.uuid4().hex
-    script = f"exec < /dev/null\nexport DEERFLOW_COMMAND_OWNER={token}\nsleep 30; echo tail > tail.txt"
+    script = f"exec < /dev/null\nexport HARBOR_COMMAND_OWNER={token}\nsleep 30; echo tail > tail.txt"
     shell = subprocess.Popen(["/bin/bash", "-c", script], cwd=tmp_path, start_new_session=True)
     try:
         _marked_process(token)

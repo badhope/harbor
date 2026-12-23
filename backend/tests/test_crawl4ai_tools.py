@@ -8,14 +8,14 @@ from unittest.mock import MagicMock, patch
 import httpx
 import pytest
 
-from deerflow.community.crawl4ai.crawl4ai_client import Crawl4AiClient
+from harbor.community.crawl4ai.crawl4ai_client import Crawl4AiClient
 
 
 @pytest.fixture
 def public_dns():
     """Keep mocked tool calls offline while exercising the real URL safety check."""
     with patch(
-        "deerflow.community.url_safety.resolve_host_addresses",
+        "harbor.community.url_safety.resolve_host_addresses",
         return_value=[ipaddress.ip_address("93.184.216.34")],
     ):
         yield
@@ -33,7 +33,7 @@ class TestCrawl4AiClient:
     """Tests for the Crawl4AiClient class."""
 
     async def test_fetch_markdown_success(self):
-        with patch("deerflow.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
+        with patch("harbor.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
             mock_ctx = MagicMock()
             mock_cls.return_value.__aenter__.return_value = mock_ctx
 
@@ -56,7 +56,7 @@ class TestCrawl4AiClient:
         assert client.base_url == "http://crawl4ai:11235"
 
     async def test_fetch_markdown_http_error(self):
-        with patch("deerflow.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
+        with patch("harbor.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
             mock_ctx = MagicMock()
             mock_cls.return_value.__aenter__.return_value = mock_ctx
 
@@ -70,7 +70,7 @@ class TestCrawl4AiClient:
             assert "Error: Crawl4AI HTTP 502" in result
 
     async def test_fetch_markdown_success_false(self):
-        with patch("deerflow.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
+        with patch("harbor.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
             mock_ctx = MagicMock()
             mock_cls.return_value.__aenter__.return_value = mock_ctx
 
@@ -84,7 +84,7 @@ class TestCrawl4AiClient:
             assert result.startswith("Error:")
 
     async def test_fetch_markdown_empty(self):
-        with patch("deerflow.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
+        with patch("harbor.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
             mock_ctx = MagicMock()
             mock_cls.return_value.__aenter__.return_value = mock_ctx
 
@@ -98,7 +98,7 @@ class TestCrawl4AiClient:
             assert result == "Error: Crawl4AI returned empty markdown"
 
     async def test_fetch_markdown_timeout(self):
-        with patch("deerflow.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
+        with patch("harbor.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
             mock_ctx = MagicMock()
             mock_cls.return_value.__aenter__.return_value = mock_ctx
             import httpx
@@ -110,7 +110,7 @@ class TestCrawl4AiClient:
             assert "timed out" in result.lower() or "timeout" in result.lower()
 
     async def test_fetch_markdown_with_token(self):
-        with patch("deerflow.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
+        with patch("harbor.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
             mock_ctx = MagicMock()
             mock_cls.return_value.__aenter__.return_value = mock_ctx
 
@@ -126,7 +126,7 @@ class TestCrawl4AiClient:
             assert headers["Authorization"] == "Bearer secret"
 
     async def test_fetch_markdown_no_token_header_when_unset(self):
-        with patch("deerflow.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
+        with patch("harbor.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
             mock_ctx = MagicMock()
             mock_cls.return_value.__aenter__.return_value = mock_ctx
 
@@ -142,7 +142,7 @@ class TestCrawl4AiClient:
             assert "Authorization" not in headers
 
     async def test_fetch_markdown_request_error(self):
-        with patch("deerflow.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
+        with patch("harbor.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
             mock_ctx = MagicMock()
             mock_cls.return_value.__aenter__.return_value = mock_ctx
             import httpx
@@ -154,7 +154,7 @@ class TestCrawl4AiClient:
             assert result.startswith("Error: Crawl4AI request failed")
 
     async def test_fetch_markdown_non_json_200(self):
-        with patch("deerflow.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
+        with patch("harbor.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
             mock_ctx = MagicMock()
             mock_cls.return_value.__aenter__.return_value = mock_ctx
 
@@ -185,7 +185,7 @@ class TestCrawl4AiClient:
         that Python text to the agent. Sibling providers (tavily's
         ``_response_objects``) report a format error instead.
         """
-        with patch("deerflow.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
+        with patch("harbor.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
             mock_ctx = MagicMock()
             mock_cls.return_value.__aenter__.return_value = mock_ctx
 
@@ -214,7 +214,7 @@ class TestCrawl4AiClient:
         ``.strip()``, which raised ``'list' object has no attribute 'strip'`` --
         the container guard above does not cover this field.
         """
-        with patch("deerflow.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
+        with patch("harbor.community.crawl4ai.crawl4ai_client.httpx.AsyncClient") as mock_cls:
             mock_ctx = MagicMock()
             mock_cls.return_value.__aenter__.return_value = mock_ctx
 
@@ -243,19 +243,19 @@ class TestCrawl4AiTools:
         These tests exercise fetch behavior, not backend isolation; the
         fail-closed backend guard is covered in TestCrawl4AiBackendIsolation.
         """
-        with patch("deerflow.community.crawl4ai.tools._validate_backend_base_url", return_value=None):
+        with patch("harbor.community.crawl4ai.tools._validate_backend_base_url", return_value=None):
             yield
 
-    @patch("deerflow.community.crawl4ai.tools._build_client")
+    @patch("harbor.community.crawl4ai.tools._build_client")
     @pytest.mark.usefixtures("public_dns")
     async def test_web_fetch_tool_success(self, mock_build):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
         mock_client = MagicMock()
         mock_client.fetch_markdown = AsyncMock(return_value="# Title\n\nContent")
         mock_build.return_value = mock_client
 
-        with patch("deerflow.community.crawl4ai.tools._get_tool_config", return_value=None):
+        with patch("harbor.community.crawl4ai.tools._get_tool_config", return_value=None):
             result = await tools.web_fetch_tool.ainvoke("https://example.com/article")
 
         assert result == "# Title\n\nContent"
@@ -277,7 +277,7 @@ class TestCrawl4AiTools:
     )
     @pytest.mark.usefixtures("public_dns")
     async def test_web_fetch_tool_truncates_to_max_chars(self, cfg, length, kept):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
         def respond(request):
             assert request.url.path == "/md"
@@ -290,8 +290,8 @@ class TestCrawl4AiTools:
             RequestError=httpx.RequestError,
         )
         with (
-            patch("deerflow.community.crawl4ai.crawl4ai_client.httpx", mock_httpx),
-            patch("deerflow.community.crawl4ai.tools._get_tool_config", return_value=cfg),
+            patch("harbor.community.crawl4ai.crawl4ai_client.httpx", mock_httpx),
+            patch("harbor.community.crawl4ai.tools._get_tool_config", return_value=cfg),
         ):
             result = await tools.web_fetch_tool.ainvoke("https://example.com")
 
@@ -300,31 +300,31 @@ class TestCrawl4AiTools:
         else:
             assert result == "x" * kept + f"\n\n[web_fetch: truncated to the first {kept} of {length} characters]"
 
-    @patch("deerflow.community.crawl4ai.tools._build_client")
+    @patch("harbor.community.crawl4ai.tools._build_client")
     @pytest.mark.usefixtures("public_dns")
     async def test_web_fetch_tool_error_passthrough(self, mock_build):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
         mock_client = MagicMock()
         mock_client.fetch_markdown = AsyncMock(return_value="Error: Crawl4AI returned empty markdown")
         mock_build.return_value = mock_client
 
-        with patch("deerflow.community.crawl4ai.tools._get_tool_config", return_value=None):
+        with patch("harbor.community.crawl4ai.tools._get_tool_config", return_value=None):
             result = await tools.web_fetch_tool.ainvoke("https://example.com")
 
         assert result.startswith("Error:")
         mock_client.fetch_markdown.assert_called_once()
 
-    @patch("deerflow.community.crawl4ai.tools._build_client")
+    @patch("harbor.community.crawl4ai.tools._build_client")
     @pytest.mark.usefixtures("public_dns")
     async def test_web_fetch_tool_exception(self, mock_build):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
         mock_client = MagicMock()
         mock_client.fetch_markdown = AsyncMock(side_effect=Exception("boom"))
         mock_build.return_value = mock_client
 
-        with patch("deerflow.community.crawl4ai.tools._get_tool_config", return_value=None):
+        with patch("harbor.community.crawl4ai.tools._get_tool_config", return_value=None):
             result = await tools.web_fetch_tool.ainvoke("https://example.com")
 
         assert result.startswith("Error:")
@@ -334,23 +334,23 @@ class TestCrawl4AiTools:
         "metadata_url",
         ["http://169.254.169.254/latest/meta-data/", "http://100.100.100.200/latest/meta-data/", "http://[::ffff:100.100.100.200]/latest/meta-data/"],
     )
-    @patch("deerflow.community.crawl4ai.tools._build_client")
+    @patch("harbor.community.crawl4ai.tools._build_client")
     async def test_web_fetch_tool_rejects_metadata_ip(self, mock_build, metadata_url):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
-        with patch("deerflow.community.crawl4ai.tools._get_tool_config", return_value=None):
+        with patch("harbor.community.crawl4ai.tools._get_tool_config", return_value=None):
             result = await tools.web_fetch_tool.ainvoke(metadata_url)
 
         assert "private, loopback, or metadata" in result
         mock_build.assert_not_called()
 
-    @patch("deerflow.community.crawl4ai.tools._build_client")
+    @patch("harbor.community.crawl4ai.tools._build_client")
     async def test_web_fetch_tool_rejects_dns_resolving_to_private(self, mock_build):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
-        with patch("deerflow.community.crawl4ai.tools._get_tool_config", return_value=None):
+        with patch("harbor.community.crawl4ai.tools._get_tool_config", return_value=None):
             with patch(
-                "deerflow.community.url_safety.resolve_host_addresses",
+                "harbor.community.url_safety.resolve_host_addresses",
                 return_value=[ipaddress.ip_address("10.0.0.5")],
             ):
                 result = await tools.web_fetch_tool.ainvoke("https://internal.example.com/")
@@ -358,73 +358,73 @@ class TestCrawl4AiTools:
         assert "private, loopback, or metadata" in result
         mock_build.assert_not_called()
 
-    @patch("deerflow.community.crawl4ai.tools._build_client")
+    @patch("harbor.community.crawl4ai.tools._build_client")
     async def test_web_fetch_tool_allows_private_when_opted_in(self, mock_build):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
         mock_client = MagicMock()
         mock_client.fetch_markdown = AsyncMock(return_value="# internal")
         mock_build.return_value = mock_client
 
-        with patch("deerflow.community.crawl4ai.tools._get_tool_config", return_value={"allow_private_addresses": True}):
+        with patch("harbor.community.crawl4ai.tools._get_tool_config", return_value={"allow_private_addresses": True}):
             result = await tools.web_fetch_tool.ainvoke("http://10.0.0.5/dashboard")
 
         assert result == "# internal"
         mock_client.fetch_markdown.assert_called_once()
 
-    @patch("deerflow.community.crawl4ai.tools._build_client")
+    @patch("harbor.community.crawl4ai.tools._build_client")
     @pytest.mark.usefixtures("public_dns")
     async def test_web_fetch_tool_reads_config_once(self, mock_build):
         """Config is read exactly once per invocation (no split read on hot-reload)."""
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
         mock_client = MagicMock()
         mock_client.fetch_markdown = AsyncMock(return_value="# ok")
         mock_build.return_value = mock_client
 
-        with patch("deerflow.community.crawl4ai.tools._get_tool_config", return_value={}) as mock_cfg:
+        with patch("harbor.community.crawl4ai.tools._get_tool_config", return_value={}) as mock_cfg:
             await tools.web_fetch_tool.ainvoke("https://example.com")
 
         mock_cfg.assert_called_once_with("web_fetch")
 
-    @patch("deerflow.community.crawl4ai.tools._build_client")
+    @patch("harbor.community.crawl4ai.tools._build_client")
     @pytest.mark.usefixtures("public_dns")
     async def test_web_fetch_tool_passes_configured_filter(self, mock_build):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
         mock_client = MagicMock()
         mock_client.fetch_markdown = AsyncMock(return_value="# ok")
         mock_build.return_value = mock_client
 
-        with patch("deerflow.community.crawl4ai.tools._get_tool_config", return_value={"filter": "raw"}):
+        with patch("harbor.community.crawl4ai.tools._get_tool_config", return_value={"filter": "raw"}):
             await tools.web_fetch_tool.ainvoke("https://example.com")
 
         mock_client.fetch_markdown.assert_called_once()
         assert mock_client.fetch_markdown.call_args.kwargs.get("filter_mode") == "raw"
 
-    @patch("deerflow.community.crawl4ai.tools._build_client")
+    @patch("harbor.community.crawl4ai.tools._build_client")
     @pytest.mark.usefixtures("public_dns")
     async def test_web_fetch_tool_invalid_filter_falls_back_to_fit(self, mock_build):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
         mock_client = MagicMock()
         mock_client.fetch_markdown = AsyncMock(return_value="# ok")
         mock_build.return_value = mock_client
 
-        with patch("deerflow.community.crawl4ai.tools._get_tool_config", return_value={"filter": "BOGUS"}):
+        with patch("harbor.community.crawl4ai.tools._get_tool_config", return_value={"filter": "BOGUS"}):
             await tools.web_fetch_tool.ainvoke("https://example.com")
 
         assert mock_client.fetch_markdown.call_args.kwargs.get("filter_mode") == "fit"
 
     async def test_build_client_reads_config(self):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
         client = tools._build_client({"base_url": "http://host.docker.internal:11235", "timeout": 45})
         assert client.base_url == "http://host.docker.internal:11235"
         assert client.timeout_s == 45.0
 
     async def test_build_client_defaults_when_unconfigured(self):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
         client = tools._build_client(None)
         assert client.base_url == "http://localhost:11235"
@@ -432,13 +432,13 @@ class TestCrawl4AiTools:
         assert client.token == ""
 
     async def test_build_client_reads_token(self):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
         client = tools._build_client({"token": "secret-token"})
         assert client.token == "secret-token"
 
     async def test_coerce_timeout_handles_bool_and_bad_values(self):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
         assert tools._coerce_timeout(True, 30) == 30.0
         assert tools._coerce_timeout(False, 30) == 30.0
@@ -448,7 +448,7 @@ class TestCrawl4AiTools:
         assert tools._coerce_timeout(12.5, 30) == 12.5
 
     async def test_coerce_filter_validates_and_normalizes(self):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
         assert tools._coerce_filter("raw") == "raw"
         assert tools._coerce_filter("  FIt ") == "fit"
@@ -460,24 +460,24 @@ class TestCrawl4AiTools:
 class TestCrawl4AiBackendIsolation:
     """Fail-closed delegated-backend SSRF guard (issue #5970)."""
 
-    @patch("deerflow.community.crawl4ai.tools._build_client")
+    @patch("harbor.community.crawl4ai.tools._build_client")
     @pytest.mark.usefixtures("public_dns")
     async def test_web_fetch_tool_fails_closed_on_default_backend(self, mock_build):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
-        with patch("deerflow.community.crawl4ai.tools._get_tool_config", return_value=None):
+        with patch("harbor.community.crawl4ai.tools._get_tool_config", return_value=None):
             result = await tools.web_fetch_tool.ainvoke("https://example.com")
 
         assert "network_isolation_confirmed" in result
         mock_build.assert_not_called()
 
-    @patch("deerflow.community.crawl4ai.tools._build_client")
+    @patch("harbor.community.crawl4ai.tools._build_client")
     @pytest.mark.usefixtures("public_dns")
     async def test_web_fetch_tool_fails_closed_even_with_allow_private(self, mock_build):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
         with patch(
-            "deerflow.community.crawl4ai.tools._get_tool_config",
+            "harbor.community.crawl4ai.tools._get_tool_config",
             return_value={"allow_private_addresses": True},
         ):
             result = await tools.web_fetch_tool.ainvoke("https://example.com")
@@ -485,17 +485,17 @@ class TestCrawl4AiBackendIsolation:
         assert "network_isolation_confirmed" in result
         mock_build.assert_not_called()
 
-    @patch("deerflow.community.crawl4ai.tools._build_client")
+    @patch("harbor.community.crawl4ai.tools._build_client")
     @pytest.mark.usefixtures("public_dns")
     async def test_web_fetch_tool_allows_self_hosted_backend_when_confirmed(self, mock_build):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
         mock_client = MagicMock()
         mock_client.fetch_markdown = AsyncMock(return_value="# ok")
         mock_build.return_value = mock_client
 
         with patch(
-            "deerflow.community.crawl4ai.tools._get_tool_config",
+            "harbor.community.crawl4ai.tools._get_tool_config",
             return_value={"network_isolation_confirmed": True},
         ):
             result = await tools.web_fetch_tool.ainvoke("https://example.com")
@@ -503,17 +503,17 @@ class TestCrawl4AiBackendIsolation:
         assert result == "# ok"
         mock_client.fetch_markdown.assert_called_once()
 
-    @patch("deerflow.community.crawl4ai.tools._build_client")
+    @patch("harbor.community.crawl4ai.tools._build_client")
     @pytest.mark.usefixtures("public_dns")
     async def test_web_fetch_tool_allows_public_backend(self, mock_build):
-        from deerflow.community.crawl4ai import tools
+        from harbor.community.crawl4ai import tools
 
         mock_client = MagicMock()
         mock_client.fetch_markdown = AsyncMock(return_value="# ok")
         mock_build.return_value = mock_client
 
         with patch(
-            "deerflow.community.crawl4ai.tools._get_tool_config",
+            "harbor.community.crawl4ai.tools._get_tool_config",
             return_value={"base_url": "https://crawl4ai.example.com"},
         ):
             result = await tools.web_fetch_tool.ainvoke("https://example.com")

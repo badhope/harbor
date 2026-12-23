@@ -10,9 +10,9 @@ from fastapi.testclient import TestClient
 from app.gateway.auth_middleware import AuthMiddleware
 from app.gateway.internal_auth import create_internal_auth_headers
 from app.gateway.routers.plugins import router
-from deerflow.config.authorization_config import AuthorizationConfig
-from deerflow.extensions import initialize_runtime_diagnostics, record_runtime_diagnostics
-from deerflow.extensions.loader import Diagnostic, ExtensionSpec, load_extensions
+from harbor.config.authorization_config import AuthorizationConfig
+from harbor.extensions import initialize_runtime_diagnostics, record_runtime_diagnostics
+from harbor.extensions.loader import Diagnostic, ExtensionSpec, load_extensions
 
 URL = "/api/plugins/diagnostics"
 SECRET = "fixture-private-key"
@@ -20,9 +20,9 @@ SECRET = "fixture-private-key"
 
 @pytest.fixture
 def diagnostics_client(monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "")
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "")
     monkeypatch.setattr("app.gateway.authz._get_route_authorization_config", lambda: AuthorizationConfig())
-    monkeypatch.setattr("deerflow.extensions._runtime_diagnostics", [])
+    monkeypatch.setattr("harbor.extensions._runtime_diagnostics", [])
     users = {role: SimpleNamespace(id=role, system_role=role, needs_setup=False, token_version=0) for role in ("admin", "user")}
 
     async def resolve_session(request):
@@ -183,8 +183,8 @@ def test_unknown_level_is_not_returned_as_free_form_text(diagnostics_client):
 
 def test_auth_disabled_mode_keeps_the_existing_synthetic_admin_policy(diagnostics_client, monkeypatch):
     client, _ = diagnostics_client
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
-    monkeypatch.setenv("DEER_FLOW_ENV", "test")
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "1")
+    monkeypatch.setenv("HARBOR_ENV", "test")
     monkeypatch.setenv("ENVIRONMENT", "test")
     response = client.get(URL)
     assert response.status_code == 200

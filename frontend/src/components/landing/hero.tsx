@@ -69,10 +69,10 @@ const HERO_COPY: Record<HeroLocale, HeroCopy> = {
 };
 
 const HERO_PILL =
-  "group focus-visible:ring-ring/50 inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-[var(--df-border)] bg-[var(--df-panel)] px-3.5 text-xs font-medium whitespace-nowrap text-[var(--df-text-soft)] transition-colors duration-150 hover:border-[var(--df-accent)] hover:text-[var(--df-ink)] focus-visible:ring-2 focus-visible:outline-none";
+  "group focus-visible:ring-ring/50 inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-[var(--harbor-border)] bg-[var(--harbor-panel)] px-3.5 text-xs font-medium whitespace-nowrap text-[var(--harbor-text-soft)] transition-colors duration-150 hover:border-[var(--harbor-accent)] hover:text-[var(--harbor-ink)] focus-visible:ring-2 focus-visible:outline-none";
 
 const HERO_PILL_COUNT =
-  "font-mono font-semibold text-[var(--df-ink)] tabular-nums transition-colors group-hover:text-[var(--df-accent)]";
+  "font-mono font-semibold text-[var(--harbor-ink)] tabular-nums transition-colors group-hover:text-[var(--harbor-accent)]";
 
 function isValidCount(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
@@ -125,31 +125,31 @@ export function Hero({ className, locale = "en-US" }: HeroProps) {
   return (
     <section
       className={cn(
-        "relative flex w-full flex-col justify-center overflow-x-clip bg-[var(--df-bg)] pt-[calc(var(--df-header-height,100px)+2.5rem)] pb-16 text-[var(--df-ink)] sm:pb-24",
+        "relative flex w-full flex-col justify-center overflow-x-clip bg-[var(--harbor-bg)] pt-[calc(var(--harbor-header-height,100px)+2.5rem)] pb-16 text-[var(--harbor-ink)] sm:pb-24",
         className,
       )}
     >
       {/* Subtle 24px architectural dot-matrix canvas with soft radial fade */}
       <div
         aria-hidden="true"
-        className="landing-dot-bg pointer-events-none absolute inset-0 z-0 [background-image:radial-gradient(var(--df-dot,rgba(22,22,20,0.11))_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_78%_72%_at_50%_42%,#000_45%,transparent_100%)] [background-size:24px_24px]"
+        className="landing-dot-bg pointer-events-none absolute inset-0 z-0 [background-image:radial-gradient(var(--harbor-dot,rgba(22,22,20,0.11))_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_78%_72%_at_50%_42%,#000_45%,transparent_100%)] [background-size:24px_24px]"
       />
 
       <div className={cn(LANDING_CONTAINER, "relative z-10")}>
         <div className="grid grid-cols-1 items-center gap-12 xl:grid-cols-[minmax(0,6fr)_minmax(0,7fr)]">
           {/* Left column: editorial positioning, entry CTAs, live repo stats */}
           <div className="flex max-w-2xl min-w-0 flex-col items-start text-left xl:max-w-none">
-            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--df-border)] bg-[var(--df-panel)] px-3 py-1 font-mono text-[11px] font-medium tracking-[0.14em] text-[var(--df-text-soft)] uppercase shadow-[0_1px_2px_var(--df-shadow)]">
+            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--harbor-border)] bg-[var(--harbor-panel)] px-3 py-1 font-mono text-[11px] font-medium tracking-[0.14em] text-[var(--harbor-text-soft)] uppercase shadow-[0_1px_2px_var(--harbor-shadow)]">
               <span
                 aria-hidden="true"
-                className="size-1.5 shrink-0 rounded-full bg-[var(--df-accent)]"
+                className="size-1.5 shrink-0 rounded-full bg-[var(--harbor-accent)]"
               />
               <span className="truncate">{copy.eyebrow}</span>
             </div>
 
             <h1
               className={cn(
-                "font-landing-serif mt-5 text-[2.4rem] font-medium tracking-[-0.02em] text-[var(--df-ink)] sm:text-[3.1rem] xl:text-[3.65rem]",
+                "font-landing-serif mt-5 text-[2.4rem] font-medium tracking-[-0.02em] text-[var(--harbor-ink)] sm:text-[3.1rem] xl:text-[3.65rem]",
                 locale === "zh-CN"
                   ? "leading-[1.16]"
                   : "leading-[1.06] text-balance",
@@ -157,21 +157,20 @@ export function Hero({ className, locale = "en-US" }: HeroProps) {
             >
               {locale === "zh-CN" ? (
                 <>
-                  <span>DeerFlow：</span>
-                  <span className="inline-block text-[var(--df-accent)]">
-                    开源超级智能体引擎
+                  <span>Harbor 内容港：</span>
+                  <span className="inline-block text-[var(--harbor-accent)]">
+                    把内容运营交给智能体
                   </span>
                 </>
               ) : (
                 <>
-                  DeerFlow: Open-Source{" "}
-                  <em className="text-[var(--df-accent)] italic">SuperAgent</em>{" "}
-                  Harness.
+                  Harbor: Content Operations{" "}
+                  <em className="text-[var(--harbor-accent)] italic">on Autopilot</em>.
                 </>
               )}
             </h1>
 
-            <p className="mt-5 max-w-xl text-sm leading-6 text-[var(--df-muted-fg)] sm:text-base sm:leading-7">
+            <p className="mt-5 max-w-xl text-sm leading-6 text-[var(--harbor-muted-fg)] sm:text-base sm:leading-7">
               {copy.description}
             </p>
 
@@ -179,7 +178,7 @@ export function Hero({ className, locale = "en-US" }: HeroProps) {
             <div className="mt-8 grid w-full grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center">
               <Link
                 href="/workspace"
-                className="focus-visible:ring-ring/50 col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[var(--df-cta)] px-5 text-sm font-medium whitespace-nowrap text-[var(--df-cta-fg)] shadow-[0_6px_18px_-6px_color-mix(in_srgb,var(--df-cta)_65%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--df-cta-hover)] focus-visible:ring-2 focus-visible:outline-none sm:px-6"
+                className="focus-visible:ring-ring/50 col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[var(--harbor-cta)] px-5 text-sm font-medium whitespace-nowrap text-[var(--harbor-cta-fg)] shadow-[0_6px_18px_-6px_color-mix(in_srgb,var(--harbor-cta)_65%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--harbor-cta-hover)] focus-visible:ring-2 focus-visible:outline-none sm:px-6"
               >
                 <span>{copy.getStarted}</span>
                 <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
@@ -187,7 +186,7 @@ export function Hero({ className, locale = "en-US" }: HeroProps) {
 
               <Link
                 href={`/${docsLang}/docs/application/quick-start`}
-                className="focus-visible:ring-ring/50 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[var(--df-border-strong)] bg-[var(--df-panel)]/90 px-4 text-sm font-medium whitespace-nowrap text-[var(--df-ink)] transition-colors duration-150 hover:border-[var(--df-accent)] hover:bg-[var(--df-accent-soft,rgba(28,93,74,0.09))] hover:text-[var(--df-accent)] focus-visible:ring-2 focus-visible:outline-none sm:px-5"
+                className="focus-visible:ring-ring/50 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)]/90 px-4 text-sm font-medium whitespace-nowrap text-[var(--harbor-ink)] transition-colors duration-150 hover:border-[var(--harbor-accent)] hover:bg-[var(--harbor-accent-soft,rgba(28,93,74,0.09))] hover:text-[var(--harbor-accent)] focus-visible:ring-2 focus-visible:outline-none sm:px-5"
               >
                 <Terminal className="size-4 shrink-0" aria-hidden="true" />
                 <span>{copy.quickStart}</span>
@@ -195,7 +194,7 @@ export function Hero({ className, locale = "en-US" }: HeroProps) {
 
               <Link
                 href={`/${docsLang}/docs`}
-                className="focus-visible:ring-ring/50 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[var(--df-border-strong)] bg-[var(--df-panel)]/90 px-4 text-sm font-medium whitespace-nowrap text-[var(--df-ink)] transition-colors duration-150 hover:border-[var(--df-accent)] hover:bg-[var(--df-accent-soft,rgba(28,93,74,0.09))] hover:text-[var(--df-accent)] focus-visible:ring-2 focus-visible:outline-none sm:px-5"
+                className="focus-visible:ring-ring/50 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)]/90 px-4 text-sm font-medium whitespace-nowrap text-[var(--harbor-ink)] transition-colors duration-150 hover:border-[var(--harbor-accent)] hover:bg-[var(--harbor-accent-soft,rgba(28,93,74,0.09))] hover:text-[var(--harbor-accent)] focus-visible:ring-2 focus-visible:outline-none sm:px-5"
               >
                 <BookOpen className="size-4 shrink-0" aria-hidden="true" />
                 <span>{copy.docs}</span>
@@ -203,7 +202,7 @@ export function Hero({ className, locale = "en-US" }: HeroProps) {
             </div>
 
             {/* Repository links, live GitHub stats & optional partnership */}
-            <div className="mt-8 flex w-full flex-wrap items-center gap-2.5 border-t border-[var(--df-border)] pt-6">
+            <div className="mt-8 flex w-full flex-wrap items-center gap-2.5 border-t border-[var(--harbor-border)] pt-6">
               {hasMetrics ? (
                 <div
                   data-testid="hero-github-metrics"
@@ -211,14 +210,14 @@ export function Hero({ className, locale = "en-US" }: HeroProps) {
                 >
                   {stats.stars !== null && (
                     <a
-                      href="https://github.com/bytedance/deer-flow"
+                      href="https://github.com/badhope/harbor"
                       target="_blank"
                       rel="noopener noreferrer"
                       title={`${stats.stars.toLocaleString("en-US")} GitHub stars`}
                       className={HERO_PILL}
                     >
                       <GitHubLogoIcon
-                        className="size-3.5 shrink-0 text-[var(--df-ink)]"
+                        className="size-3.5 shrink-0 text-[var(--harbor-ink)]"
                         aria-hidden="true"
                       />
                       <span className={HERO_PILL_COUNT}>
@@ -230,14 +229,14 @@ export function Hero({ className, locale = "en-US" }: HeroProps) {
 
                   {stats.forks !== null && (
                     <a
-                      href="https://github.com/bytedance/deer-flow/forks"
+                      href="https://github.com/badhope/harbor/forks"
                       target="_blank"
                       rel="noopener noreferrer"
                       title={`${stats.forks.toLocaleString("en-US")} forks`}
                       className={HERO_PILL}
                     >
                       <GitFork
-                        className="size-3.5 shrink-0 text-[var(--df-accent)]"
+                        className="size-3.5 shrink-0 text-[var(--harbor-accent)]"
                         aria-hidden="true"
                       />
                       <span className={HERO_PILL_COUNT}>
@@ -249,13 +248,13 @@ export function Hero({ className, locale = "en-US" }: HeroProps) {
                 </div>
               ) : (
                 <a
-                  href="https://github.com/bytedance/deer-flow"
+                  href="https://github.com/badhope/harbor"
                   target="_blank"
                   rel="noopener noreferrer"
                   className={HERO_PILL}
                 >
                   <GitHubLogoIcon
-                    className="size-3.5 shrink-0 text-[var(--df-ink)]"
+                    className="size-3.5 shrink-0 text-[var(--harbor-ink)]"
                     aria-hidden="true"
                   />
                   <span>{copy.openSource}</span>
@@ -270,7 +269,7 @@ export function Hero({ className, locale = "en-US" }: HeroProps) {
                   className={HERO_PILL}
                 >
                   <span>{copy.partnership}</span>
-                  <BytePlusIcon className="h-3.5 w-auto shrink-0 text-[var(--df-ink)]" />
+                  <BytePlusIcon className="h-3.5 w-auto shrink-0 text-[var(--harbor-ink)]" />
                   <ArrowUpRight
                     className="size-3.5 shrink-0 opacity-70"
                     aria-hidden="true"

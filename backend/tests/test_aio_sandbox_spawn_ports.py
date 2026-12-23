@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.community.aio_sandbox import local_backend
-from deerflow.utils import network
+from harbor.community.aio_sandbox import local_backend
+from harbor.utils import network
 
 BASE_PORT = 38080
 
@@ -25,8 +25,8 @@ def make_backend(monkeypatch, runtime="docker", *, restricted=False, environment
     monkeypatch.setattr(network, "_global_port_allocator", allocator)
     monkeypatch.setattr(local_backend.LocalContainerBackend, "_detect_runtime", lambda self: runtime)
     monkeypatch.setattr(local_backend, "_resolve_docker_bind_host", lambda: "127.0.0.1")
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "localhost")
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_NETWORK", raising=False)
+    monkeypatch.setenv("HARBOR_SANDBOX_HOST", "localhost")
+    monkeypatch.delenv("HARBOR_SANDBOX_NETWORK", raising=False)
     if restricted:
         monkeypatch.setattr(
             local_backend.LocalContainerBackend,
@@ -227,10 +227,10 @@ def test_repeated_name_conflicts_do_not_leak_port_reservations(monkeypatch):
         "State": {"Running": False, "Status": "created"},
         "Config": {
             "Labels": {
-                "deerflow.role": "sandbox",
-                "deerflow.sandbox_id": "sandbox",
-                "deerflow.network_mode": "open",
-                "deerflow.start_token": "another-start",
+                "harbor.role": "sandbox",
+                "harbor.sandbox_id": "sandbox",
+                "harbor.network_mode": "open",
+                "harbor.start_token": "another-start",
             }
         },
         "NetworkSettings": {"Networks": {}},
@@ -267,10 +267,10 @@ def test_name_conflict_adoption_releases_the_attempted_port(monkeypatch):
         "State": {"Running": True, "Status": "running"},
         "Config": {
             "Labels": {
-                "deerflow.role": "sandbox",
-                "deerflow.sandbox_id": "sandbox",
-                "deerflow.network_mode": "open",
-                "deerflow.start_token": "peer-start",
+                "harbor.role": "sandbox",
+                "harbor.sandbox_id": "sandbox",
+                "harbor.network_mode": "open",
+                "harbor.start_token": "peer-start",
             }
         },
         "NetworkSettings": {"Networks": {}},
@@ -477,7 +477,7 @@ def test_retry_keeps_a_created_container_it_cannot_prove_it_owns(monkeypatch):
 
 @pytest.mark.parametrize(
     "labels",
-    [{"deerflow.start_token": "another-start"}, {}],
+    [{"harbor.start_token": "another-start"}, {}],
     ids=["newer-generation", "no-start-token"],
 )
 def test_retry_never_removes_a_container_from_another_start(monkeypatch, caplog, labels):
@@ -490,9 +490,9 @@ def test_retry_never_removes_a_container_from_another_start(monkeypatch, caplog,
         "State": {"Running": False, "Status": "created"},
         "Config": {
             "Labels": {
-                "deerflow.role": "sandbox",
-                "deerflow.sandbox_id": "sandbox",
-                "deerflow.network_mode": "open",
+                "harbor.role": "sandbox",
+                "harbor.sandbox_id": "sandbox",
+                "harbor.network_mode": "open",
                 **labels,
             }
         },
@@ -677,7 +677,7 @@ def test_retry_keeps_port_when_name_was_reused_after_leftover_disappeared(monkey
         "Name": f"/{container_name}",
         "Created": "2026-12-03T00:00:10.000000000Z",
         "State": {"Running": True, "Status": "running"},
-        "Config": {"Labels": {"deerflow.start_token": "newer-start"}},
+        "Config": {"Labels": {"harbor.start_token": "newer-start"}},
         "NetworkSettings": {"Networks": {}},
     }
     inspections = []

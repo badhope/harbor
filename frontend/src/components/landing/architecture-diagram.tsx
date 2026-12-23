@@ -92,11 +92,11 @@ const MODULE_X: Record<ModuleId, number> = {
 
 const BLUEPRINT_COPY: Record<ArchitectureLocale, BlueprintCopy> = {
   "en-US": {
-    regionLabel: "DeerFlow 3-tier agent harness architecture blueprint",
+    regionLabel: "Harbor 3-tier agent harness architecture blueprint",
     headerTitle: "HARNESS ARCHITECTURE",
     tablistLabel: "Workflow execution modes",
     tier1Label: "01 · ENTRY & TRIGGERS",
-    tier2Badge: "02 · DEERFLOW HARNESS · THREAD-ISOLATED RUNTIME",
+    tier2Badge: "02 · HARBOR HARNESS · THREAD-ISOLATED RUNTIME",
     tier3Label: "03 · PLUG-IN EXECUTION PLANE",
     tracePrefix: "trace ›",
     modulePrefix: "module ›",
@@ -205,11 +205,11 @@ const BLUEPRINT_COPY: Record<ArchitectureLocale, BlueprintCopy> = {
     ],
   },
   "zh-CN": {
-    regionLabel: "DeerFlow 三层智能体引擎架构蓝图",
+    regionLabel: "Harbor 三层智能体引擎架构蓝图",
     headerTitle: "引擎架构视图",
     tablistLabel: "工作流运行模式",
     tier1Label: "01 · 入口与触发层",
-    tier2Badge: "02 · DEERFLOW 引擎 · 线程隔离运行时",
+    tier2Badge: "02 · HARBOR 引擎 · 线程隔离运行时",
     tier3Label: "03 · 插件化执行平面",
     tracePrefix: "trace ›",
     modulePrefix: "module ›",
@@ -380,18 +380,18 @@ export function ArchitectureDiagram({
       role="region"
       aria-label={copy.regionLabel}
       className={cn(
-        "relative w-full min-w-0 scroll-mt-[var(--df-header-height,100px)] overflow-hidden rounded-2xl border border-[var(--df-border)] bg-[var(--df-panel)] text-left shadow-[0_12px_36px_var(--df-shadow)]",
+        "relative w-full min-w-0 scroll-mt-[var(--harbor-header-height,100px)] overflow-hidden rounded-2xl border border-[var(--harbor-border)] bg-[var(--harbor-panel)] text-left shadow-[0_12px_36px_var(--harbor-shadow)]",
         className,
       )}
     >
       {/* Top Schematic Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--df-border)] bg-[var(--df-bg-soft)] px-3.5 py-3 sm:px-4">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--harbor-border)] bg-[var(--harbor-bg-soft)] px-3.5 py-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <span
             aria-hidden="true"
-            className="size-2 shrink-0 rounded-full bg-[var(--df-accent)]"
+            className="size-2 shrink-0 rounded-full bg-[var(--harbor-accent)]"
           />
-          <span className="truncate font-mono text-[11px] font-semibold tracking-[0.14em] text-[var(--df-text-soft)] uppercase">
+          <span className="truncate font-mono text-[11px] font-semibold tracking-[0.14em] text-[var(--harbor-text-soft)] uppercase">
             {copy.headerTitle}
           </span>
         </div>
@@ -399,7 +399,7 @@ export function ArchitectureDiagram({
         <div
           role="tablist"
           aria-label={copy.tablistLabel}
-          className="flex flex-wrap items-center gap-1 rounded-lg border border-[var(--df-border)] bg-[var(--df-surface)] p-0.5"
+          className="flex flex-wrap items-center gap-1 rounded-lg border border-[var(--harbor-border)] bg-[var(--harbor-surface)] p-0.5"
         >
           {copy.modes.map((mode, index) => {
             const isSelected = mode.id === activeMode.id;
@@ -420,8 +420,8 @@ export function ArchitectureDiagram({
                 className={cn(
                   "focus-visible:ring-ring/50 min-h-8 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                   isSelected
-                    ? "bg-[var(--df-cta)] text-[var(--df-cta-fg)] shadow-xs"
-                    : "text-[var(--df-muted-fg)] hover:bg-[var(--df-muted)]/70 hover:text-[var(--df-ink)]",
+                    ? "bg-[var(--harbor-cta)] text-[var(--harbor-cta-fg)] shadow-xs"
+                    : "text-[var(--harbor-muted-fg)] hover:bg-[var(--harbor-muted)]/70 hover:text-[var(--harbor-ink)]",
                 )}
               >
                 {mode.label}
@@ -442,7 +442,7 @@ export function ArchitectureDiagram({
         <div className="p-3.5 sm:p-5">
           {/* Tier 1: Entry & Triggers */}
           <div>
-            <div className="mb-2 font-mono text-[10px] font-medium tracking-[0.14em] text-[var(--df-muted-fg)] uppercase">
+            <div className="mb-2 font-mono text-[10px] font-medium tracking-[0.14em] text-[var(--harbor-muted-fg)] uppercase">
               {copy.tier1Label}
             </div>
             <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5">
@@ -460,25 +460,25 @@ export function ArchitectureDiagram({
                     className={cn(
                       "focus-visible:ring-ring/50 flex min-w-0 flex-col items-start gap-1.5 rounded-xl border px-2.5 py-2.5 text-left transition-all duration-150 focus-visible:ring-2 focus-visible:outline-none sm:flex-row sm:items-center sm:gap-2.5 sm:px-3",
                       isActive
-                        ? "border-[var(--df-accent)] bg-[var(--df-accent-soft,rgba(28,93,74,0.09))] shadow-[0_2px_10px_var(--df-shadow)]"
-                        : "border-[var(--df-border)] bg-[var(--df-surface)] hover:border-[var(--df-border-strong)] hover:bg-[var(--df-bg-soft)]",
+                        ? "border-[var(--harbor-accent)] bg-[var(--harbor-accent-soft,rgba(28,93,74,0.09))] shadow-[0_2px_10px_var(--harbor-shadow)]"
+                        : "border-[var(--harbor-border)] bg-[var(--harbor-surface)] hover:border-[var(--harbor-border-strong)] hover:bg-[var(--harbor-bg-soft)]",
                     )}
                   >
                     <span
                       className={cn(
                         "flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150",
                         isActive
-                          ? "border-[var(--df-accent)]/35 bg-[var(--df-panel)] text-[var(--df-accent)]"
-                          : "border-[var(--df-border-soft)] bg-[var(--df-panel)] text-[var(--df-muted-fg)]",
+                          ? "border-[var(--harbor-accent)]/35 bg-[var(--harbor-panel)] text-[var(--harbor-accent)]"
+                          : "border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)] text-[var(--harbor-muted-fg)]",
                       )}
                     >
                       <Icon className="size-3.5" aria-hidden="true" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[11px] leading-tight font-semibold text-[var(--df-ink)] sm:text-xs">
+                      <span className="block text-[11px] leading-tight font-semibold text-[var(--harbor-ink)] sm:text-xs">
                         {entry.title}
                       </span>
-                      <span className="mt-0.5 hidden truncate font-mono text-[10px] leading-tight text-[var(--df-muted-fg)] sm:block">
+                      <span className="mt-0.5 hidden truncate font-mono text-[10px] leading-tight text-[var(--harbor-muted-fg)] sm:block">
                         {entry.subtitle}
                       </span>
                     </span>
@@ -491,19 +491,19 @@ export function ArchitectureDiagram({
           {/* Orthogonal SVG Flow Connectors: Tier 1 -> Tier 2 */}
           <TopBusConnectors activeEntry={activeMode.activeEntry} />
 
-          {/* Tier 2: DeerFlow LangGraph Harness */}
+          {/* Tier 2: Harbor LangGraph Harness */}
           <div
             data-testid="architecture-harness-core"
-            className="rounded-xl border border-[var(--df-accent)]/40 bg-[var(--df-accent-soft,rgba(28,93,74,0.07))] p-3 sm:p-4"
+            className="rounded-xl border border-[var(--harbor-accent)]/40 bg-[var(--harbor-accent-soft,rgba(28,93,74,0.07))] p-3 sm:p-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
-                <DeerFlowBlueprintMark className="size-4 shrink-0 text-[var(--df-accent)]" />
-                <span className="font-mono text-[10px] font-semibold tracking-[0.12em] text-[var(--df-accent)] uppercase sm:text-[11px]">
+                <HarborBlueprintMark className="size-4 shrink-0 text-[var(--harbor-accent)]" />
+                <span className="font-mono text-[10px] font-semibold tracking-[0.12em] text-[var(--harbor-accent)] uppercase sm:text-[11px]">
                   {copy.tier2Badge}
                 </span>
               </div>
-              <span className="rounded-full border border-[var(--df-accent)]/30 bg-[var(--df-panel)] px-2 py-0.5 font-mono text-[10px] font-medium tracking-wide text-[var(--df-accent)]">
+              <span className="rounded-full border border-[var(--harbor-accent)]/30 bg-[var(--harbor-panel)] px-2 py-0.5 font-mono text-[10px] font-medium tracking-wide text-[var(--harbor-accent)]">
                 {activeMode.harnessStatus}
               </span>
             </div>
@@ -520,33 +520,33 @@ export function ArchitectureDiagram({
                     className={cn(
                       "flex min-w-0 items-start gap-2.5 rounded-lg border px-3 py-2.5 transition-all duration-150",
                       isActive
-                        ? "border-[var(--df-accent)]/60 bg-[var(--df-panel)] shadow-[0_2px_10px_var(--df-shadow)]"
-                        : "border-[var(--df-border)] bg-[var(--df-panel)]/70 opacity-75",
+                        ? "border-[var(--harbor-accent)]/60 bg-[var(--harbor-panel)] shadow-[0_2px_10px_var(--harbor-shadow)]"
+                        : "border-[var(--harbor-border)] bg-[var(--harbor-panel)]/70 opacity-75",
                     )}
                   >
                     <span
                       className={cn(
                         "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border",
                         isActive
-                          ? "border-[var(--df-accent)]/35 bg-[var(--df-accent-soft,rgba(28,93,74,0.09))] text-[var(--df-accent)]"
-                          : "border-[var(--df-border-soft)] bg-[var(--df-surface)] text-[var(--df-muted-fg)]",
+                          ? "border-[var(--harbor-accent)]/35 bg-[var(--harbor-accent-soft,rgba(28,93,74,0.09))] text-[var(--harbor-accent)]"
+                          : "border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)] text-[var(--harbor-muted-fg)]",
                       )}
                     >
                       <Icon className="size-3.5" aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-semibold text-[var(--df-ink)]">
+                        <span className="text-xs font-semibold text-[var(--harbor-ink)]">
                           {engine.title}
                         </span>
                         {isActive && (
                           <span
                             aria-hidden="true"
-                            className="size-1.5 shrink-0 rounded-full bg-[var(--df-accent)]"
+                            className="size-1.5 shrink-0 rounded-full bg-[var(--harbor-accent)]"
                           />
                         )}
                       </div>
-                      <p className="mt-0.5 font-mono text-[10px] leading-relaxed text-[var(--df-muted-fg)]">
+                      <p className="mt-0.5 font-mono text-[10px] leading-relaxed text-[var(--harbor-muted-fg)]">
                         {engine.subtitle}
                       </p>
                     </div>
@@ -561,7 +561,7 @@ export function ArchitectureDiagram({
 
           {/* Tier 3: Plug-in Execution Plane */}
           <div>
-            <div className="mb-2 font-mono text-[10px] font-medium tracking-[0.14em] text-[var(--df-muted-fg)] uppercase">
+            <div className="mb-2 font-mono text-[10px] font-medium tracking-[0.14em] text-[var(--harbor-muted-fg)] uppercase">
               {copy.tier3Label}
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5">
@@ -580,10 +580,10 @@ export function ArchitectureDiagram({
                     className={cn(
                       "focus-visible:ring-ring/50 flex min-w-0 flex-col items-start rounded-xl border px-3 py-2.5 text-left transition-all duration-150 focus-visible:ring-2 focus-visible:outline-none",
                       isInspected
-                        ? "border-[var(--df-accent)] bg-[var(--df-accent-soft,rgba(28,93,74,0.1))] ring-1 ring-[var(--df-accent)]/40"
+                        ? "border-[var(--harbor-accent)] bg-[var(--harbor-accent-soft,rgba(28,93,74,0.1))] ring-1 ring-[var(--harbor-accent)]/40"
                         : isHighlighted
-                          ? "border-[var(--df-accent)]/60 bg-[var(--df-panel)] shadow-[0_2px_10px_var(--df-shadow)]"
-                          : "border-[var(--df-border)] bg-[var(--df-surface)] hover:border-[var(--df-border-strong)] hover:bg-[var(--df-bg-soft)]",
+                          ? "border-[var(--harbor-accent)]/60 bg-[var(--harbor-panel)] shadow-[0_2px_10px_var(--harbor-shadow)]"
+                          : "border-[var(--harbor-border)] bg-[var(--harbor-surface)] hover:border-[var(--harbor-border-strong)] hover:bg-[var(--harbor-bg-soft)]",
                     )}
                   >
                     <div className="flex w-full items-center justify-between gap-1.5">
@@ -591,8 +591,8 @@ export function ArchitectureDiagram({
                         className={cn(
                           "flex size-6 shrink-0 items-center justify-center rounded-md border",
                           isHighlighted
-                            ? "border-[var(--df-accent)]/35 bg-[var(--df-accent-soft,rgba(28,93,74,0.09))] text-[var(--df-accent)]"
-                            : "border-[var(--df-border-soft)] bg-[var(--df-panel)] text-[var(--df-muted-fg)]",
+                            ? "border-[var(--harbor-accent)]/35 bg-[var(--harbor-accent-soft,rgba(28,93,74,0.09))] text-[var(--harbor-accent)]"
+                            : "border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)] text-[var(--harbor-muted-fg)]",
                         )}
                       >
                         <Icon className="size-3.5" aria-hidden="true" />
@@ -602,15 +602,15 @@ export function ArchitectureDiagram({
                         className={cn(
                           "size-1.5 rounded-full transition-colors",
                           isHighlighted
-                            ? "bg-[var(--df-accent)]"
-                            : "bg-[var(--df-border-strong)]/60",
+                            ? "bg-[var(--harbor-accent)]"
+                            : "bg-[var(--harbor-border-strong)]/60",
                         )}
                       />
                     </div>
-                    <span className="mt-2 block w-full truncate text-xs font-semibold text-[var(--df-ink)]">
+                    <span className="mt-2 block w-full truncate text-xs font-semibold text-[var(--harbor-ink)]">
                       {mod.title}
                     </span>
-                    <span className="mt-0.5 line-clamp-2 block w-full font-mono text-[10px] leading-snug break-words [word-break:keep-all] text-[var(--df-muted-fg)]">
+                    <span className="mt-0.5 line-clamp-2 block w-full font-mono text-[10px] leading-snug break-words [word-break:keep-all] text-[var(--harbor-muted-fg)]">
                       {mod.subtitle}
                     </span>
                   </button>
@@ -624,14 +624,14 @@ export function ArchitectureDiagram({
         <div
           data-testid="architecture-trace"
           aria-live="polite"
-          className="flex items-start gap-2 border-t border-[var(--df-border)] bg-[var(--df-bg-soft)] px-3.5 py-2.5 font-mono text-[11px] leading-relaxed text-[var(--df-text-soft)] sm:px-4 sm:text-xs"
+          className="flex items-start gap-2 border-t border-[var(--harbor-border)] bg-[var(--harbor-bg-soft)] px-3.5 py-2.5 font-mono text-[11px] leading-relaxed text-[var(--harbor-text-soft)] sm:px-4 sm:text-xs"
         >
           <Terminal
-            className="mt-0.5 size-3.5 shrink-0 text-[var(--df-accent)]"
+            className="mt-0.5 size-3.5 shrink-0 text-[var(--harbor-accent)]"
             aria-hidden="true"
           />
           <p className="min-w-0 flex-1 break-words [word-break:keep-all]">
-            <span className="mr-1.5 font-semibold text-[var(--df-accent)]">
+            <span className="mr-1.5 font-semibold text-[var(--harbor-accent)]">
               {inspectedModule ? copy.modulePrefix : copy.tracePrefix}
             </span>
             <span>
@@ -661,7 +661,7 @@ function TopBusConnectors({ activeEntry }: { activeEntry: EntryId }) {
       {/* Inactive structural bus lines */}
       <path
         d="M 100 2 V 17 H 500 V 2"
-        stroke="var(--df-border-strong)"
+        stroke="var(--harbor-border-strong)"
         strokeWidth="1.25"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -669,7 +669,7 @@ function TopBusConnectors({ activeEntry }: { activeEntry: EntryId }) {
       />
       <path
         d="M 300 2 V 32"
-        stroke="var(--df-border-strong)"
+        stroke="var(--harbor-border-strong)"
         strokeWidth="1.25"
         strokeLinecap="round"
         opacity="0.55"
@@ -677,7 +677,7 @@ function TopBusConnectors({ activeEntry }: { activeEntry: EntryId }) {
       {/* Active route highlight */}
       <path
         d={activePath}
-        stroke="var(--df-accent)"
+        stroke="var(--harbor-accent)"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -685,7 +685,7 @@ function TopBusConnectors({ activeEntry }: { activeEntry: EntryId }) {
       />
       <path
         d={activePath}
-        stroke="var(--df-accent)"
+        stroke="var(--harbor-accent)"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -700,11 +700,11 @@ function TopBusConnectors({ activeEntry }: { activeEntry: EntryId }) {
           cy={3}
           r={id === activeEntry ? 3 : 2.25}
           fill={
-            id === activeEntry ? "var(--df-accent)" : "var(--df-border-strong)"
+            id === activeEntry ? "var(--harbor-accent)" : "var(--harbor-border-strong)"
           }
         />
       ))}
-      <circle cx={300} cy={31} r={3} fill="var(--df-accent)" />
+      <circle cx={300} cy={31} r={3} fill="var(--harbor-accent)" />
     </svg>
   );
 }
@@ -720,14 +720,14 @@ function BottomBusConnectors({ activeModules }: { activeModules: ModuleId[] }) {
       {/* Base structural distribution bus */}
       <path
         d="M 300 2 V 17"
-        stroke="var(--df-border-strong)"
+        stroke="var(--harbor-border-strong)"
         strokeWidth="1.25"
         strokeLinecap="round"
         opacity="0.55"
       />
       <path
         d="M 75 32 V 17 H 525 V 32"
-        stroke="var(--df-border-strong)"
+        stroke="var(--harbor-border-strong)"
         strokeWidth="1.25"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -735,7 +735,7 @@ function BottomBusConnectors({ activeModules }: { activeModules: ModuleId[] }) {
       />
       <path
         d="M 225 17 V 32 M 375 17 V 32"
-        stroke="var(--df-border-strong)"
+        stroke="var(--harbor-border-strong)"
         strokeWidth="1.25"
         strokeLinecap="round"
         opacity="0.55"
@@ -749,7 +749,7 @@ function BottomBusConnectors({ activeModules }: { activeModules: ModuleId[] }) {
           <g key={moduleId}>
             <path
               d={branchPath}
-              stroke="var(--df-accent)"
+              stroke="var(--harbor-accent)"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -757,7 +757,7 @@ function BottomBusConnectors({ activeModules }: { activeModules: ModuleId[] }) {
             />
             <path
               d={branchPath}
-              stroke="var(--df-accent)"
+              stroke="var(--harbor-accent)"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -769,7 +769,7 @@ function BottomBusConnectors({ activeModules }: { activeModules: ModuleId[] }) {
       })}
 
       {/* Bus terminals */}
-      <circle cx={300} cy={3} r={3} fill="var(--df-accent)" />
+      <circle cx={300} cy={3} r={3} fill="var(--harbor-accent)" />
       {(Object.entries(MODULE_X) as [ModuleId, number][]).map(([id, x]) => {
         const isActive = activeModules.includes(id);
         return (
@@ -778,7 +778,7 @@ function BottomBusConnectors({ activeModules }: { activeModules: ModuleId[] }) {
             cx={x}
             cy={31}
             r={isActive ? 3 : 2.25}
-            fill={isActive ? "var(--df-accent)" : "var(--df-border-strong)"}
+            fill={isActive ? "var(--harbor-accent)" : "var(--harbor-border-strong)"}
           />
         );
       })}
@@ -786,7 +786,7 @@ function BottomBusConnectors({ activeModules }: { activeModules: ModuleId[] }) {
   );
 }
 
-function DeerFlowBlueprintMark({ className }: { className?: string }) {
+function HarborBlueprintMark({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"

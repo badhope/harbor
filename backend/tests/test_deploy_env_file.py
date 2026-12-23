@@ -31,8 +31,8 @@ def test_deploy_selects_one_env_file_for_build_and_secret_probe(tmp_path, select
     _, _, args, config_args, _, _ = _run_deploy_build(
         tmp_path,
         worktree,
-        shell_env={"DEER_FLOW_COMPOSE_ENV_FILE": selector},
-        compose_environment={"BETTER_AUTH_SECRET": "test-auth", "DEER_FLOW_INTERNAL_AUTH_TOKEN": "test-internal"},
+        shell_env={"HARBOR_COMPOSE_ENV_FILE": selector},
+        compose_environment={"BETTER_AUTH_SECRET": "test-auth", "HARBOR_INTERNAL_AUTH_TOKEN": "test-internal"},
     )
 
     assert "--env-file" in args
@@ -70,8 +70,8 @@ def test_deploy_rejects_invalid_explicit_env_file_before_docker(tmp_path, invali
         result, _, args, config_args, _, _ = _run_deploy_build(
             tmp_path,
             worktree,
-            shell_env={"DEER_FLOW_COMPOSE_ENV_FILE": str(selected)},
-            compose_environment={"BETTER_AUTH_SECRET": "test-auth", "DEER_FLOW_INTERNAL_AUTH_TOKEN": "test-internal"},
+            shell_env={"HARBOR_COMPOSE_ENV_FILE": str(selected)},
+            compose_environment={"BETTER_AUTH_SECRET": "test-auth", "HARBOR_INTERNAL_AUTH_TOKEN": "test-internal"},
             check=False,
         )
     finally:
@@ -79,7 +79,7 @@ def test_deploy_rejects_invalid_explicit_env_file_before_docker(tmp_path, invali
             selected.chmod(original_mode)
 
     assert result.returncode != 0
-    assert "DEER_FLOW_COMPOSE_ENV_FILE" in result.stderr
+    assert "HARBOR_COMPOSE_ENV_FILE" in result.stderr
     assert not args
     assert not config_args
 
@@ -101,10 +101,10 @@ def test_deploy_reads_uv_extras_from_selected_env_file(tmp_path):
     env.pop("UV_EXTRAS", None)
     env.update(
         PATH=f"{docker.parent}{os.pathsep}{env['PATH']}",
-        DEER_FLOW_COMPOSE_ENV_FILE=str(selected),
-        DEER_FLOW_HOME=str(tmp_path / "home"),
+        HARBOR_COMPOSE_ENV_FILE=str(selected),
+        HARBOR_HOME=str(tmp_path / "home"),
         BETTER_AUTH_SECRET="test-auth",
-        DEER_FLOW_INTERNAL_AUTH_TOKEN="test-internal",
+        HARBOR_INTERNAL_AUTH_TOKEN="test-internal",
         CAPTURE_EXTRAS=str(capture),
     )
 
@@ -131,21 +131,21 @@ def test_compose_uses_selected_env_for_gateway_and_provisioner(tmp_path, use_sel
         pytest.skip("Docker Compose plugin unavailable")
 
     worktree = _worktree(tmp_path)
-    (worktree / ".env").write_text("DEERFLOW_ENV_SELECTION_TEST=default\n", encoding="utf-8")
+    (worktree / ".env").write_text("HARBOR_ENV_SELECTION_TEST=default\n", encoding="utf-8")
     selected = worktree / "stage.env"
-    selected.write_text("DEERFLOW_ENV_SELECTION_TEST=stage\n", encoding="utf-8")
+    selected.write_text("HARBOR_ENV_SELECTION_TEST=stage\n", encoding="utf-8")
     env = os.environ.copy()
-    env.pop("DEER_FLOW_COMPOSE_ENV_FILE", None)
+    env.pop("HARBOR_COMPOSE_ENV_FILE", None)
     if use_selector == "":
-        env["DEER_FLOW_COMPOSE_ENV_FILE"] = ""
+        env["HARBOR_COMPOSE_ENV_FILE"] = ""
     elif use_selector:
-        env["DEER_FLOW_COMPOSE_ENV_FILE"] = str(selected)
+        env["HARBOR_COMPOSE_ENV_FILE"] = str(selected)
     env.update(
-        DEER_FLOW_HOME=str(tmp_path / "home"),
-        DEER_FLOW_CONFIG_PATH=str(worktree / "config.yaml"),
-        DEER_FLOW_EXTENSIONS_CONFIG_PATH=str(worktree / "extensions_config.json"),
+        HARBOR_HOME=str(tmp_path / "home"),
+        HARBOR_CONFIG_PATH=str(worktree / "config.yaml"),
+        HARBOR_EXTENSIONS_CONFIG_PATH=str(worktree / "extensions_config.json"),
         BETTER_AUTH_SECRET="test-auth",
-        DEER_FLOW_INTERNAL_AUTH_TOKEN="test-internal",
+        HARBOR_INTERNAL_AUTH_TOKEN="test-internal",
     )
     result = subprocess.run(
         [docker, "compose", "--env-file", str(selected if use_selector else worktree / ".env"), "-f", str(worktree / "docker/docker-compose.yaml"), "config", "--format", "json"],
@@ -159,14 +159,14 @@ def test_compose_uses_selected_env_for_gateway_and_provisioner(tmp_path, use_sel
     assert result.returncode == 0, result.stderr
     config = json.loads(result.stdout)
     for service in ("gateway", "provisioner"):
-        assert config["services"][service]["environment"]["DEERFLOW_ENV_SELECTION_TEST"] == ("stage" if use_selector else "default")
+        assert config["services"][service]["environment"]["HARBOR_ENV_SELECTION_TEST"] == ("stage" if use_selector else "default")
 
 
 def test_deploy_down_still_works_when_selected_env_file_was_removed(deploy_fixture):
     worktree, env, home, capture = deploy_fixture
-    env["DEER_FLOW_COMPOSE_ENV_FILE"] = str(worktree / "profiles/missing.env")
+    env["HARBOR_COMPOSE_ENV_FILE"] = str(worktree / "profiles/missing.env")
     env.pop("BETTER_AUTH_SECRET")
-    env.pop("DEER_FLOW_INTERNAL_AUTH_TOKEN")
+    env.pop("HARBOR_INTERNAL_AUTH_TOKEN")
 
     result = _run_deploy(deploy_fixture, "down")
 
@@ -187,7 +187,7 @@ def test_deploy_env_file_reaches_containers_through_real_compose(tmp_path, monke
     (worktree / ".env").write_text("NOT_A_SECRET=default\n", encoding="utf-8")
     selected = worktree / "profiles with spaces" / "stage env"
     selected.parent.mkdir()
-    selected.write_text("BETTER_AUTH_SECRET=test-auth\nDEER_FLOW_INTERNAL_AUTH_TOKEN=test-internal\nDEERFLOW_ENV_SELECTION_TEST=stage\n", encoding="utf-8")
+    selected.write_text("BETTER_AUTH_SECRET=test-auth\nHARBOR_INTERNAL_AUTH_TOKEN=test-internal\nHARBOR_ENV_SELECTION_TEST=stage\n", encoding="utf-8")
 
     rendered = tmp_path / "rendered-project.json"
     stub = deploy_secret_tests._FAKE_DOCKER.replace("#!/usr/bin/env sh", "#!/usr/bin/env bash", 1)
@@ -209,26 +209,26 @@ exit 0
     _, observed, _, _, _, home = _run_deploy_build(
         tmp_path,
         worktree,
-        shell_env={"DEER_FLOW_COMPOSE_ENV_FILE": str(selected), "CAPTURE_RENDERED_PROJECT": str(rendered)},
+        shell_env={"HARBOR_COMPOSE_ENV_FILE": str(selected), "CAPTURE_RENDERED_PROJECT": str(rendered)},
         real_docker=docker,
     )
     project = json.loads(rendered.read_text(encoding="utf-8"))
     for service in ("gateway", "provisioner"):
-        assert project["services"][service]["environment"]["DEERFLOW_ENV_SELECTION_TEST"] == "stage"
+        assert project["services"][service]["environment"]["HARBOR_ENV_SELECTION_TEST"] == "stage"
 
     assert observed["BETTER_AUTH_SECRET"] == ""
-    assert observed["DEER_FLOW_INTERNAL_AUTH_TOKEN"] == ""
+    assert observed["HARBOR_INTERNAL_AUTH_TOKEN"] == ""
     assert project["services"]["frontend"]["environment"]["BETTER_AUTH_SECRET"] == "test-auth"
-    assert project["services"]["gateway"]["environment"]["DEER_FLOW_INTERNAL_AUTH_TOKEN"] == "test-internal"
-    for key in ("BETTER_AUTH_SECRET", "DEER_FLOW_INTERNAL_AUTH_TOKEN"):
+    assert project["services"]["gateway"]["environment"]["HARBOR_INTERNAL_AUTH_TOKEN"] == "test-internal"
+    for key in ("BETTER_AUTH_SECRET", "HARBOR_INTERNAL_AUTH_TOKEN"):
         assert not (home / deploy_secret_tests.PERSISTED_FILE[key]).exists(), f"Selected dotenv {key} must not be replaced with a generated secret"
 
 
 # ── Runtime paths from the selected env file ────────────────────────────────
 
-PATH_KEYS = ("DEER_FLOW_HOME", "DEER_FLOW_CONFIG_PATH", "DEER_FLOW_EXTENSIONS_CONFIG_PATH")
+PATH_KEYS = ("HARBOR_HOME", "HARBOR_CONFIG_PATH", "HARBOR_EXTENSIONS_CONFIG_PATH")
 # Values the fixtures set in .env; an exported copy in the test runner would win over them.
-DOTENV_OVERRIDE_KEYS = ("PORT", "BIND_HOST", "DEER_FLOW_DOCKER_SOCKET")
+DOTENV_OVERRIDE_KEYS = ("PORT", "BIND_HOST", "HARBOR_DOCKER_SOCKET")
 
 # Only `docker compose ... config` reaches the real client: the script's own
 # probes, and the project its `up`, `down` or `logs` call would manage. Every other
@@ -263,9 +263,9 @@ def _real_docker() -> str:
 def _operator_locations(root: Path) -> dict[str, Path]:
     """Config and state outside the checkout defaults, in provisioner mode so sandbox detection shows which config was read."""
     root.mkdir(parents=True, exist_ok=True)
-    (root / "config.yaml").write_text("sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n  provisioner_url: http://provisioner:8002\n", encoding="utf-8")
+    (root / "config.yaml").write_text("sandbox:\n  use: harbor.community.aio_sandbox:AioSandboxProvider\n  provisioner_url: http://provisioner:8002\n", encoding="utf-8")
     (root / "extensions_config.json").write_text('{"mcpServers":{},"skills":{}}\n', encoding="utf-8")
-    return {"DEER_FLOW_HOME": root / "home", "DEER_FLOW_CONFIG_PATH": root / "config.yaml", "DEER_FLOW_EXTENSIONS_CONFIG_PATH": root / "extensions_config.json"}
+    return {"HARBOR_HOME": root / "home", "HARBOR_CONFIG_PATH": root / "config.yaml", "HARBOR_EXTENSIONS_CONFIG_PATH": root / "extensions_config.json"}
 
 
 def _run_rendering_deploy(tmp_path: Path, worktree: Path, *, command: str = "start", shell_env: dict[str, str] | None = None, cwd: Path | None = None, docker_stub: str = _RENDERING_DOCKER):
@@ -280,7 +280,7 @@ def _run_rendering_deploy(tmp_path: Path, worktree: Path, *, command: str = "sta
     calls = tmp_path / "docker-calls.txt"
 
     env = os.environ.copy()
-    for key in (*PATH_KEYS, *deploy_secret_tests.SECRETS, "DEER_FLOW_COMPOSE_ENV_FILE", "DEER_FLOW_COMPOSE_POSTGRES", "DEER_FLOW_POSTGRES_PASSWORD", "DEER_FLOW_POSTGRES_BOOTSTRAP_PASSWORD_FILE", "UV_EXTRAS", *DOTENV_OVERRIDE_KEYS):
+    for key in (*PATH_KEYS, *deploy_secret_tests.SECRETS, "HARBOR_COMPOSE_ENV_FILE", "HARBOR_COMPOSE_POSTGRES", "HARBOR_POSTGRES_PASSWORD", "HARBOR_POSTGRES_BOOTSTRAP_PASSWORD_FILE", "UV_EXTRAS", *DOTENV_OVERRIDE_KEYS):
         env.pop(key, None)
     env.update(
         PATH=f"{bin_dir}{os.pathsep}{env['PATH']}",
@@ -312,9 +312,9 @@ def _mounted_locations(project: dict) -> dict[str, str]:
     gateway = project["services"]["gateway"]
     sources = {volume["target"]: _resolved(volume["source"]) for volume in gateway["volumes"]}
     return {
-        "DEER_FLOW_HOME": sources["/app/backend/.deer-flow"],
-        "DEER_FLOW_CONFIG_PATH": sources["/app/backend/config.yaml"],
-        "DEER_FLOW_EXTENSIONS_CONFIG_PATH": sources["/app/backend/extensions_config.json"],
+        "HARBOR_HOME": sources["/app/backend/.harbor"],
+        "HARBOR_CONFIG_PATH": sources["/app/backend/config.yaml"],
+        "HARBOR_EXTENSIONS_CONFIG_PATH": sources["/app/backend/extensions_config.json"],
     }
 
 
@@ -325,38 +325,38 @@ def _same_path(left: str | Path, right: str | Path) -> bool:
 def _assert_stack_uses(project: dict, up_args: list[str], locations: dict[str, Path], worktree: Path) -> None:
     for key, mounted in _mounted_locations(project).items():
         assert _same_path(mounted, locations[key]), (key, mounted)
-    home = locations["DEER_FLOW_HOME"]
-    assert _same_path(_resolved(project["services"]["gateway"]["environment"]["DEER_FLOW_HOST_BASE_DIR"]), home)
+    home = locations["HARBOR_HOME"]
+    assert _same_path(_resolved(project["services"]["gateway"]["environment"]["HARBOR_HOST_BASE_DIR"]), home)
     assert _same_path(_resolved(project["services"]["provisioner"]["environment"]["THREADS_HOST_PATH"]), home / "threads")
     # Sandbox detection read the operator's config, which selects provisioner mode.
     assert "provisioner" in up_args[up_args.index("up") + 1 :]
     # Secrets were persisted in the home the stack mounts, not in the checkout.
     for key in deploy_secret_tests.SECRETS:
         assert (home / deploy_secret_tests.PERSISTED_FILE[key]).is_file(), key
-    assert not (worktree / "backend" / ".deer-flow").exists()
+    assert not (worktree / "backend" / ".harbor").exists()
 
 
 def _dotenv_lines(locations: dict[str, Path], spelling: str) -> str:
     # Forward slashes: a double-quoted dotenv value would read a Windows backslash as an escape.
     home, config, extensions = (locations[key].as_posix() for key in PATH_KEYS)
     if spelling == "plain":
-        return f"DEER_FLOW_HOME={home}\nDEER_FLOW_CONFIG_PATH={config}\nDEER_FLOW_EXTENSIONS_CONFIG_PATH={extensions}\n"
+        return f"HARBOR_HOME={home}\nHARBOR_CONFIG_PATH={config}\nHARBOR_EXTENSIONS_CONFIG_PATH={extensions}\n"
     if spelling == "single-quoted":
         # Literal: Compose does not interpolate `$` inside single quotes.
-        return f"DEER_FLOW_HOME='{home}'\nDEER_FLOW_CONFIG_PATH='{config}'\nDEER_FLOW_EXTENSIONS_CONFIG_PATH='{extensions}'\n"
+        return f"HARBOR_HOME='{home}'\nHARBOR_CONFIG_PATH='{config}'\nHARBOR_EXTENSIONS_CONFIG_PATH='{extensions}'\n"
     if spelling == "escaped":
         # Double quotes decode `\t`, which Compose's JSON output escapes again.
         home, config, extensions = (path.replace("\t", "\\t") for path in (home, config, extensions))
-        return f'DEER_FLOW_HOME="{home}"\nDEER_FLOW_CONFIG_PATH="{config}"\nDEER_FLOW_EXTENSIONS_CONFIG_PATH="{extensions}"\n'
+        return f'HARBOR_HOME="{home}"\nHARBOR_CONFIG_PATH="{config}"\nHARBOR_EXTENSIONS_CONFIG_PATH="{extensions}"\n'
     # Forms a KEY=VALUE grep misreads: an export prefix with spaces and an
     # inline comment, a colon, and interpolation of an earlier line.
-    return f"export DEER_FLOW_HOME = '{home}' # runtime home\nDEER_FLOW_CONFIG_PATH: \"{config}\"\nEXTENSIONS_DIR={extensions.rsplit('/', 1)[0]}\nDEER_FLOW_EXTENSIONS_CONFIG_PATH=${{EXTENSIONS_DIR}}/extensions_config.json\n"
+    return f"export HARBOR_HOME = '{home}' # runtime home\nHARBOR_CONFIG_PATH: \"{config}\"\nEXTENSIONS_DIR={extensions.rsplit('/', 1)[0]}\nHARBOR_EXTENSIONS_CONFIG_PATH=${{EXTENSIONS_DIR}}/extensions_config.json\n"
 
 
 def _render_directly(env_file: Path, worktree: Path) -> dict:
     """The project a direct ``docker compose --env-file`` run of the same file renders."""
     env = {key: value for key, value in os.environ.items() if key not in PATH_KEYS}
-    env.update(BETTER_AUTH_SECRET="direct", DEER_FLOW_INTERNAL_AUTH_TOKEN="direct")
+    env.update(BETTER_AUTH_SECRET="direct", HARBOR_INTERNAL_AUTH_TOKEN="direct")
     command = [_real_docker(), "compose", "--env-file", str(env_file), "-f", str(worktree / "docker" / "docker-compose.yaml"), "config", "--format", "json"]
     return json.loads(subprocess.run(command, cwd=worktree, env=env, text=True, capture_output=True, check=True, timeout=60).stdout)
 
@@ -384,7 +384,7 @@ def test_deploy_takes_runtime_paths_from_the_env_file(tmp_path, selection, spell
         env_file.write_text(_dotenv_lines(_operator_locations(tmp_path / "decoy"), "plain"), encoding="utf-8")
         env_file = worktree / "profiles" / "stage.env"
         env_file.parent.mkdir()
-        shell_env["DEER_FLOW_COMPOSE_ENV_FILE"] = "profiles/stage.env"
+        shell_env["HARBOR_COMPOSE_ENV_FILE"] = "profiles/stage.env"
     env_file.write_text(_dotenv_lines(locations, spelling), encoding="utf-8")
 
     project, up_args, _ = _render_deploy(tmp_path, worktree, shell_env=shell_env)
@@ -398,7 +398,7 @@ def test_deploy_roots_a_relative_env_file_path_at_the_checkout(tmp_path):
     worktree = _worktree(tmp_path)
     locations = _operator_locations(worktree / "operator")
     (worktree / ".env").write_text(
-        "DEER_FLOW_HOME=operator/home\nDEER_FLOW_CONFIG_PATH=./operator/config.yaml\nDEER_FLOW_EXTENSIONS_CONFIG_PATH=operator/extensions_config.json\n",
+        "HARBOR_HOME=operator/home\nHARBOR_CONFIG_PATH=./operator/config.yaml\nHARBOR_EXTENSIONS_CONFIG_PATH=operator/extensions_config.json\n",
         encoding="utf-8",
     )
 
@@ -420,7 +420,7 @@ def test_deploy_keeps_a_shell_path_ahead_of_the_env_file(tmp_path):
     _assert_stack_uses(project, up_args, locations, worktree)
 
 
-@pytest.mark.parametrize("dotenv", ["", "OTHER=1\n", "DEER_FLOW_HOME=\n", "DEER_FLOW_HOME=${UNSET_DEPLOY_HOME}\n"], ids=["no-file", "not-named", "empty", "unset-interpolation"])
+@pytest.mark.parametrize("dotenv", ["", "OTHER=1\n", "HARBOR_HOME=\n", "HARBOR_HOME=${UNSET_DEPLOY_HOME}\n"], ids=["no-file", "not-named", "empty", "unset-interpolation"])
 def test_deploy_falls_back_to_the_checkout_defaults(tmp_path, dotenv):
     worktree = _worktree(tmp_path)
     if dotenv:
@@ -428,12 +428,12 @@ def test_deploy_falls_back_to_the_checkout_defaults(tmp_path, dotenv):
 
     project, _, calls = _render_deploy(tmp_path, worktree)
 
-    defaults = {"DEER_FLOW_HOME": worktree / "backend" / ".deer-flow", "DEER_FLOW_CONFIG_PATH": worktree / "config.yaml", "DEER_FLOW_EXTENSIONS_CONFIG_PATH": worktree / "extensions_config.json"}
+    defaults = {"HARBOR_HOME": worktree / "backend" / ".harbor", "HARBOR_CONFIG_PATH": worktree / "config.yaml", "HARBOR_EXTENSIONS_CONFIG_PATH": worktree / "extensions_config.json"}
     for key, mounted in _mounted_locations(project).items():
         assert _same_path(mounted, defaults[key]), (key, mounted)
     # The secret probes still run; a path probe runs only for a file that names the key.
     probes = [call for call in calls if " config" in call and " up" not in call]
-    assert len(probes) == len(deploy_secret_tests.SECRETS) + (1 if "DEER_FLOW_HOME" in dotenv else 0), calls
+    assert len(probes) == len(deploy_secret_tests.SECRETS) + (1 if "HARBOR_HOME" in dotenv else 0), calls
 
 
 def test_deploy_summary_reads_port_and_bind_host_like_compose(tmp_path):
@@ -470,14 +470,14 @@ def test_deploy_resolves_summary_values_before_starting(tmp_path):
 def test_deploy_aio_socket_preflight_reads_the_env_file_like_compose(tmp_path, monkeypatch):
     """A rootless or Colima socket written with ${VAR} and a comment passes the preflight Compose would mount."""
     worktree = _worktree(tmp_path)
-    (worktree / "config.yaml").write_text("sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n", encoding="utf-8")
+    (worktree / "config.yaml").write_text("sandbox:\n  use: harbor.community.aio_sandbox:AioSandboxProvider\n", encoding="utf-8")
     socket_dir = tmp_path / "run"
     socket_dir.mkdir()
     listener = socket.socket(socket.AF_UNIX)
     # A relative name keeps long temp roots (macOS /var/folders) under the AF_UNIX path limit.
     monkeypatch.chdir(socket_dir)
     listener.bind("docker.sock")
-    (worktree / ".env").write_text("DEER_FLOW_DOCKER_SOCKET=${DEPLOY_TEST_SOCKET_DIR}/docker.sock # rootless Docker\n", encoding="utf-8")
+    (worktree / ".env").write_text("HARBOR_DOCKER_SOCKET=${DEPLOY_TEST_SOCKET_DIR}/docker.sock # rootless Docker\n", encoding="utf-8")
 
     try:
         project, _, _ = _render_deploy(tmp_path, worktree, shell_env={"DEPLOY_TEST_SOCKET_DIR": str(socket_dir)})
@@ -493,9 +493,9 @@ def test_deploy_down_uses_selected_paths_without_preparing_missing_mounts(tmp_pa
     profile = worktree / "profiles" / "stage.env"
     profile.parent.mkdir()
     relative_paths = {
-        "DEER_FLOW_HOME": Path("runtime-state/home"),
-        "DEER_FLOW_CONFIG_PATH": Path("unmounted/config.yaml"),
-        "DEER_FLOW_EXTENSIONS_CONFIG_PATH": Path("unmounted/extensions_config.json"),
+        "HARBOR_HOME": Path("runtime-state/home"),
+        "HARBOR_CONFIG_PATH": Path("unmounted/config.yaml"),
+        "HARBOR_EXTENSIONS_CONFIG_PATH": Path("unmounted/extensions_config.json"),
     }
     profile.write_text(_dotenv_lines(relative_paths, "plain"), encoding="utf-8")
 
@@ -503,7 +503,7 @@ def test_deploy_down_uses_selected_paths_without_preparing_missing_mounts(tmp_pa
         tmp_path,
         worktree,
         command="down",
-        shell_env={"DEER_FLOW_COMPOSE_ENV_FILE": "profiles/stage.env"},
+        shell_env={"HARBOR_COMPOSE_ENV_FILE": "profiles/stage.env"},
         cwd=tmp_path,
     )
 
@@ -518,18 +518,18 @@ def test_deploy_down_uses_selected_paths_without_preparing_missing_mounts(tmp_pa
 @pytest.mark.parametrize("shell_opt_in", [None, ""], ids=["opt-in-from-profile", "disabled-in-shell"])
 def test_deploy_postgres_overlay_respects_selected_env_file(tmp_path, shell_opt_in):
     worktree = _worktree(tmp_path)
-    (worktree / ".env").write_text("DEER_FLOW_COMPOSE_POSTGRES=0\n", encoding="utf-8")
+    (worktree / ".env").write_text("HARBOR_COMPOSE_POSTGRES=0\n", encoding="utf-8")
     password = "local-test-password"
     bootstrap = tmp_path / "postgres bootstrap.local"
     bootstrap.write_text("db-only-test-secret\n", encoding="utf-8")
-    dsn = f"postgresql://deerflow:{password}@postgres:5432/deerflow"
+    dsn = f"postgresql://harbor:{password}@postgres:5432/harbor"
     (worktree / "pg.env").write_text(
-        f"DEER_FLOW_COMPOSE_POSTGRES: '1'\nDEER_FLOW_POSTGRES_PASSWORD={password}\nDEER_FLOW_POSTGRES_BOOTSTRAP_PASSWORD_FILE={bootstrap.as_posix()}\nDATABASE_URL={dsn}\nUV_EXTRAS=discord\n",
+        f"HARBOR_COMPOSE_POSTGRES: '1'\nHARBOR_POSTGRES_PASSWORD={password}\nHARBOR_POSTGRES_BOOTSTRAP_PASSWORD_FILE={bootstrap.as_posix()}\nDATABASE_URL={dsn}\nUV_EXTRAS=discord\n",
         encoding="utf-8",
     )
-    shell = {"DEER_FLOW_COMPOSE_ENV_FILE": "pg.env"}
+    shell = {"HARBOR_COMPOSE_ENV_FILE": "pg.env"}
     if shell_opt_in is not None:
-        shell["DEER_FLOW_COMPOSE_POSTGRES"] = shell_opt_in
+        shell["HARBOR_COMPOSE_POSTGRES"] = shell_opt_in
     project, _, _ = _render_deploy(tmp_path, worktree, shell_env=shell, command="")
 
     services = project["services"]
@@ -541,14 +541,14 @@ def test_deploy_postgres_overlay_respects_selected_env_file(tmp_path, shell_opt_
         assert gateway["depends_on"]["postgres"]["condition"] == "service_healthy"
         assert set(gateway["build"]["args"]["UV_EXTRAS"].split()) == {"discord", "postgres"}
         assert postgres["environment"]["POSTGRES_USER"] == "postgres"
-        assert postgres["environment"]["DEER_FLOW_POSTGRES_PASSWORD"] == password
+        assert postgres["environment"]["HARBOR_POSTGRES_PASSWORD"] == password
         assert postgres["environment"]["POSTGRES_PASSWORD_FILE"] == "/run/secrets/postgres_bootstrap_password"
         assert _same_path(project["secrets"]["postgres_bootstrap_password"]["file"], bootstrap)
         granted = {name for name, service in services.items() if any(s["source"] == "postgres_bootstrap_password" for s in service.get("secrets", []))}
         assert granted == {"postgres"}
         assert "db-only-test-secret" not in json.dumps(services)
         assert not postgres.get("ports")
-        assert "deer-flow" in postgres["networks"]
+        assert "harbor" in postgres["networks"]
         assert any(mount["source"] == "postgres-data" and mount["target"] == "/var/lib/postgresql/data" for mount in postgres["volumes"])
     else:
         assert "postgres" not in services
@@ -563,8 +563,8 @@ def test_deploy_postgres_overlay_respects_selected_env_file(tmp_path, shell_opt_
 def test_deploy_can_stop_postgres_after_env_file_is_removed(tmp_path):
     worktree = _worktree(tmp_path)
     profile = worktree / "pg.env"
-    profile.write_text("DEER_FLOW_COMPOSE_POSTGRES=1\nDEER_FLOW_POSTGRES_PASSWORD=test-only\n", encoding="utf-8")
-    shell = {"DEER_FLOW_COMPOSE_ENV_FILE": str(profile)}
+    profile.write_text("HARBOR_COMPOSE_POSTGRES=1\nHARBOR_POSTGRES_PASSWORD=test-only\n", encoding="utf-8")
+    shell = {"HARBOR_COMPOSE_ENV_FILE": str(profile)}
     started, _, _ = _render_deploy(tmp_path, worktree, command="start", shell_env=shell)
     assert "postgres" in started["services"]
 
@@ -583,10 +583,10 @@ def test_bundled_postgres_initializes_a_database_scoped_login(tmp_path):
     bootstrap.write_text("separate-bootstrap-secret\n", encoding="utf-8")
     # Only the database is started. A unique project owns its network and volume.
     base = directory / "test-base.yaml"
-    base.write_text("services:\n  gateway:\n    image: scratch\nnetworks:\n  deer-flow: {}\n", encoding="utf-8")
+    base.write_text("services:\n  gateway:\n    image: scratch\nnetworks:\n  harbor: {}\n", encoding="utf-8")
     password = "app's $pecial password"
-    env = {**os.environ, "DEER_FLOW_POSTGRES_PASSWORD": password, "DEER_FLOW_POSTGRES_BOOTSTRAP_PASSWORD_FILE": bootstrap.as_posix(), "PGPASSWORD": password}
-    command = [docker, "compose", "-p", f"deerflow-test-{uuid4().hex}", "-f", str(base), "-f", str(directory / "docker-compose.postgres.yaml")]
+    env = {**os.environ, "HARBOR_POSTGRES_PASSWORD": password, "HARBOR_POSTGRES_BOOTSTRAP_PASSWORD_FILE": bootstrap.as_posix(), "PGPASSWORD": password}
+    command = [docker, "compose", "-p", f"harbor-test-{uuid4().hex}", "-f", str(base), "-f", str(directory / "docker-compose.postgres.yaml")]
 
     def compose(*args):
         return subprocess.run([*command, *args], env=env, cwd=directory, capture_output=True, text=True, check=True, timeout=90).stdout.strip()
@@ -597,6 +597,6 @@ def test_bundled_postgres_initializes_a_database_scoped_login(tmp_path):
     try:
         compose("up", "--pull", "never", "--no-build", "-d", "--wait", "--wait-timeout", "60", "postgres")
         query = "SELECT current_user = pg_get_userbyid(datdba), rolsuper, rolcreatedb, rolcreaterole FROM pg_database, pg_roles WHERE datname = current_database() AND rolname = current_user"
-        assert compose("exec", "-T", "-e", "PGPASSWORD", "postgres", "psql", "-XAt", "-h", "127.0.0.1", "-U", "deerflow", "-d", "deerflow", "-c", query) == "t|f|f|f"
+        assert compose("exec", "-T", "-e", "PGPASSWORD", "postgres", "psql", "-XAt", "-h", "127.0.0.1", "-U", "harbor", "-d", "harbor", "-c", query) == "t|f|f|f"
     finally:
         compose("down", "--volumes")

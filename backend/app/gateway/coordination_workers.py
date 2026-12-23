@@ -6,19 +6,19 @@ import logging
 from hashlib import sha256
 from uuid import uuid4
 
-from deerflow_extension_api.agent_runs import AgentRunError
 from fastapi import HTTPException
+from harbor_extension_api.agent_runs import AgentRunError
 
 from app.channels.connection_identity import feishu_private_binding
 from app.gateway.auth_disabled import AUTH_SOURCE_AUTH_DISABLED, AUTH_SOURCE_SESSION
 from app.gateway.deps import get_agent_runs
-from deerflow.agents.human_input import extract_unanswered_human_input_request
-from deerflow.coordination_runtime import background_tool_submission_key, is_text_clarification, summarize_pending_input
-from deerflow.persistence.coordination.model import WAITING_FOR_CLARIFICATION, TaskStatus
-from deerflow.persistence.coordination.sql import PARENT_DELETING, TaskConflict, TaskNotFound
-from deerflow.persistence.coordination.workers import THREAD_PREFIX, WAITING_EXECUTIONS, WORKER_CHECKPOINT_RUN, WORKER_SHUTDOWN, is_interrupt_resume
-from deerflow.persistence.projects import ProjectNotAssignableError
-from deerflow.runtime.runs.manager import LEASE_ORPHAN_RECOVERY_ERROR, ORPHAN_RECOVERY_STOP_REASON, STARTUP_ORPHAN_RECOVERY_ERROR
+from harbor.agents.human_input import extract_unanswered_human_input_request
+from harbor.coordination_runtime import background_tool_submission_key, is_text_clarification, summarize_pending_input
+from harbor.persistence.coordination.model import WAITING_FOR_CLARIFICATION, TaskStatus
+from harbor.persistence.coordination.sql import PARENT_DELETING, TaskConflict, TaskNotFound
+from harbor.persistence.coordination.workers import THREAD_PREFIX, WAITING_EXECUTIONS, WORKER_CHECKPOINT_RUN, WORKER_SHUTDOWN, is_interrupt_resume
+from harbor.persistence.projects import ProjectNotAssignableError
+from harbor.runtime.runs.manager import LEASE_ORPHAN_RECOVERY_ERROR, ORPHAN_RECOVERY_STOP_REASON, STARTUP_ORPHAN_RECOVERY_ERROR
 
 logger = logging.getLogger(__name__)
 CANCEL_RESPONSE_TIMEOUT = 5
@@ -91,7 +91,7 @@ class CoordinationWorkers:
     async def start_background(self, request):
         from app.gateway.extension_agent_runs import _json_object
         from app.gateway.services import _CONTEXT_CONFIGURABLE_KEYS, _MODEL_SELECTION_CONTEXT_KEYS
-        from deerflow.persistence.thread_meta.base import THREAD_PROJECT_METADATA_KEY
+        from harbor.persistence.thread_meta.base import THREAD_PROJECT_METADATA_KEY
 
         runs = request.runs.for_plugin("native-coordination")
         authority = self._host.capture_coordination_authority(runs, user_id=request.user_id)
@@ -104,7 +104,7 @@ class CoordinationWorkers:
         source = await self._host.app.state.run_manager.get(request.run_id, user_id=request.user_id)
         if source is None or source.thread_id != request.thread_id or source.user_id != request.user_id or source.status not in ("pending", "running"):
             raise AgentRunError(403, "Background tasks require an active parent run")
-        if (source.metadata or {}).get("deerflow_origin", {}).get("kind") == "coordination_wakeup":
+        if (source.metadata or {}).get("harbor_origin", {}).get("kind") == "coordination_wakeup":
             raise AgentRunError(409, "A worker update cannot start another background task")
         parent = await self._host.app.state.thread_store.get(request.thread_id, user_id=request.user_id)
         if parent is None or not request.thread_incarnation or parent.get("incarnation") != request.thread_incarnation:
@@ -466,7 +466,7 @@ class CoordinationWorkers:
             after = page[-1][0]
 
     async def _dispatch_wakeup(self, owner, task_id, event_key, state, attempt):
-        from deerflow.knowledge_scope import KNOWLEDGE_SCOPE_KEY
+        from harbor.knowledge_scope import KNOWLEDGE_SCOPE_KEY
 
         event = await self.repo.wakeup_event(owner, task_id, event_key)
         if event is None:
@@ -666,7 +666,7 @@ class CoordinationWorkers:
             await asyncio.wait({record.task})
 
     async def stop_parent_workers(self, owner, thread_id, *, allow_cancel: bool = True):
-        from deerflow.runtime.runs.manager import ConflictError
+        from harbor.runtime.runs.manager import ConflictError
 
         tasks = await self.repo.begin_parent_cancellation(owner, thread_id, allow_cancel=allow_cancel)
         if not tasks:

@@ -1,78 +1,78 @@
-# DeerFlow Terminal Workbench (TUI)
+# Harbor Terminal Workbench (TUI)
 
-`deerflow` is a terminal-native workbench for the DeerFlow harness. It runs
-**embedded** over `DeerFlowClient` — no Gateway, frontend, nginx, or Docker
+`harbor` is a terminal-native workbench for the Harbor harness. It runs
+**embedded** over `HarborClient` — no Gateway, frontend, nginx, or Docker
 services required — while honoring the same `config.yaml`, checkpointer, skills,
-memory, MCP, and sandbox settings as the rest of DeerFlow.
+memory, MCP, and sandbox settings as the rest of Harbor.
 
-![DeerFlow TUI](../../docs/tui/tui-preview.svg)
+![Harbor TUI](../../docs/tui/tui-preview.svg)
 
 ## Install & run
 
 The TUI ships as an optional extra so the core harness install stays lean:
 
 ```bash
-uv pip install 'deerflow-harness[tui]'    # or: pip install textual
+uv pip install 'harbor-harness[tui]'    # or: pip install textual
 ```
 
 Launch modes:
 
 | Command | Behavior |
 |---|---|
-| `deerflow` | Launch the TUI when stdin/stdout are TTYs |
-| `deerflow --tui` | Force the TUI (clear diagnostic if `textual` is missing) |
-| `deerflow --tui-transparent` | Use the terminal's default background when launching the TUI |
-| `deerflow --cli` | Force headless/classic mode for one invocation |
-| `deerflow chat` | Same TUI conversation surface |
-| `deerflow --continue` | Resume the most recent thread |
-| `deerflow --resume=THREAD` | Resume a thread by a non-blank id or exact title (the `=` form accepts ids beginning with `-`) |
-| `deerflow threads list` | List saved threads (id, updated time, title), newest activity first |
-| `deerflow threads list --json` | Print the same listing as one `thread_list` JSON document |
-| `deerflow threads list --limit 5` | List at most five threads |
-| `deerflow --print "question"` | Headless one-shot answer to stdout; on failure a concise stderr line and exit 1 |
-| `deerflow --json "question"` | Headless newline-delimited `StreamEvent`s; on failure one terminal `{"type": "error"}` record and exit 1 |
-| `deerflow --recursion-limit 250 --print "question"` | Set the headless agent-loop super-step limit |
-| `echo "q" \| deerflow --print` | Read the message from stdin |
-| `DEER_FLOW_TUI=1 deerflow` | Force the TUI via environment |
-| `DEER_FLOW_TUI_TRANSPARENT=1 deerflow` | Persist terminal-background rendering via environment |
+| `harbor` | Launch the TUI when stdin/stdout are TTYs |
+| `harbor --tui` | Force the TUI (clear diagnostic if `textual` is missing) |
+| `harbor --tui-transparent` | Use the terminal's default background when launching the TUI |
+| `harbor --cli` | Force headless/classic mode for one invocation |
+| `harbor chat` | Same TUI conversation surface |
+| `harbor --continue` | Resume the most recent thread |
+| `harbor --resume=THREAD` | Resume a thread by a non-blank id or exact title (the `=` form accepts ids beginning with `-`) |
+| `harbor threads list` | List saved threads (id, updated time, title), newest activity first |
+| `harbor threads list --json` | Print the same listing as one `thread_list` JSON document |
+| `harbor threads list --limit 5` | List at most five threads |
+| `harbor --print "question"` | Headless one-shot answer to stdout; on failure a concise stderr line and exit 1 |
+| `harbor --json "question"` | Headless newline-delimited `StreamEvent`s; on failure one terminal `{"type": "error"}` record and exit 1 |
+| `harbor --recursion-limit 250 --print "question"` | Set the headless agent-loop super-step limit |
+| `echo "q" \| harbor --print` | Read the message from stdin |
+| `HARBOR_TUI=1 harbor` | Force the TUI via environment |
+| `HARBOR_TUI_TRANSPARENT=1 harbor` | Persist terminal-background rendering via environment |
 
 `--print` and `--json` keep every word of an unquoted message, and words before
-a bare flag (`deerflow summarize this repo --print`) are the message, as with
+a bare flag (`harbor summarize this repo --print`) are the message, as with
 `--cli`. A message given on the command line wins over piped stdin. Piped
 messages keep leading indentation and discard trailing whitespace. Words on
 both sides of the flag are rejected with exit 2, since their order cannot be
 recovered. `--print` and `--json` cannot be combined; pick one output mode.
 
-`deerflow threads list` reuses the configured checkpointer and prints each
+`harbor threads list` reuses the configured checkpointer and prints each
 thread's full id, latest checkpoint time, and title. Pass a returned id with
 `--resume=THREAD`; the `=` form also keeps ids that begin with `-` from being
 parsed as options. An exact existing id is resolved against the checkpointer
 before the bounded title search, so it still wins when another thread's title
-equals that id. If the exact lookup fails, DeerFlow checks recent threads for
+equals that id. If the exact lookup fails, Harbor checks recent threads for
 that id and reports an error if it still cannot verify it. The leading `threads`
 word is reserved for this command; use
-`deerflow chat "threads list"` or `deerflow --print "threads list"` to send
+`harbor chat "threads list"` or `harbor --print "threads list"` to send
 those words to the model.
 
 If the program reading a `--print` pipe closes it before the answer is written,
-DeerFlow exits quietly with status `1`.
+Harbor exits quietly with status `1`.
 
 When stdout is not UTF-8, as on Windows when it is redirected or piped and uses
 the ANSI code page, `--json` records escape non-ASCII characters (`✅`), and
 `--print` replaces the characters the code page cannot encode with `?` instead
 of failing. Set `PYTHONUTF8=1` to write UTF-8 instead.
 
-If no TTY is available and no headless flag is given, `deerflow` prints guidance
+If no TTY is available and no headless flag is given, `harbor` prints guidance
 instead of hanging.
 
 Provider failures (for example an expired credential) usually do not raise: the
 LLM error middleware turns them into a final AI message flagged
-`deerflow_error_fallback`. Headless runs treat that as a failure too — `--print`
+`harbor_error_fallback`. Headless runs treat that as a failure too — `--print`
 still writes the fallback text to stdout, then prints
 `Error: LLM request failed (error_type=…, error_reason=…)` to stderr; `--json`
 appends the same terminal `{"type": "error"}` record. Both exit `1`.
 
-Transparent rendering is opt-in; the solid DeerFlow palette remains the default.
+Transparent rendering is opt-in; the solid Harbor palette remains the default.
 The transparent mode uses Textual's `ansi_default` background for the main
 screen, header, transcript, status, palette, composer, and modal surfaces while
 keeping truecolor foregrounds and selection highlights. Combine
@@ -132,7 +132,7 @@ return to the bottom with `PageDown`.
 `/help` `/new` `/clear` `/goal` `/resume` `/threads` (`/switch`) `/model` `/skills` `/tools`
 `/mcp` `/memory` `/uploads` `/usage` `/config` `/quit`, plus
 `/<skill-name> task` to activate any enabled skill for the current turn (same
-semantics as elsewhere in DeerFlow). `/model` and `/threads` open modal pickers, which
+semantics as elsewhere in Harbor). `/model` and `/threads` open modal pickers, which
 show thread titles and model names exactly as written, square brackets included.
 
 `/memory` shows the stored fact count and the current top-of-mind summary. An empty or unavailable summary appears as `—`.
@@ -167,7 +167,7 @@ agent behavior.
 
 ```
 cli.py          launch-mode planning (pure) + headless print/json + entry point
-session.py      builds DeerFlowClient (+ checkpointer) and the persistence writer
+session.py      builds HarborClient (+ checkpointer) and the persistence writer
 runtime.py      StreamEvent  ->  reducer actions  (pure translate + threaded driver)
 view_state.py   ViewState + reduce(state, action)  (pure, the testable heart)
 message_format  compact tool summaries / truncation (pure)
@@ -181,7 +181,7 @@ widgets/        Textual widgets (the multiline composer)
 persistence.py  writes threads_meta so sessions appear in the Web UI (below)
 ```
 
-`DeerFlowClient.stream()` is a **synchronous** generator, so the app runs it on a
+`HarborClient.stream()` is a **synchronous** generator, so the app runs it on a
 Textual worker *thread* and marshals each yielded action back to the UI thread
 via `call_from_thread`. The pure layers (everything except `app.py` and `widgets/`)
 have no Textual dependency and are unit-tested directly with synthetic `StreamEvent`s.

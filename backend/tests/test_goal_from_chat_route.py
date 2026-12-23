@@ -34,8 +34,8 @@ from fastapi.testclient import TestClient
 from langgraph.checkpoint.memory import InMemorySaver
 
 from app.gateway.routers import threads
-from deerflow.runtime.goal_synthesis import GoalSynthesisError, GoalSynthesisUnclear
-from deerflow.runtime.runs.manager import ConflictError
+from harbor.runtime.goal_synthesis import GoalSynthesisError, GoalSynthesisUnclear
+from harbor.runtime.runs.manager import ConflictError
 
 _PUT_BUSY_DETAIL = "Thread has a run in flight. Set the goal after the run finishes."
 
@@ -157,7 +157,7 @@ def _mock_synthesis(monkeypatch, *, objective: str = "Reconcile vendors A and B,
 def _stable_now(monkeypatch):
     monkeypatch.setattr(threads, "now_iso", lambda: "2026-11-09T00:00:00+00:00")
     # build_goal_state stamps the goal through the harness module, not the router.
-    monkeypatch.setattr("deerflow.runtime.goal.now_iso", lambda: "2026-11-09T00:00:00+00:00")
+    monkeypatch.setattr("harbor.runtime.goal.now_iso", lambda: "2026-11-09T00:00:00+00:00")
 
 
 def test_from_chat_busy_precheck_409s_before_any_llm_call(monkeypatch):

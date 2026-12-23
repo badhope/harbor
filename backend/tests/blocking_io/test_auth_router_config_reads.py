@@ -27,24 +27,24 @@ from blockbuster import BlockingError
 from fastapi import FastAPI
 
 from app.gateway.routers import auth as auth_router
-from deerflow.config.app_config import get_app_config, reset_app_config
-from deerflow.config.extensions_config import reset_extensions_config
+from harbor.config.app_config import get_app_config, reset_app_config
+from harbor.config.extensions_config import reset_extensions_config
 
 pytestmark = pytest.mark.asyncio
 
 _CONFIG_YAML = """sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: harbor.sandbox.local:LocalSandboxProvider
 auth:
   local:
     allow_registration: false
   oidc:
     enabled: true
-    frontend_base_url: https://deerflow.example.com
+    frontend_base_url: https://harbor.example.com
     providers:
       corp:
         display_name: Corp SSO
         issuer: https://sso.example.com
-        client_id: deerflow
+        client_id: harbor
 """
 
 
@@ -67,8 +67,8 @@ def local_provider(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
 @pytest_asyncio.fixture
 async def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, local_provider: AsyncMock) -> AsyncIterator[httpx.AsyncClient]:
     config_path, extensions_path = await asyncio.to_thread(_write_configs, tmp_path)
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions_path))
     monkeypatch.delenv("AUTH_TRUSTED_PROXIES", raising=False)
     monkeypatch.setattr(auth_router, "_SETUP_STATUS_CACHE", {})
     monkeypatch.setattr(auth_router, "_SETUP_STATUS_INFLIGHT", {})
@@ -124,7 +124,7 @@ async def test_oauth_callback_reads_oidc_config_off_the_loop(client: httpx.Async
     response = await client.get("/api/v1/auth/callback/corp", params={"error": "access_denied"})
 
     assert response.status_code == 302
-    assert response.headers["location"].startswith("https://deerflow.example.com/")
+    assert response.headers["location"].startswith("https://harbor.example.com/")
 
 
 @pytest.mark.parametrize("read", [auth_router._local_registration_enabled, get_app_config], ids=["registration", "app-config"])

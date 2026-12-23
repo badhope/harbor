@@ -6,9 +6,9 @@ import pytest
 from langchain.agents.middleware import AgentMiddleware
 from pydantic import ValidationError
 
-from deerflow.agents.middlewares.configured_extensions import load_configured_extension_middlewares
-from deerflow.config.app_config import AppConfig
-from deerflow.config.extensions_config import ConfiguredMiddlewareSpec, ExtensionsConfig
+from harbor.agents.middlewares.configured_extensions import load_configured_extension_middlewares
+from harbor.config.app_config import AppConfig
+from harbor.config.extensions_config import ConfiguredMiddlewareSpec, ExtensionsConfig
 
 
 class ScopedMiddleware(AgentMiddleware):
@@ -110,14 +110,14 @@ def test_loader_requires_explicit_scope():
 
 
 def test_real_lead_and_subagent_builders_select_their_own_scope(tmp_path, monkeypatch):
-    from deerflow.agents.lead_agent.agent import build_middlewares
-    from deerflow.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
-    from deerflow.extensions import get_agent_build_extensions
+    from harbor.agents.lead_agent.agent import build_middlewares
+    from harbor.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
+    from harbor.extensions import get_agent_build_extensions
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "runtime"))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "runtime"))
     app_config = AppConfig.model_validate(
         {
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
             "models": [],
             "memory": {"enabled": False},
             "summarization": {"enabled": False},

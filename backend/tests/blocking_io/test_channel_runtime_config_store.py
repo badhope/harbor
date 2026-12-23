@@ -40,11 +40,11 @@ from app.gateway.routers.channel_connections import (
     disconnect_channel_provider_runtime,
     get_channel_providers,
 )
-from deerflow.config.app_config import AppConfig, reset_app_config, set_app_config
-from deerflow.config.channel_connections_config import ChannelConnectionsConfig
-from deerflow.config.credentials_key import CredentialsCipher
-from deerflow.persistence.base import Base
-from deerflow.persistence.channel_runtime_configs import ChannelRuntimeConfigRow, SqlChannelRuntimeConfigRepository
+from harbor.config.app_config import AppConfig, reset_app_config, set_app_config
+from harbor.config.channel_connections_config import ChannelConnectionsConfig
+from harbor.config.credentials_key import CredentialsCipher
+from harbor.persistence.base import Base
+from harbor.persistence.channel_runtime_configs import ChannelRuntimeConfigRow, SqlChannelRuntimeConfigRepository
 
 # Pre-import: the handlers import this module lazily; the import's file IO
 # must happen at collection time, not on the event loop under the gate.
@@ -55,7 +55,7 @@ pytestmark = pytest.mark.asyncio
 
 @pytest.fixture(autouse=True)
 def _stub_app_config():
-    set_app_config(AppConfig.model_validate({"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}}))
+    set_app_config(AppConfig.model_validate({"sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"}}))
     yield
     reset_app_config()
 

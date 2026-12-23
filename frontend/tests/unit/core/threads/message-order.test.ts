@@ -127,7 +127,7 @@ test("only matching checkpoint slots can display a result on a live dispatch", (
     );
     expect(view).toEqual([mixed, result, read, steer]);
   }
-  const anchored = [withKwargs(dispatch, { deerflow_seq: 12 }), steer, result];
+  const anchored = [withKwargs(dispatch, { harbor_seq: 12 }), steer, result];
   expect(groupCheckpointTaskResults(anchored, checkpoint)).toBe(anchored);
 });
 

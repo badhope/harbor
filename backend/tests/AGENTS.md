@@ -13,7 +13,7 @@ make test-blocking-io     # strict gate over tests/blocking_io/
 python -m pytest tests/test_<feature>.py::test_<name> -q
 ```
 
-Live tests run only with `DEER_FLOW_RUN_LIVE_TESTS=1`. PostgreSQL cases run when
+Live tests run only with `HARBOR_RUN_LIVE_TESTS=1`. PostgreSQL cases run when
 `TEST_POSTGRES_URI` is set and skip otherwise. Helm and real-Compose cases skip
 with a reason when the binary is missing.
 
@@ -24,7 +24,7 @@ with a reason when the binary is missing.
   the network transport, the clock. A test that raises the expected error itself
   or writes the stored result directly proves nothing about the code.
 - **Put the double below the SDK.** A fake HTTP transport under the real vendor
-  client checks the payload that DeerFlow sends. A mocked client method does not.
+  client checks the payload that Harbor sends. A mocked client method does not.
 - **A regression test fails on the unfixed code.** Check that before you commit
   the fix. Do not encode a known bug as expected behaviour, and do not hide it
   behind a permanent `xfail`.
@@ -64,7 +64,7 @@ with a reason when the binary is missing.
 - **Do not import another test module's private fixtures.** Shared code moves to
   `support/` or `conftest.py`.
 - **Circular imports are solved in `conftest.py`** with a `sys.modules` stub; see
-  the existing entry for `deerflow.subagents.executor`.
+  the existing entry for `harbor.subagents.executor`.
 
 ## Bundled extension behavior
 
@@ -90,7 +90,7 @@ sync. Run them locally with `make test-benchmark`.
 ## Blocking-I/O tests
 
 Every test under `blocking_io/` runs with a detector that fails on a blocking
-call made on the event loop through DeerFlow code. Add a case there when you add
+call made on the event loop through Harbor code. Add a case there when you add
 an async entry point that touches files, subprocesses or a synchronous SDK.
 The detector raises `BlockingError`, which is an `Exception`, so code that
 catches `Exception` hides a blocking call from it. On such a path, assert where

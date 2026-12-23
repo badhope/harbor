@@ -21,7 +21,7 @@ export async function GET() {
 
   try {
     const response = await fetch(
-      "https://api.github.com/repos/bytedance/deer-flow",
+      "https://api.github.com/repos/badhope/harbor",
       {
         headers: {
           Authorization: `Bearer ${token}`,

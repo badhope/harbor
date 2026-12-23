@@ -2,12 +2,12 @@
 
 ``backend/Dockerfile`` copies the backend tree wholesale (``COPY backend ./backend``),
 so every path under ``backend/`` that ``.dockerignore`` does not exclude is shipped
-into the image. The runtime directories are written by a *running* DeerFlow, not by
+into the image. The runtime directories are written by a *running* Harbor, not by
 a build or local deployment:
 
 - Exact ``.env`` files hold deployment secrets at the repository root and in
   the backend/frontend projects.
-- ``DEER_FLOW_HOME`` (``backend/.deer-flow`` by default) holds the sqlite database,
+- ``HARBOR_HOME`` (``backend/.harbor`` by default) holds the sqlite database,
   per-user agent definitions and uploads, and ``.jwt_secret``.
 - ``backend/sandbox`` is the local sandbox provider's workspace root, created by
   ``backend/Makefile`` and written by agent runs.
@@ -24,13 +24,13 @@ a build or local deployment:
   again after that re-inclusion; a hand-edited snapshot cannot carry them in.
 
 Leaving them in the context has two consequences. Anyone who builds an image on a
-host that has run DeerFlow bakes that state — including the JWT secret and the user
+host that has run Harbor bakes that state — including the JWT secret and the user
 database — into the image. And because the Gateway container creates some of those
 directories as root, the build client eventually cannot read them and the build
 fails outright::
 
     target gateway: failed to solve: error from sender:
-    open .../.deer-flow/users/<uuid>/integrations/lark-cli: permission denied
+    open .../.harbor/users/<uuid>/integrations/lark-cli: permission denied
 
 None of these paths has tracked content, so excluding them costs the build nothing.
 """
@@ -42,7 +42,7 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 
-from deerflow.extensions import manager as extension_manager
+from harbor.extensions import manager as extension_manager
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCKERIGNORE = REPO_ROOT / ".dockerignore"
@@ -52,10 +52,10 @@ HOST_LOCAL_PATHS = [
     ".env",
     "backend/.env",
     "frontend/.env",
-    ".deer-flow/integrations/skills/provider/pack/SKILL.md",
-    "backend/.deer-flow/data/deerflow.db",
-    "backend/.deer-flow/.jwt_secret",
-    "backend/.deer-flow/users/some-user/agents/my-agent/config.yaml",
+    ".harbor/integrations/skills/provider/pack/SKILL.md",
+    "backend/.harbor/data/harbor.db",
+    "backend/.harbor/.jwt_secret",
+    "backend/.harbor/users/some-user/agents/my-agent/config.yaml",
     "backend/sandbox/some-thread/scratch.py",
     "config.yaml",
     "config.yaml.bak",
@@ -81,8 +81,8 @@ BUILD_INPUT_PATHS = [
     "frontend/.env.example",
     "backend/pyproject.toml",
     "backend/app/gateway/app.py",
-    "backend/packages/harness/deerflow/config/extensions_config.py",
-    "backend/packages/harness/deerflow/config/app_config.py",
+    "backend/packages/harness/harbor/config/extensions_config.py",
+    "backend/packages/harness/harbor/config/app_config.py",
     "frontend/src/env.js",
     "backend/extensions/sources/demo/pyproject.toml",
     "backend/extensions/sources/demo/README.md",
@@ -171,7 +171,7 @@ def test_exclusion_uses_last_matching_pattern(patterns: list[str], expected: boo
         ("**/.env*.local", ".env.example", False),
         ("backend/extensions/sources/**/.env", "backend/extensions/sources/demo/.env", True),
         ("backend/extensions/sources/**/.env", "backend/extensions/sources/demo/a/b/.env", True),
-        ("**/.deer-flow/", "backend/.deer-flow/data/deerflow.db", True),
+        ("**/.harbor/", "backend/.harbor/data/harbor.db", True),
         ("*.py[cod]", "module.pyc", True),
         ("*.py[cod]", "backend/module.pyc", False),
     ],

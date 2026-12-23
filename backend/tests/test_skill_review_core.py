@@ -11,12 +11,12 @@ import pytest
 from jsonschema import Draft202012Validator
 from support.symlinks import symlink_or_skip
 
-from deerflow.skills.review import LocalDirectoryReader, analyze_skill_package, stable_json_dumps
-from deerflow.skills.review.cli import main as review_cli_main
-from deerflow.skills.review.models import PackageLimits, normalize_relative_path
-from deerflow.skills.review.readers import ArchivePackageReader, parse_skill_uri
-from deerflow.skills.review.renderer import build_static_report, render_report_markdown
-from deerflow.skills.review.resource_graph import _extract_references
+from harbor.skills.review import LocalDirectoryReader, analyze_skill_package, stable_json_dumps
+from harbor.skills.review.cli import main as review_cli_main
+from harbor.skills.review.models import PackageLimits, normalize_relative_path
+from harbor.skills.review.readers import ArchivePackageReader, parse_skill_uri
+from harbor.skills.review.renderer import build_static_report, render_report_markdown
+from harbor.skills.review.resource_graph import _extract_references
 
 CONTRACTS_DIR = Path(__file__).resolve().parents[2] / "contracts" / "skill_review"
 
@@ -77,7 +77,7 @@ def test_review_core_accepts_minimal_valid_skill(tmp_path):
     _validate_contract("package_snapshot.v1.schema.json", snapshot)
     _validate_contract("review_facts.v1.schema.json", facts)
     _validate_contract("review_report.v1.schema.json", report)
-    assert facts["schema_version"] == "deerflow.skill-review.facts.v1"
+    assert facts["schema_version"] == "harbor.skill-review.facts.v1"
     assert facts["subject"]["declared_name"] == "demo-skill"
     assert facts["summary"]["blockers"] == 0
     assert facts["subject"]["package_digest"].startswith("sha256:")
@@ -825,7 +825,7 @@ def test_static_report_renders_chinese_labels(tmp_path):
     report = build_static_report(facts, completed_at="2026-07-10T00:00:00Z")
     markdown = render_report_markdown(report, facts, locale="zh")
 
-    assert report["schema_version"] == "deerflow.skill-review.report.v1"
+    assert report["schema_version"] == "harbor.skill-review.report.v1"
     assert "## 摘要" in markdown
     assert "publish_candidate" in markdown
 
@@ -866,7 +866,7 @@ def test_cli_reports_non_string_frontmatter_key_without_crashing(tmp_path, capsy
     ],
 )
 def test_cli_reports_invalid_yaml_timestamp_as_frontmatter_finding(tmp_path, capsys, updated, valid):
-    from deerflow.skills.validation import validate_skill_frontmatter_text
+    from harbor.skills.validation import validate_skill_frontmatter_text
 
     content = _valid_skill().replace("allowed-tools: []", f"metadata:\n  updated: {updated}")
     _write(tmp_path / "SKILL.md", content)

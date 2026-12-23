@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 import pytest_asyncio
-from deerflow_extension_api.agent_runs import AgentRunError, require_agent_runs, resolve_agent_runs
 from fastapi import FastAPI, Request
+from harbor_extension_api.agent_runs import AgentRunError, require_agent_runs, resolve_agent_runs
 
 from app.gateway.auth.models import User
 from app.gateway.authz import AuthContext
@@ -18,8 +18,8 @@ async def _expire_grant(workers, task_id):
     """Move a grant's deadline behind the database clock, keeping the host clock honest."""
     from sqlalchemy import update
 
-    from deerflow.persistence.clock import db_now
-    from deerflow.persistence.coordination.model import CoordinationGrantRow
+    from harbor.persistence.clock import db_now
+    from harbor.persistence.coordination.model import CoordinationGrantRow
 
     async with workers.repo._sessions.begin() as session:
         await session.execute(update(CoordinationGrantRow).where(CoordinationGrantRow.task_id == task_id).values(expires_at=db_now(session.get_bind().dialect.name) - 1))
@@ -114,10 +114,10 @@ async def test_permissions_are_intersected_with_original_grant_and_current_polic
 
 
 def test_runtime_handle_is_host_owned_redacted_and_released():
-    from deerflow_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
+    from harbor_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 
-    from deerflow.runtime.runs.worker import _build_runtime_context, _install_runtime_context, _release_run_scoped_references
-    from deerflow.runtime.secret_context import redact_config_secrets
+    from harbor.runtime.runs.worker import _build_runtime_context, _install_runtime_context, _release_run_scoped_references
+    from harbor.runtime.secret_context import redact_config_secrets
 
     key = AGENT_RUNS_CONTEXT_KEY
     assert key not in _build_runtime_context("thread", "run", {key: "forged"})
@@ -137,7 +137,7 @@ def test_runtime_handle_is_host_owned_redacted_and_released():
 async def runtime(host, monkeypatch, tmp_path):
     import asyncio
 
-    from deerflow_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
+    from harbor_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
     from langchain_core.messages import AIMessage, ToolMessage
     from langgraph.checkpoint.memory import InMemorySaver
     from langgraph.graph import MessagesState, StateGraph
@@ -145,12 +145,12 @@ async def runtime(host, monkeypatch, tmp_path):
     from langgraph.store.memory import InMemoryStore
     from langgraph.types import interrupt
 
-    from deerflow.config.app_config import AppConfig, reset_app_config, set_app_config
-    from deerflow.persistence.thread_meta.memory import MemoryThreadMetaStore
-    from deerflow.runtime import RunManager
-    from deerflow.runtime.events.store.memory import MemoryRunEventStore
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
-    from deerflow.runtime.stream_bridge.memory import MemoryStreamBridge
+    from harbor.config.app_config import AppConfig, reset_app_config, set_app_config
+    from harbor.persistence.thread_meta.memory import MemoryThreadMetaStore
+    from harbor.runtime import RunManager
+    from harbor.runtime.events.store.memory import MemoryRunEventStore
+    from harbor.runtime.runs.store.memory import MemoryRunStore
+    from harbor.runtime.stream_bridge.memory import MemoryStreamBridge
 
     control, request, _ = host
     state = request.app.state
@@ -162,8 +162,8 @@ async def runtime(host, monkeypatch, tmp_path):
     state.run_manager = RunManager(store=state.run_store)
     state.run_event_store = MemoryRunEventStore()
     state.stream_bridge = MemoryStreamBridge()
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    set_app_config(AppConfig.model_validate({"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}}))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    set_app_config(AppConfig.model_validate({"sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"}}))
     entered = asyncio.Event()
     handles = []
 
@@ -232,9 +232,9 @@ async def runtime(host, monkeypatch, tmp_path):
         builder.add_node("answer", answer)
         builder.set_entry_point("answer")
         builder.set_finish_point("answer")
-        from deerflow_extension_api import AgentAssemblyDescriptor
+        from harbor_extension_api import AgentAssemblyDescriptor
 
-        from deerflow.agents.lead_agent.agent import LeadAgentAssembly
+        from harbor.agents.lead_agent.agent import LeadAgentAssembly
 
         descriptor = AgentAssemblyDescriptor(
             namespace="fixture",
@@ -291,7 +291,7 @@ async def test_team_artifact_import_is_authorized_idempotent_and_confined(runtim
     import asyncio
     import hashlib
 
-    from deerflow.config.paths import get_paths
+    from harbor.config.paths import get_paths
 
     runs, state, request, entered, _ = runtime
     runs = runs.for_plugin("artifact-fixture")
@@ -406,7 +406,7 @@ async def test_remote_snapshot_lease_survives_into_agent_execution(runtime, remo
 @pytest.mark.skipif(os.name != "posix", reason="Artifact snapshots require POSIX")
 @pytest.mark.asyncio
 async def test_stale_producing_checkpoint_fails_capture_with_412(runtime):
-    from deerflow.config.paths import get_paths
+    from harbor.config.paths import get_paths
 
     runs, _, request, _, _ = runtime
     runs = runs.for_plugin("artifact-fixture")
@@ -441,7 +441,7 @@ async def test_stale_producing_checkpoint_fails_capture_with_412(runtime):
 @pytest.mark.skipif(os.name != "posix", reason="Artifact snapshots require POSIX")
 @pytest.mark.asyncio
 async def test_admission_checks_files_before_agent_and_reconciles_completed_key_first(runtime):
-    from deerflow.config.paths import get_paths
+    from harbor.config.paths import get_paths
 
     runs, _, request, _, handles = runtime
     runs = runs.for_plugin("artifact-fixture")
@@ -543,12 +543,12 @@ async def test_internal_launchers_work_with_installed_host_without_delegation(ru
 async def test_plugin_actions_isolate_same_local_idempotency_key(runtime):
     import json
 
-    from deerflow_extension_api.agent_runs import AGENT_RUNS_RESOLVER_KEY
-    from deerflow_extension_api.auth import EXTENSION_PRINCIPAL_RESOLVER_KEY, ExtensionPrincipal
-    from deerflow_extension_api.plugins import BackendAction, PluginContribution
+    from harbor_extension_api.agent_runs import AGENT_RUNS_RESOLVER_KEY
+    from harbor_extension_api.auth import EXTENSION_PRINCIPAL_RESOLVER_KEY, ExtensionPrincipal
+    from harbor_extension_api.plugins import BackendAction, PluginContribution
 
     from app.gateway.routers.plugins import invoke_plugin_action
-    from deerflow.extensions.registry import ExtensionRegistry
+    from harbor.extensions.registry import ExtensionRegistry
 
     runs, state, request, _, _ = runtime
     thread = await runs.create_thread(thread_id="plugin-keys")
@@ -599,7 +599,7 @@ async def test_plugin_scoping_preserves_key_validation_and_authorization(host):
 
 @pytest.mark.asyncio
 async def test_wait_uses_capped_backoff_and_returns_terminal_status(host, monkeypatch):
-    from deerflow_extension_api.agent_runs import AgentRun
+    from harbor_extension_api.agent_runs import AgentRun
 
     control, request, _ = host
     runs = control.bind(request)
@@ -696,7 +696,7 @@ async def test_create_thread_rejects_an_assistant_id_that_names_no_agent(runtime
 @pytest.mark.asyncio
 async def test_custom_agent_binding_and_permission_rechecks_use_current_user(runtime, monkeypatch):
     from app.gateway.routers.thread_runs import RunResponse
-    from deerflow.runtime.user_context import get_effective_user_id
+    from harbor.runtime.user_context import get_effective_user_id
 
     runs, state, request, _, _ = runtime
     thread = await runs.create_thread(assistant_id="researcher", thread_id="custom-agent")
@@ -722,14 +722,14 @@ async def test_auth_disabled_handle_cannot_outlive_auth_disabled_mode(host, monk
     request.state.auth = AuthContext(user, ["threads:write"])
     request.state.auth_source = "auth_disabled"
     runs = control.bind(request)
-    monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("HARBOR_AUTH_DISABLED", raising=False)
     with pytest.raises(AgentRunError) as denied:
         await runs.create_thread()
     assert denied.value.status_code == 403
 
 
 def test_action_and_tool_context_keep_positional_compatibility():
-    from deerflow_extension_api import ActionContext, ExtensionPrincipal, ToolContext
+    from harbor_extension_api import ActionContext, ExtensionPrincipal, ToolContext
 
     principal = ExtensionPrincipal("owner")
     assert ActionContext(principal, {}).agent_runs is None
@@ -745,10 +745,10 @@ async def test_configuration_revision_is_private_scoped_and_detects_changes(host
     app_config = {"models": [{"api_key": "secret", "name": "a"}]}
     agent_config = {"name": "reviewer", "model": "a"}
     soul = Mock(return_value="review carefully")
-    monkeypatch.setattr("deerflow.config.app_config.get_app_config", lambda: SimpleNamespace(model_dump=lambda **kw: app_config))
-    monkeypatch.setattr("deerflow.config.extensions_config.get_extensions_config", lambda: SimpleNamespace(model_dump=lambda **kw: {}))
-    monkeypatch.setattr("deerflow.config.agents_config.load_agent_config", lambda *a, **kw: SimpleNamespace(model_dump=lambda **kw: agent_config))
-    monkeypatch.setattr("deerflow.config.agents_config.load_agent_soul", soul)
+    monkeypatch.setattr("harbor.config.app_config.get_app_config", lambda: SimpleNamespace(model_dump=lambda **kw: app_config))
+    monkeypatch.setattr("harbor.config.extensions_config.get_extensions_config", lambda: SimpleNamespace(model_dump=lambda **kw: {}))
+    monkeypatch.setattr("harbor.config.agents_config.load_agent_config", lambda *a, **kw: SimpleNamespace(model_dump=lambda **kw: agent_config))
+    monkeypatch.setattr("harbor.config.agents_config.load_agent_soul", soul)
     runs = control.bind(request)
     before = await runs.configuration_revision(assistant_ids=["reviewer", "lead_agent"])
     assert len(before) == 64 and "secret" not in before
@@ -807,10 +807,10 @@ async def test_peer_takeover_during_assembly_is_not_undone_by_evidence(runtime, 
     from sqlalchemy import update
     from test_run_repository import _cleanup, _make_repo
 
-    from deerflow.config.run_ownership_config import RunOwnershipConfig
-    from deerflow.persistence.run.model import RunRow
-    from deerflow.runtime import RunManager
-    from deerflow.runtime.assembly_evidence import EVIDENCE_KEY
+    from harbor.config.run_ownership_config import RunOwnershipConfig
+    from harbor.persistence.run.model import RunRow
+    from harbor.runtime import RunManager
+    from harbor.runtime.assembly_evidence import EVIDENCE_KEY
 
     runs, state, _, _, handles = runtime
     repository = await _make_repo(tmp_path)
@@ -863,8 +863,8 @@ async def test_peer_takeover_during_assembly_is_not_undone_by_evidence(runtime, 
 @pytest.mark.asyncio
 async def test_durable_configuration_revision_survives_host_replacement_and_rotation(host, monkeypatch):
     control, request, load_user = host
-    monkeypatch.setattr("deerflow.config.app_config.get_app_config", lambda: SimpleNamespace(model_dump=lambda **kw: {"model": "test"}))
-    monkeypatch.setattr("deerflow.config.extensions_config.get_extensions_config", lambda: SimpleNamespace(model_dump=lambda **kw: {}))
+    monkeypatch.setattr("harbor.config.app_config.get_app_config", lambda: SimpleNamespace(model_dump=lambda **kw: {"model": "test"}))
+    monkeypatch.setattr("harbor.config.extensions_config.get_extensions_config", lambda: SimpleNamespace(model_dump=lambda **kw: {}))
     secret = SimpleNamespace(jwt_secret="stable-test-signing-key")
     monkeypatch.setattr("app.gateway.auth.config.get_auth_config", lambda: secret)
     first = control.bind(request)
@@ -883,7 +883,7 @@ async def test_durable_configuration_revision_survives_host_replacement_and_rota
 
 @pytest.mark.asyncio
 async def test_execution_fence_namespace_and_host_prerequisites(runtime):
-    from deerflow_extension_api import ExecutionFence
+    from harbor_extension_api import ExecutionFence
 
     runs, state, request, _, _ = runtime
     runs = runs.for_plugin("test.fenced")
@@ -896,13 +896,13 @@ async def test_execution_fence_namespace_and_host_prerequisites(runtime):
 
 @pytest.mark.asyncio
 async def test_host_forwards_fence_to_atomic_admission(runtime, monkeypatch, tmp_path):
-    from deerflow_extension_api import ExecutionFence
+    from harbor_extension_api import ExecutionFence
     from sqlalchemy import insert
     from test_run_repository import _cleanup, _make_repo
 
-    from deerflow.config.run_ownership_config import RunOwnershipConfig
-    from deerflow.persistence.extension_leases.model import ExtensionExecutionLeaseRow
-    from deerflow.runtime import RunManager
+    from harbor.config.run_ownership_config import RunOwnershipConfig
+    from harbor.persistence.extension_leases.model import ExtensionExecutionLeaseRow
+    from harbor.runtime import RunManager
 
     runs, state, request, _, _ = runtime
     repository = await _make_repo(tmp_path)
@@ -945,8 +945,8 @@ async def test_configuration_revision_canonicalizes_sets_but_preserves_list_orde
     def dump(**kwargs):
         return {**data, "exempt_tools": list(data["exempt_tools"])} if kwargs.get("mode") == "json" else data
 
-    monkeypatch.setattr("deerflow.config.app_config.get_app_config", lambda: SimpleNamespace(model_dump=dump))
-    monkeypatch.setattr("deerflow.config.extensions_config.get_extensions_config", lambda: SimpleNamespace(model_dump=lambda **kw: {}))
+    monkeypatch.setattr("harbor.config.app_config.get_app_config", lambda: SimpleNamespace(model_dump=dump))
+    monkeypatch.setattr("harbor.config.extensions_config.get_extensions_config", lambda: SimpleNamespace(model_dump=lambda **kw: {}))
     runs = control.bind(request)
     before = await runs.configuration_revision(assistant_ids=["lead_agent"], durable=True)
     data["exempt_tools"] = OrderedSet(["present_files", "task"])
@@ -1058,13 +1058,13 @@ async def worker_gateway(runtime, tmp_path):
 
     from app.gateway.coordination_workers import CoordinationWorkers
     from app.gateway.routers import coordination, thread_runs, threads
-    from deerflow.persistence.bootstrap import bootstrap_schema
-    from deerflow.persistence.channel_connections.sql import ChannelConnectionRepository
-    from deerflow.persistence.coordination.workers import CoordinationWorkerRepository
-    from deerflow.persistence.run import RunRepository
-    from deerflow.persistence.user.model import UserRow
-    from deerflow.runtime import RunManager
-    from deerflow.runtime.user_context import reset_current_user, set_current_user
+    from harbor.persistence.bootstrap import bootstrap_schema
+    from harbor.persistence.channel_connections.sql import ChannelConnectionRepository
+    from harbor.persistence.coordination.workers import CoordinationWorkerRepository
+    from harbor.persistence.run import RunRepository
+    from harbor.persistence.user.model import UserRow
+    from harbor.runtime import RunManager
+    from harbor.runtime.user_context import reset_current_user, set_current_user
 
     runs, state, request, entered, _ = runtime
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'workers.db'}")
@@ -1182,7 +1182,7 @@ async def test_queued_attachments_are_delivered_in_order_and_cancelled_bytes_are
 
     from sqlalchemy.exc import OperationalError
 
-    from deerflow.config.paths import get_paths
+    from harbor.config.paths import get_paths
 
     client, runs, state, entered, owner = worker_gateway
     thread = await runs.create_thread(thread_id="queue-with-attachments")
@@ -1289,7 +1289,7 @@ async def test_startup_sweep_removes_published_queue_stage_after_delete_failure(
 
     from app.gateway import run_input_files
     from app.gateway.run_input_cleanup import cleanup_abandoned_queued_uploads
-    from deerflow.config.paths import get_paths
+    from harbor.config.paths import get_paths
 
     client, runs, state, entered, owner = worker_gateway
     paths = get_paths()
@@ -1339,8 +1339,8 @@ async def test_startup_sweep_removes_published_queue_stage_after_delete_failure(
 async def test_attachment_only_queue_retry_reconciles_a_lost_dispatch_receipt(worker_gateway, monkeypatch):
     import asyncio
 
-    from deerflow.config.paths import get_paths
-    from deerflow.runtime.runs.inputs import RunInputs
+    from harbor.config.paths import get_paths
+    from harbor.runtime.runs.inputs import RunInputs
 
     client, runs, state, entered, owner = worker_gateway
     thread = await runs.create_thread(thread_id="queue-attachment-retry")
@@ -1387,9 +1387,9 @@ async def test_attachment_only_queue_retry_reconciles_a_lost_dispatch_receipt(wo
 async def test_queued_attachment_can_recover_when_child_stops_before_publication(worker_gateway, monkeypatch, action):
     import asyncio
 
-    from deerflow.config.paths import get_paths
-    from deerflow.runtime import RunManager
-    from deerflow.runtime.runs.inputs import RunInputs
+    from harbor.config.paths import get_paths
+    from harbor.runtime import RunManager
+    from harbor.runtime.runs.inputs import RunInputs
 
     client, runs, state, entered, owner = worker_gateway
     thread = await runs.create_thread(thread_id="queue-unstarted-child")
@@ -1468,7 +1468,7 @@ async def test_queued_attachment_publication_failure_leaves_input_actionable(wor
     import asyncio
 
     from app.gateway import run_input_files
-    from deerflow.config.paths import get_paths
+    from harbor.config.paths import get_paths
 
     client, runs, state, entered, owner = worker_gateway
     thread = await runs.create_thread(thread_id="queue-attachment-publish-error")
@@ -1569,7 +1569,7 @@ async def test_queued_message_cannot_answer_a_later_clarification(worker_gateway
     import asyncio
     import json
 
-    from deerflow.agents.human_input import extract_unanswered_human_input_request
+    from harbor.agents.human_input import extract_unanswered_human_input_request
 
     client, runs, state, entered, owner = worker_gateway
     caplog.set_level("INFO", logger="app.gateway.run_inputs")
@@ -1627,7 +1627,7 @@ async def test_queued_report_keeps_its_relative_attachment_reference(worker_gate
     import json
     from pathlib import PurePosixPath
 
-    from deerflow.config.paths import get_paths
+    from harbor.config.paths import get_paths
 
     client, runs, state, entered, owner = worker_gateway
     thread = await runs.create_thread(thread_id="queue-relative-attachments")
@@ -1678,7 +1678,7 @@ async def _queue_behind_worker_question(worker_gateway):
 async def _assert_worker_question_pending(worker_gateway, task_id, thread):
     import asyncio
 
-    from deerflow.agents.human_input import extract_unanswered_human_input_request
+    from harbor.agents.human_input import extract_unanswered_human_input_request
 
     client, _, state, _, owner = worker_gateway
     workers = state.coordination_workers
@@ -1775,8 +1775,8 @@ async def test_worker_recovers_question_saved_before_run_shutdown(worker_gateway
 
     from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
-    from deerflow.persistence.coordination.workers import WORKER_CHECKPOINT_RUN, WORKER_SHUTDOWN
-    from deerflow.runtime.runs import worker
+    from harbor.persistence.coordination.workers import WORKER_CHECKPOINT_RUN, WORKER_SHUTDOWN
+    from harbor.runtime.runs import worker
 
     client, runs, state, _, _ = worker_gateway
     saved = asyncio.Event()
@@ -1877,8 +1877,8 @@ async def test_managed_worker_routes_followups_and_retains_the_producing_runs_fi
     from langchain_core.messages import AIMessage, ToolMessage
     from langgraph.types import Command
 
-    from deerflow.config.paths import get_paths
-    from deerflow.persistence.coordination.sql import TaskNotFound
+    from harbor.config.paths import get_paths
+    from harbor.persistence.coordination.sql import TaskNotFound
 
     client, runs, state, entered, owner = worker_gateway
 
@@ -2093,9 +2093,9 @@ async def test_coordinator_replans_after_restart_before_submission(worker_gatewa
 async def test_coordinator_redacts_user_text_in_both_planning_calls(worker_gateway, monkeypatch):
     from langchain_core.messages import AIMessage, HumanMessage
 
-    from deerflow.agents.middlewares.pii_redaction_middleware import redact_text
-    from deerflow.config.app_config import get_app_config, set_app_config
-    from deerflow.config.pii_redaction_config import PiiRedactionConfig
+    from harbor.agents.middlewares.pii_redaction_middleware import redact_text
+    from harbor.config.app_config import get_app_config, set_app_config
+    from harbor.config.pii_redaction_config import PiiRedactionConfig
 
     client, runs, _, _, _ = worker_gateway
     pii = PiiRedactionConfig(enabled=True, token_secret="synthetic fixture only for tests")
@@ -2386,7 +2386,7 @@ async def test_task_listing_checks_one_live_policy_for_multiple_grants(worker_ga
 @pytest.mark.asyncio
 @pytest.mark.parametrize("path", ["report.html", "report.svg", "report.xml"])
 async def test_task_artifact_preview_keeps_active_types_as_attachments(worker_gateway, path):
-    from deerflow.persistence.coordination.model import CoordinationArtifactRow
+    from harbor.persistence.coordination.model import CoordinationArtifactRow
 
     client, _, state, _, _ = worker_gateway
     url = "/api/coordination/tasks"
@@ -2436,7 +2436,7 @@ async def test_task_api_resumes_clarifications_and_replays_after_completion(work
 async def test_task_api_prevalidates_checkpoint_resumes_before_creating_a_turn(worker_gateway):
     from sqlalchemy import select
 
-    from deerflow.persistence.coordination.model import CoordinationExecutionRow
+    from harbor.persistence.coordination.model import CoordinationExecutionRow
 
     client, _, state, _, _ = worker_gateway
     url = "/api/coordination/tasks"
@@ -2638,12 +2638,12 @@ async def test_tool_cancellation_without_authority_leaves_the_task_untouched(wor
     import asyncio
     import json
 
-    from deerflow_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
+    from harbor_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 
-    from deerflow.coordination_runtime import set_coordination_task_runtime
-    from deerflow.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
-    from deerflow.tools.builtins.background_task_tool import cancel_background_task, start_background_task
+    from harbor.coordination_runtime import set_coordination_task_runtime
+    from harbor.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.tools.builtins.background_task_tool import cancel_background_task, start_background_task
 
     client, runs, state, entered, owner = worker_gateway
     control, request, load_user = host
@@ -2830,13 +2830,13 @@ async def test_cancellation_requires_one_policy_snapshot_for_all_permissions(wor
 async def test_cancellation_fenced_after_a_late_revocation_waits_for_authority(worker_gateway, host, monkeypatch):
     import asyncio
 
-    from deerflow_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
+    from harbor_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 
     from app.gateway import coordination_workers
-    from deerflow.coordination_runtime import set_coordination_task_runtime
-    from deerflow.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
-    from deerflow.tools.builtins.background_task_tool import cancel_background_task, start_background_task
+    from harbor.coordination_runtime import set_coordination_task_runtime
+    from harbor.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.tools.builtins.background_task_tool import cancel_background_task, start_background_task
 
     client, runs, state, entered, owner = worker_gateway
     control, request, _ = host
@@ -2923,7 +2923,7 @@ async def test_cancellation_fenced_after_a_late_revocation_waits_for_authority(w
 
 async def _restart_coordination(state):
     from app.gateway.coordination_workers import CoordinationWorkers
-    from deerflow.runtime import RunManager
+    from harbor.runtime import RunManager
 
     previous = state.coordination_workers
     await previous.close()
@@ -2942,7 +2942,7 @@ async def test_worker_recovers_if_gateway_stops_after_creation(worker_gateway, m
     import asyncio
     from contextlib import asynccontextmanager
 
-    from deerflow.coordination_runtime import BackgroundTaskRequest
+    from harbor.coordination_runtime import BackgroundTaskRequest
 
     client, runs, state, entered, owner = worker_gateway
     service = state.coordination_workers
@@ -2993,9 +2993,9 @@ async def test_managed_worker_restart_reconciles_the_persisted_task(worker_gatew
 
     from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
-    from deerflow.config.app_config import get_app_config
-    from deerflow.runtime import ORPHAN_RECOVERY_STOP_REASON
-    from deerflow.runtime.runs.manager import STARTUP_ORPHAN_RECOVERY_ERROR
+    from harbor.config.app_config import get_app_config
+    from harbor.runtime import ORPHAN_RECOVERY_STOP_REASON
+    from harbor.runtime.runs.manager import STARTUP_ORPHAN_RECOVERY_ERROR
 
     client, runs, state, entered, _ = worker_gateway
     limit = get_app_config().max_recursion_limit
@@ -3150,12 +3150,12 @@ async def test_feishu_private_task_receipt_and_proactive_delivery(worker_gateway
     from app.channels.service import ChannelService
     from app.channels.store import JsonChannelStore
     from app.scheduler.notification_delivery import NotificationDeliveryWorker
-    from deerflow.config.paths import get_paths
-    from deerflow.persistence.notification_deliveries import NotificationDeliveryRepository
-    from deerflow.persistence.notification_deliveries.model import NotificationDeliveryRow
-    from deerflow.persistence.user.im_notifications import DISABLED_BY_OWNER, ImNotificationPreferencesRepository
+    from harbor.config.paths import get_paths
+    from harbor.persistence.notification_deliveries import NotificationDeliveryRepository
+    from harbor.persistence.notification_deliveries.model import NotificationDeliveryRow
+    from harbor.persistence.user.im_notifications import DISABLED_BY_OWNER, ImNotificationPreferencesRepository
 
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "0")
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "0")
     client, _, state, entered, owner = worker_gateway
     tasks = state.coordination_workers
     connections = tasks._connections
@@ -3292,7 +3292,7 @@ async def test_feishu_private_task_receipt_and_proactive_delivery(worker_gateway
         assert "channel_origin" not in final["task"]
         assert len(final["children"]) == 2
         planner = await state.run_store.get(final["execution"]["run_id"], user_id=owner)
-        assert planner["metadata"]["deerflow_origin"] == {"kind": "im_channel", "provider": "feishu"}
+        assert planner["metadata"]["harbor_origin"] == {"kind": "im_channel", "provider": "feishu"}
 
         if delivery == "rebind":
             await connections.disconnect_connection(connection_id=connection["id"], owner_user_id=owner)
@@ -3572,12 +3572,12 @@ async def test_worker_tool_submission_identity_follows_assistant_message(worker_
     import asyncio
     import json
 
-    from deerflow_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
+    from harbor_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 
-    from deerflow import coordination_runtime
-    from deerflow.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
-    from deerflow.persistence.coordination.sql import TaskConflict
-    from deerflow.tools.builtins.background_task_tool import send_task_followup, start_background_task
+    from harbor import coordination_runtime
+    from harbor.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
+    from harbor.persistence.coordination.sql import TaskConflict
+    from harbor.tools.builtins.background_task_tool import send_task_followup, start_background_task
 
     client, runs, state, entered, owner = worker_gateway
     service = state.coordination_workers
@@ -3636,12 +3636,12 @@ async def test_worker_tool_submission_identity_follows_assistant_message(worker_
 async def test_gateway_resumes_worker_references_through_clarifications(worker_gateway, monkeypatch, scenario):
     import json
 
-    from deerflow_extension_api.provenance import read_provenance
+    from harbor_extension_api.provenance import read_provenance
     from langchain.agents.middleware.types import ModelRequest, ModelResponse
     from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 
-    from deerflow import coordination_runtime
-    from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
+    from harbor import coordination_runtime
+    from harbor.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
 
     client, runs, state, _, owner = worker_gateway
     service = state.coordination_workers
@@ -3704,8 +3704,8 @@ async def test_edit_prepare_resolves_only_selected_worker_results(worker_gateway
     from langchain_core.messages import HumanMessage
     from langgraph.runtime import Runtime
 
-    from deerflow import coordination_runtime
-    from deerflow.coordination_references import assemble_worker_references_request
+    from harbor import coordination_runtime
+    from harbor.coordination_references import assemble_worker_references_request
 
     client, runs, state, _, owner = worker_gateway
     service = state.coordination_workers
@@ -3765,7 +3765,7 @@ async def test_gateway_stamps_worker_context_after_stripping_client_values(worke
     import asyncio
 
     from app.gateway import services
-    from deerflow.coordination_runtime import COORDINATION_WORKER_CONTEXT_KEY, BackgroundTaskRequest
+    from harbor.coordination_runtime import COORDINATION_WORKER_CONTEXT_KEY, BackgroundTaskRequest
 
     client, runs, state, entered, owner = worker_gateway
     service = state.coordination_workers
@@ -3813,13 +3813,13 @@ async def test_worker_tool_wakes_parent_once_after_busy_turn_and_reopens(worker_
     import asyncio
     import json
 
-    from deerflow_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
+    from harbor_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 
-    from deerflow.agents.factory import coordination_task_tools
-    from deerflow.coordination_runtime import set_coordination_task_runtime
-    from deerflow.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
-    from deerflow.tools.builtins.background_task_tool import get_background_task, send_task_followup, start_background_task
+    from harbor.agents.factory import coordination_task_tools
+    from harbor.coordination_runtime import set_coordination_task_runtime
+    from harbor.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.tools.builtins.background_task_tool import get_background_task, send_task_followup, start_background_task
 
     client, runs, state, entered, owner = worker_gateway
     service = state.coordination_workers
@@ -3867,7 +3867,7 @@ async def test_worker_tool_wakes_parent_once_after_busy_turn_and_reopens(worker_
         await asyncio.wait_for(asyncio.shield(parent_run.task), 5)
         await asyncio.gather(service.recover_wakeups(), service.recover_wakeups())
         latest = (await state.run_manager.list_by_thread(parent, user_id=owner))[0]
-        assert latest.metadata["deerflow_origin"] == {"kind": "coordination_wakeup"}
+        assert latest.metadata["harbor_origin"] == {"kind": "coordination_wakeup"}
         message = latest.kwargs["input"]["messages"][0]
         assert message["additional_kwargs"] == {"hide_from_ui": True, "untrusted_input": True}
         assert json.loads(message["content"].split("\n", 1)[1])["event"] == "completed"
@@ -3908,8 +3908,8 @@ async def completed_background_worker(worker_gateway):
     from langchain_core.messages import AIMessage
     from langchain_core.outputs import ChatGeneration, LLMResult
 
-    from deerflow.coordination_runtime import BackgroundTaskRequest
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.coordination_runtime import BackgroundTaskRequest
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
 
     _, runs, state, entered, owner = worker_gateway
     service = state.coordination_workers
@@ -3966,10 +3966,10 @@ async def test_worker_wakeup_recovers_an_unstarted_admission(worker_gateway, com
     import json
 
     from app.gateway.coordination_workers import CoordinationWorkers
-    from deerflow.persistence.channel_connections.sql import ChannelConnectionRepository
-    from deerflow.persistence.coordination.workers import CoordinationWorkerRepository
-    from deerflow.persistence.run import RunRepository
-    from deerflow.runtime import ORPHAN_RECOVERY_STOP_REASON, STARTUP_ORPHAN_RECOVERY_ERROR, RunManager
+    from harbor.persistence.channel_connections.sql import ChannelConnectionRepository
+    from harbor.persistence.coordination.workers import CoordinationWorkerRepository
+    from harbor.persistence.run import RunRepository
+    from harbor.runtime import ORPHAN_RECOVERY_STOP_REASON, STARTUP_ORPHAN_RECOVERY_ERROR, RunManager
 
     _, runs, state, _, owner = worker_gateway
     parent, source_id, finished = completed_background_worker
@@ -4068,9 +4068,9 @@ async def test_worker_wakeup_recovers_only_unstarted_shutdown(worker_gateway, co
     import asyncio
 
     from app.gateway import services
-    from deerflow.persistence.coordination.workers import WORKER_SHUTDOWN, wakeup_run_key
-    from deerflow.persistence.run import RunRepository
-    from deerflow.runtime import ORPHAN_RECOVERY_STOP_REASON, STARTUP_ORPHAN_RECOVERY_ERROR
+    from harbor.persistence.coordination.workers import WORKER_SHUTDOWN, wakeup_run_key
+    from harbor.persistence.run import RunRepository
+    from harbor.runtime import ORPHAN_RECOVERY_STOP_REASON, STARTUP_ORPHAN_RECOVERY_ERROR
 
     client, _, state, _, owner = worker_gateway
     parent, source_id, finished = completed_background_worker
@@ -4165,9 +4165,9 @@ async def test_worker_wakeup_recovery_with_a_sibling_admitted_first(worker_gatew
     import json
     from uuid import UUID
 
-    from deerflow.coordination_runtime import BackgroundTaskRequest
-    from deerflow.persistence.coordination.workers import WORKER_SHUTDOWN, wakeup_run_key
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.coordination_runtime import BackgroundTaskRequest
+    from harbor.persistence.coordination.workers import WORKER_SHUTDOWN, wakeup_run_key
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
 
     client, runs, state, entered, owner = worker_gateway
     workers = state.coordination_workers
@@ -4178,7 +4178,7 @@ async def test_worker_wakeup_recovery_with_a_sibling_admitted_first(worker_gatew
     source_run = await state.run_manager.get(source.run_id, user_id=owner)
     thread = await state.thread_store.get(parent, user_id=owner)
     with monkeypatch.context() as patch:
-        patch.setattr("deerflow.persistence.coordination.sql.uuid4", Mock(side_effect=[UUID(int=2), UUID(int=1)]))
+        patch.setattr("harbor.persistence.coordination.sql.uuid4", Mock(side_effect=[UUID(int=2), UUID(int=1)]))
         first, sibling = [
             await workers.start_background(BackgroundTaskRequest(owner, parent, source.run_id, title, f"assistant-{title}", title, f"Build {title}", "lead_agent", runs, thread["incarnation"], {}, {}, None))
             for title in ("Report", "Summary")
@@ -4255,8 +4255,8 @@ async def test_worker_wakeup_recovery_with_a_sibling_admitted_first(worker_gatew
 async def waiting_background_worker(worker_gateway, request):
     import asyncio
 
-    from deerflow.coordination_runtime import BackgroundTaskRequest
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.coordination_runtime import BackgroundTaskRequest
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
 
     client, runs, state, entered, owner = worker_gateway
     workers = state.coordination_workers
@@ -4285,12 +4285,12 @@ async def waiting_background_worker(worker_gateway, request):
 async def test_parent_tool_answers_only_the_displayed_clarification(worker_gateway, waiting_background_worker, monkeypatch):
     import json
 
-    from deerflow_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
+    from harbor_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 
-    from deerflow import coordination_runtime
-    from deerflow.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
-    from deerflow.persistence.coordination.sql import TaskConflict
-    from deerflow.tools.builtins.background_task_tool import get_background_task, send_task_followup
+    from harbor import coordination_runtime
+    from harbor.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
+    from harbor.persistence.coordination.sql import TaskConflict
+    from harbor.tools.builtins.background_task_tool import get_background_task, send_task_followup
 
     client, runs, state, _, owner = worker_gateway
     parent, waiting = waiting_background_worker
@@ -4517,8 +4517,8 @@ async def test_worker_wakeup_waits_for_parent_reply_or_discards_replaced_parent(
     import asyncio
     import json
 
-    from deerflow.coordination_runtime import BackgroundTaskRequest
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.coordination_runtime import BackgroundTaskRequest
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
 
     client, runs, state, _, owner = worker_gateway
     service = state.coordination_workers
@@ -4586,17 +4586,17 @@ async def test_background_worker_failure_reaches_parent_wakeup_tool_and_referenc
     import asyncio
     import json
 
-    from deerflow_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
+    from harbor_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
     from langchain.agents.middleware.types import ModelRequest
     from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
     from langchain_core.messages import HumanMessage
     from langgraph.errors import GraphRecursionError
 
-    from deerflow import coordination_runtime
-    from deerflow.coordination_references import assemble_worker_references_request
-    from deerflow.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
-    from deerflow.tools.builtins.background_task_tool import get_background_task, start_background_task
+    from harbor import coordination_runtime
+    from harbor.coordination_references import assemble_worker_references_request
+    from harbor.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.tools.builtins.background_task_tool import get_background_task, start_background_task
 
     client, runs, state, entered, owner = worker_gateway
     service = state.coordination_workers
@@ -4684,22 +4684,22 @@ async def test_background_worker_keeps_parent_context_and_wakes_only_latest_turn
     import json
     from uuid import uuid4
 
-    from deerflow_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
+    from harbor_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
     from langchain_core.messages import AIMessage
     from langchain_core.outputs import ChatGeneration, LLMResult
 
-    from deerflow import coordination_runtime
-    from deerflow.config.app_config import AppConfig, get_app_config, set_app_config
-    from deerflow.config.knowledge_base_config import KnowledgeBaseConfig
-    from deerflow.config.model_config import ModelConfig
-    from deerflow.config.tool_config import ToolConfig
-    from deerflow.extensions import ExtensionRegistry
-    from deerflow.knowledge import KnowledgeCapabilities, RetrievalResult
-    from deerflow.knowledge.providers import GENERIC_KNOWLEDGE_TOOL
-    from deerflow.knowledge_scope import KNOWLEDGE_SCOPE_KEY, KNOWLEDGE_SCOPE_RUNTIME_KEY
-    from deerflow.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
-    from deerflow.tools.builtins.background_task_tool import start_background_task
+    from harbor import coordination_runtime
+    from harbor.config.app_config import AppConfig, get_app_config, set_app_config
+    from harbor.config.knowledge_base_config import KnowledgeBaseConfig
+    from harbor.config.model_config import ModelConfig
+    from harbor.config.tool_config import ToolConfig
+    from harbor.extensions import ExtensionRegistry
+    from harbor.knowledge import KnowledgeCapabilities, RetrievalResult
+    from harbor.knowledge.providers import GENERIC_KNOWLEDGE_TOOL
+    from harbor.knowledge_scope import KNOWLEDGE_SCOPE_KEY, KNOWLEDGE_SCOPE_RUNTIME_KEY
+    from harbor.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.tools.builtins.background_task_tool import start_background_task
 
     client, runs, state, entered, owner = worker_gateway
     service = state.coordination_workers
@@ -4816,9 +4816,9 @@ async def test_background_worker_keeps_parent_context_and_wakes_only_latest_turn
 async def test_background_task_revalidates_inherited_project_before_creation(worker_gateway, monkeypatch, change):
     import asyncio
 
-    from deerflow.coordination_runtime import BackgroundTaskRequest
-    from deerflow.persistence.projects.sql import ProjectRepository
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.coordination_runtime import BackgroundTaskRequest
+    from harbor.persistence.projects.sql import ProjectRepository
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
 
     client, runs, state, entered, owner = worker_gateway
     workers = state.coordination_workers
@@ -4867,9 +4867,9 @@ async def test_background_task_revalidates_inherited_project_before_creation(wor
 
 @pytest.mark.asyncio
 async def test_project_delete_clears_worker_membership_and_allows_reopen(worker_gateway):
-    from deerflow.persistence.projects.sql import ProjectRepository
-    from deerflow.persistence.thread_meta.base import THREAD_PROJECT_METADATA_KEY
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.persistence.projects.sql import ProjectRepository
+    from harbor.persistence.thread_meta.base import THREAD_PROJECT_METADATA_KEY
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
 
     client, runs, state, _, owner = worker_gateway
     service = state.coordination_workers
@@ -4968,8 +4968,8 @@ async def test_worker_admission_settles_binding_conflict_but_retries_busy_confli
 
 @pytest.mark.asyncio
 async def test_coordination_create_replays_after_project_archive(worker_gateway):
-    from deerflow.persistence.projects.sql import ProjectRepository
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.persistence.projects.sql import ProjectRepository
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
 
     client, _, state, _, owner = worker_gateway
     sessions = state.coordination_workers.repo._sessions
@@ -4993,7 +4993,7 @@ async def test_coordination_create_replays_after_project_archive(worker_gateway)
 
 @pytest.mark.asyncio
 async def test_coordination_create_rejects_invalid_projects_without_persisting_tasks(worker_gateway):
-    from deerflow.persistence.projects.sql import ProjectRepository
+    from harbor.persistence.projects.sql import ProjectRepository
 
     client, _, state, _, owner = worker_gateway
     repo = state.coordination_workers.repo
@@ -5012,9 +5012,9 @@ async def test_coordination_create_rejects_invalid_projects_without_persisting_t
 async def test_deleting_parent_stops_active_worker_and_suppresses_pending_wakeups(worker_gateway):
     import asyncio
 
-    from deerflow.coordination_runtime import BackgroundTaskRequest
-    from deerflow.persistence.coordination.model import CoordinationGrantRow
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.coordination_runtime import BackgroundTaskRequest
+    from harbor.persistence.coordination.model import CoordinationGrantRow
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
 
     client, runs, state, parent_entered, owner = worker_gateway
     service = state.coordination_workers
@@ -5062,8 +5062,8 @@ async def test_deleting_parent_stops_active_worker_and_suppresses_pending_wakeup
 async def test_deleting_parent_with_active_worker_requires_runs_cancel_permission(worker_gateway, runtime):
     import asyncio
 
-    from deerflow.coordination_runtime import BackgroundTaskRequest
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.coordination_runtime import BackgroundTaskRequest
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
 
     client, runs, state, parent_entered, owner = worker_gateway
     _, _, request, _, _ = runtime
@@ -5122,8 +5122,8 @@ async def test_deleting_parent_with_active_worker_requires_runs_cancel_permissio
 async def parent_with_workers(worker_gateway):
     import asyncio
 
-    from deerflow.coordination_runtime import BackgroundTaskRequest
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.coordination_runtime import BackgroundTaskRequest
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
 
     client, runs, state, parent_entered, owner = worker_gateway
     service = state.coordination_workers
@@ -5164,16 +5164,16 @@ async def parent_with_workers(worker_gateway):
 
 @pytest.fixture
 def workspace_provider(monkeypatch):
-    from deerflow.community.opensandbox.provider import OpenSandboxProvider
-    from deerflow.config.app_config import AppConfig
+    from harbor.community.opensandbox.provider import OpenSandboxProvider
+    from harbor.config.app_config import AppConfig
 
-    config = AppConfig.model_validate({"sandbox": {"use": "deerflow.community.opensandbox:OpenSandboxProvider", "thread_workspace": {"size": "2Gi"}, "replicas": 1, "overflow_policy": "reject"}})
-    monkeypatch.setattr("deerflow.community.opensandbox.provider.get_app_config", lambda: config)
+    config = AppConfig.model_validate({"sandbox": {"use": "harbor.community.opensandbox:OpenSandboxProvider", "thread_workspace": {"size": "2Gi"}, "replicas": 1, "overflow_policy": "reject"}})
+    monkeypatch.setattr("harbor.community.opensandbox.provider.get_app_config", lambda: config)
     provider = OpenSandboxProvider()
     remote = Mock(id="cleanup")
     remote._run.return_value = SimpleNamespace(exit_code=0)
     monkeypatch.setattr(provider, "_create_sandbox", Mock(return_value=remote))
-    monkeypatch.setattr("deerflow.sandbox.sandbox_provider.get_initialized_sandbox_provider", lambda: provider)
+    monkeypatch.setattr("harbor.sandbox.sandbox_provider.get_initialized_sandbox_provider", lambda: provider)
     try:
         yield provider
     finally:
@@ -5202,7 +5202,7 @@ async def test_parent_delete_waits_for_worker_shutdown_before_purging_storage(wo
 
     remote = workspace_provider._create_sandbox.return_value
     if legacy:
-        monkeypatch.setattr("deerflow.sandbox.sandbox_provider.get_initialized_sandbox_provider", Storage)
+        monkeypatch.setattr("harbor.sandbox.sandbox_provider.get_initialized_sandbox_provider", Storage)
     else:
 
         def purge(command, *, timeout):
@@ -5252,8 +5252,8 @@ async def test_parent_delete_does_not_deadlock_with_upload_delete_and_single_fil
     from app.gateway.persistent_writes import run_drained_write
     from app.gateway.routers import uploads
     from app.gateway.upload_ingestion import prepare_published_uploads
-    from deerflow.config.paths import get_paths
-    from deerflow.utils import file_io
+    from harbor.config.paths import get_paths
+    from harbor.utils import file_io
 
     client, _, state, _, owner = worker_gateway
     workers = parent_with_workers
@@ -5414,7 +5414,7 @@ async def test_parent_delete_replays_only_accepted_inputs_while_worker_is_runnin
 async def test_parent_delete_fences_worker_pause_responses(worker_gateway, waiting_background_worker, direct):
     import asyncio
 
-    from deerflow.runtime import ThreadOperationKind
+    from harbor.runtime import ThreadOperationKind
 
     client, _, state, _, owner = worker_gateway
     parent_run, waiting = waiting_background_worker
@@ -5446,7 +5446,7 @@ async def test_parent_delete_fences_worker_pause_responses(worker_gateway, waiti
 async def test_parent_delete_defers_recovery_of_previously_accepted_resume(worker_gateway, waiting_background_worker):
     import asyncio
 
-    from deerflow.runtime import ThreadOperationKind
+    from harbor.runtime import ThreadOperationKind
 
     client, _, state, _, owner = worker_gateway
     parent_run, waiting = waiting_background_worker
@@ -5529,14 +5529,14 @@ async def test_failed_sandbox_cleanup_leaves_parent_workers_and_wakeups_intact(w
 
 @pytest.mark.asyncio
 async def test_failed_legacy_purge_keeps_parent_links_and_pending_wakeups_for_retry(worker_gateway, parent_with_workers, monkeypatch):
-    from deerflow.sandbox.exceptions import SandboxCapacityExceededError
+    from harbor.sandbox.exceptions import SandboxCapacityExceededError
 
     client, _, state, _, owner = worker_gateway
     repo = state.coordination_workers.repo
     parent = parent_with_workers.parent
     storage = Mock()
     storage.delete_thread_storage.side_effect = SandboxCapacityExceededError()
-    monkeypatch.setattr("deerflow.sandbox.sandbox_provider.get_initialized_sandbox_provider", lambda: storage)
+    monkeypatch.setattr("harbor.sandbox.sandbox_provider.get_initialized_sandbox_provider", lambda: storage)
     failed = await client.delete(f"/api/threads/{parent}")
     assert failed.status_code == 503
     storage.delete_thread_storage.assert_called_once_with(parent, user_id=owner)
@@ -5557,10 +5557,10 @@ async def test_parent_thread_delete_fences_worker_reopen_and_creation_during_san
     import threading
     from unittest.mock import Mock
 
-    from deerflow.coordination_runtime import BackgroundTaskRequest
-    from deerflow.persistence.coordination.sql import TaskConflict
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
-    from deerflow.sandbox.exceptions import SandboxCapacityExceededError
+    from harbor.coordination_runtime import BackgroundTaskRequest
+    from harbor.persistence.coordination.sql import TaskConflict
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.sandbox.exceptions import SandboxCapacityExceededError
 
     client, runs, state, parent_entered, owner = worker_gateway
     _, _, request, _, _ = runtime
@@ -5601,7 +5601,7 @@ async def test_parent_thread_delete_fences_worker_reopen_and_creation_during_san
         monkeypatch.setattr(threads, "_delete_thread_data", hold_local_cleanup)
     else:
         provider.delete_thread_storage.side_effect = hold_sandbox_cleanup
-    monkeypatch.setattr("deerflow.sandbox.sandbox_provider.get_initialized_sandbox_provider", lambda: provider)
+    monkeypatch.setattr("harbor.sandbox.sandbox_provider.get_initialized_sandbox_provider", lambda: provider)
 
     original_permissions = list(request.state.auth.permissions)
     # Delete lacks runs:cancel; the worker is already completed, so sandbox cleanup begins.
@@ -5674,7 +5674,7 @@ async def test_parent_thread_delete_fences_worker_reopen_and_creation_during_san
 async def test_worker_receipt_and_wakeup_metadata_cannot_be_forged(worker_gateway):
     from langgraph.config import get_config
 
-    from deerflow.persistence.coordination.workers import WAKEUP_PARENT_RUN_METADATA
+    from harbor.persistence.coordination.workers import WAKEUP_PARENT_RUN_METADATA
 
     client, runs, state, _, owner = worker_gateway
     live_metadata = []
@@ -5710,7 +5710,7 @@ async def test_worker_receipt_and_wakeup_metadata_cannot_be_forged(worker_gatewa
 async def test_managed_worker_rejected_resume_preserves_pending_interrupt_for_retry(worker_gateway):
     from langgraph.types import interrupt
 
-    from deerflow.config.app_config import get_app_config
+    from harbor.config.app_config import get_app_config
 
     client, _, state, _, _ = worker_gateway
     payload = {
@@ -5797,7 +5797,7 @@ async def test_managed_worker_resume_409_in_recovery_preserves_rotated_grant_and
     from langgraph.types import interrupt
 
     from app.gateway import services as gateway_services
-    from deerflow.config.app_config import get_app_config
+    from harbor.config.app_config import get_app_config
 
     client, _, state, _, owner = worker_gateway
     payload = {
@@ -5886,8 +5886,8 @@ async def test_managed_worker_direct_resume_rotation_409_aborts_row_for_client_r
     from langgraph.types import interrupt
 
     from app.gateway import services as gateway_services
-    from deerflow.config.app_config import get_app_config
-    from deerflow.persistence.coordination.workers import is_interrupt_resume
+    from harbor.config.app_config import get_app_config
+    from harbor.persistence.coordination.workers import is_interrupt_resume
 
     assert is_interrupt_resume({"resume_key": "k", "frozen_input": {"command": {"resume": {}}}}) is True
     assert is_interrupt_resume({"resume_key": "k", "frozen_input": {"messages": []}}) is False

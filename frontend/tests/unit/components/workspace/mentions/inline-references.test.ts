@@ -102,7 +102,7 @@ describe("polished reference labels", () => {
         ),
       ).toBe(`Quote the text @Build, then ask ${token} for its report.`);
       expect(draft).toBe(
-        "Ask [[DEERFLOW_REF_1]] for its report, then quote the text @Build.",
+        "Ask [[HARBOR_REF_1]] for its report, then quote the text @Build.",
       );
     },
   );
@@ -117,7 +117,7 @@ describe("polished reference labels", () => {
     },
   );
   it("leaves literal placeholder text intact while round-tripping same-title IDs", () => {
-    const literal = "[[DEERFLOW_REF_1]]";
+    const literal = "[[HARBOR_REF_1]]";
     const a = referenceToken("worker", "a", "Build");
     const b = referenceToken("worker", "b", "Build");
     const text = `${literal} ${a} ${b}`;

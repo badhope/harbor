@@ -1,10 +1,10 @@
 # Gateway 对线程 WebSocket 的连接校验
 
-Browser Live 使用 [Gateway 线程流校验器](../../../backend/app/gateway/stream_auth.py)。桌面流是 [Computer Use RFC #8722](https://github.com/bytedance/deer-flow/issues/8722) 提出的后续使用场景。实施步骤见[配套计划](../plans/2026-11-30-gateway-websocket-admission.md)。
+Browser Live 使用 [Gateway 线程流校验器](../../../backend/app/gateway/stream_auth.py)。桌面流是 [Computer Use RFC #8722](https://github.com/badhope/harbor/issues/8722) 提出的后续使用场景。实施步骤见[配套计划](../plans/2026-11-30-gateway-websocket-admission.md)。
 
 ## 要解决的问题
 
-Browser Live 的 WebSocket 握手走不到 Gateway 的 HTTP 认证和 CSRF 中间件。迁移前，由浏览器路由解析登录会话、检查网页来源、核对线程写权限和所有者。历史上，线程写权限与停用账号的处理都曾需要专门更新这个入口。Computer Use 提议增加第二个可以接收用户输入的桌面流。两个入口应沿用同一套登录和授权判定。[Browser Live 实现](../../../backend/app/gateway/routers/browser.py) · [写权限修复 #5621](https://github.com/bytedance/deer-flow/pull/5621) · [账号停用 #6566](https://github.com/bytedance/deer-flow/pull/6566)
+Browser Live 的 WebSocket 握手走不到 Gateway 的 HTTP 认证和 CSRF 中间件。迁移前，由浏览器路由解析登录会话、检查网页来源、核对线程写权限和所有者。历史上，线程写权限与停用账号的处理都曾需要专门更新这个入口。Computer Use 提议增加第二个可以接收用户输入的桌面流。两个入口应沿用同一套登录和授权判定。[Browser Live 实现](../../../backend/app/gateway/routers/browser.py) · [写权限修复 #5621](https://github.com/badhope/harbor/pull/5621) · [账号停用 #6566](https://github.com/badhope/harbor/pull/6566)
 
 ## 连接时序
 
@@ -91,7 +91,7 @@ Gateway 按表中顺序执行。任一步拒绝都发生在 `accept()`、帧发�
 
 #8722 提出的第一方桌面流可以直接调用该函数。握手解决“此人能否连接此线程”；桌面模块仍须在处理输入时判断授权期限、当前控制者以及人工接管状态，因为它们在连接期间可能变化。当前交付限于 Gateway 内部校验和 Browser Live 迁移。
 
-第三方扩展注册 WebSocket 涉及另一份公共契约。将来若支持，应由 Gateway 的注册或分发入口在扩展处理器获得连接前强制运行校验。暴露一个可选调用的函数无法提供这项保证。现有扩展路由拒绝测试作为本次迁移的边界验收。[扩展路由预检](../../../backend/packages/harness/deerflow/extensions/gateway.py) · [扩展路由测试](../../../backend/tests/test_extension_gateway_wiring.py)
+第三方扩展注册 WebSocket 涉及另一份公共契约。将来若支持，应由 Gateway 的注册或分发入口在扩展处理器获得连接前强制运行校验。暴露一个可选调用的函数无法提供这项保证。现有扩展路由拒绝测试作为本次迁移的边界验收。[扩展路由预检](../../../backend/packages/harness/harbor/extensions/gateway.py) · [扩展路由测试](../../../backend/tests/test_extension_gateway_wiring.py)
 
 ## 验收
 

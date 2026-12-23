@@ -13,15 +13,15 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from deerflow.extensions.loader import ExtensionSpec, load_extensions
+from harbor.extensions.loader import ExtensionSpec, load_extensions
 
 
 @pytest.mark.parametrize("host_version", ["0.2.10", "0.2.11"])
 def test_extension_requiring_a_newer_host_api_is_rejected(monkeypatch, host_version):
     from extension_test_fixtures import demo_extensions
 
-    monkeypatch.setattr(demo_extensions.install_stamped, "__deerflow_api__", "0.2.11")
-    monkeypatch.setattr("deerflow.extensions.loader.API_VERSION", host_version)
+    monkeypatch.setattr(demo_extensions.install_stamped, "__harbor_api__", "0.2.11")
+    monkeypatch.setattr("harbor.extensions.loader.API_VERSION", host_version)
     loaded, diagnostics = load_extensions([ExtensionSpec(use="extension_test_fixtures.demo_extensions:install_stamped")])
 
     if host_version == "0.2.10":
@@ -59,9 +59,9 @@ async def test_stale_browser_viewer_never_reaches_contributed_routes(monkeypatch
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app, root_path=root_path), base_url="http://test", cookies={"access_token": "session-b"}) as client:
         path = root_path + "/api/extensions/example/documents"
-        stale = await client.request(method, path, headers={"X-Deerflow-Plugin-Viewer": "alice"})
+        stale = await client.request(method, path, headers={"X-Harbor-Plugin-Viewer": "alice"})
         assert stale.status_code == 409
         assert calls == []
-        for header in ({"X-Deerflow-Plugin-Viewer": "bob"}, {}):
+        for header in ({"X-Harbor-Plugin-Viewer": "bob"}, {}):
             assert (await client.request(method, path, headers=header)).status_code == 200
         assert calls == ["provider", "provider"]

@@ -27,15 +27,15 @@ from unittest.mock import MagicMock
 import pytest
 from langgraph.runtime import Runtime
 
-from deerflow.config.app_config import AppConfig
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.config.paths import Paths
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.sandbox import tools
-from deerflow.sandbox.lease import discard_sandbox_lease_manager, ensure_sandbox_lease_owner, get_sandbox_lease_manager, release_sandbox_execution_lease_async
-from deerflow.sandbox.local.local_sandbox_provider import LocalSandboxProvider
-from deerflow.sandbox.middleware import SandboxMiddleware
-from deerflow.sandbox.sandbox_provider import reset_sandbox_provider, set_sandbox_provider
+from harbor.config.app_config import AppConfig
+from harbor.config.extensions_config import ExtensionsConfig
+from harbor.config.paths import Paths
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.sandbox import tools
+from harbor.sandbox.lease import discard_sandbox_lease_manager, ensure_sandbox_lease_owner, get_sandbox_lease_manager, release_sandbox_execution_lease_async
+from harbor.sandbox.local.local_sandbox_provider import LocalSandboxProvider
+from harbor.sandbox.middleware import SandboxMiddleware
+from harbor.sandbox.sandbox_provider import reset_sandbox_provider, set_sandbox_provider
 
 pytestmark = pytest.mark.asyncio
 
@@ -47,15 +47,15 @@ def deferred_skill_anchor(tmp_path, monkeypatch):
     source.parent.mkdir(parents=True)
     source.write_text("---\nname: demo\ndescription: Demo skill\n---\n\nDemo.\n", encoding="utf-8")
     paths = Paths(base_dir=tmp_path)
-    config = AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider", allow_host_bash=False))
+    config = AppConfig(sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider", allow_host_bash=False))
     config.skills.path = str(skills_root)
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
-    monkeypatch.setattr("deerflow.config.app_config.get_app_config", lambda: config)
-    monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.config.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.config.app_config.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.config.paths.get_paths", lambda: paths)
     extensions = ExtensionsConfig()
     monkeypatch.setattr(ExtensionsConfig, "from_file", lambda *args, **kwargs: extensions)
-    monkeypatch.setattr("deerflow.config.extensions_config.get_extensions_config", lambda: extensions)
-    monkeypatch.setattr("deerflow.sandbox.security.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.config.extensions_config.get_extensions_config", lambda: extensions)
+    monkeypatch.setattr("harbor.sandbox.security.get_app_config", lambda: config)
     sync_threads = []
 
     class ProbedProvider(LocalSandboxProvider):
@@ -110,7 +110,7 @@ class _BlockingProbeStore:
         return True
 
     def renew(self, sandbox_id: str):
-        from deerflow.sandbox.ownership import RenewOutcome
+        from harbor.sandbox.ownership import RenewOutcome
 
         self._blocking_touch()
         return RenewOutcome.RENEWED
@@ -127,10 +127,10 @@ class _BlockingProbeStore:
 
 def _make_provider_with_active_sandbox(tmp_path: Path, sandbox_id: str):
     """A real provider (no ``__init__``) holding one active sandbox to release."""
-    from deerflow.community.aio_sandbox.aio_sandbox_provider import AioSandboxProvider
-    from deerflow.community.aio_sandbox.sandbox_info import SandboxInfo
-    from deerflow.config.sandbox_config import SandboxOwnershipConfig
-    from deerflow.sandbox.acquire_serialization import AcquireSerializer
+    from harbor.community.aio_sandbox.aio_sandbox_provider import AioSandboxProvider
+    from harbor.community.aio_sandbox.sandbox_info import SandboxInfo
+    from harbor.config.sandbox_config import SandboxOwnershipConfig
+    from harbor.sandbox.acquire_serialization import AcquireSerializer
 
     provider = AioSandboxProvider.__new__(AioSandboxProvider)
     provider._lock = threading.Lock()
@@ -142,7 +142,7 @@ def _make_provider_with_active_sandbox(tmp_path: Path, sandbox_id: str):
         sandbox_id: SandboxInfo(
             sandbox_id=sandbox_id,
             sandbox_url="http://localhost:8080",
-            container_name=f"deer-flow-sandbox-{sandbox_id}",
+            container_name=f"harbor-sandbox-{sandbox_id}",
             created_at=1.0,
         )
     }
@@ -175,7 +175,7 @@ async def test_aafter_agent_offloads_release_off_the_event_loop(tmp_path, monkey
     If it regresses to calling ``release`` directly, the probe's file IO trips
     the strict Blockbuster gate.
     """
-    import deerflow.sandbox.middleware as mw_mod
+    import harbor.sandbox.middleware as mw_mod
 
     provider = _make_provider_with_active_sandbox(tmp_path, "sb-release")
     monkeypatch.setattr(mw_mod, "get_sandbox_provider", lambda: provider)
@@ -201,7 +201,7 @@ async def test_aafter_agent_offloads_release_off_the_event_loop(tmp_path, monkey
 
 
 async def test_after_agent_with_only_a_checkpoint_never_parks_a_replacement(tmp_path, monkeypatch):
-    import deerflow.sandbox.middleware as mw_mod
+    import harbor.sandbox.middleware as mw_mod
 
     provider = _make_provider_with_active_sandbox(tmp_path, "shared-id")
     monkeypatch.setattr(mw_mod, "get_sandbox_provider", lambda: provider)

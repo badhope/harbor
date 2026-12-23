@@ -16,8 +16,8 @@ from app.gateway.auth.session_cookie_state import (
 from app.gateway.csrf_middleware import is_secure_request
 
 ACCESS_TOKEN_COOKIE_NAME = "access_token"
-SESSION_PERSISTENCE_COOKIE_NAME = "deerflow_session_persistent"
-ALLOW_INSECURE_PERSISTENT_COOKIE_ENV = "DEER_FLOW_AUTH_ALLOW_INSECURE_PERSISTENT_COOKIE"
+SESSION_PERSISTENCE_COOKIE_NAME = "harbor_session_persistent"
+ALLOW_INSECURE_PERSISTENT_COOKIE_ENV = "HARBOR_AUTH_ALLOW_INSECURE_PERSISTENT_COOKIE"
 
 logger = logging.getLogger(__name__)
 

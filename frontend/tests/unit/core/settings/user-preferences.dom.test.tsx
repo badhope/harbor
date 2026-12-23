@@ -126,7 +126,7 @@ describe("authenticated workspace preferences", () => {
         mocks.fetch.mock.calls.every(([, init]) => init.method === "GET"),
       ).toBe(true);
       expect(
-        sessionStorage.getItem("deerflow.preferences.alice.pending"),
+        sessionStorage.getItem("harbor.preferences.alice.pending"),
       ).toBeNull();
     },
   );
@@ -136,7 +136,7 @@ describe("authenticated workspace preferences", () => {
       JSON.stringify({ context: { model_name: "legacy-other-account" } }),
     );
     localStorage.setItem(
-      "deerflow.preferences.alice",
+      "harbor.preferences.alice",
       JSON.stringify({
         notification_enabled: false,
         model_name: "alice-cached",
@@ -189,7 +189,7 @@ describe("authenticated workspace preferences", () => {
         }),
       );
       expect(
-        sessionStorage.getItem("deerflow.preferences.alice.pending"),
+        sessionStorage.getItem("harbor.preferences.alice.pending"),
       ).toBeNull();
       expect(getThreadModelSnapshot(threadId)).toBeUndefined();
       expect(getSavedContextSnapshot().model_name).toBeUndefined();
@@ -225,7 +225,7 @@ describe("authenticated workspace preferences", () => {
     act(() => updateLocalSettings("notification", { enabled: true }));
     await waitFor(() => expect(server.notification_enabled).toBe(true));
     await waitFor(() =>
-      expect(sessionStorage.getItem("deerflow.preferences.alice.pending")).toBe(
+      expect(sessionStorage.getItem("harbor.preferences.alice.pending")).toBe(
         "{}",
       ),
     );
@@ -265,7 +265,7 @@ describe("authenticated workspace preferences", () => {
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledTimes(1));
     act(() => updateLocalSettings("context", { mode: "ultra" }));
     expect(
-      JSON.parse(sessionStorage.getItem("deerflow.preferences.alice.pending")!),
+      JSON.parse(sessionStorage.getItem("harbor.preferences.alice.pending")!),
     ).toEqual({ mode: "ultra" });
     view.unmount();
     mocks.fetch.mockImplementation(async (_url: string, init: RequestInit) => {
@@ -281,7 +281,7 @@ describe("authenticated workspace preferences", () => {
     });
     await screen.findByText("true:remote:ultra");
     await waitFor(() =>
-      expect(sessionStorage.getItem("deerflow.preferences.alice.pending")).toBe(
+      expect(sessionStorage.getItem("harbor.preferences.alice.pending")).toBe(
         "{}",
       ),
     );
@@ -296,7 +296,7 @@ describe("authenticated workspace preferences", () => {
     const writes = rs.spyOn(Storage.prototype, "setItem");
     act(() => {
       window.dispatchEvent(
-        new StorageEvent("storage", { key: "deerflow.preferences.alice" }),
+        new StorageEvent("storage", { key: "harbor.preferences.alice" }),
       );
     });
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledTimes(2));
@@ -306,7 +306,7 @@ describe("authenticated workspace preferences", () => {
 
   it("stops requests when another tab changes the authenticated account", async () => {
     sessionStorage.setItem(
-      "deerflow.preferences.alice.pending",
+      "harbor.preferences.alice.pending",
       JSON.stringify({ mode: "ultra" }),
     );
     mocks.fetch.mockImplementation(
@@ -322,7 +322,7 @@ describe("authenticated workspace preferences", () => {
     });
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
     expect(
-      sessionStorage.getItem("deerflow.preferences.alice.pending"),
+      sessionStorage.getItem("harbor.preferences.alice.pending"),
     ).toContain("ultra");
   });
 });

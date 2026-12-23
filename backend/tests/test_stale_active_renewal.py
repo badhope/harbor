@@ -7,9 +7,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from test_terminal_store_contract import store as store
 
-from deerflow.config.run_ownership_config import RunOwnershipConfig
-from deerflow.runtime import RunManager, RunStatus
-from deerflow.runtime.runs import manager as manager_module
+from harbor.config.run_ownership_config import RunOwnershipConfig
+from harbor.runtime import RunManager, RunStatus
+from harbor.runtime.runs import manager as manager_module
 
 
 def manager_for(run_store):

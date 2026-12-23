@@ -8,11 +8,11 @@ from types import SimpleNamespace
 import pytest
 
 import app.gateway.auth_disabled as gateway_auth_disabled
-import deerflow.config.deployment_config as deployment_config
-from deerflow.computer.policy import llm_type_of, local_driver_refusal, model_accepts_images, registration_blockers
-from deerflow.config.computer_use_config import ComputerLocalDriverConfig, ComputerUseConfig
-from deerflow.config.deployment_config import DeploymentConfig, gateway_worker_count
-from deerflow.config.hitl_approval_config import HitlApprovalConfig
+import harbor.config.deployment_config as deployment_config
+from harbor.computer.policy import llm_type_of, local_driver_refusal, model_accepts_images, registration_blockers
+from harbor.config.computer_use_config import ComputerLocalDriverConfig, ComputerUseConfig
+from harbor.config.deployment_config import DeploymentConfig, gateway_worker_count
+from harbor.config.hitl_approval_config import HitlApprovalConfig
 
 
 def _make_config(
@@ -43,7 +43,7 @@ def _make_config(
 def test_registration_blockers_matrix(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
     monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
-    monkeypatch.delenv("DEER_FLOW_MULTI_INSTANCE", raising=False)
+    monkeypatch.delenv("HARBOR_MULTI_INSTANCE", raising=False)
 
     disabled_blockers = registration_blockers(_make_config(enabled=False, hitl_enabled=False, multi_instance=True))
     assert [b.code for b in disabled_blockers] == ["DISABLED"]
@@ -90,26 +90,26 @@ def test_local_driver_refusal_signature_and_matrix(monkeypatch: pytest.MonkeyPat
     params = list(inspect.signature(local_driver_refusal).parameters.values())
     assert [p.name for p in params] == ["config"]
 
-    monkeypatch.delenv("DEER_FLOW_ENV", raising=False)
+    monkeypatch.delenv("HARBOR_ENV", raising=False)
     monkeypatch.delenv("ENVIRONMENT", raising=False)
-    monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("HARBOR_AUTH_DISABLED", raising=False)
     monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
     monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
-    monkeypatch.delenv("DEER_FLOW_MULTI_INSTANCE", raising=False)
+    monkeypatch.delenv("HARBOR_MULTI_INSTANCE", raising=False)
 
     cfg = _make_config()
 
     refusal = local_driver_refusal(cfg)
     assert refusal is not None and refusal.code == "LOCAL_MULTI_USER"
 
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "1")
     assert local_driver_refusal(cfg) is None
 
-    monkeypatch.setenv("DEER_FLOW_ENV", "production")
+    monkeypatch.setenv("HARBOR_ENV", "production")
     refusal_prod = local_driver_refusal(cfg)
     assert refusal_prod is not None and refusal_prod.code == "LOCAL_PRODUCTION"
 
-    monkeypatch.delenv("DEER_FLOW_ENV", raising=False)
+    monkeypatch.delenv("HARBOR_ENV", raising=False)
     monkeypatch.setenv("GATEWAY_WORKERS", "3")
     refusal_workers = local_driver_refusal(cfg)
     assert refusal_workers is not None and refusal_workers.code == "MULTI_PROCESS"
@@ -135,7 +135,7 @@ def test_auth_disabled_predicates_are_single_source_of_truth(monkeypatch: pytest
         ("1", None, " PROD ", False),
     ]
     for auth_val, df_env, env_val, expected in cases:
-        for key, value in (("DEER_FLOW_AUTH_DISABLED", auth_val), ("DEER_FLOW_ENV", df_env), ("ENVIRONMENT", env_val)):
+        for key, value in (("HARBOR_AUTH_DISABLED", auth_val), ("HARBOR_ENV", df_env), ("ENVIRONMENT", env_val)):
             if value is None:
                 monkeypatch.delenv(key, raising=False)
             else:

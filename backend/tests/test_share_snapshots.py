@@ -10,11 +10,11 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from support.postgres import asyncpg_test_url
 
-from deerflow.persistence.base import Base
-from deerflow.persistence.postgres_schema import build_asyncpg_connect_args
-from deerflow.persistence.thread_meta.model import ThreadMetaRow
-from deerflow.persistence.thread_shares.model import ShareArtifactRow, ThreadShareRow
-from deerflow.persistence.thread_shares.sql import ThreadShareRepository
+from harbor.persistence.base import Base
+from harbor.persistence.postgres_schema import build_asyncpg_connect_args
+from harbor.persistence.thread_meta.model import ThreadMetaRow
+from harbor.persistence.thread_shares.model import ShareArtifactRow, ThreadShareRow
+from harbor.persistence.thread_shares.sql import ThreadShareRepository
 
 
 @pytest_asyncio.fixture(params=["sqlite", "postgres"])

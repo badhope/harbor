@@ -1,6 +1,6 @@
 """Regression tests for graceful run-task drain on Gateway shutdown.
 
-Guards bytedance/deer-flow issue #3373:
+Guards badhope/harbor issue #3373:
 
     psycopg_pool.PoolClosed: the pool 'pool-1' is already closed
 
@@ -32,8 +32,8 @@ from unittest.mock import AsyncMock
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
-from deerflow.runtime import RunManager, RunStatus
-from deerflow.runtime.runs.store.memory import MemoryRunStore
+from harbor.runtime import RunManager, RunStatus
+from harbor.runtime.runs.store.memory import MemoryRunStore
 
 
 # Module-level so langgraph's get_type_hints (which resolves annotations against
@@ -154,7 +154,7 @@ def runtime_probes(monkeypatch):
     """Observe resource teardown around a real runtime with in-memory persistence."""
     from fastapi import FastAPI
 
-    from deerflow.extensions.registry import ExtensionRegistry
+    from harbor.extensions.registry import ExtensionRegistry
 
     events: list[str] = []
 
@@ -196,16 +196,16 @@ def runtime_probes(monkeypatch):
     def spy_reset_extension_notify_loop():
         events.append("extension_loop_reset")
 
-    monkeypatch.setattr("deerflow.runtime.checkpointer.async_provider.make_checkpointer", probe_checkpointer)
-    monkeypatch.setattr("deerflow.runtime.make_stream_bridge", fake_stream_bridge)
-    monkeypatch.setattr("deerflow.runtime.make_store", fake_store)
-    monkeypatch.setattr("deerflow.persistence.engine.init_engine_from_config", fake_init_engine)
-    monkeypatch.setattr("deerflow.persistence.engine.close_engine", fake_close_engine)
-    monkeypatch.setattr("deerflow.persistence.engine.get_session_factory", fake_session_factory)
-    monkeypatch.setattr("deerflow.runtime.events.store.make_run_event_store", lambda _cfg, **_kwargs: object())
-    monkeypatch.setattr("deerflow.persistence.thread_meta.make_thread_store", lambda _sf, _store: object())
-    monkeypatch.setattr("deerflow.extensions.notify.set_extension_notify_loop", spy_set_extension_notify_loop)
-    monkeypatch.setattr("deerflow.extensions.notify.reset_extension_notify_loop", spy_reset_extension_notify_loop)
+    monkeypatch.setattr("harbor.runtime.checkpointer.async_provider.make_checkpointer", probe_checkpointer)
+    monkeypatch.setattr("harbor.runtime.make_stream_bridge", fake_stream_bridge)
+    monkeypatch.setattr("harbor.runtime.make_store", fake_store)
+    monkeypatch.setattr("harbor.persistence.engine.init_engine_from_config", fake_init_engine)
+    monkeypatch.setattr("harbor.persistence.engine.close_engine", fake_close_engine)
+    monkeypatch.setattr("harbor.persistence.engine.get_session_factory", fake_session_factory)
+    monkeypatch.setattr("harbor.runtime.events.store.make_run_event_store", lambda _cfg, **_kwargs: object())
+    monkeypatch.setattr("harbor.persistence.thread_meta.make_thread_store", lambda _sf, _store: object())
+    monkeypatch.setattr("harbor.extensions.notify.set_extension_notify_loop", spy_set_extension_notify_loop)
+    monkeypatch.setattr("harbor.extensions.notify.reset_extension_notify_loop", spy_reset_extension_notify_loop)
 
     app = FastAPI()
     registry = ExtensionRegistry()
@@ -315,9 +315,9 @@ async def test_langgraph_runtime_resets_extension_loop_when_startup_exits_early(
     def spy_reset_extension_notify_loop():
         events.append("extension_loop_reset")
 
-    monkeypatch.setattr("deerflow.runtime.make_stream_bridge", failing_stream_bridge)
-    monkeypatch.setattr("deerflow.extensions.notify.set_extension_notify_loop", spy_set_extension_notify_loop)
-    monkeypatch.setattr("deerflow.extensions.notify.reset_extension_notify_loop", spy_reset_extension_notify_loop)
+    monkeypatch.setattr("harbor.runtime.make_stream_bridge", failing_stream_bridge)
+    monkeypatch.setattr("harbor.extensions.notify.set_extension_notify_loop", spy_set_extension_notify_loop)
+    monkeypatch.setattr("harbor.extensions.notify.reset_extension_notify_loop", spy_reset_extension_notify_loop)
 
     app = FastAPI()
     startup_config = SimpleNamespace(
@@ -413,7 +413,7 @@ async def test_shutdown_preserves_status_of_run_completed_during_drain():
     """A run that finishes (e.g. success) during the drain window must keep its
     real terminal status — shutdown must not blanket-overwrite it to
     ``interrupted`` in memory or in the store (Copilot review on PR #3381)."""
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
+    from harbor.runtime.runs.store.memory import MemoryRunStore
 
     store = MemoryRunStore()
     rm = RunManager(store=store)
@@ -523,7 +523,7 @@ async def test_shutdown_preserves_staged_terminal_status_after_drain_timeout(mon
     record.task = asyncio.create_task(finalizer())
     try:
         await asyncio.wait_for(started.wait(), timeout=1.0)
-        with caplog.at_level(logging.WARNING, logger="deerflow.runtime.runs.manager"):
+        with caplog.at_level(logging.WARNING, logger="harbor.runtime.runs.manager"):
             await asyncio.wait_for(rm.shutdown(timeout=0.01), timeout=1.0)
 
         assert not record.task.done()
@@ -578,7 +578,7 @@ async def test_shutdown_warns_when_staged_terminal_finalization_fails(monkeypatc
     healthy.task = asyncio.create_task(finalizer(healthy))
     shutdown_task = None
     try:
-        with caplog.at_level(logging.WARNING, logger="deerflow.runtime.runs.manager"):
+        with caplog.at_level(logging.WARNING, logger="harbor.runtime.runs.manager"):
             shutdown_task = asyncio.create_task(rm.shutdown(timeout=1.0))
             await asyncio.wait_for(drain_started.wait(), timeout=1.0)
             allow_finish.set()
@@ -614,7 +614,7 @@ async def test_shutdown_surfaces_failed_interrupted_persist(caplog):
     PR #3381)."""
     import logging
 
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
+    from harbor.runtime.runs.store.memory import MemoryRunStore
 
     class _FailingStore(MemoryRunStore):
         async def update_status(self, *args, **kwargs):
@@ -633,7 +633,7 @@ async def test_shutdown_surfaces_failed_interrupted_persist(caplog):
     record.task = asyncio.create_task(worker())
     try:
         await asyncio.wait_for(started.wait(), timeout=1.0)
-        with caplog.at_level(logging.WARNING, logger="deerflow.runtime.runs.manager"):
+        with caplog.at_level(logging.WARNING, logger="harbor.runtime.runs.manager"):
             await rm.shutdown(timeout=5.0)
         assert "Could not persist interrupted status for run" in caplog.text, caplog.text
     finally:
@@ -652,10 +652,10 @@ async def test_shutdown_executes_a_durable_rollback_accepted_before_drain():
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
 
-    from deerflow.config.run_ownership_config import RunOwnershipConfig
-    from deerflow.runtime.events.store.memory import MemoryRunEventStore
-    from deerflow.runtime.runs.manager import CancelOutcome
-    from deerflow.runtime.runs.worker import RunContext, run_agent
+    from harbor.config.run_ownership_config import RunOwnershipConfig
+    from harbor.runtime.events.store.memory import MemoryRunEventStore
+    from harbor.runtime.runs.manager import CancelOutcome
+    from harbor.runtime.runs.worker import RunContext, run_agent
 
     store = MemoryRunStore()
     ownership = RunOwnershipConfig(heartbeat_enabled=True, lease_seconds=30, grace_seconds=10)
@@ -737,7 +737,7 @@ async def test_shutdown_slow_winner_lookup_still_signals_and_drains_workers():
     signal and finishes cleanup before shutdown returns. The read hangs past
     every budget in play, so an uncapped lookup consumes the whole drain
     window before signalling."""
-    from deerflow.config.run_ownership_config import RunOwnershipConfig
+    from harbor.config.run_ownership_config import RunOwnershipConfig
 
     class _HangingReadStore(MemoryRunStore):
         async def get(self, run_id, **kwargs):
@@ -775,7 +775,7 @@ async def test_shutdown_drains_worker_that_staged_terminal_during_winner_lookup(
     from the stale pre-read snapshot, and its staged result must survive.
     The worker keeps finalizing past the lookup, so a pre-await classification
     still sees it as running and cancels it."""
-    from deerflow.config.run_ownership_config import RunOwnershipConfig
+    from harbor.config.run_ownership_config import RunOwnershipConfig
 
     lookup_entered = asyncio.Event()
 
@@ -815,8 +815,8 @@ async def test_shutdown_signals_the_winner_when_peer_rollback_races_the_lookup()
     the delivery path, not the read's snapshot timing — a rollback committed
     after the read's snapshot but before signalling is a pre-existing narrow
     window (identical on the pre-fix code) bounded by lease recovery."""
-    from deerflow.config.run_ownership_config import RunOwnershipConfig
-    from deerflow.runtime.runs.manager import CancelOutcome
+    from harbor.config.run_ownership_config import RunOwnershipConfig
+    from harbor.runtime.runs.manager import CancelOutcome
 
     lookup_entered = asyncio.Event()
     peer_starting = asyncio.Event()
@@ -868,8 +868,8 @@ async def test_shutdown_timeout_keeps_winners_that_already_returned():
     """One hanging row must not discard the winners other reads already
     returned: a run whose durable rollback was read before the lookup timeout
     still executes rollback, while the unread run falls back to interrupt."""
-    from deerflow.config.run_ownership_config import RunOwnershipConfig
-    from deerflow.runtime.runs.manager import CancelOutcome
+    from harbor.config.run_ownership_config import RunOwnershipConfig
+    from harbor.runtime.runs.manager import CancelOutcome
 
     class _OneSlowReadStore(MemoryRunStore):
         async def get(self, run_id, **kwargs):
@@ -913,7 +913,7 @@ async def test_shutdown_does_not_poison_completion_of_run_finishing_inside_drain
     its real success. The worker mirrors the production finalizer shape — a
     named shielded task whose completion CAS runs after shutdown signalled
     the host — with heartbeat enabled so the owner-guarded CAS is live."""
-    from deerflow.config.run_ownership_config import RunOwnershipConfig
+    from harbor.config.run_ownership_config import RunOwnershipConfig
 
     store = MemoryRunStore()
     cfg = RunOwnershipConfig(heartbeat_enabled=True, lease_seconds=30, grace_seconds=0)
@@ -961,10 +961,10 @@ async def test_shutdown_reads_a_winner_slower_than_a_fixed_cap_but_within_budget
     would advertise a rollback nobody executes while peer retries keep
     getting 202. The worker is still mid-graph when shutdown signals, so the
     CancelledError handler (not the completion CAS) decides the outcome."""
-    from deerflow.config.run_ownership_config import RunOwnershipConfig
-    from deerflow.runtime.events.store.memory import MemoryRunEventStore
-    from deerflow.runtime.runs.manager import CancelOutcome
-    from deerflow.runtime.runs.worker import RunContext, run_agent
+    from harbor.config.run_ownership_config import RunOwnershipConfig
+    from harbor.runtime.events.store.memory import MemoryRunEventStore
+    from harbor.runtime.runs.manager import CancelOutcome
+    from harbor.runtime.runs.worker import RunContext, run_agent
 
     class _SlowReadStore(MemoryRunStore):
         async def get(self, run_id, **kwargs):
@@ -1026,7 +1026,7 @@ async def test_shutdown_retrieves_exception_of_tail_that_crashed_during_lookup(c
     awaits the winner read must stay in the drain: its exception is retrieved
     and warned with the run_id instead of surfacing as a bare 'Task exception
     was never retrieved' at loop teardown."""
-    from deerflow.config.run_ownership_config import RunOwnershipConfig
+    from harbor.config.run_ownership_config import RunOwnershipConfig
 
     lookup_entered = asyncio.Event()
 
@@ -1049,7 +1049,7 @@ async def test_shutdown_retrieves_exception_of_tail_that_crashed_during_lookup(c
 
     record.task = asyncio.create_task(worker())
     await asyncio.sleep(0)
-    with caplog.at_level(logging.WARNING, logger="deerflow.runtime.runs.manager"):
+    with caplog.at_level(logging.WARNING, logger="harbor.runtime.runs.manager"):
         await rm.shutdown(timeout=2.0)
     assert record.task.done() and not record.task.cancelled()
     assert record.task.exception() is not None, "shutdown dropped the crashed tail from the drain"
@@ -1064,7 +1064,7 @@ async def test_shutdown_drains_timed_out_read_cleanup_before_returning():
     drain so Gateway teardown cannot dispose the persistence engine while
     the session is closing — even when the run worker finishes early and
     budget remains."""
-    from deerflow.config.run_ownership_config import RunOwnershipConfig
+    from harbor.config.run_ownership_config import RunOwnershipConfig
 
     read_cancelled = asyncio.Event()
     read_cleanup_done = asyncio.Event()
@@ -1109,7 +1109,7 @@ async def test_shutdown_drains_read_cleanup_alongside_self_settling_worker():
     is reclassified into the drain (not cancelled from the stale snapshot),
     and the timed-out read's cleanup shares the same bounded drain budget:
     both must settle before shutdown returns."""
-    from deerflow.config.run_ownership_config import RunOwnershipConfig
+    from harbor.config.run_ownership_config import RunOwnershipConfig
 
     read_cleanup_done = asyncio.Event()
 
@@ -1144,7 +1144,7 @@ async def test_shutdown_drains_read_cleanup_alongside_self_settling_worker():
 @pytest.mark.asyncio
 async def test_shutdown_collects_read_failure_after_drain_budget(caplog):
     """Shutdown remains bounded and logs a read failure that arrives later."""
-    from deerflow.config.run_ownership_config import RunOwnershipConfig
+    from harbor.config.run_ownership_config import RunOwnershipConfig
 
     read_cancelled = asyncio.Event()
     allow_cleanup = asyncio.Event()
@@ -1169,7 +1169,7 @@ async def test_shutdown_collects_read_failure_after_drain_budget(caplog):
     await rm.set_status(record.run_id, RunStatus.running)
     record.task = asyncio.create_task(asyncio.Event().wait())
 
-    with caplog.at_level(logging.INFO, logger="deerflow.runtime.runs.manager"):
+    with caplog.at_level(logging.INFO, logger="harbor.runtime.runs.manager"):
         try:
             await asyncio.wait_for(rm.shutdown(timeout=0.5), timeout=2.0)
             assert read_cancelled.is_set()
@@ -1198,7 +1198,7 @@ async def test_shutdown_persists_interrupted_despite_wedged_read_cleanup(caplog)
     trailing interrupted-status persistence needs: with the rest of the
     store healthy, the durable row must still become interrupted instead of
     staying running for orphan reconciliation to reclaim as error."""
-    from deerflow.config.run_ownership_config import RunOwnershipConfig
+    from harbor.config.run_ownership_config import RunOwnershipConfig
 
     read_cancelled = asyncio.Event()
     release_cleanup = asyncio.Event()
@@ -1235,7 +1235,7 @@ async def test_shutdown_persists_interrupted_despite_wedged_read_cleanup(caplog)
     await asyncio.sleep(0)
     loop = asyncio.get_running_loop()
     started = loop.time()
-    with caplog.at_level(logging.WARNING, logger="deerflow.runtime.runs.manager"):
+    with caplog.at_level(logging.WARNING, logger="harbor.runtime.runs.manager"):
         await rm.shutdown(timeout=1.0)
     elapsed = loop.time() - started
     assert read_cancelled.is_set(), "the wedged lookup read was never cancelled"

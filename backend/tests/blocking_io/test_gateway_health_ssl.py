@@ -39,8 +39,8 @@ from app.gateway.health import (
     _probe_provisioner,
     readiness_payload,
 )
-from deerflow.config.checkpointer_config import CheckpointerConfig
-from deerflow.runtime import MemoryStreamBridge
+from harbor.config.checkpointer_config import CheckpointerConfig
+from harbor.runtime import MemoryStreamBridge
 
 pytestmark = pytest.mark.asyncio
 
@@ -352,7 +352,7 @@ async def test_provisioner_probe_loads_tls_off_loop(
         assert status_code == 200
         assert payload == {
             "status": "ready",
-            "service": "deer-flow-gateway",
+            "service": "harbor-gateway",
             "database": PROBE_NOT_CONFIGURED,
             "checkpointer": PROBE_NOT_CONFIGURED,
             "stream_bridge": PROBE_NOT_CONFIGURED,

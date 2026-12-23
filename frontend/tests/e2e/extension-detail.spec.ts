@@ -23,14 +23,14 @@ const moduleSource = `export default {
 
 const agentTeamsListing = {
   kind: "extension",
-  id: "deer-flow/deerflow-extension-agent-teams",
+  id: "harbor/harbor-extension-agent-teams",
   namespace: "community.agent-teams",
   icon: "users",
   distribution: {
     type: "pypi",
-    package: "deerflow-extension-agent-teams",
+    package: "harbor-extension-agent-teams",
   },
-  repository_url: "https://github.com/deer-flow/deerflow-extension-agent-teams",
+  repository_url: "https://github.com/harbor/harbor-extension-agent-teams",
   locales: {
     en: {
       title: "Agent teams",
@@ -104,7 +104,7 @@ for (const locale of ["zh-CN", "en-US"]) {
       }),
     ).toBeVisible();
     await expect(
-      page.getByText("deerflow-extension-agent-teams", { exact: true }),
+      page.getByText("harbor-extension-agent-teams", { exact: true }),
     ).toBeVisible();
     const directory = process.env.CAPABILITY_SCREENSHOT_DIR;
     if (directory) {
@@ -147,7 +147,7 @@ for (const locale of ["zh-CN", "en-US"]) {
       .getByText(zh ? "技术信息" : "Technical details", { exact: true })
       .click();
     await expect(
-      page.getByText("deerflow-extension-agent-teams", { exact: true }),
+      page.getByText("harbor-extension-agent-teams", { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole("button", {
@@ -198,7 +198,7 @@ test("the empty search result waits for the Registry response", async ({
   ).toBeVisible();
   // The term matches no bundled or installed entry; with the Registry response
   // still in flight, the gallery must not announce an empty result yet.
-  await search.fill("deerflow-extension-agent-teams");
+  await search.fill("harbor-extension-agent-teams");
   await expect(
     page.getByText("No matching extensions.", { exact: true }),
   ).toBeHidden();

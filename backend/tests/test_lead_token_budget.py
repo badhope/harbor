@@ -10,22 +10,22 @@ from langchain_core.tools import InjectedToolCallId, tool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
-from deerflow.agents.lead_agent.agent import build_middlewares
-from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
-from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
-from deerflow.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
-from deerflow.agents.middlewares.todo_middleware import TodoMiddleware, is_todo_reminder_message
-from deerflow.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
-from deerflow.agents.middlewares.token_usage_middleware import TOKEN_USAGE_ATTRIBUTION_KEY, CompletedSubagentUsageMiddleware, TokenUsageMiddleware
-from deerflow.agents.thread_state import ThreadState
-from deerflow.config.app_config import AppConfig
-from deerflow.config.loop_detection_config import LoopDetectionConfig
-from deerflow.config.memory_config import MemoryConfig
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.config.summarization_config import SummarizationConfig
-from deerflow.config.token_budget_config import TokenBudgetConfig
-from deerflow.config.token_usage_config import TokenUsageConfig
-from deerflow.tools.builtins.task_tool import _task_result_command
+from harbor.agents.lead_agent.agent import build_middlewares
+from harbor.agents.middlewares.durable_context_middleware import DurableContextMiddleware
+from harbor.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
+from harbor.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
+from harbor.agents.middlewares.todo_middleware import TodoMiddleware, is_todo_reminder_message
+from harbor.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
+from harbor.agents.middlewares.token_usage_middleware import TOKEN_USAGE_ATTRIBUTION_KEY, CompletedSubagentUsageMiddleware, TokenUsageMiddleware
+from harbor.agents.thread_state import ThreadState
+from harbor.config.app_config import AppConfig
+from harbor.config.loop_detection_config import LoopDetectionConfig
+from harbor.config.memory_config import MemoryConfig
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.config.summarization_config import SummarizationConfig
+from harbor.config.token_budget_config import TokenBudgetConfig
+from harbor.config.token_usage_config import TokenUsageConfig
+from harbor.tools.builtins.task_tool import _task_result_command
 
 _ACCOUNTING_MIDDLEWARE_TYPES = (TokenBudgetMiddleware, TokenUsageMiddleware, CompletedSubagentUsageMiddleware)
 
@@ -44,7 +44,7 @@ class _ToolCallingModel(FakeMessagesListChatModel):
 )
 async def test_lead_budget_counts_last_subagent_batch_across_same_run_continuation(async_graph, child_tokens, usage_enabled):
     app_config = AppConfig(
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         memory=MemoryConfig(enabled=False),
         summarization=SummarizationConfig(enabled=False),
         token_budget=TokenBudgetConfig(enabled=True, max_tokens=1000),
@@ -124,7 +124,7 @@ async def test_lead_budget_counts_last_subagent_batch_across_same_run_continuati
 @pytest.mark.parametrize("async_graph", [False, True], ids=["sync", "async"])
 async def test_lead_budget_counts_subagent_batch_across_todo_reminder(async_graph):
     app_config = AppConfig(
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         memory=MemoryConfig(enabled=False),
         summarization=SummarizationConfig(enabled=False),
         token_budget=TokenBudgetConfig(enabled=True, max_tokens=1000),
@@ -187,7 +187,7 @@ async def test_lead_budget_counts_subagent_batch_across_todo_reminder(async_grap
 def test_disabled_budget_preserves_attribution_after_subagent_call_limit():
     """Default tracking must describe the calls retained by the real limit."""
     app_config = AppConfig(
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         memory=MemoryConfig(enabled=False),
         summarization=SummarizationConfig(enabled=False),
         token_budget=TokenBudgetConfig(enabled=False),
@@ -228,7 +228,7 @@ def test_disabled_budget_preserves_attribution_after_subagent_call_limit():
 async def test_enabled_budget_attribution_matches_calls_retained_by_guards(async_graph, guard):
     """Enabled budgeting must preserve attribution after actual call guards."""
     app_config = AppConfig(
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         memory=MemoryConfig(enabled=False),
         summarization=SummarizationConfig(enabled=False),
         token_budget=TokenBudgetConfig(enabled=True, max_tokens=1000 if guard == "budget" else 10000),

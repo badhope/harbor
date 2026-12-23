@@ -30,14 +30,14 @@ from support.symlinks import symlink_or_skip
 from app.gateway.auth.models import User
 from app.gateway.deps import get_config
 from app.gateway.routers import integrations as integrations_router
-from deerflow.config import paths as paths_module
-from deerflow.config.paths import Paths
-from deerflow.integrations import lark_cli
-from deerflow.sandbox.sandbox import Sandbox
-from deerflow.sandbox.tools import _lark_cli_env_from_runtime
-from deerflow.skills.storage import reset_skill_storage
-from deerflow.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
-from deerflow.skills.types import SkillCategory
+from harbor.config import paths as paths_module
+from harbor.config.paths import Paths
+from harbor.integrations import lark_cli
+from harbor.sandbox.sandbox import Sandbox
+from harbor.sandbox.tools import _lark_cli_env_from_runtime
+from harbor.skills.storage import reset_skill_storage
+from harbor.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
+from harbor.skills.types import SkillCategory
 
 
 def _skill_content(name: str) -> str:
@@ -74,7 +74,7 @@ def _config(skills_root: Path):
         skills=SimpleNamespace(
             get_skills_path=lambda: skills_root,
             container_path="/mnt/skills",
-            use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage",
+            use="harbor.skills.storage.local_skill_storage:LocalSkillStorage",
         )
     )
 
@@ -425,7 +425,7 @@ def test_managed_sandbox_runtime_accepts_prestaged_airgapped_tree(monkeypatch, t
 def test_offline_runtime_readonly_directories_survive_rollback_and_retry(monkeypatch, tmp_path, readonly):
     _patch_paths(monkeypatch, tmp_path / "home")
     config = _config(tmp_path / "skills")
-    config.sandbox = SimpleNamespace(use="deerflow.community.aio_sandbox:AioSandboxProvider")
+    config.sandbox = SimpleNamespace(use="harbor.community.aio_sandbox:AioSandboxProvider")
     source = tmp_path / "offline"
     _write_offline_runtime(source)
     monkeypatch.setenv(lark_cli.LARK_CLI_SANDBOX_RUNTIME_SOURCE_ENV, str(source))
@@ -488,7 +488,7 @@ def test_offline_runtime_readonly_directories_survive_rollback_and_retry(monkeyp
 def test_offline_runtime_mode_restore_failure_rolls_back_and_retries(monkeypatch, tmp_path):
     _patch_paths(monkeypatch, tmp_path / "home")
     config = _config(tmp_path / "skills")
-    config.sandbox = SimpleNamespace(use="deerflow.community.aio_sandbox:AioSandboxProvider")
+    config.sandbox = SimpleNamespace(use="harbor.community.aio_sandbox:AioSandboxProvider")
     source = tmp_path / "offline"
     _write_offline_runtime(source)
     monkeypatch.setenv(lark_cli.LARK_CLI_SANDBOX_RUNTIME_SOURCE_ENV, str(source))
@@ -750,7 +750,7 @@ def test_aio_install_provisions_matching_linux_sandbox_runtime(monkeypatch, tmp_
     (skills_root / "public").mkdir(parents=True)
     (skills_root / "custom").mkdir()
     config = _config(skills_root)
-    config.sandbox = SimpleNamespace(use="deerflow.community.aio_sandbox:AioSandboxProvider")
+    config.sandbox = SimpleNamespace(use="harbor.community.aio_sandbox:AioSandboxProvider")
     archive = _make_lark_cli_source_zip(tmp_path)
     provisioned_versions: list[str] = []
 
@@ -777,7 +777,7 @@ def test_remote_provisioner_install_skips_gateway_sandbox_runtime(monkeypatch, t
     (skills_root / "custom").mkdir()
     config = _config(skills_root)
     config.sandbox = SimpleNamespace(
-        use="deerflow.community.aio_sandbox:AioSandboxProvider",
+        use="harbor.community.aio_sandbox:AioSandboxProvider",
         provisioner_url="http://provisioner:8002",
     )
     archive = _make_lark_cli_source_zip(tmp_path)
@@ -802,7 +802,7 @@ def test_remote_provisioner_install_skips_gateway_sandbox_runtime(monkeypatch, t
 
 def test_status_runtime_mode_none_for_non_aio(monkeypatch, tmp_path) -> None:
     config = _config(tmp_path / "skills")
-    config.sandbox = SimpleNamespace(use="deerflow.sandbox.local:LocalSandboxProvider")
+    config.sandbox = SimpleNamespace(use="harbor.sandbox.local:LocalSandboxProvider")
     mode, ready, detail, probed = lark_cli._resolve_sandbox_runtime_readiness(config, probe=True)
     assert mode == "none"
     assert ready is False
@@ -813,7 +813,7 @@ def test_status_runtime_mode_none_for_non_aio(monkeypatch, tmp_path) -> None:
 def test_status_runtime_mode_gateway_download_ready(monkeypatch, tmp_path) -> None:
     _patch_paths(monkeypatch, tmp_path / "home")
     config = _config(tmp_path / "skills")
-    config.sandbox = SimpleNamespace(use="deerflow.community.aio_sandbox:AioSandboxProvider")
+    config.sandbox = SimpleNamespace(use="harbor.community.aio_sandbox:AioSandboxProvider")
 
     # Stage a valid runtime dir so validation passes.
     runtime = lark_cli.lark_cli_managed_sandbox_dir()
@@ -836,7 +836,7 @@ def test_status_runtime_mode_gateway_download_ready(monkeypatch, tmp_path) -> No
 def test_status_runtime_mode_gateway_download_not_ready(monkeypatch, tmp_path) -> None:
     _patch_paths(monkeypatch, tmp_path / "home")
     config = _config(tmp_path / "skills")
-    config.sandbox = SimpleNamespace(use="deerflow.community.aio_sandbox:AioSandboxProvider")
+    config.sandbox = SimpleNamespace(use="harbor.community.aio_sandbox:AioSandboxProvider")
     mode, ready, detail, probed = lark_cli._resolve_sandbox_runtime_readiness(config, probe=True)
     assert mode == "gateway-download"
     assert ready is False
@@ -847,7 +847,7 @@ def test_status_runtime_mode_gateway_download_not_ready(monkeypatch, tmp_path) -
 def test_status_runtime_mode_init_container_ready(monkeypatch, tmp_path) -> None:
     config = _config(tmp_path / "skills")
     config.sandbox = SimpleNamespace(
-        use="deerflow.community.aio_sandbox:AioSandboxProvider",
+        use="harbor.community.aio_sandbox:AioSandboxProvider",
         provisioner_url="http://provisioner:8002",
     )
     monkeypatch.setattr(lark_cli, "_probe_provisioner_capabilities", lambda _config: {"lark_cli_init_image": True, "lark_cli_broker_image": False})
@@ -861,7 +861,7 @@ def test_status_runtime_mode_init_container_ready(monkeypatch, tmp_path) -> None
 def test_status_runtime_mode_broker_supersedes_init_container(monkeypatch, tmp_path) -> None:
     config = _config(tmp_path / "skills")
     config.sandbox = SimpleNamespace(
-        use="deerflow.community.aio_sandbox:AioSandboxProvider",
+        use="harbor.community.aio_sandbox:AioSandboxProvider",
         provisioner_url="http://provisioner:8002",
     )
     # Broker (Pattern B) wins even when the init image is also configured.
@@ -876,7 +876,7 @@ def test_status_runtime_mode_broker_supersedes_init_container(monkeypatch, tmp_p
 def test_status_runtime_mode_init_container_not_configured(monkeypatch, tmp_path) -> None:
     config = _config(tmp_path / "skills")
     config.sandbox = SimpleNamespace(
-        use="deerflow.community.aio_sandbox:AioSandboxProvider",
+        use="harbor.community.aio_sandbox:AioSandboxProvider",
         provisioner_url="http://provisioner:8002",
     )
     monkeypatch.setattr(lark_cli, "_probe_provisioner_capabilities", lambda _config: {"lark_cli_init_image": False, "lark_cli_broker_image": False})
@@ -890,7 +890,7 @@ def test_status_runtime_mode_init_container_not_configured(monkeypatch, tmp_path
 def test_status_runtime_mode_init_container_unreachable(monkeypatch, tmp_path) -> None:
     config = _config(tmp_path / "skills")
     config.sandbox = SimpleNamespace(
-        use="deerflow.community.aio_sandbox:AioSandboxProvider",
+        use="harbor.community.aio_sandbox:AioSandboxProvider",
         provisioner_url="http://provisioner:8002",
     )
     monkeypatch.setattr(lark_cli, "_probe_provisioner_capabilities", lambda _config: None)
@@ -904,7 +904,7 @@ def test_status_runtime_mode_init_container_unreachable(monkeypatch, tmp_path) -
 def test_status_runtime_probe_skipped_when_not_requested(monkeypatch, tmp_path) -> None:
     config = _config(tmp_path / "skills")
     config.sandbox = SimpleNamespace(
-        use="deerflow.community.aio_sandbox:AioSandboxProvider",
+        use="harbor.community.aio_sandbox:AioSandboxProvider",
         provisioner_url="http://provisioner:8002",
     )
 
@@ -923,7 +923,7 @@ def test_status_explicitly_reports_remote_runtime_probe_state(monkeypatch, tmp_p
     _patch_paths(monkeypatch, tmp_path / "home")
     config = _config(tmp_path / "skills")
     config.sandbox = SimpleNamespace(
-        use="deerflow.community.aio_sandbox:AioSandboxProvider",
+        use="harbor.community.aio_sandbox:AioSandboxProvider",
         provisioner_url="http://provisioner:8002",
     )
     monkeypatch.setattr(
@@ -953,7 +953,7 @@ def test_sandbox_lark_broker_active_uses_tight_hot_path_timeout(monkeypatch, tmp
     _reset_broker_mode_cache()
     config = _config(tmp_path / "skills")
     config.sandbox = SimpleNamespace(
-        use="deerflow.community.aio_sandbox:AioSandboxProvider",
+        use="harbor.community.aio_sandbox:AioSandboxProvider",
         provisioner_url="http://provisioner:8002",
     )
     seen: dict[str, float] = {}
@@ -975,7 +975,7 @@ def test_sandbox_lark_broker_active_caches_negative_result(monkeypatch, tmp_path
     _reset_broker_mode_cache()
     config = _config(tmp_path / "skills")
     config.sandbox = SimpleNamespace(
-        use="deerflow.community.aio_sandbox:AioSandboxProvider",
+        use="harbor.community.aio_sandbox:AioSandboxProvider",
         provisioner_url="http://provisioner:8002",
     )
     calls = {"n": 0}
@@ -998,7 +998,7 @@ def test_sandbox_lark_broker_active_false_without_remote_provisioner(monkeypatch
     """Local AIO (no provisioner URL) never probes and is never broker mode."""
     _reset_broker_mode_cache()
     config = _config(tmp_path / "skills")
-    config.sandbox = SimpleNamespace(use="deerflow.community.aio_sandbox:AioSandboxProvider")
+    config.sandbox = SimpleNamespace(use="harbor.community.aio_sandbox:AioSandboxProvider")
 
     def _fail(_config, *, timeout):  # pragma: no cover - must not be called
         raise AssertionError("no provisioner should be probed without a provisioner_url")
@@ -1015,7 +1015,7 @@ def test_sandbox_lark_broker_active_recovers_after_failed_probe(monkeypatch, tmp
     _reset_broker_mode_cache()
     config = _config(tmp_path / "skills")
     config.sandbox = SimpleNamespace(
-        use="deerflow.community.aio_sandbox:AioSandboxProvider",
+        use="harbor.community.aio_sandbox:AioSandboxProvider",
         provisioner_url="http://provisioner:8002",
     )
     clock = SimpleNamespace(now=100.0)
@@ -1049,7 +1049,7 @@ def test_sandbox_lark_broker_active_preserves_confirmed_mode_through_probe_failu
     _reset_broker_mode_cache()
     config = _config(tmp_path / "skills")
     config.sandbox = SimpleNamespace(
-        use="deerflow.community.aio_sandbox:AioSandboxProvider",
+        use="harbor.community.aio_sandbox:AioSandboxProvider",
         provisioner_url="http://provisioner:8002",
     )
     clock = SimpleNamespace(now=100.0)
@@ -1079,7 +1079,7 @@ def test_sandbox_lark_broker_active_preserves_confirmed_mode_through_probe_failu
 def test_unknown_broker_capability_cannot_authorize_credential_mounts(monkeypatch, tmp_path, payload):
     _reset_broker_mode_cache()
     config = _config(tmp_path / "skills")
-    config.sandbox = SimpleNamespace(use="deerflow.community.aio_sandbox:AioSandboxProvider", provisioner_url="http://provisioner:8002")
+    config.sandbox = SimpleNamespace(use="harbor.community.aio_sandbox:AioSandboxProvider", provisioner_url="http://provisioner:8002")
     monkeypatch.setattr(lark_cli, "_probe_provisioner_capabilities", lambda *_args, **_kwargs: payload)
     try:
         with pytest.raises(RuntimeError, match="capabilit"):
@@ -1091,7 +1091,7 @@ def test_unknown_broker_capability_cannot_authorize_credential_mounts(monkeypatc
 def test_broker_capability_cache_is_scoped_to_provisioner(monkeypatch, tmp_path):
     _reset_broker_mode_cache()
     config = _config(tmp_path / "skills")
-    config.sandbox = SimpleNamespace(use="deerflow.community.aio_sandbox:AioSandboxProvider", provisioner_url="http://old-provisioner:8002")
+    config.sandbox = SimpleNamespace(use="harbor.community.aio_sandbox:AioSandboxProvider", provisioner_url="http://old-provisioner:8002")
     probe = MagicMock(side_effect=[{"lark_cli_broker_image": False}, {"lark_cli_broker_image": True}])
     monkeypatch.setattr(lark_cli, "_probe_provisioner_capabilities", probe)
     try:
@@ -1244,7 +1244,7 @@ def test_lark_cli_env_from_runtime_refuses_unverified_broker_mode():
 
 
 def test_aio_constructor_without_attestation_refuses_lark_commands(monkeypatch):
-    from deerflow.community.aio_sandbox import aio_sandbox
+    from harbor.community.aio_sandbox import aio_sandbox
 
     monkeypatch.setattr(aio_sandbox, "AioSandboxClient", MagicMock())
     sandbox = aio_sandbox.AioSandbox("unattested", "https://sandbox.example.test")
@@ -1267,7 +1267,7 @@ def test_lark_command_overlay_uses_actual_sandbox_mode(monkeypatch, broker):
 
     env = _lark_cli_env_from_runtime(runtime, "lark-cli auth status", sandbox_paths=True, sandbox=sandbox)
 
-    assert ("DEERFLOW_LARK_BROKER_URL" in env) is broker
+    assert ("HARBOR_LARK_BROKER_URL" in env) is broker
     assert ("LARKSUITE_CLI_CONFIG_DIR" in env) is not broker
     probe.assert_not_called()
 
@@ -1313,7 +1313,7 @@ def test_brokerless_sandbox_provider_keeps_non_broker_overlay(monkeypatch):
 
     env = _lark_cli_env_from_runtime(runtime, "lark-cli auth status", sandbox_paths=True, sandbox=sandbox)
 
-    assert "DEERFLOW_LARK_BROKER_URL" not in env
+    assert "HARBOR_LARK_BROKER_URL" not in env
     assert "LARKSUITE_CLI_CONFIG_DIR" in env
     probe.assert_not_called()
 
@@ -1732,7 +1732,7 @@ def test_resolve_lark_cli_path_prefers_managed_gateway_cli(monkeypatch, tmp_path
     assert lark_cli._resolve_lark_cli_path() == str(managed_bin)
 
 
-def test_install_managed_gateway_lark_cli_uses_deerflow_prefix(monkeypatch, tmp_path):
+def test_install_managed_gateway_lark_cli_uses_harbor_prefix(monkeypatch, tmp_path):
     _patch_paths(monkeypatch, tmp_path / "home")
     captured: dict[str, object] = {}
 
@@ -1808,7 +1808,7 @@ def test_install_lark_integration_installs_managed_gateway_cli_before_skill_pack
 def test_lark_upgrade_keeps_matching_components_on_failure(monkeypatch, tmp_path, failure):
     _patch_paths(monkeypatch, tmp_path / "home")
     config = _config(tmp_path / "skills")
-    config.sandbox = SimpleNamespace(use="deerflow.community.aio_sandbox:AioSandboxProvider")
+    config.sandbox = SimpleNamespace(use="harbor.community.aio_sandbox:AioSandboxProvider")
     gateway = lark_cli.lark_cli_managed_gateway_dir() / "node_modules" / ".bin" / "lark-cli"
     sandbox = lark_cli.lark_cli_managed_sandbox_dir()
     pack = lark_cli.lark_integration_root()
@@ -3759,7 +3759,7 @@ def _status_with_host_paths() -> lark_cli.LarkIntegrationStatus:
         skills_installed=27,
         installed_skills=("lark-doc",),
         enabled_skills=("lark-doc",),
-        install_path="/home/deer-flow/.deer-flow/integrations/skills/lark-cli",
+        install_path="/home/harbor/.harbor/integrations/skills/lark-cli",
         cli=lark_cli.LarkCliProbe(available=True, path="/usr/bin/lark-cli", version="1.0.65"),
         auth=lark_cli.LarkAuthProbe(status="authenticated", user="alice"),
     )
@@ -3788,7 +3788,7 @@ def test_lark_status_exposes_host_paths_for_admin(monkeypatch, tmp_path):
     with TestClient(app) as client:
         body = client.get("/api/integrations/lark/status").json()
 
-    assert body["install_path"] == "/home/deer-flow/.deer-flow/integrations/skills/lark-cli"
+    assert body["install_path"] == "/home/harbor/.harbor/integrations/skills/lark-cli"
     assert body["cli"]["path"] == "/usr/bin/lark-cli"
 
 

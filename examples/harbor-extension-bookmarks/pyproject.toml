@@ -1,0 +1,18 @@
+[project]
+name = "harbor-extension-bookmarks"
+version = "0.2.0"
+description = "Pi-inspired conversation bookmarks for the Harbor full-stack plugin API"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["THIRD_PARTY_NOTICES.md"]
+dependencies = ["harbor-extension-api>=0.2.3,<0.3"]
+
+[project.entry-points."harbor.extensions"]
+bookmarks = "harbor_extension_bookmarks:install"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["harbor_extension_bookmarks"]

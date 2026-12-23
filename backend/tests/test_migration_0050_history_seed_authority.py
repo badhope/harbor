@@ -10,10 +10,10 @@ from sqlalchemy.exc import DBAPIError
 from test_history_seed_fencing import history
 from test_history_seed_fencing import seed_db as seed_db
 
-from deerflow.persistence import bootstrap
-from deerflow.runtime.events.producer import history_seed_authority, producer_scope
-from deerflow.runtime.journal import build_checkpoint_history_seed_events
-from deerflow.runtime.runs.schemas import ThreadOperationKind
+from harbor.persistence import bootstrap
+from harbor.runtime.events.producer import history_seed_authority, producer_scope
+from harbor.runtime.journal import build_checkpoint_history_seed_events
+from harbor.runtime.runs.schemas import ThreadOperationKind
 
 
 @pytest.mark.asyncio

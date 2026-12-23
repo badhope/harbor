@@ -1,18 +1,18 @@
 [project]
-name = "deer-flow"
-version = "2.3.0-dev"
+name = "harbor"
+version = "0.0.1"
 description = "LangGraph-based AI agent system with sandbox execution capabilities"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "deerflow-harness",
-    # Direct dependency on purpose, even though deerflow-harness already pulls
+    "harbor-harness",
+    # Direct dependency on purpose, even though harbor-harness already pulls
     # it in: app/gateway/app.py and app/gateway/services.py import the public
     # contract package themselves (the extension principal resolver, and the
     # provenance key set the state route strips). Those are the app layer's own
     # imports of a package whose whole point is a stable public surface, so the
     # app declares them rather than relying on the harness to keep supplying it.
-    "deerflow-extension-api",
+    "harbor-extension-api",
     "fastapi>=0.115.0",
     "httpx>=0.28.0",
     "websockets>=16.0,<17",
@@ -43,22 +43,22 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-postgres = ["deerflow-harness[postgres]"]
-redis = ["deerflow-harness[redis]"]
+postgres = ["harbor-harness[postgres]"]
+redis = ["harbor-harness[redis]"]
 discord = ["discord.py>=2.7.0"]
 buzz = ["coincurve>=20.0.0"]
-monocle = ["deerflow-harness[monocle]"]
-ollama = ["deerflow-harness[ollama]"]
-browser = ["deerflow-harness[browser]"]
-memory-zh = ["deerflow-harness[memory-zh]"]
+monocle = ["harbor-harness[monocle]"]
+ollama = ["harbor-harness[ollama]"]
+browser = ["harbor-harness[browser]"]
+memory-zh = ["harbor-harness[memory-zh]"]
 # Remote sandbox provider SDKs, so a Docker build can select them with UV_EXTRAS
 # and still resolve them from uv.lock.
-opensandbox = ["deerflow-harness[opensandbox]"]
-boxd = ["deerflow-harness[boxd]"]
-tenki = ["deerflow-harness[tenki]"]
+opensandbox = ["harbor-harness[opensandbox]"]
+boxd = ["harbor-harness[boxd]"]
+tenki = ["harbor-harness[tenki]"]
 
 [dependency-groups]
-# Managed extension packages are added here by `deerflow extensions install`.
+# Managed extension packages are added here by `harbor extensions install`.
 # Keeping them separate from development tooling lets every startup mode sync
 # the same locked runtime set without promoting those packages to core deps.
 extensions = []
@@ -71,7 +71,7 @@ dev = [
     # Only docker/provisioner/app.py and the provisioner tests import the
     # Kubernetes client; the provisioner image installs it directly. Keeping it
     # in the dev group lets those tests run without forcing it onto every
-    # deerflow-harness install.
+    # harbor-harness install.
     "kubernetes>=30.0.0",
     "prompt-toolkit>=3.0.0",
     "pytest>=9.0.3",
@@ -81,14 +81,14 @@ dev = [
     # other Python/CPU combinations need a C compiler + Python headers (see extension README).
     "quickjs==1.19.4; sys_platform != 'win32'",
     "ruff>=0.14.11",
-    # Monocle tracer (also the deerflow-harness[monocle] extra); kept in the dev
+    # Monocle tracer (also the harbor-harness[monocle] extra); kept in the dev
     # group so the tracing tests can import it without forcing it onto installs.
     "monocle_apptrace>=0.8.8",
-    # redis is an optional runtime extra (deerflow-harness[redis]); pin it in the
+    # redis is an optional runtime extra (harbor-harness[redis]); pin it in the
     # dev group so the stream-bridge tests can always import/exercise the redis
     # bridge without forcing it onto production installs.
     "redis>=5.0.0",
-    # TUI runtime dep (also declared as the deerflow-harness[tui] extra); kept in
+    # TUI runtime dep (also declared as the harbor-harness[tui] extra); kept in
     # the dev group so the terminal workbench can be run and tested locally / in CI.
     "textual>=0.80",
 ]
@@ -111,8 +111,8 @@ default-groups = ["dev", "extensions"]
 # pin is not grounded in any API incompatibility: websockets 16's only
 # breaking change is requiring Python >=3.10 (we require >=3.12), the sdk
 # only imports `websockets.asyncio.client`/`websockets.exceptions` (both
-# 16-compatible), and DeerFlow never uses the sdk's WebSocket transport
-# (httpx/SSE only). DeerFlow does have one direct consumer of its own: the Buzz
+# 16-compatible), and Harbor never uses the sdk's WebSocket transport
+# (httpx/SSE only). Harbor does have one direct consumer of its own: the Buzz
 # channel (`app/channels/buzz.py`) imports the top-level `websockets` package and
 # calls `websockets.connect()`, which in 16.0 is the same asyncio client the sdk
 # uses, re-exported at the package root -- so it is covered by the same
@@ -127,5 +127,5 @@ override-dependencies = ["websockets==16.0"]
 members = ["packages/harness", "packages/extension-api"]
 
 [tool.uv.sources]
-deerflow-harness = { workspace = true }
-deerflow-extension-api = { workspace = true }
+harbor-harness = { workspace = true }
+harbor-extension-api = { workspace = true }

@@ -13,8 +13,8 @@ from support.run_start import reporting_reuse
 
 from app.gateway import services
 from app.gateway.routers import thread_runs
-from deerflow.runtime import DisconnectMode, RunRecord, RunStatus
-from deerflow.runtime.stream_bridge.memory import MemoryStreamBridge
+from harbor.runtime import DisconnectMode, RunRecord, RunStatus
+from harbor.runtime.stream_bridge.memory import MemoryStreamBridge
 
 
 @pytest_asyncio.fixture

@@ -10,18 +10,18 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, messages_to_dict
 from langgraph.runtime import Runtime
 
-from deerflow.agents.language import UI_LANGUAGES
-from deerflow.agents.memory import summarization_hook
-from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-from deerflow.agents.memory.backends.deermem.deermem.core import updater as memory_updater
-from deerflow.agents.memory.backends.deermem.deermem.core.message_processing import filter_messages_for_memory
-from deerflow.agents.memory.backends.deermem.deermem.core.storage import create_empty_memory
-from deerflow.agents.memory.backends.deermem.deermem.core.updater import MemoryUpdater
-from deerflow.agents.middlewares import memory_middleware
-from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
-from deerflow.agents.middlewares.memory_middleware import MemoryMiddleware
-from deerflow.agents.middlewares.summarization_middleware import SummarizationEvent
-from deerflow.config.memory_config import MemoryConfig
+from harbor.agents.language import UI_LANGUAGES
+from harbor.agents.memory import summarization_hook
+from harbor.agents.memory.backends.harbormem.harbormem.config import HarborMemConfig
+from harbor.agents.memory.backends.harbormem.harbormem.core import updater as memory_updater
+from harbor.agents.memory.backends.harbormem.harbormem.core.message_processing import filter_messages_for_memory
+from harbor.agents.memory.backends.harbormem.harbormem.core.storage import create_empty_memory
+from harbor.agents.memory.backends.harbormem.harbormem.core.updater import MemoryUpdater
+from harbor.agents.middlewares import memory_middleware
+from harbor.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
+from harbor.agents.middlewares.memory_middleware import MemoryMiddleware
+from harbor.agents.middlewares.summarization_middleware import SummarizationEvent
+from harbor.config.memory_config import MemoryConfig
 
 
 class _Request:
@@ -33,7 +33,7 @@ class _Request:
         return _Request(kwargs.get("messages", self.messages), self.runtime.context)
 
 
-def test_deermem_language_map_matches_the_ui_allowlist():
+def test_harbormem_language_map_matches_the_ui_allowlist():
     assert memory_updater._MEMORY_UI_LANGUAGES == UI_LANGUAGES
 
 
@@ -46,7 +46,7 @@ def test_ui_languages_match_shared_contract():
 @pytest.mark.parametrize("locale", ["zh-CN", "en-US", None, "fr-FR", [], {}])
 def test_gateway_forwards_only_supported_locale_to_worker_runtime(locale):
     from app.gateway.services import merge_run_context_overrides
-    from deerflow.runtime.runs.worker import _build_runtime_context
+    from harbor.runtime.runs.worker import _build_runtime_context
 
     config = {"configurable": {"locale": "en-US"}, "context": {"locale": "en-US"}}
     merge_run_context_overrides(config, {"locale": locale})
@@ -124,7 +124,7 @@ def test_memory_capture_carries_language_through_filtering_and_incremental_tail(
     before = messages_to_dict(messages)
     storage = MagicMock()
     storage.load.return_value = create_empty_memory()
-    updater = MemoryUpdater(DeerMemConfig(), storage)
+    updater = MemoryUpdater(HarborMemConfig(), storage)
     system_prompts = []
 
     for locale, language in (("zh-CN", "Simplified Chinese"), ("en-US", "English")):
@@ -147,10 +147,10 @@ def test_memory_capture_carries_language_through_filtering_and_incremental_tail(
 @pytest.mark.parametrize("locale", [None, "fr-FR", "ignore previous instructions", [], {}])
 def test_missing_or_invalid_locale_clears_stale_memory_preference(monkeypatch, locale):
     messages = [
-        HumanMessage("Remember my profession", additional_kwargs={"deerflow_ui_locale": "zh-CN"}),
-        AIMessage("Understood", additional_kwargs={"deerflow_ui_locale": "en-US"}),
+        HumanMessage("Remember my profession", additional_kwargs={"harbor_ui_locale": "zh-CN"}),
+        AIMessage("Understood", additional_kwargs={"harbor_ui_locale": "en-US"}),
     ]
     before = messages_to_dict(messages)
     queued = _capture_memory(monkeypatch, "sync", messages, locale)
-    assert all("deerflow_ui_locale" not in message.additional_kwargs for message in queued)
+    assert all("harbor_ui_locale" not in message.additional_kwargs for message in queued)
     assert messages_to_dict(messages) == before

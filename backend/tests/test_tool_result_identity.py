@@ -11,12 +11,12 @@ from langgraph.graph import StateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.types import Command
 
-from deerflow.agents.thread_state import get_thread_state_schema
-from deerflow.runtime.checkpoint_state import CheckpointStateAccessor
-from deerflow.runtime.events.message_identity import message_identity
-from deerflow.runtime.events.message_seq import stamp_messages_with_seq
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.journal import RunJournal
+from harbor.agents.thread_state import get_thread_state_schema
+from harbor.runtime.checkpoint_state import CheckpointStateAccessor
+from harbor.runtime.events.message_identity import message_identity
+from harbor.runtime.events.message_seq import stamp_messages_with_seq
+from harbor.runtime.events.store.memory import MemoryRunEventStore
+from harbor.runtime.journal import RunJournal
 
 
 def test_idless_legacy_results_do_not_claim_a_shared_identity():
@@ -27,9 +27,9 @@ def test_idless_legacy_results_do_not_claim_a_shared_identity():
 @pytest.mark.parametrize("backend", ["memory", "jsonl", "db"])
 @pytest.mark.parametrize("second_run", ["run-a", "run-b"])
 async def test_reused_provider_ids_keep_distinct_seqs(backend, second_run, tmp_path):
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
-    from deerflow.runtime.events.store.db import DbRunEventStore
-    from deerflow.runtime.events.store.jsonl import JsonlRunEventStore
+    from harbor.persistence.engine import close_engine, get_session_factory, init_engine
+    from harbor.runtime.events.store.db import DbRunEventStore
+    from harbor.runtime.events.store.jsonl import JsonlRunEventStore
 
     if backend == "db":
         await init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path / 'events.db'}", sqlite_dir=str(tmp_path))
@@ -44,7 +44,7 @@ async def test_reused_provider_ids_keep_distinct_seqs(backend, second_run, tmp_p
         for run_id, message in [("run-a", first), (second_run, second), (second_run, {**second, "content": "replayed"})]:
             await store.put(thread_id="thread", run_id=run_id, event_type="llm.tool.result", category="message", content=message)
         stamped = await stamp_messages_with_seq(store, "thread", [first, second])
-        assert [message["additional_kwargs"]["deerflow_seq"] for message in stamped] == [1, 2]
+        assert [message["additional_kwargs"]["harbor_seq"] for message in stamped] == [1, 2]
         assert [message_identity(message) for message in stamped] == ["message:result-first", "message:result-second"]
     finally:
         if backend == "db":
@@ -90,7 +90,7 @@ async def test_tool_callback_ids_match_reloaded_checkpoint(command_result, mode)
         assert all(message["id"] for message in feed_tools)
         assert [message["id"] for message in feed_tools] == [message.id for message in tools]
         stamped = await stamp_messages_with_seq(store, "thread", [message.model_dump() for message in tools])
-        assert [message["additional_kwargs"]["deerflow_seq"] for message in stamped] == [event["seq"] for event in events if event["content"].get("type") == "tool"]
+        assert [message["additional_kwargs"]["harbor_seq"] for message in stamped] == [event["seq"] for event in events if event["content"].get("type") == "tool"]
     finally:
         await journal.close()
 
@@ -130,7 +130,7 @@ async def test_middleware_results_with_reused_call_id_are_reconciled_once(with_i
 
 @pytest.mark.anyio
 async def test_deferred_task_completion_keeps_its_pending_id_when_provider_ids_repeat():
-    from deerflow.subagents.status_contract import make_subagent_additional_kwargs
+    from harbor.subagents.status_contract import make_subagent_additional_kwargs
 
     store = MemoryRunEventStore()
     journal = RunJournal("run-a", "thread", store)

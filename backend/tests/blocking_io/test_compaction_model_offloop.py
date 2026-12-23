@@ -22,14 +22,14 @@ from langgraph.types import Overwrite
 
 from app.gateway.routers import threads
 from app.gateway.services import build_checkpoint_state_mutation_accessor
-from deerflow.agents.middlewares import summarization_middleware
-from deerflow.config.app_config import AppConfig, get_app_config, reset_app_config
-from deerflow.config.extensions_config import reset_extensions_config
-from deerflow.models.openai_codex_provider import CodexChatModel
-from deerflow.runtime import RunManager
-from deerflow.runtime.context_compaction import ContextCompactionDisabled, compact_thread_context
-from deerflow.runtime.context_keys import CHECKPOINT_AGENT_NAME_METADATA_KEY, DEFAULT_AGENT_NAME_METADATA_VALUE
-from deerflow.runtime.user_context import get_effective_user_id, reset_current_user, set_current_user
+from harbor.agents.middlewares import summarization_middleware
+from harbor.config.app_config import AppConfig, get_app_config, reset_app_config
+from harbor.config.extensions_config import reset_extensions_config
+from harbor.models.openai_codex_provider import CodexChatModel
+from harbor.runtime import RunManager
+from harbor.runtime.context_compaction import ContextCompactionDisabled, compact_thread_context
+from harbor.runtime.context_keys import CHECKPOINT_AGENT_NAME_METADATA_KEY, DEFAULT_AGENT_NAME_METADATA_VALUE
+from harbor.runtime.user_context import get_effective_user_id, reset_current_user, set_current_user
 
 pytestmark = pytest.mark.asyncio
 
@@ -39,11 +39,11 @@ _KEEP = ("messages", 1)
 # Memory stays off, so no pre-compaction flush runs; test_summarization_memory_flush.py covers that hook.
 _CONFIG_YAML = """\
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: harbor.sandbox.local:LocalSandboxProvider
 models:
   - name: fixture-codex
     model: fixture-model
-    use: deerflow.models.openai_codex_provider:CodexChatModel
+    use: harbor.models.openai_codex_provider:CodexChatModel
 summarization:
   enabled: true
 memory:
@@ -54,10 +54,10 @@ memory:
 def _codex_config(**summarization) -> AppConfig:
     return AppConfig.model_validate(
         {
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
             "models": [
-                {"name": "fixture-codex", "model": "fixture-model", "use": "deerflow.models.openai_codex_provider:CodexChatModel"},
-                {"name": "fixture-summary", "model": "fixture-summary-model", "use": "deerflow.models.openai_codex_provider:CodexChatModel"},
+                {"name": "fixture-codex", "model": "fixture-model", "use": "harbor.models.openai_codex_provider:CodexChatModel"},
+                {"name": "fixture-summary", "model": "fixture-summary-model", "use": "harbor.models.openai_codex_provider:CodexChatModel"},
             ],
             "summarization": {"enabled": True, **summarization},
             "memory": {"enabled": False},
@@ -138,10 +138,10 @@ async def test_compact_route_reads_live_config_off_loop(tmp_path, monkeypatch, c
         extensions_path.write_text('{"mcpServers": {}, "skills": {}}', encoding="utf-8")
 
     await asyncio.to_thread(seed_files)
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    monkeypatch.setattr("harbor.config.paths._paths", None)
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions_path))
     reset_app_config()
     reset_extensions_config()
     request, _, _ = await _seeded_thread()

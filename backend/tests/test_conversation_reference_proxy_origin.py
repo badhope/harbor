@@ -21,10 +21,10 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.gateway.authz import AuthContext
 from app.gateway.conversation_access import prepare_conversation_reader
-from deerflow.config.app_config import AppConfig
-from deerflow.persistence.thread_meta.memory import MemoryThreadMetaStore
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.runs.manager import EditReplayVisibility
+from harbor.config.app_config import AppConfig
+from harbor.persistence.thread_meta.memory import MemoryThreadMetaStore
+from harbor.runtime.events.store.memory import MemoryRunEventStore
+from harbor.runtime.runs.manager import EditReplayVisibility
 
 pytestmark = pytest.mark.asyncio
 
@@ -35,8 +35,8 @@ _CHAT = "/workspace/chats/source"
 def _app() -> FastAPI:
     config = AppConfig.model_validate(
         {
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
-            "tools": [{"name": "read_conversation", "group": "conversation", "use": "deerflow.tools.conversation:read_conversation"}],
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
+            "tools": [{"name": "read_conversation", "group": "conversation", "use": "harbor.tools.conversation:read_conversation"}],
         }
     )
     manager = AsyncMock()
@@ -64,20 +64,20 @@ async def _submit(reference: str, headers: dict[str, str], *, peer: str = _NGINX
     return response.json()
 
 
-_TLS_EDGE = {"host": "deerflow.example", "x-forwarded-proto": "https", "x-forwarded-for": "203.0.113.9"}
+_TLS_EDGE = {"host": "harbor.example", "x-forwarded-proto": "https", "x-forwarded-for": "203.0.113.9"}
 
 
 @pytest.mark.parametrize(
     ("reference", "headers", "peer", "trusted"),
     [
-        pytest.param(f"https://deerflow.example{_CHAT}", _TLS_EDGE, _NGINX_CONTAINER, "127.0.0.1", id="docker-nginx-untrusted-peer"),
-        pytest.param(f"https://deerflow.example{_CHAT}", {**_TLS_EDGE, "x-forwarded-proto": "http"}, "127.0.0.1", "127.0.0.1", id="local-nginx-resends-http"),
-        pytest.param(f"https://deerflow.example{_CHAT}", _TLS_EDGE, _NGINX_CONTAINER, _NGINX_CONTAINER, id="trusted-proxy"),
-        pytest.param(f"https://deerflow.example{_CHAT}", {**_TLS_EDGE, "host": "gateway:8001", "x-forwarded-host": "deerflow.example"}, _NGINX_CONTAINER, "127.0.0.1", id="forwarded-host"),
-        pytest.param(f"https://deerflow.example:443{_CHAT}", _TLS_EDGE, _NGINX_CONTAINER, "127.0.0.1", id="explicit-default-port"),
-        pytest.param(f"https://DeerFlow.Example{_CHAT}", _TLS_EDGE, _NGINX_CONTAINER, "127.0.0.1", id="host-case"),
+        pytest.param(f"https://harbor.example{_CHAT}", _TLS_EDGE, _NGINX_CONTAINER, "127.0.0.1", id="docker-nginx-untrusted-peer"),
+        pytest.param(f"https://harbor.example{_CHAT}", {**_TLS_EDGE, "x-forwarded-proto": "http"}, "127.0.0.1", "127.0.0.1", id="local-nginx-resends-http"),
+        pytest.param(f"https://harbor.example{_CHAT}", _TLS_EDGE, _NGINX_CONTAINER, _NGINX_CONTAINER, id="trusted-proxy"),
+        pytest.param(f"https://harbor.example{_CHAT}", {**_TLS_EDGE, "host": "gateway:8001", "x-forwarded-host": "harbor.example"}, _NGINX_CONTAINER, "127.0.0.1", id="forwarded-host"),
+        pytest.param(f"https://harbor.example:443{_CHAT}", _TLS_EDGE, _NGINX_CONTAINER, "127.0.0.1", id="explicit-default-port"),
+        pytest.param(f"https://Harbor.Example{_CHAT}", _TLS_EDGE, _NGINX_CONTAINER, "127.0.0.1", id="host-case"),
         pytest.param(f"http://localhost:2026{_CHAT}", {"host": "localhost:2026", "x-forwarded-proto": "http"}, "127.0.0.1", "127.0.0.1", id="plain-http-dev"),
-        pytest.param(f"https://deerflow.example:8443{_CHAT}", {**_TLS_EDGE, "x-forwarded-port": "8443"}, _NGINX_CONTAINER, "127.0.0.1", id="forwarded-port"),
+        pytest.param(f"https://harbor.example:8443{_CHAT}", {**_TLS_EDGE, "x-forwarded-port": "8443"}, _NGINX_CONTAINER, "127.0.0.1", id="forwarded-port"),
         pytest.param(f"http://[::1]:2026{_CHAT}", {"host": "[::1]:2026", "x-forwarded-proto": "http"}, "127.0.0.1", "127.0.0.1", id="ipv6-host"),
     ],
 )
@@ -89,13 +89,13 @@ async def test_a_link_from_the_addressed_host_is_accepted(reference, headers, pe
     "reference",
     [
         pytest.param(f"https://other.example{_CHAT}", id="other-host"),
-        pytest.param(f"https://deerflow.example:8443{_CHAT}", id="other-port"),
-        pytest.param(f"https://alice@deerflow.example{_CHAT}", id="credentials"),
-        pytest.param(f"ftp://deerflow.example{_CHAT}", id="other-scheme"),
-        pytest.param(f"https://deerflow.example:notaport{_CHAT}", id="bad-port"),
+        pytest.param(f"https://harbor.example:8443{_CHAT}", id="other-port"),
+        pytest.param(f"https://alice@harbor.example{_CHAT}", id="credentials"),
+        pytest.param(f"ftp://harbor.example{_CHAT}", id="other-scheme"),
+        pytest.param(f"https://harbor.example:notaport{_CHAT}", id="bad-port"),
         pytest.param(f"https://{_CHAT}", id="no-host"),
-        pytest.param(f"https://deerflow.example{_CHAT}?tab=1", id="query"),
-        pytest.param(f"https://deerflow.example{_CHAT}#tab", id="fragment"),
+        pytest.param(f"https://harbor.example{_CHAT}?tab=1", id="query"),
+        pytest.param(f"https://harbor.example{_CHAT}#tab", id="fragment"),
     ],
 )
 async def test_a_link_from_anywhere_else_is_still_rejected(reference) -> None:

@@ -26,7 +26,7 @@ requests are blocked. The page rechecks availability on return and every
 
 Links and inline images for copied output files retain queries and fragments
 such as `report.pdf#page=3` or `charts.svg#detail`. The file must appear in the
-snapshot's artifact manifest. DeerFlow drops the reserved `download` parameter
+snapshot's artifact manifest. Harbor drops the reserved `download` parameter
 from copied links and images so they can open inline. Use the snapshot's
 download action to save the file. External images remain blocked.
 
@@ -41,7 +41,7 @@ usable after the source link is revoked.
 
 The copied messages are context for the model, not something the visitor said,
 so memory extraction skips them, also when compaction removes them. New turns in
-the copy are remembered as in any other conversation. With the default DeerMem
+the copy are remembered as in any other conversation. With the default HarborMem
 backend, extraction is also told that the conversation continues someone else's,
 so details an assistant reply repeats from the copy, such as the sharer's name or
 preferences, are not recorded as the visitor's. Other memory backends receive the

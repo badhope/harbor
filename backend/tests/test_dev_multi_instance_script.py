@@ -26,32 +26,32 @@ import yaml
 from support.shell import require_script_bash
 
 from app.gateway.deps import _enforce_postgres_for_multi_worker, _validate_memory_retrieval_index
-from deerflow.config.app_config import AppConfig
-from deerflow.config.deployment_config import MULTI_INSTANCE_ENV_VAR, multi_instance_declaration
-from deerflow.sandbox.catalog import get_builtin_sandbox_descriptors
+from harbor.config.app_config import AppConfig
+from harbor.config.deployment_config import MULTI_INSTANCE_ENV_VAR, multi_instance_declaration
+from harbor.sandbox.catalog import get_builtin_sandbox_descriptors
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HELPER_PATH = REPO_ROOT / "scripts" / "dev_multi_instance.py"
 SHELL_PATH = REPO_ROOT / "scripts" / "dev_multi_instance.sh"
 
-_spec = importlib.util.spec_from_file_location("deerflow_dev_multi_instance", HELPER_PATH)
+_spec = importlib.util.spec_from_file_location("harbor_dev_multi_instance", HELPER_PATH)
 assert _spec is not None and _spec.loader is not None
 mi = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = mi  # dataclasses resolve string annotations through sys.modules
 _spec.loader.exec_module(mi)
 
-DATABASE_URL = "postgresql://deerflow:secret@127.0.0.1:55432/deerflow"
+DATABASE_URL = "postgresql://harbor:secret@127.0.0.1:55432/harbor"
 REDIS_URL = "redis://127.0.0.1:56379/0"
 
 
 @pytest.fixture(autouse=True)
 def _isolated_gate_env(monkeypatch):
     """The gate also reads worker-count and declaration variables from the shell."""
-    for name in ("GATEWAY_WORKERS", "WEB_CONCURRENCY", MULTI_INSTANCE_ENV_VAR, "DEER_FLOW_STREAM_BRIDGE_REDIS_URL", mi.RETRIEVAL_INDEX_ENV_VAR):
+    for name in ("GATEWAY_WORKERS", "WEB_CONCURRENCY", MULTI_INSTANCE_ENV_VAR, "HARBOR_STREAM_BRIDGE_REDIS_URL", mi.RETRIEVAL_INDEX_ENV_VAR):
         monkeypatch.delenv(name, raising=False)
 
 
-SANDBOX_PREFIX = "deer-flow-mi-0123456789-sandbox"
+SANDBOX_PREFIX = "harbor-mi-0123456789-sandbox"
 LOCAL_SANDBOX = next(provider for provider in get_builtin_sandbox_descriptors() if provider.id == "local")
 REGISTERED_LOCAL_USES = (LOCAL_SANDBOX.id, LOCAL_SANDBOX.factory, *LOCAL_SANDBOX.class_path_aliases)
 
@@ -82,8 +82,8 @@ def test_overlay_preserves_unrelated_base_sections_without_mutating_the_base():
     base = {
         "config_version": 57,
         "models": [{"name": "m1", "use": "langchain_openai:ChatOpenAI", "model": "gpt-x"}],
-        "tools": [{"name": "web_search", "use": "deerflow.community.ddg_search.tools:web_search_tool"}],
-        "database": {"backend": "sqlite", "sqlite_dir": ".deer-flow/data", "pool_recycle": 120},
+        "tools": [{"name": "web_search", "use": "harbor.community.ddg_search.tools:web_search_tool"}],
+        "database": {"backend": "sqlite", "sqlite_dir": ".harbor/data", "pool_recycle": 120},
         "run_ownership": {"lease_seconds": 15, "grace_seconds": 5, "heartbeat_enabled": False},
         "run_events": {"backend": "memory", "max_trace_content": 2048},
         "memory": {"enabled": True, "backend_config": {"debounce_seconds": 5, "storage_path": ""}},
@@ -109,11 +109,11 @@ def test_overlay_preserves_unrelated_base_sections_without_mutating_the_base():
 def test_overlay_neutralizes_settings_the_gate_refuses():
     base = {
         "tools": [
-            {"name": "web_search", "use": "deerflow.community.ddg_search.tools:web_search_tool"},
-            {"name": "browser_navigate", "use": "deerflow.community.browser_automation.tools:browser_navigate_tool"},
-            {"name": "browser_click", "use": "deerflow.community.browser_automation.tools:browser_click_tool"},
+            {"name": "web_search", "use": "harbor.community.ddg_search.tools:web_search_tool"},
+            {"name": "browser_navigate", "use": "harbor.community.browser_automation.tools:browser_navigate_tool"},
+            {"name": "browser_click", "use": "harbor.community.browser_automation.tools:browser_click_tool"},
         ],
-        "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider", "ownership": {"type": "memory"}},
+        "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider", "ownership": {"type": "memory"}},
         "scheduler": {"enabled": True},
         "checkpointer": {"type": "sqlite", "connection_string": "checkpoints.db"},
         "channels": {
@@ -128,7 +128,7 @@ def test_overlay_neutralizes_settings_the_gate_refuses():
 
     assert [tool["name"] for tool in config["tools"]] == ["web_search"]
     assert config["sandbox"]["ownership"] == {"type": "redis", "redis_url": REDIS_URL}
-    assert config["sandbox"]["use"] == "deerflow.sandbox.local:LocalSandboxProvider"
+    assert config["sandbox"]["use"] == "harbor.sandbox.local:LocalSandboxProvider"
     assert "container_prefix" not in config["sandbox"], "only the local AIO provider names containers"
     assert config["scheduler"] == {"enabled": True, "multi_instance": True}
     assert "checkpointer" not in config
@@ -194,7 +194,7 @@ def test_overlay_drops_a_postgres_checkpointer_pointing_at_the_developers_databa
 def test_overlay_points_explicit_sandbox_ownership_at_the_harness_redis():
     base = {
         "sandbox": {
-            "use": "deerflow.sandbox.local:LocalSandboxProvider",
+            "use": "harbor.sandbox.local:LocalSandboxProvider",
             "ownership": {
                 "type": "redis",
                 "redis_url": "rediss://ops:example-password@prod-redis:6379/0",
@@ -214,19 +214,19 @@ def test_overlay_points_explicit_sandbox_ownership_at_the_harness_redis():
 
 
 def test_overlay_gives_local_aio_sandboxes_a_harness_container_prefix():
-    base = {"sandbox": {"use": "deerflow.community.aio_sandbox:AioSandboxProvider", "container_prefix": "deer-flow-sandbox"}}
+    base = {"sandbox": {"use": "harbor.community.aio_sandbox:AioSandboxProvider", "container_prefix": "harbor-sandbox"}}
 
     config, notes = _overlay(base)
 
     assert config["sandbox"]["container_prefix"] == SANDBOX_PREFIX
     assert any("container_prefix" in note for note in notes)
     # Omitted prefix (the provider default) is replaced too.
-    config, _notes = _overlay({"sandbox": {"use": "deerflow.community.aio_sandbox:AioSandboxProvider"}})
+    config, _notes = _overlay({"sandbox": {"use": "harbor.community.aio_sandbox:AioSandboxProvider"}})
     assert config["sandbox"]["container_prefix"] == SANDBOX_PREFIX
 
 
 def test_overlay_leaves_provisioner_backed_aio_prefixes_alone():
-    base = {"sandbox": {"use": "deerflow.community.aio_sandbox:AioSandboxProvider", "provisioner_url": "http://provisioner:8002"}}
+    base = {"sandbox": {"use": "harbor.community.aio_sandbox:AioSandboxProvider", "provisioner_url": "http://provisioner:8002"}}
 
     config, _notes = _overlay(base)
 
@@ -238,7 +238,7 @@ def test_sandbox_container_prefix_is_stable_per_state_dir(tmp_path):
 
     assert first == mi.sandbox_container_prefix(tmp_path / "a")
     assert first != mi.sandbox_container_prefix(tmp_path / "b")
-    assert first.startswith("deer-flow-mi-") and first.endswith("-sandbox")
+    assert first.startswith("harbor-mi-") and first.endswith("-sandbox")
     assert all(ch.isalnum() or ch in "-_." for ch in first)
 
 
@@ -249,7 +249,7 @@ def test_sandbox_container_prefix_is_stable_per_state_dir(tmp_path):
         {"storage_path": "/srv/real-memory"},  # legacy pre-abstraction spelling, auto-migrated on load
     ],
 )
-def test_overlay_keeps_deermem_data_inside_the_harness_home(memory):
+def test_overlay_keeps_harbormem_data_inside_the_harness_home(memory):
     config, notes = _overlay({"memory": memory})
 
     assert "storage_path" not in config["memory"]
@@ -259,7 +259,7 @@ def test_overlay_keeps_deermem_data_inside_the_harness_home(memory):
 
 def test_overlay_keeps_other_data_roots_inside_the_harness():
     base = {
-        "blob_storage": {"enabled": True, "backend": "local_fs", "backend_config": {"root": "/mnt/shared/deerflow-blobs"}},
+        "blob_storage": {"enabled": True, "backend": "local_fs", "backend_config": {"root": "/mnt/shared/harbor-blobs"}},
         "database": {"checkpoint_cache": {"type": "redis", "redis_url": "redis://prod-redis:6379/1", "max_entries": 64}},
     }
 
@@ -271,7 +271,7 @@ def test_overlay_keeps_other_data_roots_inside_the_harness():
     assert "blob_storage" in joined and "checkpoint_cache" in joined
 
 
-def test_overlay_leaves_non_deermem_memory_backends_alone_but_says_so():
+def test_overlay_leaves_non_harbormem_memory_backends_alone_but_says_so():
     config, notes = _overlay({"memory": {"manager_class": "mem0", "backend_config": {"base_url": "https://mem0.example"}}})
 
     assert config["memory"]["backend_config"] == {"base_url": "https://mem0.example"}
@@ -287,8 +287,8 @@ def _load_generated(tmp_path: Path, monkeypatch, base_path: Path, *, index_dir: 
     out = tmp_path / "state" / "config.yaml"
     extensions = tmp_path / "extensions_config.json"
     extensions.write_text('{"mcpServers": {}, "skills": {}}', encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions))
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "home"))
     monkeypatch.setenv(mi.RETRIEVAL_INDEX_ENV_VAR, str(index_dir))
     mi.render_config(base_path, out, database_url=DATABASE_URL, redis_url=REDIS_URL, state_dir=tmp_path / "state")
     return AppConfig.from_file(str(out))
@@ -313,10 +313,10 @@ def test_generated_config_from_a_hostile_base_passes_the_real_startup_gate(tmp_p
             {
                 "config_version": 1,
                 "models": [],
-                "tools": [{"name": "browser_navigate", "use": "deerflow.community.browser_automation.tools:browser_navigate_tool", "group": "web"}],
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider", "ownership": {"type": "memory"}},
+                "tools": [{"name": "browser_navigate", "use": "harbor.community.browser_automation.tools:browser_navigate_tool", "group": "web"}],
+                "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider", "ownership": {"type": "memory"}},
                 "scheduler": {"enabled": True},
-                "database": {"backend": "sqlite", "sqlite_dir": ".deer-flow/data"},
+                "database": {"backend": "sqlite", "sqlite_dir": ".harbor/data"},
                 "run_events": {"backend": "jsonl"},
                 "stream_bridge": {"type": "memory"},
             }
@@ -340,7 +340,7 @@ def test_generated_config_handles_ui_channels_with_disabled_lease(tmp_path, monk
     base = {
         "config_version": 1,
         "models": [],
-        "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+        "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
         "channels": {"leader_lease": {"enabled": False}, "telegram": {"enabled": yaml_channel_enabled, "bot_token": "test-token"}},
         "channel_connections": {"enabled": True, "telegram": {"enabled": True, "bot_username": "test_bot"}},
     }
@@ -415,8 +415,8 @@ def test_secrets_file_is_complete_and_stable(tmp_path):
     assert first == second, "an existing secrets file is reused, never regenerated"
     assert set(first) == set(mi.SHARED_SECRET_NAMES)
     assert all(value for value in first.values())
-    assert len(base64.urlsafe_b64decode(first["DEER_FLOW_CREDENTIALS_KEY"])) == 32, "must be a raw Fernet key"
-    assert first["AUTH_JWT_SECRET"] != first["DEER_FLOW_INTERNAL_AUTH_TOKEN"]
+    assert len(base64.urlsafe_b64decode(first["HARBOR_CREDENTIALS_KEY"])) == 32, "must be a raw Fernet key"
+    assert first["AUTH_JWT_SECRET"] != first["HARBOR_INTERNAL_AUTH_TOKEN"]
     # Shell-sourceable KEY=value lines.
     assert sorted(line.split("=", 1)[0] for line in path.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")) == sorted(mi.SHARED_SECRET_NAMES)
 
@@ -439,7 +439,7 @@ def test_nginx_conf_balances_both_gateways(tmp_path):
     assert "listen 127.0.0.1:2027;" in text
     assert "server 127.0.0.1:8001;" in text
     assert "server 127.0.0.1:8011;" in text
-    assert "X-DeerFlow-Upstream $upstream_addr" in text
+    assert "X-Harbor-Upstream $upstream_addr" in text
     assert f"pid {json.dumps(str(tmp_path / 'run' / 'nginx.pid'), ensure_ascii=False)};" in text
 
 
@@ -629,10 +629,10 @@ def test_agent_artifact_local_sandbox_uses_match_catalog():
 @pytest.fixture
 def without_sandbox_catalog(monkeypatch):
     # The standalone script can run before the backend dependencies are installed.
-    monkeypatch.setitem(sys.modules, "deerflow.sandbox.catalog", None)
+    monkeypatch.setitem(sys.modules, "harbor.sandbox.catalog", None)
 
 
-@pytest.mark.parametrize("base", ["sandbox:\n  use: deerflow.community.e2b_sandbox:E2BSandboxProvider", "sandbox:\n  use: deerflow.sandbox.local:OtherProvider", "sandbox:\n  use: [local]", "sandbox: {}", "{}"])
+@pytest.mark.parametrize("base", ["sandbox:\n  use: harbor.community.e2b_sandbox:E2BSandboxProvider", "sandbox:\n  use: harbor.sandbox.local:OtherProvider", "sandbox:\n  use: [local]", "sandbox: {}", "{}"])
 def test_agent_artifact_requires_an_explicit_local_sandbox_before_any_request(tmp_path, base, without_sandbox_catalog):
     def unexpected(request):
         pytest.fail(f"unexpected request {request.method} {request.url}")
@@ -651,7 +651,7 @@ async def test_smoke_model_writes_once_then_presents_only_its_successful_write(t
     from langchain_core.messages import HumanMessage, ToolMessage
     from scripts.dev_multi_instance_model import SmokeChatModel
 
-    from deerflow.agents.middlewares.tool_result_meta import normalize_tool_message, tool_result_for_model
+    from harbor.agents.middlewares.tool_result_meta import normalize_tool_message, tool_result_for_model
 
     model = SmokeChatModel(model=mi.SMOKE_MODEL_NAME, barrier_dir=tmp_path)
     token = "a" * 32
@@ -928,7 +928,7 @@ def test_shell_script_parses():
 
 @pytest.mark.parametrize("flag", ["--help", "help", "-h"])
 def test_shell_script_help_lists_every_command_without_side_effects(tmp_path, flag):
-    env = {**os.environ, "DEERFLOW_MI_STATE_DIR": str(tmp_path / "state"), "PATH": os.environ.get("PATH", "")}
+    env = {**os.environ, "HARBOR_MI_STATE_DIR": str(tmp_path / "state"), "PATH": os.environ.get("PATH", "")}
 
     result = subprocess.run([require_script_bash(), str(SHELL_PATH), flag], capture_output=True, text=True, timeout=30, env=env)
 
@@ -939,7 +939,7 @@ def test_shell_script_help_lists_every_command_without_side_effects(tmp_path, fl
 
 
 def test_shell_script_rejects_unknown_commands(tmp_path):
-    env = {**os.environ, "DEERFLOW_MI_STATE_DIR": str(tmp_path / "state")}
+    env = {**os.environ, "HARBOR_MI_STATE_DIR": str(tmp_path / "state")}
 
     result = subprocess.run([require_script_bash(), str(SHELL_PATH), "frobnicate"], capture_output=True, text=True, timeout=30, env=env)
 
@@ -961,7 +961,7 @@ def test_shell_script_logs_prints_the_selected_files(tmp_path, args, expected):
     logs.mkdir(parents=True)
     for name in _GATEWAY_LOGS + _NGINX_LOGS:
         (logs / name).write_text(f"line from {name}\n", encoding="utf-8")
-    env = {**os.environ, "DEERFLOW_MI_STATE_DIR": str(tmp_path / "state")}
+    env = {**os.environ, "HARBOR_MI_STATE_DIR": str(tmp_path / "state")}
 
     result = subprocess.run([require_script_bash(), str(SHELL_PATH), "logs", *args], capture_output=True, text=True, timeout=30, env=env)
 
@@ -979,7 +979,7 @@ def test_shell_script_logs_skips_nginx_files_when_nginx_never_started(tmp_path, 
     logs.mkdir(parents=True)
     for name in _GATEWAY_LOGS:
         (logs / name).write_text(f"line from {name}\n", encoding="utf-8")
-    env = {**os.environ, "DEERFLOW_MI_STATE_DIR": str(tmp_path / "state")}
+    env = {**os.environ, "HARBOR_MI_STATE_DIR": str(tmp_path / "state")}
 
     result = subprocess.run([require_script_bash(), str(SHELL_PATH), "logs", *args], capture_output=True, text=True, timeout=30, env=env)
 
@@ -1014,8 +1014,8 @@ case "$cmd" in
         if [ "$1" = "-f" ]; then fmt="$2"; shift 2; fi
         [ -d "$state/$1" ] || exit 1
         case "$fmt" in
-            *state-dir*) cat "$state/$1/deerflow.harness.state-dir" 2>/dev/null; echo ;;
-            *deerflow.harness*) cat "$state/$1/deerflow.harness" 2>/dev/null; echo ;;
+            *state-dir*) cat "$state/$1/harbor.harness.state-dir" 2>/dev/null; echo ;;
+            *harbor.harness*) cat "$state/$1/harbor.harness" 2>/dev/null; echo ;;
             *) echo running ;;
         esac
         ;;
@@ -1127,18 +1127,18 @@ def stubbed_harness(tmp_path):
         path.chmod(0o755)
     state = tmp_path / "mi state"  # whitespace on purpose
     ports = {"a": _free_port(), "b": _free_port(), "pg": _free_port(), "redis": _free_port()}
-    env = {key: value for key, value in os.environ.items() if not key.startswith(("DEERFLOW_MI_", "DEER_FLOW_"))}
+    env = {key: value for key, value in os.environ.items() if not key.startswith(("HARBOR_MI_", "HARBOR_"))}
     env.update(
         PATH=f"{stubs}{os.pathsep}{os.environ.get('PATH', '')}",
         REAL_PYTHON=sys.executable,
         REAL_LSOF=shutil.which("lsof") or "",
-        DEERFLOW_MI_STATE_DIR=str(state),
-        DEERFLOW_MI_BASE_CONFIG=str(REPO_ROOT / "config.example.yaml"),
-        DEERFLOW_MI_GATEWAY_A_PORT=str(ports["a"]),
-        DEERFLOW_MI_GATEWAY_B_PORT=str(ports["b"]),
-        DEERFLOW_MI_POSTGRES_PORT=str(ports["pg"]),
-        DEERFLOW_MI_REDIS_PORT=str(ports["redis"]),
-        DEERFLOW_MI_HEALTH_TIMEOUT="20",
+        HARBOR_MI_STATE_DIR=str(state),
+        HARBOR_MI_BASE_CONFIG=str(REPO_ROOT / "config.example.yaml"),
+        HARBOR_MI_GATEWAY_A_PORT=str(ports["a"]),
+        HARBOR_MI_GATEWAY_B_PORT=str(ports["b"]),
+        HARBOR_MI_POSTGRES_PORT=str(ports["pg"]),
+        HARBOR_MI_REDIS_PORT=str(ports["redis"]),
+        HARBOR_MI_HEALTH_TIMEOUT="20",
     )
 
     def run(*args: str) -> subprocess.CompletedProcess:
@@ -1165,8 +1165,8 @@ def _port_open(port: int) -> bool:
 def _container(stubs: Path, name: str, *, state_dir: str) -> Path:
     path = stubs / "containers" / name
     path.mkdir(parents=True)
-    (path / "deerflow.harness").write_text("dev-multi-instance", encoding="utf-8")
-    (path / "deerflow.harness.state-dir").write_text(state_dir, encoding="utf-8")
+    (path / "harbor.harness").write_text("dev-multi-instance", encoding="utf-8")
+    (path / "harbor.harness.state-dir").write_text(state_dir, encoding="utf-8")
     return path
 
 
@@ -1188,12 +1188,12 @@ def test_up_tears_everything_down_when_b_loses_its_port_after_preflight(stubbed_
 
 def test_up_refuses_containers_owned_by_another_state_dir(stubbed_harness):
     stubs, state, _ports, run = stubbed_harness
-    foreign = _container(stubs, "deerflow-mi-postgres", state_dir="/elsewhere/.deer-flow/multi-instance")
+    foreign = _container(stubs, "harbor-mi-postgres", state_dir="/elsewhere/.harbor/multi-instance")
 
     result = run("up", "--skip-install", "--no-nginx")
 
     assert result.returncode != 0
-    assert "/elsewhere/.deer-flow/multi-instance" in result.stderr
+    assert "/elsewhere/.harbor/multi-instance" in result.stderr
     assert foreign.is_dir()
     commands = (stubs / "docker.log").read_text()
     assert "docker rm" not in commands and "docker run" not in commands
@@ -1206,16 +1206,16 @@ def test_up_refuses_containers_owned_by_another_state_dir(stubbed_harness):
 
 def test_up_replaces_its_own_stale_containers_with_their_volumes(stubbed_harness):
     stubs, state, ports, run = stubbed_harness
-    _container(stubs, "deerflow-mi-redis", state_dir=str(state))
+    _container(stubs, "harbor-mi-redis", state_dir=str(state))
     (stubs / f"busy-from-{ports['b']}").write_text("2", encoding="utf-8")  # stop after A so the test stays short
 
     run("up", "--skip-install", "--no-nginx")
 
     log = (stubs / "docker.log").read_text().splitlines()
     first_run = next(i for i, line in enumerate(log) if line.startswith("docker run"))
-    assert "docker rm -f -v deerflow-mi-redis" in log[:first_run]
+    assert "docker rm -f -v harbor-mi-redis" in log[:first_run]
     labelled = [line for line in log if line.startswith("docker run")]
-    assert all(f"--label deerflow.harness.state-dir={state}" in line for line in labelled), labelled
+    assert all(f"--label harbor.harness.state-dir={state}" in line for line in labelled), labelled
 
 
 def test_overlay_leaves_the_channel_leader_lease_block_alone():

@@ -17,7 +17,7 @@ from support.shell import require_script_bash
 
 @pytest.fixture(autouse=True)
 def _isolate_runtime_paths(monkeypatch):
-    for name in ("DEER_FLOW_HOME", "DEER_FLOW_PROJECT_ROOT", "DEER_FLOW_ENV_FILE"):
+    for name in ("HARBOR_HOME", "HARBOR_PROJECT_ROOT", "HARBOR_ENV_FILE"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -25,21 +25,21 @@ def _isolate_runtime_paths(monkeypatch):
 def _restore_harness_config_modules():
     """Keep the harness config module identity intact across a fresh re-import.
 
-    Several cases drop `deerflow.config.app_config` from `sys.modules` so the
-    resolve step re-imports it and re-runs the dotenv load. `deerflow.config`
+    Several cases drop `harbor.config.app_config` from `sys.modules` so the
+    resolve step re-imports it and re-runs the dotenv load. `harbor.config`
     binds `get_app_config` to the original module object, so leaving the new
     module (and the parent package attribute pointing at it) in place makes that
     function read a stale singleton and fails later, unrelated tests such as
     `tests/test_tool_result_meta.py`. Restore both slots once the case ends.
     """
-    package = sys.modules.get("deerflow.config")
-    module = sys.modules.get("deerflow.config.app_config")
+    package = sys.modules.get("harbor.config")
+    module = sys.modules.get("harbor.config.app_config")
     package_attr = getattr(package, "app_config", None) if package is not None else None
     try:
         yield
     finally:
         if module is not None:
-            sys.modules["deerflow.config.app_config"] = module
+            sys.modules["harbor.config.app_config"] = module
         if package is not None and package_attr is not None:
             package.app_config = package_attr
 
@@ -54,13 +54,13 @@ def _zip_text(zip_path, name: str) -> str:
 def test_unreadable_dotenv_keeps_thread_diagnostics(tmp_path, monkeypatch, failure, configured_home):
     project = tmp_path / "checkout"
     project.mkdir()
-    home = tmp_path / "data" if configured_home else project / ".deer-flow"
+    home = tmp_path / "data" if configured_home else project / ".harbor"
     (home / "threads" / "broken-env" / "user-data").mkdir(parents=True)
     env_file = project / ".env"
     # A valid prefix must not partially change runtime paths when decoding fails.
-    env_file.write_bytes(b"DEER_FLOW_HOME=wrong-home\n" + b"#" * 10000 + b"\xff")
+    env_file.write_bytes(b"HARBOR_HOME=wrong-home\n" + b"#" * 10000 + b"\xff")
     if configured_home:
-        monkeypatch.setenv("DEER_FLOW_HOME", str(home))
+        monkeypatch.setenv("HARBOR_HOME", str(home))
     if failure == "permission":
         original_open = Path.open
 
@@ -83,7 +83,7 @@ def test_thread_summary_uses_configured_runtime_home(tmp_path, monkeypatch, layo
     outputs = home / layout / "user-data" / "outputs"
     outputs.mkdir(parents=True)
     (outputs / "report.txt").write_text("private document contents", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_HOME", str(home))
+    monkeypatch.setenv("HARBOR_HOME", str(home))
 
     summary = support_bundle.collect_thread_summary(project, "thread-home")
 
@@ -91,32 +91,32 @@ def test_thread_summary_uses_configured_runtime_home(tmp_path, monkeypatch, layo
     assert summary["outputs"][0]["path"] == "report.txt"
     assert "private document contents" not in json.dumps(summary)
     assert str(home) not in json.dumps(summary)
-    assert summary["layout"].startswith("{DEER_FLOW_HOME}/")
+    assert summary["layout"].startswith("{HARBOR_HOME}/")
 
 
 def test_configured_home_does_not_fall_back_to_stale_checkout_thread(tmp_path, monkeypatch):
     project = tmp_path / "checkout"
-    (project / ".deer-flow" / "threads" / "thread-home" / "user-data").mkdir(parents=True)
+    (project / ".harbor" / "threads" / "thread-home" / "user-data").mkdir(parents=True)
     home = tmp_path / "runtime-data"
-    monkeypatch.setenv("DEER_FLOW_HOME", str(home))
+    monkeypatch.setenv("HARBOR_HOME", str(home))
 
     summary = support_bundle.collect_thread_summary(project, "thread-home")
 
     assert summary["found"] is False
-    assert summary["checked_layouts"] == ["{DEER_FLOW_HOME}/threads/thread-home/user-data"]
+    assert summary["checked_layouts"] == ["{HARBOR_HOME}/threads/thread-home/user-data"]
 
 
 def test_relative_runtime_home_is_resolved_from_current_directory(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("DEER_FLOW_HOME", "runtime-data")
+    monkeypatch.setenv("HARBOR_HOME", "runtime-data")
     data = tmp_path / "runtime-data" / "users" / "alice" / "threads" / "thread-home" / "user-data"
     data.mkdir(parents=True)
     assert support_bundle.collect_thread_summary(tmp_path, "thread-home")["found"] is True
 
 
 def test_empty_runtime_home_keeps_legacy_lookup(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_HOME", "")
-    data = tmp_path / "backend" / ".deer-flow" / "threads" / "thread-home" / "user-data"
+    monkeypatch.setenv("HARBOR_HOME", "")
+    data = tmp_path / "backend" / ".harbor" / "threads" / "thread-home" / "user-data"
     data.mkdir(parents=True)
     assert support_bundle.collect_thread_summary(tmp_path, "thread-home")["found"] is True
 
@@ -142,10 +142,10 @@ def test_run_command_decodes_utf8_independently_of_host_locale(tmp_path, monkeyp
 def test_run_command_gives_python_children_utf8_stdio_without_mutating_parent(tmp_path, monkeypatch):
     monkeypatch.setenv("PYTHONIOENCODING", "ascii")
     monkeypatch.setenv("PYTHONUTF8", "0")
-    monkeypatch.setenv("DEER_SUPPORT_TEST_MARKER", "inherited")
+    monkeypatch.setenv("HARBOR_SUPPORT_TEST_MARKER", "inherited")
     monkeypatch.setattr(support_bundle.subprocess, "_text_encoding", lambda: "ascii")
     parent_env = dict(os.environ)
-    code = f"import os, sys; assert os.environ['DEER_SUPPORT_TEST_MARKER'] == 'inherited'; assert os.getcwd() == {str(tmp_path)!r}; sys.stdout.write({ascii('✓ 检查通过')}); sys.stderr.write({ascii('✗ 检查失败')})"
+    code = f"import os, sys; assert os.environ['HARBOR_SUPPORT_TEST_MARKER'] == 'inherited'; assert os.getcwd() == {str(tmp_path)!r}; sys.stdout.write({ascii('✓ 检查通过')}); sys.stderr.write({ascii('✗ 检查失败')})"
 
     result = support_bundle._run_command([sys.executable, "-c", code], cwd=tmp_path)
 
@@ -320,9 +320,9 @@ def test_redact_text_masks_env_assignments_and_bearer_tokens():
 def test_redact_text_masks_home_directory_paths():
     text = "\n".join(
         [
-            "/Users/alice/deer-flow/config.yaml",
-            "/home/bob/deer-flow/config.yaml",
-            r"C:\Users\carol\deer-flow\config.yaml",
+            "/Users/alice/harbor/config.yaml",
+            "/home/bob/harbor/config.yaml",
+            r"C:\Users\carol\harbor\config.yaml",
         ]
     )
 
@@ -331,9 +331,9 @@ def test_redact_text_masks_home_directory_paths():
     assert "alice" not in redacted
     assert "bob" not in redacted
     assert "carol" not in redacted
-    assert "/Users/<user>/deer-flow/config.yaml" in redacted
-    assert "/home/<user>/deer-flow/config.yaml" in redacted
-    assert r"C:\Users\<user>\deer-flow\config.yaml" in redacted
+    assert "/Users/<user>/harbor/config.yaml" in redacted
+    assert "/home/<user>/harbor/config.yaml" in redacted
+    assert r"C:\Users\<user>\harbor\config.yaml" in redacted
 
 
 def test_redact_data_masks_non_keyword_env_secrets_but_keeps_var_references():
@@ -437,14 +437,14 @@ def test_redact_data_does_not_over_redact_lookalike_non_secret_keys():
     guardrails "passport" path/ID are real, non-secret fields."""
     data = {
         "routing": {"mode": "prefer", "priority": 50, "keywords": ["database", "SQL", "table"]},
-        "guardrails": {"passport": "/etc/deer-flow/passport.json"},
+        "guardrails": {"passport": "/etc/harbor/passport.json"},
     }
 
     redacted = support_bundle.redact_data(data)
 
     assert redacted["routing"]["keywords"] == ["database", "SQL", "table"]
     assert redacted["routing"]["priority"] == 50
-    assert redacted["guardrails"]["passport"] == "/etc/deer-flow/passport.json"
+    assert redacted["guardrails"]["passport"] == "/etc/harbor/passport.json"
 
 
 def test_redact_data_masks_passphrase_and_passcode_without_over_redacting_passport():
@@ -464,7 +464,7 @@ def test_redact_data_masks_passphrase_and_passcode_without_over_redacting_passpo
                 "config": {
                     "passphrase": "hunter2-literal",
                     "passcode": "0000-literal",
-                    "passport": "/etc/deer-flow/passport.json",
+                    "passport": "/etc/harbor/passport.json",
                     "compass_bearing": 42,
                     "bypass_reason": "maintenance window",
                 }
@@ -477,7 +477,7 @@ def test_redact_data_masks_passphrase_and_passcode_without_over_redacting_passpo
 
     assert config["passphrase"] == "<redacted>"
     assert config["passcode"] == "<redacted>"
-    assert config["passport"] == "/etc/deer-flow/passport.json"
+    assert config["passport"] == "/etc/harbor/passport.json"
     assert config["compass_bearing"] == 42
     assert config["bypass_reason"] == "maintenance window"
 
@@ -582,7 +582,7 @@ models:
     api_key: sk-live-secret
 tools:
   - name: web_search
-    use: deerflow.community.brave.tools:web_search_tool
+    use: harbor.community.brave.tools:web_search_tool
     api_key: brave-secret
 channels:
   slack:
@@ -693,7 +693,7 @@ def test_create_support_bundle_writes_ai_triage_entrypoints(tmp_path, monkeypatc
             "returncode": 1,
             "stdout": "\n".join(
                 [
-                    "DeerFlow Health Check",
+                    "Harbor Health Check",
                     "  ✗ Node.js  (v20.19.5)",
                     "      → Node.js 22+ required. Install from https://nodejs.org/",
                     "  ✗ config.yaml found",
@@ -763,8 +763,8 @@ def test_create_support_bundle_writes_ai_triage_entrypoints(tmp_path, monkeypatc
     assert "### Expected behavior" in issue_draft
     assert "### Steps to reproduce" in issue_draft
     assert "### Relevant logs" in issue_draft
-    assert "DeerFlow Health Check" in issue_draft
-    assert "### How are you running DeerFlow?" in issue_draft
+    assert "Harbor Health Check" in issue_draft
+    assert "### How are you running Harbor?" in issue_draft
     assert "<REQUIRED: choose Local, Docker, CI, or Other>" in issue_draft
     assert "### Operating system" in issue_draft
     assert "macOS" in issue_draft
@@ -838,8 +838,8 @@ def test_triage_flags_extensions_parse_errors(tmp_path):
 
 def test_thread_summary_lists_files_without_file_contents(tmp_path):
     project_root = tmp_path / "project"
-    outputs = project_root / ".deer-flow" / "threads" / "thread-123" / "user-data" / "outputs"
-    uploads = project_root / ".deer-flow" / "threads" / "thread-123" / "user-data" / "uploads"
+    outputs = project_root / ".harbor" / "threads" / "thread-123" / "user-data" / "outputs"
+    uploads = project_root / ".harbor" / "threads" / "thread-123" / "user-data" / "uploads"
     outputs.mkdir(parents=True)
     uploads.mkdir(parents=True)
     (outputs / "report.md").write_text("raw report content with secret-content", encoding="utf-8")
@@ -970,8 +970,8 @@ def test_main_prints_reporter_next_steps_and_optional_upload(tmp_path, capsys):
 def test_relative_home_matches_launcher_from_both_directories(tmp_path, monkeypatch, invocation_dir):
     project = tmp_path / "checkout"
     (project / "backend").mkdir(parents=True)
-    (project / ".deer-flow" / "users" / "alice" / "threads" / "relative" / "user-data").mkdir(parents=True)
-    monkeypatch.setenv("DEER_FLOW_HOME", ".deer-flow")
+    (project / ".harbor" / "users" / "alice" / "threads" / "relative" / "user-data").mkdir(parents=True)
+    monkeypatch.setenv("HARBOR_HOME", ".harbor")
     monkeypatch.chdir(project / invocation_dir)
     assert support_bundle.collect_thread_summary(project, "relative")["found"] is True
 
@@ -981,8 +981,8 @@ def test_thread_home_from_dotenv_does_not_mutate_environment(tmp_path, monkeypat
     project.mkdir()
     home = tmp_path / "data"
     (home / "users" / "alice" / "threads" / "dotenv" / "user-data").mkdir(parents=True)
-    (project / ".env").write_text(f'DEER_FLOW_HOME="{home.as_posix()}"\nPRIVATE_KEY=private-value\n', encoding="utf-8")
-    monkeypatch.delenv("DEER_FLOW_HOME", raising=False)
+    (project / ".env").write_text(f'HARBOR_HOME="{home.as_posix()}"\nPRIVATE_KEY=private-value\n', encoding="utf-8")
+    monkeypatch.delenv("HARBOR_HOME", raising=False)
     original = dict(os.environ)
     summary = support_bundle.collect_thread_summary(project, "dotenv")
     assert summary["found"] is True
@@ -992,11 +992,11 @@ def test_thread_home_from_dotenv_does_not_mutate_environment(tmp_path, monkeypat
 
 
 def test_dotenv_home_wins_over_shell_without_exporting_secrets(tmp_path, monkeypatch):
-    (tmp_path / ".env").write_text("DEER_FLOW_HOME=dotenv-data\nPRIVATE_KEY=private-value\n", encoding="utf-8")
+    (tmp_path / ".env").write_text("HARBOR_HOME=dotenv-data\nPRIVATE_KEY=private-value\n", encoding="utf-8")
     home = tmp_path / "shell-data"
     (home / "threads" / "conflict" / "user-data").mkdir(parents=True)
     (tmp_path / "dotenv-data" / "threads" / "conflict" / "user-data").mkdir(parents=True)
-    monkeypatch.setenv("DEER_FLOW_HOME", str(home))
+    monkeypatch.setenv("HARBOR_HOME", str(home))
     original = dict(os.environ)
     summary = support_bundle.collect_thread_summary(tmp_path, "conflict")
     assert summary["layout"] == "dotenv-data/threads/conflict/user-data"
@@ -1009,13 +1009,13 @@ def test_thread_summary_honors_project_root_override(tmp_path, monkeypatch, sour
     project = tmp_path / "checkout"
     project.mkdir()
     runtime_project = tmp_path / "other-project"
-    (runtime_project / ".deer-flow" / "threads" / "custom-root" / "user-data").mkdir(parents=True)
-    monkeypatch.delenv("DEER_FLOW_HOME", raising=False)
-    monkeypatch.delenv("DEER_FLOW_PROJECT_ROOT", raising=False)
+    (runtime_project / ".harbor" / "threads" / "custom-root" / "user-data").mkdir(parents=True)
+    monkeypatch.delenv("HARBOR_HOME", raising=False)
+    monkeypatch.delenv("HARBOR_PROJECT_ROOT", raising=False)
     if source == "shell":
-        monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(runtime_project))
+        monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(runtime_project))
     else:
-        (project / ".env").write_text(f'DEER_FLOW_PROJECT_ROOT="{runtime_project.as_posix()}"\n', encoding="utf-8")
+        (project / ".env").write_text(f'HARBOR_PROJECT_ROOT="{runtime_project.as_posix()}"\n', encoding="utf-8")
     summary = support_bundle.collect_thread_summary(project, "custom-root")
     assert summary["found"] is True
     assert str(runtime_project) not in json.dumps(summary)
@@ -1039,7 +1039,7 @@ def _local_launcher_home(project):
             # Git Bash answers with POSIX paths, and its mount table (for example Windows TEMP
             # at /tmp) is not reproducible from Python, so convert inside the shell. Passing the
             # value through argv instead would let MSYS rewrite shell syntax inside it.
-            'set -e\ncd "$REPO_ROOT"\n' + pick_python + dotenv_block + defaults + '\nif command -v cygpath >/dev/null 2>&1; then cygpath -w "$DEER_FLOW_HOME"; else printf "%s" "$DEER_FLOW_HOME"; fi',
+            'set -e\ncd "$REPO_ROOT"\n' + pick_python + dotenv_block + defaults + '\nif command -v cygpath >/dev/null 2>&1; then cygpath -w "$HARBOR_HOME"; else printf "%s" "$HARBOR_HOME"; fi',
         ],
         cwd=project,
         env={**os.environ, "REPO_ROOT": str(project)},
@@ -1058,25 +1058,25 @@ def test_project_root_only_finds_launchers_default_home(tmp_path, monkeypatch, i
     (project / "backend").mkdir(parents=True)
     runtime_project = tmp_path / "custom-project"
     # A stale standalone-harness thread must not shadow the local launcher.
-    (runtime_project / ".deer-flow" / "threads" / "launcher" / "user-data").mkdir(parents=True)
+    (runtime_project / ".harbor" / "threads" / "launcher" / "user-data").mkdir(parents=True)
     if source == "shell":
-        monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(runtime_project))
+        monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(runtime_project))
     else:
-        (project / ".env").write_text(f'DEER_FLOW_PROJECT_ROOT="{runtime_project.as_posix()}"\n', encoding="utf-8")
+        (project / ".env").write_text(f'HARBOR_PROJECT_ROOT="{runtime_project.as_posix()}"\n', encoding="utf-8")
     home = _local_launcher_home(project)
     (home / "users" / "alice" / "threads" / "launcher" / "user-data").mkdir(parents=True)
     monkeypatch.chdir(project / invocation_dir)
 
     summary = support_bundle.collect_thread_summary(project, "launcher")
 
-    assert home == project / "backend" / ".deer-flow"
+    assert home == project / "backend" / ".harbor"
     assert summary["found"] is True
-    assert summary["layout"] == "backend/.deer-flow/users/alice/threads/launcher/user-data"
+    assert summary["layout"] == "backend/.harbor/users/alice/threads/launcher/user-data"
     assert str(runtime_project) not in json.dumps(summary)
 
 
 @pytest.mark.parametrize("value", ["~/runtime-data", "'~/runtime-data'", '"~/runtime-data"'])
-@pytest.mark.parametrize("variable", ["DEER_FLOW_HOME", "DEER_FLOW_PROJECT_ROOT"])
+@pytest.mark.parametrize("variable", ["HARBOR_HOME", "HARBOR_PROJECT_ROOT"])
 def test_dotenv_tilde_matches_launcher_quote_semantics(tmp_path, monkeypatch, value, variable):
     project = tmp_path / "checkout"
     project.mkdir()
@@ -1088,10 +1088,10 @@ def test_dotenv_tilde_matches_launcher_quote_semantics(tmp_path, monkeypatch, va
         # on Windows; pin both so the two resolution paths stay comparable.
         monkeypatch.setenv("USERPROFILE", str(user_home))
     (project / ".env").write_text(f"{variable}={value}\n", encoding="utf-8")
-    if variable == "DEER_FLOW_HOME":
+    if variable == "HARBOR_HOME":
         home = _local_launcher_home(project)
     else:
-        home = (project / "~/runtime-data" if value.startswith(("'", '"')) else user_home / "runtime-data") / ".deer-flow"
+        home = (project / "~/runtime-data" if value.startswith(("'", '"')) else user_home / "runtime-data") / ".harbor"
     (home / "threads" / "tilde" / "user-data").mkdir(parents=True)
     original = dict(os.environ)
 
@@ -1106,8 +1106,8 @@ def test_dotenv_tilde_matches_launcher_quote_semantics(tmp_path, monkeypatch, va
 def test_dotenv_empty_home_also_overrides_shell(tmp_path, monkeypatch, dotenv_home):
     project = tmp_path / "checkout"
     project.mkdir()
-    (project / ".env").write_text(f"DEER_FLOW_HOME={dotenv_home}\n", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "shell-data"))
+    (project / ".env").write_text(f"HARBOR_HOME={dotenv_home}\n", encoding="utf-8")
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "shell-data"))
     home = _local_launcher_home(project)
     (home / "threads" / "empty-home" / "user-data").mkdir(parents=True)
 
@@ -1119,7 +1119,7 @@ def test_dotenv_empty_home_also_overrides_shell(tmp_path, monkeypatch, dotenv_ho
 
 @pytest.mark.parametrize("source", ["shell", "legacy"])
 def test_missing_dotenv_keeps_support_bundle_available(tmp_path, monkeypatch, source):
-    (tmp_path / ".env").write_text("DEER_FLOW_HOME=unavailable-data\nPRIVATE_KEY=private-value\n", encoding="utf-8")
+    (tmp_path / ".env").write_text("HARBOR_HOME=unavailable-data\nPRIVATE_KEY=private-value\n", encoding="utf-8")
     import builtins
 
     real_import = builtins.__import__
@@ -1131,9 +1131,9 @@ def test_missing_dotenv_keeps_support_bundle_available(tmp_path, monkeypatch, so
 
     if source == "shell":
         home = tmp_path / "shell-data"
-        monkeypatch.setenv("DEER_FLOW_HOME", str(home))
+        monkeypatch.setenv("HARBOR_HOME", str(home))
     else:
-        home = tmp_path / "backend" / ".deer-flow"
+        home = tmp_path / "backend" / ".harbor"
     (home / "threads" / "no-dotenv" / "user-data").mkdir(parents=True)
     original = dict(os.environ)
     with monkeypatch.context() as context:
@@ -1149,12 +1149,12 @@ def test_missing_dotenv_keeps_support_bundle_available(tmp_path, monkeypatch, so
 @pytest.mark.parametrize(
     ("setup", "value"),
     [
-        ("", "$PWD/backend/.deer-flow"),
-        ("", '"$PWD/backend/.deer-flow"'),
-        ("", '"${PWD}/backend/.deer-flow"'),
-        ("", "'$PWD/backend/.deer-flow'"),
-        ("", "'${PWD}/backend/.deer-flow'"),
-        ("", r'"\$PWD/backend/.deer-flow"'),
+        ("", "$PWD/backend/.harbor"),
+        ("", '"$PWD/backend/.harbor"'),
+        ("", '"${PWD}/backend/.harbor"'),
+        ("", "'$PWD/backend/.harbor'"),
+        ("", "'${PWD}/backend/.harbor'"),
+        ("", r'"\$PWD/backend/.harbor"'),
         ("", '"$PWD/backend/$$runtime-data"'),
         ('RUNTIME_DATA="$PWD/runtime-data"\n', '"$RUNTIME_DATA"'),
         ('RUNTIME_DATA="$PWD/old"\nRUNTIME_DATA="$PWD/new"\n', '"${RUNTIME_DATA}"'),
@@ -1167,7 +1167,7 @@ def test_dotenv_variable_paths_match_launcher(tmp_path, monkeypatch, invocation_
     (project / "backend").mkdir(parents=True)
     monkeypatch.setenv("PWD", str(tmp_path / "other-cwd"))
     monkeypatch.setenv("RUNTIME_DATA", "")
-    (project / ".env").write_text(setup + f"DEER_FLOW_HOME={value}\nPRIVATE_KEY=private-value\n", encoding="utf-8")
+    (project / ".env").write_text(setup + f"HARBOR_HOME={value}\nPRIVATE_KEY=private-value\n", encoding="utf-8")
     home = _local_launcher_home(project)
     outputs = home / "users" / "alice" / "threads" / "variables" / "user-data" / "outputs"
     outputs.mkdir(parents=True)
@@ -1187,8 +1187,8 @@ def test_dotenv_variable_paths_match_launcher(tmp_path, monkeypatch, invocation_
 def test_dotenv_shell_variable_project_root_is_resolved(tmp_path, monkeypatch):
     project = tmp_path / "checkout"
     project.mkdir()
-    (project / ".env").write_text('DEER_FLOW_PROJECT_ROOT="$PWD/standalone"\n', encoding="utf-8")
-    home = project / "standalone" / ".deer-flow"
+    (project / ".env").write_text('HARBOR_PROJECT_ROOT="$PWD/standalone"\n', encoding="utf-8")
+    home = project / "standalone" / ".harbor"
     (home / "threads" / "variables" / "user-data").mkdir(parents=True)
     monkeypatch.setenv("PWD", str(tmp_path / "other-cwd"))
 
@@ -1197,7 +1197,7 @@ def test_dotenv_shell_variable_project_root_is_resolved(tmp_path, monkeypatch):
 
 def test_dotenv_path_lookup_does_not_execute_shell_commands(tmp_path):
     marker = tmp_path / "shell-executed"
-    (tmp_path / ".env").write_text(f'DEER_FLOW_HOME="$(touch {marker.as_posix()})"\n', encoding="utf-8")
+    (tmp_path / ".env").write_text(f'HARBOR_HOME="$(touch {marker.as_posix()})"\n', encoding="utf-8")
 
     summary = support_bundle.collect_thread_summary(tmp_path, "variables")
 
@@ -1210,7 +1210,7 @@ def test_config_path_falls_back_to_env_var(tmp_path, monkeypatch):
     project_root.mkdir()
     external = tmp_path / "custom.yaml"
     external.write_text("models: []\ntools: []\n", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(external))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(external))
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1232,7 +1232,7 @@ def test_explicit_config_overrides_env_var(tmp_path, monkeypatch):
     from_env.write_text("models:\n  - name: from-env\n", encoding="utf-8")
     explicit = tmp_path / "explicit.yaml"
     explicit.write_text("models: []\ntools: []\n", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(from_env))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(from_env))
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1251,7 +1251,7 @@ def test_missing_env_config_path_is_reported(tmp_path, monkeypatch):
     project_root.mkdir()
     (project_root / "config.yaml").write_text("models: []\n", encoding="utf-8")
     missing = tmp_path / "does-not-exist.yaml"
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(missing))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(missing))
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1262,7 +1262,7 @@ def test_missing_env_config_path_is_reported(tmp_path, monkeypatch):
 
     config_summary = json.loads(_zip_text(output_path, "config-summary.json"))
     assert config_summary["present"] is True
-    assert "DEER_FLOW_CONFIG_PATH" in config_summary["error"]
+    assert "HARBOR_CONFIG_PATH" in config_summary["error"]
     triage = json.loads(_zip_text(output_path, "triage.json"))
     assert triage["signals"]["config_error"] is True
     # The resolution error names the missing target; sending the reporter to
@@ -1272,8 +1272,8 @@ def test_missing_env_config_path_is_reported(tmp_path, monkeypatch):
         # Setup guidance probes the checkout default, so it cannot fix a
         # selector that pointed somewhere else.
         assert "make setup" not in step
-    assert any("DEER_FLOW_CONFIG_PATH" in step for step in triage["reporter_next_steps"])
-    assert any("DEER_FLOW_CONFIG_PATH" in step for step in triage["maintainer_next_steps"])
+    assert any("HARBOR_CONFIG_PATH" in step for step in triage["reporter_next_steps"])
+    assert any("HARBOR_CONFIG_PATH" in step for step in triage["maintainer_next_steps"])
 
 
 def test_config_path_follows_dotenv_override(tmp_path, monkeypatch):
@@ -1282,8 +1282,8 @@ def test_config_path_follows_dotenv_override(tmp_path, monkeypatch):
     (project_root / "config.yaml").write_text("models:\n  - name: checkout\n", encoding="utf-8")
     external = tmp_path / "from-dotenv.yaml"
     external.write_text("models: []\ntools: []\n", encoding="utf-8")
-    (project_root / ".env").write_text(f"DEER_FLOW_CONFIG_PATH={external}\n", encoding="utf-8")
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
+    (project_root / ".env").write_text(f"HARBOR_CONFIG_PATH={external}\n", encoding="utf-8")
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1295,8 +1295,8 @@ def test_config_path_follows_dotenv_override(tmp_path, monkeypatch):
     config_summary = json.loads(_zip_text(output_path, "config-summary.json"))
     assert config_summary == {"models": [], "tools": []}
     # The staged lookup must not leak into the process environment.
-    assert "DEER_FLOW_CONFIG_PATH" not in os.environ
-    assert "DEER_FLOW_PROJECT_ROOT" not in os.environ
+    assert "HARBOR_CONFIG_PATH" not in os.environ
+    assert "HARBOR_PROJECT_ROOT" not in os.environ
 
 
 def test_config_path_expands_pwd_like_the_launcher(tmp_path, monkeypatch):
@@ -1304,10 +1304,10 @@ def test_config_path_expands_pwd_like_the_launcher(tmp_path, monkeypatch):
     project_root.mkdir()
     (project_root / "config.yaml").write_text("models:\n  - name: checkout\n", encoding="utf-8")
     (project_root / "custom.yaml").write_text("models: []\ntools: []\n", encoding="utf-8")
-    (project_root / ".env").write_text('DEER_FLOW_CONFIG_PATH="$PWD/custom.yaml"\n', encoding="utf-8")
+    (project_root / ".env").write_text('HARBOR_CONFIG_PATH="$PWD/custom.yaml"\n', encoding="utf-8")
     # serve.sh runs the dotenv parser from the checkout, so `$PWD` is the checkout
     # rather than wherever the bundle happened to be started.
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
     monkeypatch.setenv("PWD", str(tmp_path / "elsewhere"))
 
     output_path = tmp_path / "support.zip"
@@ -1329,18 +1329,18 @@ def test_config_path_expands_dotenv_before_the_harness_import(tmp_path, monkeypa
     (project_root / "config.yaml").write_text("models:\n  - name: checkout\n", encoding="utf-8")
     (project_root / "other.yaml").write_text("models: []\ntools: []\n", encoding="utf-8")
     # The launcher expands assignments in file order against the environment it
-    # inherited, so DEER_FLOW_CONFIG_PATH is empty when it is read: nothing
-    # defines DEER_FLOW_ALT_CONFIG yet, and the launcher takes the fallback
+    # inherited, so HARBOR_CONFIG_PATH is empty when it is read: nothing
+    # defines HARBOR_ALT_CONFIG yet, and the launcher takes the fallback
     # YAML. Importing the harness loads the whole file first, so expanding
     # against the post-import environment would resolve the other YAML.
     (project_root / ".env").write_text(
-        "DEER_FLOW_CONFIG_PATH=$DEER_FLOW_ALT_CONFIG\nDEER_FLOW_ALT_CONFIG=other.yaml\n",
+        "HARBOR_CONFIG_PATH=$HARBOR_ALT_CONFIG\nHARBOR_ALT_CONFIG=other.yaml\n",
         encoding="utf-8",
     )
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.delenv("DEER_FLOW_ALT_CONFIG", raising=False)
-    monkeypatch.setenv("DEER_FLOW_ENV_FILE", str(project_root / ".env"))
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
+    monkeypatch.delenv("HARBOR_ALT_CONFIG", raising=False)
+    monkeypatch.setenv("HARBOR_ENV_FILE", str(project_root / ".env"))
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1360,7 +1360,7 @@ def test_config_path_follows_the_env_file_selected_by_the_checkout_dotenv(tmp_pa
     stage.mkdir()
     (project_root / "config.yaml").write_text("models:\n  - name: checkout\n", encoding="utf-8")
     (stage / "selected.yaml").write_text("models: []\ntools: []\n", encoding="utf-8")
-    (stage / "stage.env").write_text("DEER_FLOW_CONFIG_PATH=${STAGE_DIR}/selected.yaml\n", encoding="utf-8")
+    (stage / "stage.env").write_text("HARBOR_CONFIG_PATH=${STAGE_DIR}/selected.yaml\n", encoding="utf-8")
     # The launcher exports the checkout `.env`, which selects a second env file;
     # importing the harness then loads that file. Expanding only the checkout
     # `.env` never sees the config override, so the bundle would report the
@@ -1368,12 +1368,12 @@ def test_config_path_follows_the_env_file_selected_by_the_checkout_dotenv(tmp_pa
     # reference the checkout `.env` assigns, which the Gateway's load sees because
     # the launcher exported that file first.
     (project_root / ".env").write_text(
-        f"DEER_FLOW_ENV_FILE={stage / 'stage.env'}\nSTAGE_DIR={stage}\n",
+        f"HARBOR_ENV_FILE={stage / 'stage.env'}\nSTAGE_DIR={stage}\n",
         encoding="utf-8",
     )
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
     monkeypatch.delenv("STAGE_DIR", raising=False)
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1385,7 +1385,7 @@ def test_config_path_follows_the_env_file_selected_by_the_checkout_dotenv(tmp_pa
     config_summary = json.loads(_zip_text(output_path, "config-summary.json"))
     assert config_summary == {"models": [], "tools": []}
     # The staged selection must not leak into the process environment.
-    assert "DEER_FLOW_CONFIG_PATH" not in os.environ
+    assert "HARBOR_CONFIG_PATH" not in os.environ
 
 
 def test_config_path_reads_the_selected_file_like_python_dotenv(tmp_path, monkeypatch):
@@ -1401,15 +1401,15 @@ def test_config_path_reads_the_selected_file_like_python_dotenv(tmp_path, monkey
     # into `/selected.yaml` and hide the override behind a path the Gateway
     # never reads.
     (stage / "stage.env").write_text(
-        "DEER_FLOW_CONFIG_PATH=${STAGE_DIR}/selected.yaml\nBARE_REF=$STAGE_DIR/unused.yaml\n",
+        "HARBOR_CONFIG_PATH=${STAGE_DIR}/selected.yaml\nBARE_REF=$STAGE_DIR/unused.yaml\n",
         encoding="utf-8",
     )
     (project_root / ".env").write_text(
-        f"DEER_FLOW_ENV_FILE={stage / 'stage.env'}\nSTAGE_DIR={stage}\n",
+        f"HARBOR_ENV_FILE={stage / 'stage.env'}\nSTAGE_DIR={stage}\n",
         encoding="utf-8",
     )
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1433,10 +1433,10 @@ def test_config_path_keeps_a_bare_reference_literal_like_python_dotenv(tmp_path,
     # python-dotenv leaves `$NAME` literal, so the Gateway resolves a relative
     # `$NAME/selected.yaml` and fails to find it. Expanding it the launcher's way
     # here would report the checkout YAML and call a broken deployment healthy.
-    (stage / "stage.env").write_text("DEER_FLOW_CONFIG_PATH=$STAGE_DIR/selected.yaml\n", encoding="utf-8")
-    (project_root / ".env").write_text(f"DEER_FLOW_ENV_FILE={stage / 'stage.env'}\n", encoding="utf-8")
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    (stage / "stage.env").write_text("HARBOR_CONFIG_PATH=$STAGE_DIR/selected.yaml\n", encoding="utf-8")
+    (project_root / ".env").write_text(f"HARBOR_ENV_FILE={stage / 'stage.env'}\n", encoding="utf-8")
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1461,10 +1461,10 @@ def test_config_path_uses_the_selected_file_precedence_the_gateway_uses(tmp_path
     # python-dotenv keeps the last assignment of a key, and the Gateway reads the
     # selected env file with python-dotenv rather than the launcher's shell view.
     # Re-parsing the file in file order would report `first.yaml`.
-    (stage / "stage.env").write_text("DEER_FLOW_CONFIG_PATH=first.yaml\nDEER_FLOW_CONFIG_PATH=second.yaml\n", encoding="utf-8")
-    (project_root / ".env").write_text(f"DEER_FLOW_ENV_FILE={stage / 'stage.env'}\n", encoding="utf-8")
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    (stage / "stage.env").write_text("HARBOR_CONFIG_PATH=first.yaml\nHARBOR_CONFIG_PATH=second.yaml\n", encoding="utf-8")
+    (project_root / ".env").write_text(f"HARBOR_ENV_FILE={stage / 'stage.env'}\n", encoding="utf-8")
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1482,13 +1482,13 @@ def test_config_path_resolves_a_relative_selector_from_the_backend_directory(tmp
     backend = project_root / "backend"
     backend.mkdir(parents=True)
     (project_root / "config.yaml").write_text("models:\n  - name: checkout\n", encoding="utf-8")
-    (backend / "stage.env").write_text("DEER_FLOW_CONFIG_PATH=selected.yaml\n", encoding="utf-8")
+    (backend / "stage.env").write_text("HARBOR_CONFIG_PATH=selected.yaml\n", encoding="utf-8")
     # `make support-bundle` and the Gateway both run from `backend/`, so a
     # relative selector names a file there, not one next to the checkout.
     (backend / "selected.yaml").write_text("models:\n  - name: selected\n", encoding="utf-8")
-    (project_root / ".env").write_text("DEER_FLOW_ENV_FILE=stage.env\n", encoding="utf-8")
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    (project_root / ".env").write_text("HARBOR_ENV_FILE=stage.env\n", encoding="utf-8")
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1511,10 +1511,10 @@ def test_config_path_keeps_an_inherited_override_over_the_selected_file(tmp_path
     # `load_selected_env_file` uses python-dotenv's `override=False`, so a
     # variable the launcher already exported keeps its value. Letting the
     # selected file win would report a YAML the Gateway never loads.
-    (backend / "stage.env").write_text("DEER_FLOW_CONFIG_PATH=selected.yaml\n", encoding="utf-8")
-    (project_root / ".env").write_text("DEER_FLOW_ENV_FILE=stage.env\n", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", "inherited.yaml")
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    (backend / "stage.env").write_text("HARBOR_CONFIG_PATH=selected.yaml\n", encoding="utf-8")
+    (project_root / ".env").write_text("HARBOR_ENV_FILE=stage.env\n", encoding="utf-8")
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", "inherited.yaml")
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1537,10 +1537,10 @@ def test_config_path_expands_the_selected_file_from_the_backend_directory(tmp_pa
     # The Gateway imports the selected file from `backend/`, so its `$PWD` is
     # that directory. Carrying the launcher's checkout `PWD` into this pass would
     # report the YAML at the checkout root instead.
-    (backend / "stage.env").write_text("DEER_FLOW_CONFIG_PATH=${PWD}/backend.yaml\n", encoding="utf-8")
-    (project_root / ".env").write_text("DEER_FLOW_ENV_FILE=stage.env\n", encoding="utf-8")
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    (backend / "stage.env").write_text("HARBOR_CONFIG_PATH=${PWD}/backend.yaml\n", encoding="utf-8")
+    (project_root / ".env").write_text("HARBOR_ENV_FILE=stage.env\n", encoding="utf-8")
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1567,15 +1567,15 @@ def test_config_path_expands_the_selected_file_with_the_gateway_precedence(tmp_p
     # that already happened, so reporting `selected.yaml` names a YAML the
     # Gateway never reads.
     (backend / "stage.env").write_text(
-        "SUPPORT_CONFIG_NAME=selected.yaml\nDEER_FLOW_CONFIG_PATH=${SUPPORT_CONFIG_NAME}\n",
+        "SUPPORT_CONFIG_NAME=selected.yaml\nHARBOR_CONFIG_PATH=${SUPPORT_CONFIG_NAME}\n",
         encoding="utf-8",
     )
     (project_root / ".env").write_text(
-        "DEER_FLOW_ENV_FILE=stage.env\nSUPPORT_CONFIG_NAME=inherited.yaml\n",
+        "HARBOR_ENV_FILE=stage.env\nSUPPORT_CONFIG_NAME=inherited.yaml\n",
         encoding="utf-8",
     )
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1597,21 +1597,21 @@ def test_config_path_fills_the_launchers_runtime_root_before_the_selected_file(t
     (project_root / "config.yaml").write_text("models:\n  - name: checkout\n", encoding="utf-8")
     (backend / "config.yaml").write_text("models: []\ntools: []\n", encoding="utf-8")
     (other / "backend" / "config.yaml").write_text("models:\n  - name: other\n", encoding="utf-8")
-    # `serve.sh` exports the checkout as `DEER_FLOW_PROJECT_ROOT` when the shell
+    # `serve.sh` exports the checkout as `HARBOR_PROJECT_ROOT` when the shell
     # and the checkout `.env` leave it empty, and the Gateway loads the selected
     # file afterwards with `override=False`. That launcher default therefore
     # beats the selected file's own assignment, so a selected file that points
-    # the runtime root at `other` has no effect and `${DEER_FLOW_PROJECT_ROOT}`
+    # the runtime root at `other` has no effect and `${HARBOR_PROJECT_ROOT}`
     # resolves to the checkout. Filling the default only after the selected-file
     # pass would follow the file to `other/backend/config.yaml`.
     (backend / "stage.env").write_text(
-        "DEER_FLOW_PROJECT_ROOT=../other\nDEER_FLOW_CONFIG_PATH=${DEER_FLOW_PROJECT_ROOT}/backend/config.yaml\n",
+        "HARBOR_PROJECT_ROOT=../other\nHARBOR_CONFIG_PATH=${HARBOR_PROJECT_ROOT}/backend/config.yaml\n",
         encoding="utf-8",
     )
-    (project_root / ".env").write_text("DEER_FLOW_ENV_FILE=stage.env\n", encoding="utf-8")
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.delenv("DEER_FLOW_PROJECT_ROOT", raising=False)
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    (project_root / ".env").write_text("HARBOR_ENV_FILE=stage.env\n", encoding="utf-8")
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
+    monkeypatch.delenv("HARBOR_PROJECT_ROOT", raising=False)
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1635,10 +1635,10 @@ def test_config_path_reports_an_empty_selector_as_the_gateways_startup_failure(t
     #
     # The bundle runs in its own process, so the empty selector lives only in the
     # checkout `.env` and reaches the Gateway through the launcher's export.
-    (project_root / ".env").write_text("DEER_FLOW_ENV_FILE=\n", encoding="utf-8")
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.delenv("DEER_FLOW_ENV_FILE", raising=False)
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    (project_root / ".env").write_text("HARBOR_ENV_FILE=\n", encoding="utf-8")
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
+    monkeypatch.delenv("HARBOR_ENV_FILE", raising=False)
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1648,7 +1648,7 @@ def test_config_path_reports_an_empty_selector_as_the_gateways_startup_failure(t
     )
 
     config_summary = json.loads(_zip_text(output_path, "config-summary.json"))
-    assert "DEER_FLOW_ENV_FILE" in config_summary["error"]
+    assert "HARBOR_ENV_FILE" in config_summary["error"]
     assert "empty" in config_summary["error"]
     triage = json.loads(_zip_text(output_path, "triage.json"))
     # `make setup` and a YAML syntax fix both leave the rejected selector in
@@ -1656,8 +1656,8 @@ def test_config_path_reports_an_empty_selector_as_the_gateways_startup_failure(t
     for step in (*triage["reporter_next_steps"], *triage["maintainer_next_steps"]):
         assert "config.yaml` syntax" not in step
         assert "make setup" not in step
-    assert any("DEER_FLOW_ENV_FILE" in step for step in triage["reporter_next_steps"])
-    assert any("DEER_FLOW_ENV_FILE" in step for step in triage["maintainer_next_steps"])
+    assert any("HARBOR_ENV_FILE" in step for step in triage["reporter_next_steps"])
+    assert any("HARBOR_ENV_FILE" in step for step in triage["maintainer_next_steps"])
 
 
 def test_config_path_reports_a_disabled_dotenv_loader_as_the_gateways_startup_failure(tmp_path, monkeypatch):
@@ -1671,10 +1671,10 @@ def test_config_path_reports_a_disabled_dotenv_loader_as_the_gateways_startup_fa
     # fails startup. python-dotenv's own loaders disagree about the switch
     # (`load_dotenv` honours it silently, `dotenv_values` ignores it), so the
     # bundle has to reproduce the Gateway's check rather than one of those.
-    (backend / "stage.env").write_text("DEER_FLOW_CONFIG_PATH=selected.yaml\n", encoding="utf-8")
-    (project_root / ".env").write_text("DEER_FLOW_ENV_FILE=stage.env\nPYTHON_DOTENV_DISABLED=true\n", encoding="utf-8")
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    (backend / "stage.env").write_text("HARBOR_CONFIG_PATH=selected.yaml\n", encoding="utf-8")
+    (project_root / ".env").write_text("HARBOR_ENV_FILE=stage.env\nPYTHON_DOTENV_DISABLED=true\n", encoding="utf-8")
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1691,15 +1691,15 @@ def test_fresh_harness_import_restores_the_process_environment(tmp_path, monkeyp
     project_root = tmp_path / "project"
     project_root.mkdir()
     (project_root / "config.yaml").write_text("models: []\ntools: []\n", encoding="utf-8")
-    (project_root / ".env").write_text("DEER_FLOW_SUPPORT_BUNDLE_PROBE=leaked\nDEER_FLOW_PROJECT_ROOT=/elsewhere\n", encoding="utf-8")
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.delenv("DEER_FLOW_PROJECT_ROOT", raising=False)
-    monkeypatch.delenv("DEER_FLOW_SUPPORT_BUNDLE_PROBE", raising=False)
+    (project_root / ".env").write_text("HARBOR_SUPPORT_BUNDLE_PROBE=leaked\nHARBOR_PROJECT_ROOT=/elsewhere\n", encoding="utf-8")
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
+    monkeypatch.delenv("HARBOR_PROJECT_ROOT", raising=False)
+    monkeypatch.delenv("HARBOR_SUPPORT_BUNDLE_PROBE", raising=False)
     # Importing the harness loads a dotenv file into the process environment. Point
     # it at the checkout `.env` so the import really mutates `os.environ`, then let
     # a fresh import run instead of a cached module.
-    monkeypatch.setenv("DEER_FLOW_ENV_FILE", str(project_root / ".env"))
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    monkeypatch.setenv("HARBOR_ENV_FILE", str(project_root / ".env"))
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1710,8 +1710,8 @@ def test_fresh_harness_import_restores_the_process_environment(tmp_path, monkeyp
 
     # Later diagnostics and the doctor child must see the environment this process
     # started with, not the variables the import loaded.
-    assert "DEER_FLOW_SUPPORT_BUNDLE_PROBE" not in os.environ
-    assert os.environ.get("DEER_FLOW_PROJECT_ROOT") is None
+    assert "HARBOR_SUPPORT_BUNDLE_PROBE" not in os.environ
+    assert os.environ.get("HARBOR_PROJECT_ROOT") is None
 
 
 def test_config_path_ignores_a_stale_inherited_selector_before_import(tmp_path, monkeypatch):
@@ -1724,11 +1724,11 @@ def test_config_path_ignores_a_stale_inherited_selector_before_import(tmp_path, 
     # selector inherited from the bundle's own shell never reaches the import.
     # Importing the harness would otherwise load `missing.env` and fail before
     # the bundle can stage the checkout `.env`'s valid selector.
-    (backend / "stage.env").write_text("DEER_FLOW_CONFIG_PATH=selected.yaml\n", encoding="utf-8")
-    (project_root / ".env").write_text("DEER_FLOW_ENV_FILE=stage.env\n", encoding="utf-8")
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.setenv("DEER_FLOW_ENV_FILE", "missing.env")
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    (backend / "stage.env").write_text("HARBOR_CONFIG_PATH=selected.yaml\n", encoding="utf-8")
+    (project_root / ".env").write_text("HARBOR_ENV_FILE=stage.env\n", encoding="utf-8")
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
+    monkeypatch.setenv("HARBOR_ENV_FILE", "missing.env")
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1748,16 +1748,16 @@ def test_config_path_rejects_a_non_regular_selector(tmp_path, monkeypatch):
     (project_root / "config.yaml").write_text("models:\n  - name: checkout\n", encoding="utf-8")
     fifo = backend / "pipe.env"
     os.mkfifo(fifo)
-    (project_root / ".env").write_text("DEER_FLOW_ENV_FILE=pipe.env\n", encoding="utf-8")
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.delenv("DEER_FLOW_ENV_FILE", raising=False)
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    (project_root / ".env").write_text("HARBOR_ENV_FILE=pipe.env\n", encoding="utf-8")
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
+    monkeypatch.delenv("HARBOR_ENV_FILE", raising=False)
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     # `load_selected_env_file` checks `is_file()` before it opens the selector,
     # so a FIFO is the Gateway's startup error rather than a file to read:
     # opening one would block the bundle instead of reporting it.
     location = support_bundle._dotenv_config_location(project_root, dict(os.environ))
-    assert "must name a readable file" in location["DEER_FLOW_CONFIG_PATH"]
+    assert "must name a readable file" in location["HARBOR_CONFIG_PATH"]
 
 
 def test_config_path_resolves_a_relative_project_root_from_backend(tmp_path, monkeypatch):
@@ -1769,10 +1769,10 @@ def test_config_path_resolves_a_relative_project_root_from_backend(tmp_path, mon
     # The Gateway resolves a relative runtime root from its working directory,
     # `backend/`, so `profile/config.yaml` there wins over the checkout one.
     (backend / "profile" / "config.yaml").write_text("models: []\ntools: []\n", encoding="utf-8")
-    (project_root / ".env").write_text("DEER_FLOW_PROJECT_ROOT=profile\n", encoding="utf-8")
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.delenv("DEER_FLOW_PROJECT_ROOT", raising=False)
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    (project_root / ".env").write_text("HARBOR_PROJECT_ROOT=profile\n", encoding="utf-8")
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
+    monkeypatch.delenv("HARBOR_PROJECT_ROOT", raising=False)
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     output_path = tmp_path / "support.zip"
     support_bundle.create_support_bundle(
@@ -1792,17 +1792,17 @@ def test_doctor_environment_overlays_the_launcher_on_the_inherited_environment(t
     config_path = tmp_path / "config.yaml"
     config_path.write_text("config_version: 5\nmodels: []\n", encoding="utf-8")
     monkeypatch.setenv("PATH", "/opt/example/bin:/usr/bin")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", "/stale/inherited.yaml")
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", "/stale/inherited.yaml")
 
     env = support_bundle._doctor_environ(
-        {"DEER_FLOW_CONFIG_PATH": str(config_path), "DEER_FLOW_PROJECT_ROOT": str(tmp_path)},
+        {"HARBOR_CONFIG_PATH": str(config_path), "HARBOR_PROJECT_ROOT": str(tmp_path)},
         config_path,
         False,
     )
 
     assert env["PATH"] == "/opt/example/bin:/usr/bin"
-    assert env["DEER_FLOW_CONFIG_PATH"] == str(config_path)
-    assert env["DEER_FLOW_PROJECT_ROOT"] == str(tmp_path)
+    assert env["HARBOR_CONFIG_PATH"] == str(config_path)
+    assert env["HARBOR_PROJECT_ROOT"] == str(tmp_path)
 
 
 def test_doctor_environment_marks_the_launcher_view_as_resolved(tmp_path):
@@ -1813,12 +1813,12 @@ def test_doctor_environment_marks_the_launcher_view_as_resolved(tmp_path):
     config_path.write_text("config_version: 5\nmodels: []\n", encoding="utf-8")
 
     env = support_bundle._doctor_environ(
-        {"DEER_FLOW_CONFIG_PATH": str(config_path), "DEER_FLOW_PROJECT_ROOT": str(tmp_path)},
+        {"HARBOR_CONFIG_PATH": str(config_path), "HARBOR_PROJECT_ROOT": str(tmp_path)},
         config_path,
         False,
     )
 
-    assert env["DEER_FLOW_LAUNCHER_VIEW_RESOLVED"] == "1"
+    assert env["HARBOR_LAUNCHER_VIEW_RESOLVED"] == "1"
 
 
 def test_config_path_reports_the_resolved_selected_env_file(tmp_path, monkeypatch):
@@ -1830,16 +1830,16 @@ def test_config_path_reports_the_resolved_selected_env_file(tmp_path, monkeypatc
     backend = project_root / "backend"
     backend.mkdir(parents=True)
     (project_root / "config.yaml").write_text("config_version: 5\nmodels: []\n", encoding="utf-8")
-    (backend / "profile.env").write_text("DEER_FLOW_CONFIG_PATH=./profile/active.yaml\n", encoding="utf-8")
+    (backend / "profile.env").write_text("HARBOR_CONFIG_PATH=./profile/active.yaml\n", encoding="utf-8")
     (backend / "profile").mkdir()
     (backend / "profile" / "active.yaml").write_text("config_version: 5\nmodels: []\n", encoding="utf-8")
-    (project_root / ".env").write_text("DEER_FLOW_ENV_FILE=$PWD/backend/profile.env\n", encoding="utf-8")
+    (project_root / ".env").write_text("HARBOR_ENV_FILE=$PWD/backend/profile.env\n", encoding="utf-8")
     monkeypatch.setenv("PWD", str(project_root))
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     _, _, _, launcher = support_bundle.resolve_config_path(project_root)
 
-    assert launcher["DEER_FLOW_ENV_FILE"] == str(backend / "profile.env")
+    assert launcher["HARBOR_ENV_FILE"] == str(backend / "profile.env")
 
 
 def test_explicit_config_reaches_the_doctor_child(tmp_path, monkeypatch):
@@ -1851,12 +1851,12 @@ def test_explicit_config_reaches_the_doctor_child(tmp_path, monkeypatch):
     explicit = tmp_path / "explicit.yaml"
     explicit.write_text("config_version: 5\nmodels: []\n", encoding="utf-8")
     (project_root / "alternate.yaml").write_text("config_version: 5\nmodels: []\n", encoding="utf-8")
-    (project_root / ".env").write_text(f"DEER_FLOW_CONFIG_PATH={project_root / 'alternate.yaml'}\n", encoding="utf-8")
+    (project_root / ".env").write_text(f"HARBOR_CONFIG_PATH={project_root / 'alternate.yaml'}\n", encoding="utf-8")
     captured: dict[str, str] = {}
 
     def fake_doctor(_project_root, env=None):
         captured.update(env or {})
-        return {"ok": True, "returncode": 0, "stdout": "DeerFlow Health Check", "stderr": ""}
+        return {"ok": True, "returncode": 0, "stdout": "Harbor Health Check", "stderr": ""}
 
     monkeypatch.setattr(support_bundle, "collect_environment", lambda _project_root: {"platform": {}, "commands": []})
     monkeypatch.setattr(support_bundle, "collect_git_summary", lambda _project_root: {})
@@ -1869,7 +1869,7 @@ def test_explicit_config_reaches_the_doctor_child(tmp_path, monkeypatch):
         include_doctor=True,
     )
 
-    assert captured["DEER_FLOW_CONFIG_PATH"] == str(explicit)
+    assert captured["HARBOR_CONFIG_PATH"] == str(explicit)
 
 
 def test_config_path_carries_the_launchers_dotenv_switch_with_the_selector(tmp_path, monkeypatch):
@@ -1881,18 +1881,18 @@ def test_config_path_carries_the_launchers_dotenv_switch_with_the_selector(tmp_p
     backend = project_root / "backend"
     backend.mkdir(parents=True)
     (project_root / "config.yaml").write_text("config_version: 5\nmodels: []\n", encoding="utf-8")
-    (backend / "profile.env").write_text("DEER_FLOW_CONFIG_PATH=./profile/active.yaml\n", encoding="utf-8")
+    (backend / "profile.env").write_text("HARBOR_CONFIG_PATH=./profile/active.yaml\n", encoding="utf-8")
     (backend / "profile").mkdir()
     (backend / "profile" / "active.yaml").write_text("config_version: 5\nmodels: []\n", encoding="utf-8")
     (project_root / ".env").write_text(
-        "DEER_FLOW_ENV_FILE=$PWD/backend/profile.env\nPYTHON_DOTENV_DISABLED=0\n",
+        "HARBOR_ENV_FILE=$PWD/backend/profile.env\nPYTHON_DOTENV_DISABLED=0\n",
         encoding="utf-8",
     )
     monkeypatch.setenv("PWD", str(project_root))
     monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
-    monkeypatch.delitem(sys.modules, "deerflow.config.app_config", raising=False)
+    monkeypatch.delitem(sys.modules, "harbor.config.app_config", raising=False)
 
     _, _, _, launcher = support_bundle.resolve_config_path(project_root)
 
-    assert launcher["DEER_FLOW_ENV_FILE"] == str(backend / "profile.env")
+    assert launcher["HARBOR_ENV_FILE"] == str(backend / "profile.env")
     assert launcher["PYTHON_DOTENV_DISABLED"] == "0"

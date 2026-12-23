@@ -12,12 +12,12 @@ from langchain_core.messages import ToolMessage
 from langchain_mcp_adapters.tools import load_mcp_tools
 from mcp.types import BlobResourceContents, CallToolResult, EmbeddedResource, ListToolsResult, ResourceLink, TextContent, TextResourceContents, Tool
 
-from deerflow.agents.middlewares.artifact_capture_middleware import ArtifactCaptureMiddleware
-from deerflow.agents.thread_state import ThreadState
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.config.paths import Paths
-from deerflow.mcp.session_pool import MCPSessionPool
-from deerflow.mcp.tools import _RawServerDiscovery, _wrap_discovered_server_tools
+from harbor.agents.middlewares.artifact_capture_middleware import ArtifactCaptureMiddleware
+from harbor.agents.thread_state import ThreadState
+from harbor.config.extensions_config import ExtensionsConfig
+from harbor.config.paths import Paths
+from harbor.mcp.session_pool import MCPSessionPool
+from harbor.mcp.tools import _RawServerDiscovery, _wrap_discovered_server_tools
 
 
 @pytest_asyncio.fixture
@@ -97,7 +97,7 @@ async def test_resource_link_captured_by_agent_graph(transport, mime, suffix, mo
     # Discovery, pooling/call protection, tool execution, and capture are real.
     monkeypatch.setattr("langchain_mcp_adapters.tools.create_session", fake_session)
     monkeypatch.setattr("langchain_mcp_adapters.sessions.create_session", fake_session)
-    monkeypatch.setattr("deerflow.mcp.tools.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.mcp.tools.get_paths", lambda: paths)
     connection = {"transport": "stdio", "command": "offline-mcp-fixture"} if transport == "stdio" else {"transport": "streamable_http", "url": "https://example.com/mcp"}
     discovered = await load_mcp_tools(
         None,
@@ -175,11 +175,11 @@ async def test_structured_only_result_is_budgeted_the_same_on_every_transport(mo
     Browser OAuth servers build their own interceptor list, so they are
     discovered through ``get_browser_mcp_tools`` here as well.
     """
-    from deerflow.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
-    from deerflow.config.tool_output_config import ToolOutputConfig
-    from deerflow.mcp import browser_oauth
-    from deerflow.mcp.tools import get_browser_mcp_tools, get_mcp_tools
-    from deerflow.runtime.context_keys import MCP_BROWSER_USER_CONTEXT_KEY
+    from harbor.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
+    from harbor.config.tool_output_config import ToolOutputConfig
+    from harbor.mcp import browser_oauth
+    from harbor.mcp.tools import get_browser_mcp_tools, get_mcp_tools
+    from harbor.runtime.context_keys import MCP_BROWSER_USER_CONTEXT_KEY
 
     structured = {"rows": [{"id": index, "city": "杭州", "status": "approved"} for index in range(60)]} if large else {"rows": 3}
 
@@ -199,13 +199,13 @@ async def test_structured_only_result_is_budgeted_the_same_on_every_transport(mo
 
     monkeypatch.setattr("langchain_mcp_adapters.tools.create_session", fake_session)
     monkeypatch.setattr("langchain_mcp_adapters.sessions.create_session", fake_session)
-    monkeypatch.setattr("deerflow.mcp.tools.get_paths", lambda: Paths(tmp_path))
+    monkeypatch.setattr("harbor.mcp.tools.get_paths", lambda: Paths(tmp_path))
     budget = ToolOutputBudgetMiddleware(ToolOutputConfig(externalize_min_chars=0, fallback_max_chars=300))
 
     browser_server = {
         "type": "http",
         "url": "https://example.com/mcp",
-        "user_oauth": {"issuer": "https://id.example.com", "client_id": "deerflow", "redirect_uri": "https://app.example.com/api/mcp/user-oauth/callback"},
+        "user_oauth": {"issuer": "https://id.example.com", "client_id": "harbor", "redirect_uri": "https://app.example.com/api/mcp/user-oauth/callback"},
     }
     browser_config = ExtensionsConfig.model_validate({"mcpServers": {"reports": browser_server}})
 
@@ -261,7 +261,7 @@ async def test_structured_only_result_is_budgeted_the_same_on_every_transport(mo
     ids=["error", "has-content", "nonblank-embedded-text", "embedded-blob", "no-structured-content"],
 )
 async def test_structured_text_fallback_leaves_other_results_unchanged(result):
-    from deerflow.mcp.tools import _structured_only_text_interceptor
+    from harbor.mcp.tools import _structured_only_text_interceptor
 
     async def handler(request):
         return result

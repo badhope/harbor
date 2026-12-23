@@ -15,11 +15,11 @@ from test_thread_create_idempotency import thread_store as _thread_store
 
 from app.gateway import services
 from app.gateway.routers import threads
-from deerflow.runtime import RunManager, goal
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.runs.schemas import RunStatus
-from deerflow.runtime.runs.store.memory import MemoryRunStore
-from deerflow.runtime.user_context import reset_current_user, set_current_user
+from harbor.runtime import RunManager, goal
+from harbor.runtime.events.store.memory import MemoryRunEventStore
+from harbor.runtime.runs.schemas import RunStatus
+from harbor.runtime.runs.store.memory import MemoryRunStore
+from harbor.runtime.user_context import reset_current_user, set_current_user
 
 thread_store = _thread_store
 _stub_app_config = _base_config
@@ -262,7 +262,7 @@ async def test_cancelled_metadata_waiter_releases_its_lock_entry(thread_store, m
 @pytest.mark.parametrize("strict", [False, True], ids=["fallback", "strict"])
 async def test_metadata_setup_budget_includes_create_admission(thread_store, monkeypatch, _stub_app_config, caplog, strict):
     from app.gateway.routers.thread_runs import RunCreateRequest
-    from deerflow.runtime.runs.manager import RunStartOutcome
+    from harbor.runtime.runs.manager import RunStartOutcome
 
     thread_id = "metadata-admission-budget"
     waiting = asyncio.Event()

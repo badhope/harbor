@@ -40,7 +40,7 @@ the saved version.
 
 ## Project memory
 
-With DeerMem automatic memory enabled, project conversations also accumulate
+With HarborMem automatic memory enabled, project conversations also accumulate
 short project facts in a separate pool (up to 30 facts and 2 KiB of rendered
 context). The same extraction call classifies user and project facts; personal
 facts keep their existing user scope. Unassigned conversations have no project
@@ -251,7 +251,7 @@ The merge commits before the Gateway removes the discarded copy. If removal
 fails, the target document stays available and the source has no Trash entry
 to retry. Look for `Merge cleanup failed for discarded document` in the Gateway
 log. Its `user_id` and `stored_relpath` identify the directory under
-`DEER_FLOW_HOME/users/<user_id>/projects/<stored_relpath>`. The log also
+`HARBOR_HOME/users/<user_id>/projects/<stored_relpath>`. The log also
 includes the filesystem error.
 
 Before removing that directory, check the `project_documents` table in every
@@ -263,7 +263,7 @@ the logged document directory. Other copies can share its parent hash directory.
 Trash expiration still uses the state in the connected database. To use the
 same projects and trash history from multiple working directories, set
 `database.sqlite_dir` to the absolute directory containing the original
-`deerflow.db`.
+`harbor.db`.
 
 Permanently deleting read-only documents also works on Windows. A file that is
 already missing does not block deletion; other filesystem errors keep the entry

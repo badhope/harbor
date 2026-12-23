@@ -70,7 +70,7 @@ class _FakeSandbox:
 
 
 def test_aio_provider_default_uses_image_defaults(monkeypatch, tmp_path):
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
     captured = {}
 
     def factory(config):
@@ -88,11 +88,11 @@ def test_aio_provider_default_uses_image_defaults(monkeypatch, tmp_path):
 @pytest.mark.parametrize("env_file", [".env", "benchmark.env"])
 def test_aio_cli_reads_config_path_from_dotenv_on_startup(tmp_path, env_file):
     (tmp_path / "profile.yaml").write_bytes(b'sandbox:\n  environment:\n    DISABLE_JUPYTER: "$BENCH_JUPYTER"\n')
-    (tmp_path / env_file).write_bytes(b"DEER_FLOW_CONFIG_PATH=profile.yaml\nBENCH_JUPYTER=true\n")
+    (tmp_path / env_file).write_bytes(b"HARBOR_CONFIG_PATH=profile.yaml\nBENCH_JUPYTER=true\n")
     env = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT") if key in os.environ}
     env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
     if env_file != ".env":
-        env["DEER_FLOW_ENV_FILE"] = env_file
+        env["HARBOR_ENV_FILE"] = env_file
 
     # A fresh interpreter exercises the CLI's first config import. Stop at the Docker boundary.
     script = """
@@ -116,7 +116,7 @@ def test_aio_cli_forwards_selected_service_flags_and_records_profile(monkeypatch
     config_path.write_text(
         """\
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: harbor.community.aio_sandbox:AioSandboxProvider
   environment:
     DISABLE_JUPYTER: "$BENCH_JUPYTER"
     DISABLE_CODE_SERVER: "false"
@@ -125,7 +125,7 @@ sandbox:
 """,
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(config_path))
     monkeypatch.delenv("BENCH_UNSET_UNUSED", raising=False)
     monkeypatch.setenv("BENCH_JUPYTER", "true")
     captured = {}
@@ -297,7 +297,7 @@ def test_health_check_skip_seconds_is_forwarded_and_serialized(monkeypatch, tmp_
 
 
 def test_boxlite_factory_restores_module_state(monkeypatch):
-    import deerflow.community.boxlite.provider as provider_mod
+    import harbor.community.boxlite.provider as provider_mod
 
     original_get_app_config = provider_mod.get_app_config
 
@@ -661,7 +661,7 @@ def test_new_invocation_cannot_reuse_previous_thread_identity(tmp_path):
 
 
 def test_aio_factory_uses_current_config_contract_and_reports_effective_image(monkeypatch):
-    import deerflow.community.aio_sandbox.aio_sandbox_provider as provider_module
+    import harbor.community.aio_sandbox.aio_sandbox_provider as provider_module
 
     real_provider = provider_module.AioSandboxProvider
     original_get_config = provider_module.get_app_config
@@ -673,7 +673,7 @@ def test_aio_factory_uses_current_config_contract_and_reports_effective_image(mo
             self._config = real_provider._load_config(self)
 
     monkeypatch.setattr(provider_module, "AioSandboxProvider", ConfigOnlyProvider)
-    provider, config = bench._make_aio_provider({"container_prefix": "deerflow-bench-test", "environment": {"DISABLE_JUPYTER": "true"}})
+    provider, config = bench._make_aio_provider({"container_prefix": "harbor-bench-test", "environment": {"DISABLE_JUPYTER": "true"}})
     assert provider._config["environment"]["DISABLE_JUPYTER"] == "true"
     assert provider._config["network"]["mode"] == "open"
     assert config["image"] == provider._config["image"]

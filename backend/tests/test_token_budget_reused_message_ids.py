@@ -31,8 +31,8 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import tool as as_tool
 
-from deerflow.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
-from deerflow.config.token_budget_config import TokenBudgetConfig
+from harbor.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
+from harbor.config.token_budget_config import TokenBudgetConfig
 
 # --------------------------------------------------------------------------- #
 # Shared fakes and helpers
@@ -542,9 +542,9 @@ def test_response_without_ai_discards_previous_pending():
 
 
 def test_unrelated_error_fallback_does_not_confirm_historical_same_id():
-    from deerflow.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.sandbox_config import SandboxConfig
+    from harbor.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
+    from harbor.config.app_config import AppConfig
+    from harbor.config.sandbox_config import SandboxConfig
 
     mw = TokenBudgetMiddleware(TokenBudgetConfig(enabled=True, max_tokens=1000))
     runtime = _make_runtime()
@@ -561,9 +561,9 @@ def test_unrelated_error_fallback_does_not_confirm_historical_same_id():
 @pytest.mark.parametrize("async_mode", [False, True])
 @pytest.mark.parametrize("always_empty", [False, True])
 def test_outer_empty_response_retry_accounts_only_the_accepted_result(monkeypatch, async_mode, always_empty):
-    from deerflow.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.sandbox_config import SandboxConfig
+    from harbor.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
+    from harbor.config.app_config import AppConfig
+    from harbor.config.sandbox_config import SandboxConfig
 
     empty = AIMessage(content="", id="reused", usage_metadata={"input_tokens": 600, "output_tokens": 0, "total_tokens": 600})
     accepted = AIMessage(content="accepted", id="reused", usage_metadata={"input_tokens": 600, "output_tokens": 0, "total_tokens": 600})
@@ -578,7 +578,7 @@ def test_outer_empty_response_retry_accounts_only_the_accepted_result(monkeypatc
     assert not mw._pending_model_calls
     assert mw.consume_stop_reason("r") is None
     if always_empty:
-        assert state["messages"][-1].additional_kwargs["deerflow_error_fallback"] is True
+        assert state["messages"][-1].additional_kwargs["harbor_error_fallback"] is True
     else:
         assert state["messages"][-1].content == "accepted"
 
@@ -612,7 +612,7 @@ def test_negative_provider_usage_cannot_refund_the_run_budget(input_tokens, outp
 def test_structured_output_keeps_completed_tool_pair_at_budget_stop(async_mode):
     from pydantic import BaseModel
 
-    from deerflow.models.claude_provider import ClaudeChatModel
+    from harbor.models.claude_provider import ClaudeChatModel
 
     class Answer(BaseModel):
         answer: str

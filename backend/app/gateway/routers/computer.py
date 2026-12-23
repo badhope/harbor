@@ -15,14 +15,14 @@ from pydantic import BaseModel
 
 from app.gateway import stream_auth
 from app.gateway.authz import Permissions, require_permission
-from deerflow.computer import ComputerError, ComputerSessionKey, get_computer_session_manager
-from deerflow.computer.backend import HumanInputEvent
-from deerflow.computer.policy import registration_blockers
-from deerflow.computer.session import ComputerSession, ControllerState
-from deerflow.config.computer_use_config import ComputerUseConfig
-from deerflow.runtime.user_context import reset_current_user, set_current_user
-from deerflow.utils.file_io import await_drained
-from deerflow.utils.thread_id import ThreadId
+from harbor.computer import ComputerError, ComputerSessionKey, get_computer_session_manager
+from harbor.computer.backend import HumanInputEvent
+from harbor.computer.policy import registration_blockers
+from harbor.computer.session import ComputerSession, ControllerState
+from harbor.config.computer_use_config import ComputerUseConfig
+from harbor.runtime.user_context import reset_current_user, set_current_user
+from harbor.utils.file_io import await_drained
+from harbor.utils.thread_id import ThreadId
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +58,7 @@ async def _owned_thread_record(thread_store: Any, thread_id: str, user_id: str) 
 
 def _computer_stream_config() -> ComputerUseConfig | None:
     """Return the active ComputerUseConfig when live streaming is permitted, else None."""
-    from deerflow.config import get_app_config
+    from harbor.config import get_app_config
 
     with contextlib.suppress(Exception):
         config = get_app_config()

@@ -21,14 +21,14 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from support.postgres import asyncpg_test_url
 
-from deerflow.persistence import bootstrap
-from deerflow.persistence.base import Base
-from deerflow.persistence.coordination.model import TaskStatus
-from deerflow.persistence.coordination.sql import CoordinationTaskRepository, TaskConflict, TaskNotFound
-from deerflow.persistence.coordination.workers import CoordinationWorkerRepository
-from deerflow.persistence.notification_deliveries.model import NotificationDeliveryRow
-from deerflow.persistence.postgres_schema import build_asyncpg_connect_args
-from deerflow.persistence.user.im_notifications import DISABLED_BY_OWNER, ImNotificationPreferencesRepository
+from harbor.persistence import bootstrap
+from harbor.persistence.base import Base
+from harbor.persistence.coordination.model import TaskStatus
+from harbor.persistence.coordination.sql import CoordinationTaskRepository, TaskConflict, TaskNotFound
+from harbor.persistence.coordination.workers import CoordinationWorkerRepository
+from harbor.persistence.notification_deliveries.model import NotificationDeliveryRow
+from harbor.persistence.postgres_schema import build_asyncpg_connect_args
+from harbor.persistence.user.im_notifications import DISABLED_BY_OWNER, ImNotificationPreferencesRepository
 
 _FEISHU_ORIGIN = {"provider": "feishu", "account_id": "ou_owner", "chat_id": "oc_private"}
 HEAD = "0068_coordination_parent_thread"
@@ -201,7 +201,7 @@ async def test_root_task_listing_filters_before_paging_and_breaks_timestamp_ties
     created_at = datetime(2026, 11, 24, tzinfo=UTC)
     clock = Mock()
     clock.now.return_value = created_at
-    monkeypatch.setattr("deerflow.persistence.coordination.sql.datetime", clock)
+    monkeypatch.setattr("harbor.persistence.coordination.sql.datetime", clock)
     old = await repo.create("alice", request_id="old", objective="Earlier", project_id="project")
     old = await repo.start("alice", old["id"], expected_revision=old["revision"])
 
@@ -524,9 +524,9 @@ async def test_coordination_migration_matches_model_and_downgrades(database):
 async def test_coordinator_decision_is_atomic_idempotent_and_fenced(database, changed_input):
     from time import time
 
-    from deerflow.persistence.coordination.workers import RUN_GRANT_METADATA, RUN_KEY_PREFIX, CoordinationWorkerRepository
-    from deerflow.persistence.run import RunRepository
-    from deerflow.persistence.user.model import UserRow
+    from harbor.persistence.coordination.workers import RUN_GRANT_METADATA, RUN_KEY_PREFIX, CoordinationWorkerRepository
+    from harbor.persistence.run import RunRepository
+    from harbor.persistence.user.model import UserRow
 
     engine, dialect, schema = database
     await bootstrap.bootstrap_schema(engine, backend=dialect, postgres_schema=schema)
@@ -584,11 +584,11 @@ async def test_coordinator_settles_only_the_current_decision(database, monkeypat
 
     from sqlalchemy import select
 
-    from deerflow.persistence.coordination.workers import RUN_GRANT_METADATA, RUN_KEY_PREFIX, CoordinationWorkerRepository
-    from deerflow.persistence.notification_deliveries import NotificationDeliveryRepository
-    from deerflow.persistence.notification_deliveries.model import NotificationDeliveryRow
-    from deerflow.persistence.run import RunRepository
-    from deerflow.persistence.user.model import UserRow
+    from harbor.persistence.coordination.workers import RUN_GRANT_METADATA, RUN_KEY_PREFIX, CoordinationWorkerRepository
+    from harbor.persistence.notification_deliveries import NotificationDeliveryRepository
+    from harbor.persistence.notification_deliveries.model import NotificationDeliveryRow
+    from harbor.persistence.run import RunRepository
+    from harbor.persistence.user.model import UserRow
 
     engine, dialect, schema = database
     await bootstrap.bootstrap_schema(engine, backend=dialect, postgres_schema=schema)
@@ -666,9 +666,9 @@ async def test_coordinator_settles_only_the_current_decision(database, monkeypat
 
 @pytest.mark.asyncio
 async def test_worker_admission_is_atomic_with_cancellation_and_replay(database):
-    from deerflow.persistence.coordination.workers import RUN_KEY_PREFIX, CoordinationWorkerRepository
-    from deerflow.persistence.run import RunRepository
-    from deerflow.runtime.runs.manager import ConflictError
+    from harbor.persistence.coordination.workers import RUN_KEY_PREFIX, CoordinationWorkerRepository
+    from harbor.persistence.run import RunRepository
+    from harbor.runtime.runs.manager import ConflictError
 
     engine, dialect, schema = database
     await bootstrap.bootstrap_schema(engine, backend=dialect, postgres_schema=schema)
@@ -720,10 +720,10 @@ async def test_worker_admission_is_atomic_with_cancellation_and_replay(database)
 async def test_worker_admission_rechecks_grant_generation_and_session_version(database):
     from time import time
 
-    from deerflow.persistence.coordination.workers import RUN_GRANT_METADATA, RUN_KEY_PREFIX, CoordinationWorkerRepository
-    from deerflow.persistence.run import RunRepository
-    from deerflow.persistence.user.model import UserRow
-    from deerflow.runtime.runs.manager import ConflictError
+    from harbor.persistence.coordination.workers import RUN_GRANT_METADATA, RUN_KEY_PREFIX, CoordinationWorkerRepository
+    from harbor.persistence.run import RunRepository
+    from harbor.persistence.user.model import UserRow
+    from harbor.runtime.runs.manager import ConflictError
 
     engine, dialect, schema = database
     await bootstrap.bootstrap_schema(engine, backend=dialect, postgres_schema=schema)
@@ -755,8 +755,8 @@ async def test_worker_admission_rechecks_grant_generation_and_session_version(da
 @pytest.mark.asyncio
 @pytest.mark.parametrize("detail", [True, False], ids=["detail", "list"])
 async def test_worker_view_keeps_revision_and_execution_in_one_snapshot(repo, database, monkeypatch, detail):
-    from deerflow.persistence.coordination.workers import RUN_KEY_PREFIX
-    from deerflow.persistence.run import RunRepository
+    from harbor.persistence.coordination.workers import RUN_KEY_PREFIX
+    from harbor.persistence.run import RunRepository
 
     engine, dialect, _ = database
     if dialect == "sqlite":
@@ -794,8 +794,8 @@ async def test_worker_view_keeps_revision_and_execution_in_one_snapshot(repo, da
 
 @pytest.mark.asyncio
 async def test_create_and_prepare_idempotently_commits_first_turn(repo):
-    from deerflow.persistence.coordination.workers import RUN_GRANT_METADATA, RUN_KEY_PREFIX
-    from deerflow.persistence.run import RunRepository
+    from harbor.persistence.coordination.workers import RUN_GRANT_METADATA, RUN_KEY_PREFIX
+    from harbor.persistence.run import RunRepository
 
     workers, runs = CoordinationWorkerRepository(repo._sessions), RunRepository(repo._sessions)
     grant = {"id": "first-grant", "authority": {"source": "auth_disabled"}, "channel": None, "expires_at": await workers.now() + 3600}
@@ -835,9 +835,9 @@ async def test_create_and_prepare_idempotently_commits_first_turn(repo):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("child", [False, True])
 async def test_create_and_prepare_replays_after_project_archive(repo, child):
-    from deerflow.persistence.coordination.workers import RUN_GRANT_METADATA, RUN_KEY_PREFIX
-    from deerflow.persistence.projects.sql import ProjectNotAssignableError, ProjectRepository
-    from deerflow.persistence.run import RunRepository
+    from harbor.persistence.coordination.workers import RUN_GRANT_METADATA, RUN_KEY_PREFIX
+    from harbor.persistence.projects.sql import ProjectNotAssignableError, ProjectRepository
+    from harbor.persistence.run import RunRepository
 
     workers, runs = CoordinationWorkerRepository(repo._sessions), RunRepository(repo._sessions)
     projects = ProjectRepository(repo._sessions)
@@ -883,8 +883,8 @@ async def test_create_and_prepare_replays_after_project_archive(repo, child):
 async def test_create_detects_replay_committed_before_project_archive(repo, database, monkeypatch):
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from deerflow.persistence.coordination.model import CoordinationTaskRow
-    from deerflow.persistence.projects.sql import ProjectRepository
+    from harbor.persistence.coordination.model import CoordinationTaskRow
+    from harbor.persistence.projects.sql import ProjectRepository
 
     if database[1] == "sqlite":
         pytest.skip("SQLite serializes these writers at BEGIN IMMEDIATE")
@@ -945,7 +945,7 @@ async def test_create_and_prepare_refreshes_task_after_concurrent_cancellation(r
 
 @pytest.mark.asyncio
 async def test_create_and_prepare_rolls_back_if_first_turn_cannot_start(repo):
-    from deerflow.persistence.coordination.model import CoordinationTaskRow
+    from harbor.persistence.coordination.model import CoordinationTaskRow
 
     workers = CoordinationWorkerRepository(repo._sessions)
     root = await workers.create("alice", request_id="root", objective="Review")
@@ -967,12 +967,12 @@ async def test_worker_grant_expiry_follows_the_database_clock(database, monkeypa
     patched ``time`` is what the pre-fix code read; this module no longer
     imports it, so the assertions hold from the stored deadline alone.
     """
-    from deerflow.persistence.clock import db_now
-    from deerflow.persistence.coordination import workers as coordination_workers
-    from deerflow.persistence.coordination.workers import RUN_GRANT_METADATA, RUN_KEY_PREFIX, CoordinationWorkerRepository
-    from deerflow.persistence.run import RunRepository
-    from deerflow.persistence.user.model import UserRow
-    from deerflow.runtime.runs.manager import ConflictError
+    from harbor.persistence.clock import db_now
+    from harbor.persistence.coordination import workers as coordination_workers
+    from harbor.persistence.coordination.workers import RUN_GRANT_METADATA, RUN_KEY_PREFIX, CoordinationWorkerRepository
+    from harbor.persistence.run import RunRepository
+    from harbor.persistence.user.model import UserRow
+    from harbor.runtime.runs.manager import ConflictError
 
     engine, dialect, schema = database
     await bootstrap.bootstrap_schema(engine, backend=dialect, postgres_schema=schema)
@@ -1010,8 +1010,8 @@ async def test_worker_grant_expiry_follows_the_database_clock(database, monkeypa
 @pytest.mark.asyncio
 @pytest.mark.parametrize("followup", ["before_pause", "after_pause", "answer"])
 async def test_legacy_clarification_consumes_the_next_inbox_entry(database, followup):
-    from deerflow.persistence.coordination.workers import RUN_KEY_PREFIX
-    from deerflow.persistence.run import RunRepository
+    from harbor.persistence.coordination.workers import RUN_KEY_PREFIX
+    from harbor.persistence.run import RunRepository
 
     engine, dialect, schema = database
     await bootstrap.bootstrap_schema(engine, backend=dialect, postgres_schema=schema)
@@ -1050,10 +1050,10 @@ async def test_legacy_clarification_consumes_the_next_inbox_entry(database, foll
 
 @pytest.mark.asyncio
 async def test_task_list_is_project_scoped_and_hydrates_without_artifact_bytes(database):
-    from deerflow.persistence.coordination.workers import RUN_KEY_PREFIX
-    from deerflow.persistence.projects.sql import ProjectRepository
-    from deerflow.persistence.run import RunRepository
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.persistence.coordination.workers import RUN_KEY_PREFIX
+    from harbor.persistence.projects.sql import ProjectRepository
+    from harbor.persistence.run import RunRepository
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
 
     engine, dialect, schema = database
     await bootstrap.bootstrap_schema(engine, backend=dialect, postgres_schema=schema)
@@ -1102,10 +1102,10 @@ async def test_task_list_is_project_scoped_and_hydrates_without_artifact_bytes(d
 
 @pytest.mark.asyncio
 async def test_parent_delete_fences_new_worker_turns_but_allows_replay(repo):
-    from deerflow.persistence.coordination.workers import RUN_KEY_PREFIX
-    from deerflow.persistence.run import RunRepository
-    from deerflow.runtime import RunManager, ThreadOperationKind
-    from deerflow.runtime.runs.manager import ConflictError
+    from harbor.persistence.coordination.workers import RUN_KEY_PREFIX
+    from harbor.persistence.run import RunRepository
+    from harbor.runtime import RunManager, ThreadOperationKind
+    from harbor.runtime.runs.manager import ConflictError
 
     workers = CoordinationWorkerRepository(repo._sessions)
     runs = RunRepository(repo._sessions)
@@ -1184,13 +1184,13 @@ async def test_worker_reopens_with_new_inputs_and_retains_its_thread(repo):
     [("crash", False), ("crash", True), ("shutdown", False), ("shutdown", True), ("cancel", False), ("shutdown-with-cancel", False), ("remote-cancel", False)],
 )
 async def test_wakeup_attempt_is_fenced_through_admission_and_start(repo, outcome, parent_advanced):
-    from deerflow.config.run_ownership_config import RunOwnershipConfig
-    from deerflow.persistence.coordination.workers import WAKEUP_PARENT_RUN_METADATA, WORKER_SHUTDOWN, wakeup_run_key
-    from deerflow.persistence.run import RunRepository
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
-    from deerflow.runtime.run_origin import DEERFLOW_ORIGIN_KEY, make_origin
-    from deerflow.runtime.runs.manager import CancelOutcome, ConflictError, RunManager
-    from deerflow.runtime.user_context import reset_current_user, set_current_user
+    from harbor.config.run_ownership_config import RunOwnershipConfig
+    from harbor.persistence.coordination.workers import WAKEUP_PARENT_RUN_METADATA, WORKER_SHUTDOWN, wakeup_run_key
+    from harbor.persistence.run import RunRepository
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.runtime.run_origin import HARBOR_ORIGIN_KEY, make_origin
+    from harbor.runtime.runs.manager import CancelOutcome, ConflictError, RunManager
+    from harbor.runtime.user_context import reset_current_user, set_current_user
 
     workers = CoordinationWorkerRepository(repo._sessions)
     runs = RunRepository(repo._sessions)
@@ -1208,7 +1208,7 @@ async def test_wakeup_attempt_is_fenced_through_admission_and_start(repo, outcom
             user_id="alice",
             owner_worker_id="gateway",
             lease_expires_at=None,
-            metadata={DEERFLOW_ORIGIN_KEY: make_origin("coordination_wakeup"), WAKEUP_PARENT_RUN_METADATA: parent_run_id},
+            metadata={HARBOR_ORIGIN_KEY: make_origin("coordination_wakeup"), WAKEUP_PARENT_RUN_METADATA: parent_run_id},
             idempotency_key=wakeup_run_key(task_id, event_key, attempt),
         )
 
@@ -1267,12 +1267,12 @@ async def test_wakeup_attempt_is_fenced_through_admission_and_start(repo, outcom
 @pytest.mark.asyncio
 @pytest.mark.parametrize("change", ["reopen", "replace_parent", "answer", "cancel"])
 async def test_wakeup_start_retires_obsolete_update(repo, change):
-    from deerflow.config.run_ownership_config import RunOwnershipConfig
-    from deerflow.persistence.coordination.workers import RUN_KEY_PREFIX, wakeup_run_key
-    from deerflow.persistence.run import RunRepository
-    from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
-    from deerflow.runtime.run_origin import DEERFLOW_ORIGIN_KEY, make_origin
-    from deerflow.runtime.runs.manager import RunManager, RunStartOutcome
+    from harbor.config.run_ownership_config import RunOwnershipConfig
+    from harbor.persistence.coordination.workers import RUN_KEY_PREFIX, wakeup_run_key
+    from harbor.persistence.run import RunRepository
+    from harbor.persistence.thread_meta.sql import ThreadMetaRepository
+    from harbor.runtime.run_origin import HARBOR_ORIGIN_KEY, make_origin
+    from harbor.runtime.runs.manager import RunManager, RunStartOutcome
 
     workers = CoordinationWorkerRepository(repo._sessions)
     runs = RunRepository(repo._sessions)
@@ -1289,7 +1289,7 @@ async def test_wakeup_start_retires_obsolete_update(repo, change):
     event_key = execution["id"] + (":waiting_for_input" if paused else ":completed")
     manager = RunManager(store=runs, run_ownership_config=RunOwnershipConfig(heartbeat_enabled=True))
     try:
-        pending = await manager.create_or_reject("parent", user_id="alice", metadata={DEERFLOW_ORIGIN_KEY: make_origin("coordination_wakeup")}, idempotency_key=wakeup_run_key(task_id, event_key, 0))
+        pending = await manager.create_or_reject("parent", user_id="alice", metadata={HARBOR_ORIGIN_KEY: make_origin("coordination_wakeup")}, idempotency_key=wakeup_run_key(task_id, event_key, 0))
         if change == "reopen":
             await workers.append_input("alice", task_id, request_id="more", content="More", allow_reopen=True)
         elif change == "replace_parent":
@@ -1315,9 +1315,9 @@ async def test_wakeup_start_retires_obsolete_update(repo, change):
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("kind", "status"), [("completed", "success"), ("failed", "error")])
 async def test_stale_terminal_wakeup_is_rejected_at_read_and_admission(repo, kind, status):
-    from deerflow.persistence.coordination.model import CoordinationTaskRow
-    from deerflow.persistence.coordination.workers import WAKEUP_KEY_PREFIX, bind_admitted_wakeup
-    from deerflow.runtime.runs.manager import ConflictError
+    from harbor.persistence.coordination.model import CoordinationTaskRow
+    from harbor.persistence.coordination.workers import WAKEUP_KEY_PREFIX, bind_admitted_wakeup
+    from harbor.runtime.runs.manager import ConflictError
 
     workers = CoordinationWorkerRepository(repo._sessions)
     task = await workers.create("alice", request_id="worker", objective="First", parent_thread_id="parent", wakeup_state={"thread_incarnation": "fixture"})

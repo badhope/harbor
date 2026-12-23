@@ -15,10 +15,10 @@ from alembic.script import ScriptDirectory
 from sqlalchemy.ext.asyncio import create_async_engine
 from support.postgres import asyncpg_test_url
 
-from deerflow.persistence import bootstrap
-from deerflow.persistence.base import Base
-from deerflow.persistence.mcp_oauth_tokens import McpOAuthTokenRow
-from deerflow.persistence.postgres_schema import build_asyncpg_connect_args
+from harbor.persistence import bootstrap
+from harbor.persistence.base import Base
+from harbor.persistence.mcp_oauth_tokens import McpOAuthTokenRow
+from harbor.persistence.postgres_schema import build_asyncpg_connect_args
 
 REVISION = "0047_mcp_oauth_tokens"
 HEAD = "0068_coordination_parent_thread"

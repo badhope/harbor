@@ -12,17 +12,17 @@ import pytest
 from agent_sandbox import Sandbox as SandboxClient
 from support.shell import require_script_bash
 
-from deerflow.community.aio_sandbox.ownership import MemoryOwnershipStore
-from deerflow.community.aio_sandbox.quarantine import SandboxQuarantine
-from deerflow.config.sandbox_config import SandboxOwnershipConfig
-from deerflow.sandbox.command_scope import command_owner
-from deerflow.sandbox.lease import discard_sandbox_lease_manager, get_sandbox_lease_manager
+from harbor.community.aio_sandbox.ownership import MemoryOwnershipStore
+from harbor.community.aio_sandbox.quarantine import SandboxQuarantine
+from harbor.config.sandbox_config import SandboxOwnershipConfig
+from harbor.sandbox.command_scope import command_owner
+from harbor.sandbox.lease import discard_sandbox_lease_manager, get_sandbox_lease_manager
 
 
 @pytest.mark.parametrize("command_path", ["sync-exec", "owned-exec", "owned-output"])
 @pytest.mark.parametrize("cleanup_outcome", ["closed", "transport-error", "rejected"])
 def test_transient_bash_transport_loss_requires_confirmed_cleanup(monkeypatch, command_path, cleanup_outcome):
-    aio = importlib.import_module("deerflow.community.aio_sandbox.aio_sandbox")
+    aio = importlib.import_module("harbor.community.aio_sandbox.aio_sandbox")
     session_id = None
     command_id = "accepted-command"
     command_running = False
@@ -90,7 +90,7 @@ def test_transient_bash_transport_loss_requires_confirmed_cleanup(monkeypatch, c
 @pytest.mark.parametrize("scope_id", [None, "execution"])
 @pytest.mark.parametrize("status", ["completed", "timed_out", "killed"])
 def test_confirmed_terminal_command_keeps_its_result_when_session_cleanup_fails(monkeypatch, scope_id, status):
-    aio = importlib.import_module("deerflow.community.aio_sandbox.aio_sandbox")
+    aio = importlib.import_module("harbor.community.aio_sandbox.aio_sandbox")
     closed = []
 
     def transport(request):
@@ -122,8 +122,8 @@ def test_confirmed_terminal_command_keeps_its_result_when_session_cleanup_fails(
 @pytest.mark.parametrize("lost_response", ["exec", "output"])
 @pytest.mark.parametrize("cleanup_fails", [False, True])
 def test_normal_execution_release_does_not_reuse_a_runtime_with_an_unstopped_bash(monkeypatch, tmp_path, cleanup_fails, lost_response):
-    aio = importlib.import_module("deerflow.community.aio_sandbox.aio_sandbox")
-    provider_module = importlib.import_module("deerflow.community.aio_sandbox.aio_sandbox_provider")
+    aio = importlib.import_module("harbor.community.aio_sandbox.aio_sandbox")
+    provider_module = importlib.import_module("harbor.community.aio_sandbox.aio_sandbox_provider")
     shell = require_script_bash()
     process = None
     close_requests = []

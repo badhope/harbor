@@ -3,10 +3,10 @@ from unittest.mock import MagicMock
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.runtime import Runtime
 
-from deerflow.agents.middlewares import memory_middleware as memory_middleware_module
-from deerflow.agents.middlewares.memory_middleware import MemoryMiddleware
-from deerflow.config.memory_config import MemoryConfig
-from deerflow.utils.messages import FOLLOWS_IMPORTED_HISTORY_KEY, IMPORTED_HISTORY_KEY
+from harbor.agents.middlewares import memory_middleware as memory_middleware_module
+from harbor.agents.middlewares.memory_middleware import MemoryMiddleware
+from harbor.config.memory_config import MemoryConfig
+from harbor.utils.messages import FOLLOWS_IMPORTED_HISTORY_KEY, IMPORTED_HISTORY_KEY
 
 _IMPORTED = {IMPORTED_HISTORY_KEY: "share"}
 
@@ -41,8 +41,8 @@ def test_after_agent_skips_history_imported_from_another_conversation(monkeypatc
 
 
 def test_compaction_flush_skips_history_imported_from_another_conversation(monkeypatch):
-    import deerflow.agents.memory.summarization_hook as hook_module
-    from deerflow.agents.middlewares.summarization_middleware import SummarizationEvent
+    import harbor.agents.memory.summarization_hook as hook_module
+    from harbor.agents.middlewares.summarization_middleware import SummarizationEvent
 
     manager = MagicMock()
     monkeypatch.setattr(hook_module, "get_memory_config", lambda: MemoryConfig(enabled=True))
@@ -74,7 +74,7 @@ def test_own_conversation_is_queued_without_the_imported_history_mark(monkeypatc
 
 
 def test_share_copy_channel_marks_capture_after_compaction(monkeypatch):
-    from deerflow.utils.messages import IMPORTED_HISTORY_CHANNEL
+    from harbor.utils.messages import IMPORTED_HISTORY_CHANNEL
 
     manager = MagicMock()
     monkeypatch.setattr(memory_middleware_module, "get_memory_manager", lambda: manager)
@@ -88,8 +88,8 @@ def test_share_copy_channel_marks_capture_after_compaction(monkeypatch):
 
 
 def test_compaction_flush_marks_capture_from_the_share_copy_channel(monkeypatch):
-    import deerflow.agents.memory.summarization_hook as hook_module
-    from deerflow.agents.middlewares.summarization_middleware import SummarizationEvent
+    import harbor.agents.memory.summarization_hook as hook_module
+    from harbor.agents.middlewares.summarization_middleware import SummarizationEvent
 
     manager = MagicMock()
     monkeypatch.setattr(hook_module, "get_memory_config", lambda: MemoryConfig(enabled=True))
@@ -105,9 +105,9 @@ def test_compaction_flush_marks_capture_from_the_share_copy_channel(monkeypatch)
 
 
 def test_unresolved_share_copy_is_not_captured(monkeypatch):
-    import deerflow.agents.memory.summarization_hook as hook_module
-    from deerflow.agents.middlewares.summarization_middleware import SummarizationEvent
-    from deerflow.utils.messages import IMPORTED_HISTORY_CHANNEL, IMPORTED_HISTORY_UNRESOLVED
+    import harbor.agents.memory.summarization_hook as hook_module
+    from harbor.agents.middlewares.summarization_middleware import SummarizationEvent
+    from harbor.utils.messages import IMPORTED_HISTORY_CHANNEL, IMPORTED_HISTORY_UNRESOLVED
 
     manager = MagicMock()
     monkeypatch.setattr(memory_middleware_module, "get_memory_manager", lambda: manager)
@@ -126,14 +126,14 @@ def test_unresolved_share_copy_is_not_captured(monkeypatch):
     manager.add_nowait.assert_not_called()
 
 
-def test_deermem_prompt_warns_that_restated_copied_details_are_not_the_users():
-    from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-    from deerflow.agents.memory.backends.deermem.deermem.core.storage import create_empty_memory
-    from deerflow.agents.memory.backends.deermem.deermem.core.updater import MemoryUpdater
+def test_harbormem_prompt_warns_that_restated_copied_details_are_not_the_users():
+    from harbor.agents.memory.backends.harbormem.harbormem.config import HarborMemConfig
+    from harbor.agents.memory.backends.harbormem.harbormem.core.storage import create_empty_memory
+    from harbor.agents.memory.backends.harbormem.harbormem.core.updater import MemoryUpdater
 
     storage = MagicMock()
     storage.load.return_value = create_empty_memory()
-    updater = MemoryUpdater(DeerMemConfig(), storage)
+    updater = MemoryUpdater(HarborMemConfig(), storage)
     own = [HumanMessage(content="Summarize this conversation", id="h"), AIMessage(content="Lin, CFO at Contoso, asked for French.", id="a")]
     marked = [message.model_copy(update={"additional_kwargs": {FOLLOWS_IMPORTED_HISTORY_KEY: True}}) for message in own]
 

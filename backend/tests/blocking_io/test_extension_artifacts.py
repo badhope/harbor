@@ -11,9 +11,9 @@ import pytest
 @pytest.mark.skipif(os.name != "posix", reason="Descriptor-confined imports require POSIX")
 async def test_import_retained_artifact_does_not_block_event_loop(tmp_path, monkeypatch):
     from app.gateway import extension_artifacts
-    from deerflow.config.paths import get_paths
+    from harbor.config.paths import get_paths
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
     monkeypatch.setattr(extension_artifacts, "get_sandbox_provider", lambda: SimpleNamespace(uses_thread_data_mounts=True))
     content = b"binary\x00\xff" * 1024
     result = await extension_artifacts.import_snapshot(None, "alice", "thread", "fixture", "report.pdf", content)

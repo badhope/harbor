@@ -1,4 +1,4 @@
-# DeerMem Storage Rewrite: Implementation Guide
+# HarborMem Storage Rewrite: Implementation Guide
 
 > This document explains the final PR behavior for readers who are new to the codebase. It complements `STORAGE_REWRITE_PLAN.md`: the plan explains the intended contract; this file explains where the code changed and how a request travels through it.
 
@@ -19,9 +19,9 @@ users/alice/
 
 ## 2. Main files
 
-### `deer_mem.py`
+### `harbor_mem.py`
 
-This is the DeerMem implementation of the public `MemoryManager` plugin interface.
+This is the HarborMem implementation of the public `MemoryManager` plugin interface.
 
 It:
 
@@ -31,19 +31,19 @@ It:
 - converts structured internal source metadata to the legacy public string;
 - reloads complete documents where the manager/API contract promises completeness.
 
-Gateway code does not import DeerMem storage internals.
+Gateway code does not import HarborMem storage internals.
 
-### `deermem/core/paths.py`
+### `harbormem/core/paths.py`
 
 This owns user, agent, and fact path validation. The internal `__default__` sentinel is deliberately outside the public custom-agent regular expression.
 
 Fact paths are sharded by the first two hexadecimal characters of `SHA-256(fact_id)`. This gives deterministic direct lookup while distributing generated IDs that all begin with `fact_`.
 
-### `deermem/core/storage.py`
+### `harbormem/core/storage.py`
 
 This owns canonical parsing/rendering, locks, revisions, journaling, recovery, migration, cache invalidation, fact repository operations, and retrieval notifications.
 
-### `deermem/core/updater.py`
+### `harbormem/core/updater.py`
 
 This converts manual CRUD and LLM extraction results into repository change sets. It decides whether an operation is a point mutation or depends on a complete snapshot.
 
@@ -62,12 +62,12 @@ For an ordinary request with no explicit agent:
 ```text
 Gateway / middleware
   -> MemoryManager.get_memory(user_id, agent_name=None)
-  -> DeerMem canonicalizes agent to __default__
+  -> HarborMem canonicalizes agent to __default__
   -> FileMemoryStorage.load(__default__)
   -> recover journal / migrate legacy data when needed
   -> compare memory.json (mtime_ns, file_size, revision) with cache
   -> cache hit, or parse selected agent Markdown files
-  -> DeerMem converts source metadata to public strings
+  -> HarborMem converts source metadata to public strings
   -> Gateway validates and returns the compatibility document
 ```
 
@@ -198,17 +198,17 @@ PYTHONPATH=. python scripts/migrate_memory_markdown.py --all-users
 
 The command is idempotent, accepts repeated `--user-id`, supports `--storage-path`, continues reporting after one user fails, and exits non-zero if any user failed. It is not required for startup.
 
-This is a one-way application migration: pre-PR code cannot read Markdown facts. Before upgrading a persistent deployment, stop DeerFlow and take a filesystem snapshot or full backup of the configured storage root. Storage also retains each destructive v1 JSON source beside its original path as `{source_filename}.v1.bak` before committing v2 data. Existing backups are immutable; a mismatch or backup-write failure aborts before changing the source. The local backup contains pre-migration data only and does not replace the full snapshot requirement.
+This is a one-way application migration: pre-PR code cannot read Markdown facts. Before upgrading a persistent deployment, stop Harbor and take a filesystem snapshot or full backup of the configured storage root. Storage also retains each destructive v1 JSON source beside its original path as `{source_filename}.v1.bak` before committing v2 data. Existing backups are immutable; a mismatch or backup-write failure aborts before changing the source. The local backup contains pre-migration data only and does not replace the full snapshot requirement.
 
 ## 11. Configuration changes
 
 `manifest_filename` and lock timeout remain configurable. Markdown format and journaling are required invariants, not modes.
 
-`fact_format` and `journal_enabled` are not `DeerMemConfig` fields. If supplied in `backend_config`, they follow the normal unknown-key behavior: DeerMem logs a warning and ignores them.
+`fact_format` and `journal_enabled` are not `HarborMemConfig` fields. If supplied in `backend_config`, they follow the normal unknown-key behavior: HarborMem logs a warning and ignores them.
 
 ## 12. Agent naming
 
-The Gateway already stores custom-agent names in lowercase. DeerMem now makes the same rule explicit at its manager boundary:
+The Gateway already stores custom-agent names in lowercase. HarborMem now makes the same rule explicit at its manager boundary:
 
 ```text
 Lead-Agent == lead-agent == LEAD-AGENT
@@ -252,7 +252,7 @@ This gives Linux, macOS, and Windows the same behavior. A cross-layer contract t
 Primary coverage lives in:
 
 - `tests/test_memory_storage_markdown.py`
-- `tests/test_deermem_self_contained.py`
+- `tests/test_harbormem_self_contained.py`
 - `tests/test_memory_router.py`
 - `tests/test_memory_markdown_migration_cli.py`
 - `tests/test_custom_agent.py`

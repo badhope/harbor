@@ -35,7 +35,7 @@ describe("Landing Section shell & content sections", () => {
 
     const section = container.querySelector("section#test-sec");
     expect(section).not.toBeNull();
-    expect(section?.className).toContain("--df-bg-soft");
+    expect(section?.className).toContain("--harbor-bg-soft");
     expect(container.querySelector("main")).toBeNull();
     expect(screen.getByText("01")).toBeDefined();
     expect(screen.getByText("EYEBROW")).toBeDefined();
@@ -279,7 +279,7 @@ describe("Landing Section shell & content sections", () => {
       name: "BytePlus veFaaS Cloud Sandbox",
     });
     expect(vefaasLink.getAttribute("href")).toBe(
-      "https://www.byteplus.com/en/product/vefaas?utm_campaign=deer_flow&utm_content=deer_flow&utm_medium=devrel&utm_source=OWO&utm_term=deer_flow",
+      "https://www.byteplus.com/en/product/vefaas?utm_campaign=harbor&utm_content=harbor&utm_medium=devrel&utm_source=OWO&utm_term=harbor",
     );
     expect(vefaasLink.getAttribute("target")).toBe("_blank");
     expect(vefaasLink.getAttribute("rel")).toBe("noopener noreferrer");
@@ -292,7 +292,7 @@ describe("Landing Section shell & content sections", () => {
       name: "BytePlus veFaaS 云端沙箱",
     });
     expect(zhVefaasLink.getAttribute("href")).toBe(
-      "https://www.byteplus.com/en/product/vefaas?utm_campaign=deer_flow&utm_content=deer_flow&utm_medium=devrel&utm_source=OWO&utm_term=deer_flow",
+      "https://www.byteplus.com/en/product/vefaas?utm_campaign=harbor&utm_content=harbor&utm_medium=devrel&utm_source=OWO&utm_term=harbor",
     );
   });
 
@@ -330,10 +330,10 @@ describe("Landing Section shell & content sections", () => {
 
     expect(
       screen.getByRole("link", { name: "Join on GitHub" }).getAttribute("href"),
-    ).toBe("https://github.com/bytedance/deer-flow");
+    ).toBe("https://github.com/badhope/harbor");
     expect(
       screen.getByRole("link", { name: "Discussions" }).getAttribute("href"),
-    ).toBe("https://github.com/bytedance/deer-flow/discussions");
+    ).toBe("https://github.com/badhope/harbor/discussions");
     expect(
       screen.getByRole("link", { name: "Documentation" }).getAttribute("href"),
     ).toBe("/en/docs");

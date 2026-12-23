@@ -17,7 +17,7 @@ from support.subagent_batches import create_batch, finalize_item
 from app.gateway import context_usage
 from app.gateway.context_usage import _read_context_usage_breakdown
 from app.gateway.routers import thread_runs
-from deerflow.agents.middlewares.context_usage_middleware import CONTEXT_USAGE_KEY
+from harbor.agents.middlewares.context_usage_middleware import CONTEXT_USAGE_KEY
 
 
 def _aggregate_result() -> dict:
@@ -210,7 +210,7 @@ async def test_build_context_usage_counts_materialized_messages(monkeypatch: pyt
 
 
 def _snapshot_message(**counts) -> AIMessage:
-    from deerflow.agents.middlewares.context_usage_middleware import CONTEXT_USAGE_KEY
+    from harbor.agents.middlewares.context_usage_middleware import CONTEXT_USAGE_KEY
 
     snapshot = {
         "system_prompt_tokens": 100,
@@ -283,7 +283,7 @@ async def test_build_context_usage_breakdown_is_null_without_a_snapshot(monkeypa
 async def test_build_context_usage_skips_a_malformed_snapshot(monkeypatch: pytest.MonkeyPatch) -> None:
     from langchain_core.messages import AIMessage
 
-    from deerflow.agents.middlewares.context_usage_middleware import CONTEXT_USAGE_KEY
+    from harbor.agents.middlewares.context_usage_middleware import CONTEXT_USAGE_KEY
 
     forged = AIMessage(content="done", id="ai-1", additional_kwargs={CONTEXT_USAGE_KEY: {"conversation_tokens": -5}})
     monkeypatch.setattr(
@@ -394,7 +394,7 @@ def test_thread_token_usage_adds_batch_items_as_subagent_work(monkeypatch: pytes
 
 @pytest.mark.asyncio
 async def test_thread_omits_batch_item_with_only_missing_usage(batch_repository, monkeypatch: pytest.MonkeyPatch) -> None:
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
+    from harbor.runtime.runs.store.memory import MemoryRunStore
 
     await create_batch(batch_repository, count=1)
     [item] = await batch_repository.claim_items(now=datetime.now(UTC), lease_owner="worker", lease_seconds=60, limit=1)
@@ -415,7 +415,7 @@ async def test_thread_omits_batch_item_with_only_missing_usage(batch_repository,
 @pytest.mark.asyncio
 async def test_thread_token_usage_http_includes_settled_non_success_runs(monkeypatch: pytest.MonkeyPatch) -> None:
     """HTTP route must return tokens from interrupted, timed-out, and paused runs."""
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
+    from harbor.runtime.runs.store.memory import MemoryRunStore
 
     run_store = MemoryRunStore()
     await run_store.put("r-success", thread_id="thread-1", status="pending", model_name="m-lead")

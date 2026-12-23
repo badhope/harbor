@@ -32,12 +32,12 @@ def _make_request(name, args, messages=(), tool_call_id="call-1"):
 
 def _read_marked_message(path, content, tool_call_id="r1"):
     msg = ToolMessage(content=content[:20], tool_call_id=tool_call_id, name="read_file")
-    msg.additional_kwargs["deerflow_read_mark"] = {"path": path, "hash": _sha(content)}
+    msg.additional_kwargs["harbor_read_mark"] = {"path": path, "hash": _sha(content)}
     return msg
 
 
 def _middleware(files: dict[str, str]):
-    from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+    from harbor.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
 
     def reader(_runtime, path):
         normalized = posixpath.normpath(path)
@@ -54,7 +54,7 @@ def _middleware(files: dict[str, str]):
 def _batch_test_graph(*turns, gate=True, replacement_tool=None):
     from _agent_e2e_helpers import FakeToolCallingModel
 
-    from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+    from harbor.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
 
     responses = []
     for index, turn in enumerate(turns):
@@ -98,7 +98,7 @@ async def test_serial_and_batch_tool_counts_and_file_bytes(batch_file, size, mis
 @pytest.mark.asyncio
 @pytest.mark.parametrize("gate", [True, False])
 async def test_batch_without_read_mark_and_model_side_elision(batch_file, gate):
-    from deerflow.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY, elide_blocked_write_payloads
+    from harbor.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY, elide_blocked_write_payloads
 
     target, _, writes, state = batch_file
     original = b"current anchor"
@@ -137,11 +137,11 @@ def test_batch_with_mismatched_guard_stops_before_writing(batch_file, caplog, ch
     from _agent_e2e_helpers import build_single_tool_call_model
     from langchain.agents.middleware import AgentMiddleware
 
-    from deerflow.agents.middlewares.harness_guard_middleware import HarnessGuardMiddleware
-    from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
-    from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
-    from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY
-    from deerflow.config.harness_guard_config import HarnessGuardConfig
+    from harbor.agents.middlewares.harness_guard_middleware import HarnessGuardMiddleware
+    from harbor.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+    from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+    from harbor.agents.middlewares.tool_result_meta import TOOL_META_KEY
+    from harbor.config.harness_guard_config import HarnessGuardConfig
 
     class ChangeToolRequest(AgentMiddleware):
         def wrap_tool_call(self, request, handler):
@@ -175,8 +175,8 @@ def test_batch_with_mismatched_guard_stops_before_writing(batch_file, caplog, ch
 @pytest.mark.asyncio
 @pytest.mark.parametrize("read_errno", [None, errno.EACCES, errno.EPERM, errno.EIO, errno.EFBIG], ids=["utf8", "eacces", "eperm", "eio", "efbig"])
 async def test_batch_classifies_unreadable_locked_snapshot(batch_file, read_errno):
-    from deerflow.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
-    from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY
+    from harbor.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
+    from harbor.agents.middlewares.tool_result_meta import TOOL_META_KEY
 
     target, reads, writes, state = batch_file
     source = b"\xff" if read_errno is None else b"anchor"
@@ -196,7 +196,7 @@ async def test_batch_classifies_unreadable_locked_snapshot(batch_file, read_errn
 
 @pytest.mark.asyncio
 async def test_two_same_turn_batches_cannot_both_use_the_same_read_mark(batch_file):
-    from deerflow.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
+    from harbor.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
 
     target, _, writes, state = batch_file
     target.write_bytes(b"a b")
@@ -216,10 +216,10 @@ async def test_two_same_turn_batches_cannot_both_use_the_same_read_mark(batch_fi
 async def test_configured_str_replace_checks_the_read_mark_for_batch_args(batch_file, monkeypatch, async_run):
     from langchain.tools import tool
 
-    from deerflow.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
-    from deerflow.config.app_config import AppConfig
-    from deerflow.sandbox import tools
-    from deerflow.tools import get_available_tools
+    from harbor.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
+    from harbor.config.app_config import AppConfig
+    from harbor.sandbox import tools
+    from harbor.tools import get_available_tools
 
     target, _, _, state = batch_file
     target.write_bytes(b"anchor\r\noriginal\n")
@@ -235,8 +235,8 @@ async def test_configured_str_replace_checks_the_read_mark_for_batch_args(batch_
 
     monkeypatch.setattr(tools, "custom_replace_for_test", custom_replace, raising=False)
     config = AppConfig(
-        sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"},
-        tools=[{"name": "str_replace", "use": "deerflow.sandbox.tools:custom_replace_for_test", "group": "file:write"}],
+        sandbox={"use": "harbor.sandbox.local:LocalSandboxProvider"},
+        tools=[{"name": "str_replace", "use": "harbor.sandbox.tools:custom_replace_for_test", "group": "file:write"}],
     )
     replacement_tool = next(t for t in get_available_tools(include_mcp=False, app_config=config) if t.name == "str_replace")
     context = {"thread_id": "batch-test"}
@@ -256,7 +256,7 @@ async def test_configured_str_replace_checks_the_read_mark_for_batch_args(batch_
 
 class TestReadCurrentFileContent:
     def test_reads_via_sandbox_with_resolution(self):
-        from deerflow.sandbox import tools as sandbox_tools
+        from harbor.sandbox import tools as sandbox_tools
 
         sandbox = MagicMock()
         sandbox.read_file.return_value = "hello"
@@ -270,7 +270,7 @@ class TestReadCurrentFileContent:
         sandbox.read_file.assert_called_once_with("/mnt/user-data/outputs/report.md")
 
     def test_propagates_file_not_found(self):
-        from deerflow.sandbox import tools as sandbox_tools
+        from harbor.sandbox import tools as sandbox_tools
 
         sandbox = MagicMock()
         sandbox.read_file.side_effect = FileNotFoundError()
@@ -289,7 +289,7 @@ class TestReadMarkStamping:
         request = _make_request("read_file", {"description": "d", "path": "/mnt/user-data/outputs/report.md"})
         handler = MagicMock(return_value=ToolMessage(content="v1", tool_call_id="call-1", name="read_file"))
         result = mw.wrap_tool_call(request, handler)
-        mark = result.additional_kwargs["deerflow_read_mark"]
+        mark = result.additional_kwargs["harbor_read_mark"]
         assert mark == {"path": "/mnt/user-data/outputs/report.md", "hash": _sha("v1")}
 
     def test_ranged_read_stamps_full_file_hash(self):
@@ -300,21 +300,21 @@ class TestReadMarkStamping:
         )
         handler = MagicMock(return_value=ToolMessage(content="line3", tool_call_id="call-1", name="read_file"))
         result = mw.wrap_tool_call(request, handler)
-        assert result.additional_kwargs["deerflow_read_mark"]["hash"] == _sha("line1\nline2\nline3")
+        assert result.additional_kwargs["harbor_read_mark"]["hash"] == _sha("line1\nline2\nline3")
 
     def test_error_tool_message_gets_no_mark(self):
         mw = _middleware({"/mnt/user-data/outputs/report.md": "v1"})
         request = _make_request("read_file", {"description": "d", "path": "/mnt/user-data/outputs/report.md"})
         handler = MagicMock(return_value=ToolMessage(content="boom", tool_call_id="call-1", name="read_file", status="error"))
         result = mw.wrap_tool_call(request, handler)
-        assert "deerflow_read_mark" not in result.additional_kwargs
+        assert "harbor_read_mark" not in result.additional_kwargs
 
     def test_reader_failure_means_no_mark(self):
         mw = _middleware({"/mnt/user-data/outputs/report.md": RuntimeError("sandbox down")})
         request = _make_request("read_file", {"description": "d", "path": "/mnt/user-data/outputs/report.md"})
         handler = MagicMock(return_value=ToolMessage(content="v1", tool_call_id="call-1", name="read_file"))
         result = mw.wrap_tool_call(request, handler)
-        assert "deerflow_read_mark" not in result.additional_kwargs
+        assert "harbor_read_mark" not in result.additional_kwargs
 
     def test_non_file_tools_untouched(self):
         mw = _middleware({})
@@ -416,7 +416,7 @@ class TestWriteGate:
     def test_existing_file_with_read_permission_error_blocks(self):
         import errno
 
-        from deerflow.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
+        from harbor.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
 
         mw = _middleware({self.PATH: PermissionError(errno.EACCES, "Permission denied", self.PATH)})
         request = _make_request("write_file", {"description": "d", "path": self.PATH, "content": "v2"})
@@ -430,7 +430,7 @@ class TestWriteGate:
     def test_existing_file_with_read_io_error_blocks(self):
         import errno
 
-        from deerflow.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
+        from harbor.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
 
         mw = _middleware({self.PATH: OSError(errno.EIO, "cannot read", self.PATH)})
         request = _make_request("write_file", {"description": "d", "path": self.PATH, "content": "v2"})
@@ -454,7 +454,7 @@ class TestWriteGate:
         # write replace it unread.
         import errno
 
-        from deerflow.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
+        from harbor.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
 
         mw = _middleware({self.PATH: OSError(errno.EFBIG, "File is larger than 100 MB", self.PATH)})
         request = _make_request(name, {"description": "d", "path": self.PATH, **args})
@@ -476,7 +476,7 @@ class TestWriteGate:
     def test_file_unreadable_as_text_blocks_instead_of_failing_open(self, name, args):
         # A non-UTF-8 file has no text form, so read_file can never stamp a
         # mark for it: failing open would let any write replace it unread.
-        from deerflow.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
+        from harbor.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
 
         decode_error = UnicodeDecodeError("utf-8", b"\xb7", 0, 1, "invalid start byte")
         mw = _middleware({self.PATH: decode_error})
@@ -491,8 +491,8 @@ class TestWriteGate:
     def test_real_local_sandbox_non_utf8_blocks_and_preserves_bytes(self, tmp_path, monkeypatch):
         # Drive the default reader over a real GBK file: the gate must block
         # before the handler and leave the original bytes untouched.
-        from deerflow.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
-        from deerflow.sandbox.local.local_sandbox import LocalSandbox
+        from harbor.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
+        from harbor.sandbox.local.local_sandbox import LocalSandbox
 
         workspace = tmp_path / "workspace"
         workspace.mkdir()
@@ -504,12 +504,12 @@ class TestWriteGate:
             "uploads_path": str(tmp_path / "uploads"),
             "outputs_path": str(tmp_path / "outputs"),
         }
-        monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda _runtime: LocalSandbox("t1"))
-        monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda _runtime: None)
-        monkeypatch.setattr("deerflow.sandbox.tools.is_local_sandbox", lambda _runtime: True)
-        monkeypatch.setattr("deerflow.sandbox.tools.get_thread_data", lambda _runtime: thread_data)
+        monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda _runtime: LocalSandbox("t1"))
+        monkeypatch.setattr("harbor.sandbox.tools.ensure_thread_directories_exist", lambda _runtime: None)
+        monkeypatch.setattr("harbor.sandbox.tools.is_local_sandbox", lambda _runtime: True)
+        monkeypatch.setattr("harbor.sandbox.tools.get_thread_data", lambda _runtime: thread_data)
 
-        from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+        from harbor.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
 
         mw = ReadBeforeWriteMiddleware()
         path = "/mnt/user-data/workspace/gbk.csv"
@@ -527,8 +527,8 @@ class TestWriteGate:
         # reject the GBK file and the gate must keep the write from truncating it.
         import types
 
-        from deerflow.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
-        from deerflow.community.boxlite.box import BoxliteBox
+        from harbor.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
+        from harbor.community.boxlite.box import BoxliteBox
 
         path = "/mnt/user-data/workspace/gbk.csv"
         original = "省份,城市\n".encode("gbk")
@@ -542,11 +542,11 @@ class TestWriteGate:
             return types.SimpleNamespace(exit_code=0, stdout=lossy, stderr="")
 
         monkeypatch.setattr(box, "_exec", _fake_exec)
-        monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda _runtime: box)
-        monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda _runtime: None)
-        monkeypatch.setattr("deerflow.sandbox.tools.is_local_sandbox", lambda _runtime: False)
+        monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda _runtime: box)
+        monkeypatch.setattr("harbor.sandbox.tools.ensure_thread_directories_exist", lambda _runtime: None)
+        monkeypatch.setattr("harbor.sandbox.tools.is_local_sandbox", lambda _runtime: False)
 
-        from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+        from harbor.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
 
         mw = ReadBeforeWriteMiddleware()
         request = _make_request("write_file", {"description": "d", "path": path, "content": ""})
@@ -562,7 +562,7 @@ class TestWriteGate:
         # be created rather than blocked as EACCES.
         import types
 
-        from deerflow.community.boxlite.box import BoxliteBox
+        from harbor.community.boxlite.box import BoxliteBox
 
         path = "/mnt/user-data/workspace/Permission denied.log"
         box = BoxliteBox("box-id", box=object(), run=lambda _coro, timeout=None: None)
@@ -576,11 +576,11 @@ class TestWriteGate:
             return types.SimpleNamespace(exit_code=1, stdout="", stderr="")
 
         monkeypatch.setattr(box, "_exec", _fake_exec)
-        monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda _runtime: box)
-        monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda _runtime: None)
-        monkeypatch.setattr("deerflow.sandbox.tools.is_local_sandbox", lambda _runtime: False)
+        monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda _runtime: box)
+        monkeypatch.setattr("harbor.sandbox.tools.ensure_thread_directories_exist", lambda _runtime: None)
+        monkeypatch.setattr("harbor.sandbox.tools.is_local_sandbox", lambda _runtime: False)
 
-        from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+        from harbor.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
 
         mw = ReadBeforeWriteMiddleware()
         request = _make_request("write_file", {"description": "d", "path": path, "content": "v2"})
@@ -606,14 +606,14 @@ class TestWriteGate:
         handler.assert_called_once()
         assert result.status != "error"
 
-    def test_blocked_write_has_deerflow_tool_meta(self):
-        from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY
+    def test_blocked_write_has_harbor_tool_meta(self):
+        from harbor.agents.middlewares.tool_result_meta import TOOL_META_KEY
 
         mw = _middleware({self.PATH: "v1"})
         request = _make_request("write_file", {"description": "d", "path": self.PATH, "content": "v2"})
         result = mw.wrap_tool_call(request, MagicMock())
         meta = (result.additional_kwargs or {}).get(TOOL_META_KEY)
-        assert meta is not None, "blocked write must carry deerflow_tool_meta"
+        assert meta is not None, "blocked write must carry harbor_tool_meta"
         assert meta["recoverable_by_model"] is True
 
 
@@ -660,10 +660,10 @@ class TestAsyncPaths:
         assert result.status == "error"
         assert "not valid UTF-8" in result.content
 
-    def test_async_blocked_write_has_deerflow_tool_meta(self):
+    def test_async_blocked_write_has_harbor_tool_meta(self):
         import asyncio
 
-        from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY
+        from harbor.agents.middlewares.tool_result_meta import TOOL_META_KEY
 
         mw = _middleware({self.PATH: "v1"})
         request = _make_request("write_file", {"description": "d", "path": self.PATH, "content": "v2"})
@@ -673,7 +673,7 @@ class TestAsyncPaths:
 
         result = asyncio.run(mw.awrap_tool_call(request, handler))
         meta = (result.additional_kwargs or {}).get(TOOL_META_KEY)
-        assert meta is not None, "async blocked write must carry deerflow_tool_meta"
+        assert meta is not None, "async blocked write must carry harbor_tool_meta"
         assert meta["recoverable_by_model"] is True
 
     def test_async_read_stamps_mark(self):
@@ -686,7 +686,7 @@ class TestAsyncPaths:
             return ToolMessage(content="v1", tool_call_id="call-1", name="read_file")
 
         result = asyncio.run(mw.awrap_tool_call(request, handler))
-        assert result.additional_kwargs["deerflow_read_mark"]["hash"] == _sha("v1")
+        assert result.additional_kwargs["harbor_read_mark"]["hash"] == _sha("v1")
 
     def test_async_allowed_write_calls_handler(self):
         import asyncio
@@ -703,17 +703,17 @@ class TestAsyncPaths:
 
 
 def _wiring_app_config(**overrides):
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.sandbox_config import SandboxConfig
+    from harbor.config.app_config import AppConfig
+    from harbor.config.sandbox_config import SandboxConfig
 
     return AppConfig(sandbox=SandboxConfig(use="test"), **overrides)
 
 
 class TestChainWiring:
     def test_enabled_by_default_in_runtime_chain(self):
-        from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
-        from deerflow.agents.middlewares.sandbox_audit_middleware import SandboxAuditMiddleware
-        from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware, build_lead_runtime_middlewares
+        from harbor.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+        from harbor.agents.middlewares.sandbox_audit_middleware import SandboxAuditMiddleware
+        from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware, build_lead_runtime_middlewares
 
         middlewares = build_lead_runtime_middlewares(app_config=_wiring_app_config())
         types = [type(m) for m in middlewares]
@@ -721,17 +721,17 @@ class TestChainWiring:
         assert types.index(SandboxAuditMiddleware) < types.index(ReadBeforeWriteMiddleware) < types.index(ToolErrorHandlingMiddleware)
 
     def test_disabled_removes_middleware(self):
-        from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
-        from deerflow.agents.middlewares.tool_error_handling_middleware import build_lead_runtime_middlewares
-        from deerflow.config.read_before_write_config import ReadBeforeWriteConfig
+        from harbor.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+        from harbor.agents.middlewares.tool_error_handling_middleware import build_lead_runtime_middlewares
+        from harbor.config.read_before_write_config import ReadBeforeWriteConfig
 
         app_config = _wiring_app_config(read_before_write=ReadBeforeWriteConfig(enabled=False))
         middlewares = build_lead_runtime_middlewares(app_config=app_config)
         assert ReadBeforeWriteMiddleware not in [type(m) for m in middlewares]
 
     def test_subagents_get_the_gate_too(self):
-        from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
-        from deerflow.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
+        from harbor.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+        from harbor.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
 
         middlewares = build_subagent_runtime_middlewares(app_config=_wiring_app_config())
         assert ReadBeforeWriteMiddleware in [type(m) for m in middlewares]
@@ -743,7 +743,7 @@ class TestErrorStringSandboxes:
     PATH = "/mnt/user-data/outputs/report.md"
 
     def _error_string_middleware(self, files):
-        from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+        from harbor.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
 
         def reader(_runtime, path):
             normalized = posixpath.normpath(path)
@@ -766,7 +766,7 @@ class TestErrorStringSandboxes:
         request = _make_request("read_file", {"description": "d", "path": self.PATH})
         handler = MagicMock(return_value=ToolMessage(content="v1", tool_call_id="call-1", name="read_file"))
         result = mw.wrap_tool_call(request, handler)
-        assert "deerflow_read_mark" not in result.additional_kwargs
+        assert "harbor_read_mark" not in result.additional_kwargs
 
     def test_existing_file_still_gated(self):
         mw = self._error_string_middleware({self.PATH: "v1"})
@@ -781,7 +781,7 @@ class TestErrorStringSandboxes:
         read_request = _make_request("read_file", {"description": "d", "path": self.PATH}, tool_call_id="r1")
         read_handler = MagicMock(return_value=ToolMessage(content="v1", tool_call_id="r1", name="read_file"))
         read_result = mw.wrap_tool_call(read_request, read_handler)
-        assert read_result.additional_kwargs["deerflow_read_mark"]["hash"] == _sha("v1")
+        assert read_result.additional_kwargs["harbor_read_mark"]["hash"] == _sha("v1")
 
         write_request = _make_request("write_file", {"description": "d", "path": self.PATH, "content": "v2"}, [read_result])
         write_handler = MagicMock(return_value=ToolMessage(content="OK", tool_call_id="call-1", name="write_file"))
@@ -802,7 +802,7 @@ class TestMarkedErrorContent:
     CONTENT = "Error: disk full\nretry after 30s\n"
 
     def _middleware(self):
-        from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+        from harbor.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
 
         files = {self.PATH: self.CONTENT}
 
@@ -837,7 +837,7 @@ class TestMarkedErrorContent:
         request = self._request("write_file", {"description": "d", "path": self.PATH, "content": "v2"}, self._runtime())
         handler = MagicMock()
 
-        with patch("deerflow.sandbox.tools.get_sandbox_provider", return_value=self._provider(marks_read_failures=True)):
+        with patch("harbor.sandbox.tools.get_sandbox_provider", return_value=self._provider(marks_read_failures=True)):
             result = mw.wrap_tool_call(request, handler)
 
         handler.assert_not_called()
@@ -849,13 +849,13 @@ class TestMarkedErrorContent:
         read_request = self._request("read_file", {"description": "d", "path": self.PATH}, runtime, tool_call_id="r1")
         read_handler = MagicMock(return_value=ToolMessage(content=self.CONTENT, tool_call_id="r1", name="read_file"))
 
-        with patch("deerflow.sandbox.tools.get_sandbox_provider", return_value=self._provider(marks_read_failures=True)):
+        with patch("harbor.sandbox.tools.get_sandbox_provider", return_value=self._provider(marks_read_failures=True)):
             read_result = mw.wrap_tool_call(read_request, read_handler)
-        assert read_result.additional_kwargs["deerflow_read_mark"]["hash"] == _sha(self.CONTENT)
+        assert read_result.additional_kwargs["harbor_read_mark"]["hash"] == _sha(self.CONTENT)
 
         write_request = self._request("write_file", {"description": "d", "path": self.PATH, "content": "v2"}, runtime, [read_result])
         write_handler = MagicMock(return_value=ToolMessage(content="OK", tool_call_id="call-1", name="write_file"))
-        with patch("deerflow.sandbox.tools.get_sandbox_provider", return_value=self._provider(marks_read_failures=True)):
+        with patch("harbor.sandbox.tools.get_sandbox_provider", return_value=self._provider(marks_read_failures=True)):
             result = mw.wrap_tool_call(write_request, write_handler)
 
         write_handler.assert_called_once()
@@ -865,8 +865,8 @@ class TestMarkedErrorContent:
         """A recovered follow-up read must not stamp a version the model
         never saw: the tool reports the marked failure as an error result, so
         the middleware skips the mark before re-reading the file."""
-        from deerflow.sandbox import tools as sandbox_tools
-        from deerflow.sandbox.read_failure import ReadFailureText
+        from harbor.sandbox import tools as sandbox_tools
+        from harbor.sandbox.read_failure import ReadFailureText
 
         mw = self._middleware()
         runtime = self._runtime()
@@ -874,21 +874,21 @@ class TestMarkedErrorContent:
         read_request = self._request("read_file", {"description": "d", "path": self.PATH}, runtime, tool_call_id="r1")
 
         with (
-            patch("deerflow.sandbox.tools.get_sandbox_provider", return_value=self._provider(marks_read_failures=True)),
-            patch("deerflow.sandbox.tools.read_current_file_content", return_value=ReadFailureText("Error: No such file")),
+            patch("harbor.sandbox.tools.get_sandbox_provider", return_value=self._provider(marks_read_failures=True)),
+            patch("harbor.sandbox.tools.read_current_file_content", return_value=ReadFailureText("Error: No such file")),
         ):
             tool_result = sandbox_tools.read_file_tool.func(runtime=runtime, path=self.PATH)
             read_result = mw.wrap_tool_call(read_request, MagicMock(return_value=tool_result))
 
         assert tool_result.status == "error"
-        assert "deerflow_read_mark" not in read_result.additional_kwargs
+        assert "harbor_read_mark" not in read_result.additional_kwargs
 
     def test_unmarked_provider_error_string_still_fails_open(self):
         mw = self._middleware()
         request = self._request("write_file", {"description": "d", "path": self.PATH, "content": "v2"}, self._runtime())
         handler = MagicMock(return_value=ToolMessage(content="OK", tool_call_id="call-1", name="write_file"))
 
-        with patch("deerflow.sandbox.tools.get_sandbox_provider", return_value=self._provider(marks_read_failures=False)):
+        with patch("harbor.sandbox.tools.get_sandbox_provider", return_value=self._provider(marks_read_failures=False)):
             result = mw.wrap_tool_call(request, handler)
 
         handler.assert_called_once()
@@ -960,7 +960,7 @@ class TestSamePathSerialization:
             return await asyncio.gather(read_task, write_task)
 
         read_result, _write_result = asyncio.run(run())
-        mark = read_result.additional_kwargs.get("deerflow_read_mark")
+        mark = read_result.additional_kwargs.get("harbor_read_mark")
         assert mark is not None
         assert mark["hash"] == _sha(read_result.content)
 
@@ -972,12 +972,12 @@ class TestBlockedPayloadElision:
 
     @staticmethod
     def _config(**overrides):
-        from deerflow.config.read_before_write_config import ReadBeforeWriteConfig
+        from harbor.config.read_before_write_config import ReadBeforeWriteConfig
 
         return ReadBeforeWriteConfig(**overrides)
 
     def _middleware(self, files=None, **config_overrides):
-        from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+        from harbor.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
 
         files = {self.PATH: "v1"} if files is None else files
 
@@ -1008,14 +1008,14 @@ class TestBlockedPayloadElision:
         return handler.call_args[0][0]
 
     def test_blocked_result_carries_write_block_marker(self):
-        from deerflow.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
+        from harbor.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
 
         mw = self._middleware()
         _ai, blocked = self._blocked_turn(mw, "write_file", {"description": "d", "path": self.PATH, "content": "v2"})
         assert blocked.additional_kwargs[WRITE_BLOCK_KEY] == {"path": self.PATH, "tool": "write_file"}
 
     def test_allowed_write_result_has_no_marker(self):
-        from deerflow.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
+        from harbor.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
 
         mw = self._middleware()
         messages = [_read_marked_message(self.PATH, "v1")]
@@ -1337,7 +1337,7 @@ class TestBlockedPayloadElision:
 
     def test_duplicate_ids_in_one_turn_are_never_rewritten(self):
         """Review on #5374: a successful sibling sharing the id of a blocked write must not be rewritten into it."""
-        from deerflow.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
+        from harbor.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY
 
         mw = self._middleware()
         turn = AIMessage(
@@ -1375,7 +1375,7 @@ def test_lock_scope_resolves_overwrite_wrapped_sandbox():
     """Fork-restored state wraps sandbox in Overwrite; lock scope must still resolve it."""
     from langgraph.types import Overwrite
 
-    from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+    from harbor.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
 
     req = ToolCallRequest(
         tool_call={"name": "write_file", "args": {}, "id": "tc-1"},
@@ -1412,7 +1412,7 @@ def test_block_message_line_desc(tool, content, expected_desc):
 @pytest.mark.parametrize("line_count", [401, 403, 404, 500])
 def test_gate_block_on_numeric_line_count_is_recoverable(line_count):
     """Files with 401/403/404/500 lines must not be misclassified as HTTP error codes."""
-    from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY
+    from harbor.agents.middlewares.tool_result_meta import TOOL_META_KEY
 
     PATH = "/mnt/user-data/outputs/report.md"
     # Build a file with exactly `line_count` lines (no trailing newline).
@@ -1424,7 +1424,7 @@ def test_gate_block_on_numeric_line_count_is_recoverable(line_count):
     )
     assert result.status == "error"
     meta = (result.additional_kwargs or {}).get(TOOL_META_KEY)
-    assert meta is not None, f"gate block on {line_count}-line file must carry deerflow_tool_meta"
+    assert meta is not None, f"gate block on {line_count}-line file must carry harbor_tool_meta"
     assert meta["recoverable_by_model"] is True, f"{line_count}-line file must not be classified as a fatal auth/server error"
     assert meta["recommended_next_action"] != "stop", f"{line_count}-line gate block must not tell the agent to stop"
 
@@ -1444,8 +1444,8 @@ class TestStampingGateBugFix:
         ],
     )
     def test_in_band_error_read_does_not_stamp_mark(self, no_content_result):
-        from deerflow.agents.middlewares.read_before_write_middleware import READ_MARK_KEY
-        from deerflow.sandbox import read_file_contract as c
+        from harbor.agents.middlewares.read_before_write_middleware import READ_MARK_KEY
+        from harbor.sandbox import read_file_contract as c
 
         result_string = getattr(c, no_content_result)
         mw = _middleware({self.PATH: "a\nb\nc\n"})
@@ -1458,8 +1458,8 @@ class TestStampingGateBugFix:
 
     def test_in_band_error_read_leaves_gate_closed(self):
         """A write after an in-band-error read must still be blocked."""
-        from deerflow.agents.middlewares.read_before_write_middleware import READ_MARK_KEY
-        from deerflow.sandbox.read_file_contract import READ_FILE_EMPTY_RANGE
+        from harbor.agents.middlewares.read_before_write_middleware import READ_MARK_KEY
+        from harbor.sandbox.read_file_contract import READ_FILE_EMPTY_RANGE
 
         mw = _middleware({self.PATH: "a\nb\nc\n"})
         req = _make_request("read_file", {"description": "d", "path": self.PATH})
@@ -1493,10 +1493,10 @@ class TestStampingGateBugFix:
         """Valid blank ranges satisfy the gate like other successful ranged reads."""
         from types import SimpleNamespace
 
-        from deerflow.agents.middlewares.read_before_write_middleware import READ_MARK_KEY, ReadBeforeWriteMiddleware
-        from deerflow.sandbox import tools as sandbox_tools
-        from deerflow.sandbox.local.local_sandbox import LocalSandbox
-        from deerflow.sandbox.read_file_contract import READ_FILE_EMPTY
+        from harbor.agents.middlewares.read_before_write_middleware import READ_MARK_KEY, ReadBeforeWriteMiddleware
+        from harbor.sandbox import tools as sandbox_tools
+        from harbor.sandbox.local.local_sandbox import LocalSandbox
+        from harbor.sandbox.read_file_contract import READ_FILE_EMPTY
 
         outputs = tmp_path / "outputs"
         outputs.mkdir()
@@ -1539,8 +1539,8 @@ class TestStampingGateBugFix:
 
     def test_empty_file_read_still_stamps_mark(self):
         """READ_FILE_EMPTY (genuine empty-file read) must still stamp a mark."""
-        from deerflow.agents.middlewares.read_before_write_middleware import READ_MARK_KEY
-        from deerflow.sandbox.read_file_contract import READ_FILE_EMPTY
+        from harbor.agents.middlewares.read_before_write_middleware import READ_MARK_KEY
+        from harbor.sandbox.read_file_contract import READ_FILE_EMPTY
 
         mw = _middleware({self.PATH: ""})
         req = _make_request("read_file", {"description": "d", "path": self.PATH})

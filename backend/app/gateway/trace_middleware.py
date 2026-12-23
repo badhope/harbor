@@ -5,7 +5,7 @@ from __future__ import annotations
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from deerflow.trace_context import TRACE_ID_HEADER, request_trace_context
+from harbor.trace_context import TRACE_ID_HEADER, request_trace_context
 
 
 class TraceMiddleware:

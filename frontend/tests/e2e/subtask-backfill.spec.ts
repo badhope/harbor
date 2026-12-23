@@ -513,7 +513,7 @@ for (const layout of [
           ? pending.slice(0, 1)
           : pending;
     const checkpointDispatch = sequenced
-      ? { ...dispatch, additional_kwargs: { deerflow_seq: 2 } }
+      ? { ...dispatch, additional_kwargs: { harbor_seq: 2 } }
       : dispatch;
     const results = pending.map((slot) => ({
       ...slot,

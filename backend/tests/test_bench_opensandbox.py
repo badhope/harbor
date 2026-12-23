@@ -11,9 +11,9 @@ from unittest.mock import ANY, Mock
 
 import pytest
 
-from deerflow.community.opensandbox import provider as provider_module
-from deerflow.config.app_config import AppConfig, get_app_config, pop_current_app_config, push_current_app_config
-from deerflow.config.sandbox_config import SandboxConfig
+from harbor.community.opensandbox import provider as provider_module
+from harbor.config.app_config import AppConfig, get_app_config, pop_current_app_config, push_current_app_config
+from harbor.config.sandbox_config import SandboxConfig
 from scripts.benchmark.sandbox import bench_provider as bench
 from scripts.benchmark.sandbox import summarize
 
@@ -67,15 +67,15 @@ def transport(monkeypatch, tmp_path):
         return remote
 
     monkeypatch.setattr(provider_module, "_import_sdk", lambda: (SimpleNamespace(create=create), SimpleNamespace, SimpleNamespace))
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "home"))
     skills_root = tmp_path / "skills"
-    monkeypatch.setenv("DEER_FLOW_SKILLS_PATH", str(skills_root))
+    monkeypatch.setenv("HARBOR_SKILLS_PATH", str(skills_root))
     skill = skills_root / "public" / "bench-skill" / "SKILL.md"
     skill.parent.mkdir(parents=True)
     skill.write_bytes(b"---\nname: bench-skill\ndescription: Benchmark fixture\n---\n")
     config = AppConfig(
         sandbox=SandboxConfig(
-            use="deerflow.community.opensandbox:OpenSandboxProvider",
+            use="harbor.community.opensandbox:OpenSandboxProvider",
             image="test-image@sha256:fixture",
             api_key="sentinel-api-key",
             domain="sandbox.invalid:443",
@@ -89,7 +89,7 @@ def transport(monkeypatch, tmp_path):
     # Benchmark worker threads load the config from disk outside the caller's context.
     config_path = tmp_path / "config.yaml"
     config_path.write_text(config.model_dump_json(exclude_unset=True), encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(config_path))
     push_current_app_config(config)
     try:
         yield SimpleNamespace(remotes=remotes, requests=requests, config=config, skill=skill)
@@ -392,7 +392,7 @@ def test_nonnegative_timing_values_reach_provider_factory(monkeypatch, tmp_path,
 
 @pytest.mark.parametrize("value", [0.0, 7.5, float("inf")])
 def test_aio_factory_forwards_health_check_skip_to_config_and_snapshot(monkeypatch, value):
-    from deerflow.community.aio_sandbox import aio_sandbox_provider as aio_module
+    from harbor.community.aio_sandbox import aio_sandbox_provider as aio_module
 
     captured = {}
 

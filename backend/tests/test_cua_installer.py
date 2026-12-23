@@ -15,8 +15,8 @@ from urllib.parse import urlsplit
 import httpx
 import pytest
 
-from deerflow.community.cua import installer
-from deerflow.community.cua.installer import (
+from harbor.community.cua import installer
+from harbor.community.cua.installer import (
     PINNED_CUA_DRIVER_VERSION,
     PINNED_WHEELS,
     WHEEL_PATH_ENV_VAR,
@@ -28,9 +28,9 @@ from deerflow.community.cua.installer import (
     load_cua_driver_sdk,
     resolve_wheel_asset,
 )
-from deerflow.computer.errors import ComputerError, ComputerErrorCode
-from deerflow.config import paths as paths_module
-from deerflow.config.paths import Paths
+from harbor.computer.errors import ComputerError, ComputerErrorCode
+from harbor.config import paths as paths_module
+from harbor.config.paths import Paths
 
 
 def _build_fake_wheel_bytes(
@@ -59,7 +59,7 @@ def _build_fake_wheel_bytes(
 
 @pytest.fixture(autouse=True)
 def _isolated_paths_and_modules(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "home"))
     monkeypatch.delenv(WHEEL_PATH_ENV_VAR, raising=False)
     monkeypatch.setattr(paths_module, "_paths", Paths(tmp_path / "home"))
     saved_mod = sys.modules.pop("cua_driver", None)

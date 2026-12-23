@@ -109,12 +109,12 @@ def test_serve_config_presence_reaches_dependency_sync(tmp_path: Path, mode: str
 
     env = os.environ.copy()
     for key in (
-        "DEER_FLOW_CONFIG_PATH",
-        "DEER_FLOW_PROJECT_ROOT",
-        "DEER_FLOW_HOME",
-        "DEER_FLOW_ENV_FILE",
-        "DEER_FLOW_STREAM_BRIDGE_REDIS_URL",
-        "DEER_FLOW_SANDBOX_OWNERSHIP_REDIS_URL",
+        "HARBOR_CONFIG_PATH",
+        "HARBOR_PROJECT_ROOT",
+        "HARBOR_HOME",
+        "HARBOR_ENV_FILE",
+        "HARBOR_STREAM_BRIDGE_REDIS_URL",
+        "HARBOR_SANDBOX_OWNERSHIP_REDIS_URL",
         "UV_EXTRAS",
         "BASH_ENV",
         "ENV",
@@ -122,20 +122,20 @@ def test_serve_config_presence_reaches_dependency_sync(tmp_path: Path, mode: str
         env.pop(key, None)
     project = tmp_path / "external project"
     project.mkdir()
-    env["DEER_FLOW_PROJECT_ROOT"] = project.as_posix()
+    env["HARBOR_PROJECT_ROOT"] = project.as_posix()
     expected_extras = []
     if config_source in {"project-env", "project-dotenv"}:
         (project / "config.yaml").write_text("models:\n  - use: langchain_ollama:ChatOllama\n", encoding="utf-8")
         expected_extras = ["--extra", "ollama"]
         if config_source == "project-dotenv":
-            env.pop("DEER_FLOW_PROJECT_ROOT")
-            (checkout / ".env").write_text(f"DEER_FLOW_PROJECT_ROOT={shlex.quote(project.as_posix())}\n", encoding="utf-8")
+            env.pop("HARBOR_PROJECT_ROOT")
+            (checkout / ".env").write_text(f"HARBOR_PROJECT_ROOT={shlex.quote(project.as_posix())}\n", encoding="utf-8")
     elif config_source in {"relative", "relative-shadowed", "relative-missing", "relative-toolchain"}:
         filename = "custom config.yaml"
         if config_source == "relative-shadowed":
-            (checkout / ".env").write_text(f"DEER_FLOW_CONFIG_PATH={shlex.quote(filename)}\n", encoding="utf-8")
+            (checkout / ".env").write_text(f"HARBOR_CONFIG_PATH={shlex.quote(filename)}\n", encoding="utf-8")
         else:
-            env["DEER_FLOW_CONFIG_PATH"] = filename
+            env["HARBOR_CONFIG_PATH"] = filename
         if config_source in {"relative-shadowed", "relative-missing"}:
             (checkout / filename).write_text("database:\n  backend: sqlite\n", encoding="utf-8")
         if config_source != "relative-missing":
@@ -154,7 +154,7 @@ def test_serve_config_presence_reaches_dependency_sync(tmp_path: Path, mode: str
         config = {"explicit": tmp_path / "explicit.yaml", "checkout": checkout / "config.yaml", "legacy": checkout / "backend" / "config.yaml"}[config_source]
         config.write_text("database:\n  backend: sqlite\n", encoding="utf-8")
         if config_source == "explicit":
-            env["DEER_FLOW_CONFIG_PATH"] = config.as_posix()
+            env["HARBOR_CONFIG_PATH"] = config.as_posix()
 
     marker = tmp_path / "upgrade.txt"
     uv_args = tmp_path / "uv-args.txt"
@@ -172,12 +172,12 @@ def test_serve_config_presence_reaches_dependency_sync(tmp_path: Path, mode: str
 
     assert result.returncode == 1, result.stdout + result.stderr
     if config_source in {"missing", "project-directory", "relative-missing"}:
-        assert "No DeerFlow config file found" in result.stdout
+        assert "No Harbor config file found" in result.stdout
         assert "Stopping all services" not in result.stdout
         assert not marker.exists()
         assert not uv_args.exists()
     else:
-        assert "No DeerFlow config file found" not in result.stdout, result.stdout + result.stderr
+        assert "No Harbor config file found" not in result.stdout, result.stdout + result.stderr
         assert marker.read_text(encoding="utf-8") == "upgraded"
         assert uv_args.read_text(encoding="utf-8").splitlines() == ["sync", "--locked", "--quiet", "--all-packages", *expected_extras]
         assert "Backend dependency install failed" in result.stdout
@@ -213,13 +213,13 @@ printf 'upgrade\\n' >> "$TEST_EVENT_LOG"
 
     env = os.environ.copy()
     for key in (
-        "DEER_FLOW_CONFIG_PATH",
-        "DEER_FLOW_PROJECT_ROOT",
-        "DEER_FLOW_HOME",
-        "DEER_FLOW_ENV_FILE",
-        "DEER_FLOW_GATEWAY_STARTUP_TIMEOUT",
-        "DEER_FLOW_STREAM_BRIDGE_REDIS_URL",
-        "DEER_FLOW_SANDBOX_OWNERSHIP_REDIS_URL",
+        "HARBOR_CONFIG_PATH",
+        "HARBOR_PROJECT_ROOT",
+        "HARBOR_HOME",
+        "HARBOR_ENV_FILE",
+        "HARBOR_GATEWAY_STARTUP_TIMEOUT",
+        "HARBOR_STREAM_BRIDGE_REDIS_URL",
+        "HARBOR_SANDBOX_OWNERSHIP_REDIS_URL",
         "UV_EXTRAS",
         "BASH_ENV",
         "ENV",
@@ -243,8 +243,8 @@ printf 'upgrade\\n' >> "$TEST_EVENT_LOG"
         TEST_PROBE_FAIL=probe_fail.as_posix(),
         TEST_SYNC_SENTINEL=sync_sentinel.as_posix(),
         TEST_UPGRADE_FAILURE=upgrade_failure,
-        DEER_FLOW_HOME=(tmp_path / "runtime").as_posix(),
-        DEER_FLOW_PROJECT_ROOT=checkout.as_posix(),
+        HARBOR_HOME=(tmp_path / "runtime").as_posix(),
+        HARBOR_PROJECT_ROOT=checkout.as_posix(),
     )
 
     args = ["--dev", "--skip-install"] if scenario.startswith("skip-install") else ["--dev"]
@@ -293,7 +293,7 @@ def test_serve_deferred_upgrade_recomputes_extras_and_resyncs(tmp_path: Path) ->
     (scripts / "wait-for-port.sh").write_text('printf "start:%s\\n" "$3" >> "$TEST_EVENT_LOG"\nexit 1\n', encoding="utf-8", newline="\n")
     (scripts / "pnpm.py").write_text("import sys\nsys.exit(0)\n", encoding="utf-8", newline="\n")
     (checkout / "config.yaml").write_text(
-        "config_version: 1\nsandbox: {use: deerflow.sandbox.local:LocalSandboxProvider}\ndatabase: {\n  backend: postgres\n}\n",
+        "config_version: 1\nsandbox: {use: harbor.sandbox.local:LocalSandboxProvider}\ndatabase: {\n  backend: postgres\n}\n",
         encoding="utf-8",
         newline="\n",
     )
@@ -326,13 +326,13 @@ exit 1
 
     env = os.environ.copy()
     for key in (
-        "DEER_FLOW_CONFIG_PATH",
-        "DEER_FLOW_PROJECT_ROOT",
-        "DEER_FLOW_HOME",
-        "DEER_FLOW_ENV_FILE",
-        "DEER_FLOW_GATEWAY_STARTUP_TIMEOUT",
-        "DEER_FLOW_STREAM_BRIDGE_REDIS_URL",
-        "DEER_FLOW_SANDBOX_OWNERSHIP_REDIS_URL",
+        "HARBOR_CONFIG_PATH",
+        "HARBOR_PROJECT_ROOT",
+        "HARBOR_HOME",
+        "HARBOR_ENV_FILE",
+        "HARBOR_GATEWAY_STARTUP_TIMEOUT",
+        "HARBOR_STREAM_BRIDGE_REDIS_URL",
+        "HARBOR_SANDBOX_OWNERSHIP_REDIS_URL",
         "UV_EXTRAS",
         "UV_PROJECT",
         "UV_PROJECT_ENVIRONMENT",
@@ -353,9 +353,9 @@ exit 1
         TEST_SYNC_LOG=sync_log.as_posix(),
         TEST_EVENT_LOG=event_log.as_posix(),
         TEST_SYNC_SENTINEL=sync_sentinel.as_posix(),
-        DEER_FLOW_ENV_FILE=empty_env.as_posix(),
-        DEER_FLOW_HOME=(tmp_path / "runtime").as_posix(),
-        DEER_FLOW_PROJECT_ROOT=checkout.as_posix(),
+        HARBOR_ENV_FILE=empty_env.as_posix(),
+        HARBOR_HOME=(tmp_path / "runtime").as_posix(),
+        HARBOR_PROJECT_ROOT=checkout.as_posix(),
     )
 
     result = subprocess.run(
@@ -401,7 +401,7 @@ def test_serve_same_version_flow_style_config_syncs_extras_on_first_pass(tmp_pat
     (scripts / "pnpm.py").write_text("import sys\nsys.exit(0)\n", encoding="utf-8", newline="\n")
 
     current_version = yaml.safe_load((checkout / "config.example.yaml").read_text(encoding="utf-8"))["config_version"]
-    original_config = f"config_version: {current_version}\nsandbox: {{use: deerflow.sandbox.local:LocalSandboxProvider}}\ndatabase: {{backend: postgres}}\n"
+    original_config = f"config_version: {current_version}\nsandbox: {{use: harbor.sandbox.local:LocalSandboxProvider}}\ndatabase: {{backend: postgres}}\n"
     (checkout / "config.yaml").write_text(original_config, encoding="utf-8", newline="\n")
 
     uv_bin = tmp_path / "bin"
@@ -432,13 +432,13 @@ exit 1
 
     env = os.environ.copy()
     for key in (
-        "DEER_FLOW_CONFIG_PATH",
-        "DEER_FLOW_PROJECT_ROOT",
-        "DEER_FLOW_HOME",
-        "DEER_FLOW_ENV_FILE",
-        "DEER_FLOW_GATEWAY_STARTUP_TIMEOUT",
-        "DEER_FLOW_STREAM_BRIDGE_REDIS_URL",
-        "DEER_FLOW_SANDBOX_OWNERSHIP_REDIS_URL",
+        "HARBOR_CONFIG_PATH",
+        "HARBOR_PROJECT_ROOT",
+        "HARBOR_HOME",
+        "HARBOR_ENV_FILE",
+        "HARBOR_GATEWAY_STARTUP_TIMEOUT",
+        "HARBOR_STREAM_BRIDGE_REDIS_URL",
+        "HARBOR_SANDBOX_OWNERSHIP_REDIS_URL",
         "UV_EXTRAS",
         "UV_PROJECT",
         "UV_PROJECT_ENVIRONMENT",
@@ -459,9 +459,9 @@ exit 1
         TEST_SYNC_LOG=sync_log.as_posix(),
         TEST_EVENT_LOG=event_log.as_posix(),
         TEST_SYNC_SENTINEL=sync_sentinel.as_posix(),
-        DEER_FLOW_ENV_FILE=empty_env.as_posix(),
-        DEER_FLOW_HOME=(tmp_path / "runtime").as_posix(),
-        DEER_FLOW_PROJECT_ROOT=checkout.as_posix(),
+        HARBOR_ENV_FILE=empty_env.as_posix(),
+        HARBOR_HOME=(tmp_path / "runtime").as_posix(),
+        HARBOR_PROJECT_ROOT=checkout.as_posix(),
     )
 
     result = subprocess.run(

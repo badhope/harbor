@@ -16,11 +16,11 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.tools import tool
 
-from deerflow.agents.middlewares.clarification_middleware import ClarificationMiddleware
-from deerflow.agents.middlewares.dangling_tool_call_middleware import DanglingToolCallMiddleware
-from deerflow.agents.middlewares.terminal_response_middleware import TerminalResponseMiddleware
-from deerflow.runtime.runs.worker import _extract_llm_error_fallback_message
-from deerflow.tools.builtins.clarification_tool import ask_clarification_tool
+from harbor.agents.middlewares.clarification_middleware import ClarificationMiddleware
+from harbor.agents.middlewares.dangling_tool_call_middleware import DanglingToolCallMiddleware
+from harbor.agents.middlewares.terminal_response_middleware import TerminalResponseMiddleware
+from harbor.runtime.runs.worker import _extract_llm_error_fallback_message
+from harbor.tools.builtins.clarification_tool import ask_clarification_tool
 
 _BASH_INVOCATIONS: list[str] = []
 _MIXED_MESSAGE_ID = "ai-clarification-with-sibling"

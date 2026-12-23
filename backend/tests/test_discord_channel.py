@@ -960,7 +960,7 @@ class TestDiscordMentionOnlyEarlierThreads:
         assert await self._routed(channel, self._message(1, "<@999> summarize the report", parent)) == ("456", "777")
         assert await self._routed(channel, self._message(2, "<@999> draft the reply", parent)) == ("456", "888")
 
-        # The same chat and topic as the first turn, so the run keeps its DeerFlow thread.
+        # The same chat and topic as the first turn, so the run keeps its Harbor thread.
         assert await self._routed(channel, self._message(3, text, self._thread(777))) == ("456", "777")
         assert channel._create_thread.await_count == 2
 

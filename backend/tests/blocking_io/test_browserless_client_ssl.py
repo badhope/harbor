@@ -7,7 +7,7 @@ import threading
 import httpx
 import pytest
 
-from deerflow.community.browserless.browserless_client import BrowserlessClient
+from harbor.community.browserless.browserless_client import BrowserlessClient
 
 
 @pytest.mark.asyncio

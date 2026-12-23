@@ -13,7 +13,7 @@ from app.gateway import deps
 from app.gateway.auth.models import User
 from app.gateway.authz import AuthContext
 from app.gateway.routers.voice_input import transcribe_audio
-from deerflow.config.voice_input_config import VoiceInputConfig
+from harbor.config.voice_input_config import VoiceInputConfig
 
 
 @pytest.mark.asyncio

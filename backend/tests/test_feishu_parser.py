@@ -26,7 +26,7 @@ from app.channels.message_bus import (
     OutboundMessage,
 )
 from app.channels.store import JsonChannelStore
-from deerflow.uploads.manager import PathTraversalError
+from harbor.uploads.manager import PathTraversalError
 
 
 def _pending(
@@ -38,7 +38,7 @@ def _pending(
     created_at: float = 9999999999,
 ) -> dict:
     return {
-        "thread_id": thread_id or f"deer-thread-{topic_id}",
+        "thread_id": thread_id or f"harbor-thread-{topic_id}",
         "topic_id": topic_id,
         "source_message_id": source_message_id or topic_id,
         "card_message_id": card_message_id or f"card-{topic_id}",
@@ -96,7 +96,7 @@ WEBP_BYTES = b"RIFF\x18\x00\x00\x00WEBPVP8L\x06\x00\x00\x00\x00\x00\x00\x00"
 
 def _receive_image_channel(tmp_path, monkeypatch, *responses):
     """A channel whose resources land in a thread directory served by a mounted sandbox."""
-    from deerflow.config.paths import Paths
+    from harbor.config.paths import Paths
 
     provider = MagicMock()
     provider.uses_thread_data_mounts = True
@@ -108,7 +108,7 @@ def _receive_image_channel(tmp_path, monkeypatch, *responses):
 @pytest.mark.parametrize("failure", [None, "sync", "release"])
 def test_feishu_receive_single_file_releases_sandbox_after_sync(tmp_path, monkeypatch, failure):
     async def go():
-        from deerflow.config.paths import Paths
+        from harbor.config.paths import Paths
 
         channel = _feishu_file_channel(_feishu_file_response("note.txt", b"hello uploads"))
         provider = MagicMock()
@@ -134,7 +134,7 @@ def test_feishu_receive_single_file_releases_sandbox_after_sync(tmp_path, monkey
 
 def test_feishu_receive_single_file_skips_release_for_mounted_sandbox(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from harbor.config.paths import Paths
 
         channel = _feishu_file_channel(_feishu_file_response("note.txt", b"hello uploads"))
         provider = MagicMock()
@@ -544,7 +544,7 @@ def test_feishu_receive_file_replaces_placeholders_in_order():
 
 def test_feishu_receive_file_syncs_sandbox_with_explicit_user_id(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from harbor.config.paths import Paths
 
         channel = _feishu_file_channel(_feishu_file_response("report.md", b"file-bytes"))
 
@@ -571,7 +571,7 @@ def test_feishu_receive_file_syncs_sandbox_with_explicit_user_id(tmp_path, monke
 
 def test_feishu_receive_file_preserves_duplicate_filenames(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from harbor.config.paths import Paths
 
         channel = _feishu_file_channel(
             _feishu_file_response("report.txt", b"FIRST"),
@@ -596,7 +596,7 @@ def test_feishu_receive_file_preserves_duplicate_filenames(tmp_path, monkeypatch
 
 def test_feishu_receive_file_does_not_follow_planted_symlink(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from harbor.config.paths import Paths
 
         paths = Paths(base_dir=tmp_path)
         paths.ensure_thread_dirs("thread-1", user_id="ou-user")
@@ -622,7 +622,7 @@ def test_feishu_receive_file_does_not_follow_planted_symlink(tmp_path, monkeypat
 
 def test_feishu_receive_file_reserves_dangling_symlink_name(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from harbor.config.paths import Paths
 
         paths = Paths(base_dir=tmp_path)
         paths.ensure_thread_dirs("thread-1", user_id="ou-user")
@@ -647,7 +647,7 @@ def test_feishu_receive_file_reserves_dangling_symlink_name(tmp_path, monkeypatc
 
 def test_feishu_receive_file_syncs_unique_path_to_remote_sandbox(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from harbor.config.paths import Paths
 
         paths = Paths(base_dir=tmp_path)
         paths.ensure_thread_dirs("thread-1", user_id="ou-user")
@@ -676,7 +676,7 @@ def test_feishu_receive_file_syncs_unique_path_to_remote_sandbox(tmp_path, monke
 
 def test_feishu_receive_file_path_traversal_failure_is_per_attachment(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from harbor.config.paths import Paths
 
         paths = Paths(base_dir=tmp_path)
         channel = _feishu_file_channel(
@@ -719,7 +719,7 @@ def test_feishu_receive_file_path_traversal_failure_is_per_attachment(tmp_path, 
 
 def test_feishu_receive_file_runtime_resolve_failure_is_per_attachment(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from harbor.config.paths import Paths
 
         real_paths = Paths(base_dir=tmp_path)
 
@@ -772,7 +772,7 @@ def test_feishu_receive_file_runtime_resolve_failure_is_per_attachment(tmp_path,
 
 def test_feishu_receive_file_rejects_oversized_resource(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from harbor.config.paths import Paths
 
         class TrackingStream:
             def __init__(self):
@@ -868,7 +868,7 @@ def test_feishu_receive_file_keeps_file_type_naming_for_non_images(tmp_path, mon
 
 def test_feishu_receive_file_corrected_image_names_skip_planted_symlink(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from harbor.config.paths import Paths
 
         paths = Paths(base_dir=tmp_path)
         paths.ensure_thread_dirs("thread-1", user_id="ou-user")
@@ -902,8 +902,8 @@ def test_feishu_receive_file_image_is_readable_by_view_image(tmp_path, monkeypat
     """The stored name must satisfy the strict content check of the tool that reads it first."""
 
     async def go():
-        from deerflow.config.paths import Paths
-        from deerflow.tools.builtins.view_image_tool import view_image_tool
+        from harbor.config.paths import Paths
+        from harbor.tools.builtins.view_image_tool import view_image_tool
 
         channel = _receive_image_channel(
             tmp_path,
@@ -1080,7 +1080,7 @@ def test_feishu_on_message_reuses_stored_parent_topic_for_card_replies():
         await store.set_thread_id(
             "feishu",
             "chat_1",
-            "deer-thread-1",
+            "harbor-thread-1",
             topic_id="om_clarification_card",
             user_id="user_1",
         )
@@ -1322,15 +1322,15 @@ def test_feishu_sdk_loop_callback_still_consults_the_stored_parent_mapping(caplo
     """The production shape (#6558 review): the SDK calls ``_on_message`` from inside its own
     running loop. The bridge must still look the parent card up on the Gateway loop — otherwise
     a reply whose parent is mapped but whose root is not falls back to the unknown root (a
-    different DeerFlow conversation) and may consume an unrelated pending clarification."""
+    different Harbor conversation) and may consume an unrelated pending clarification."""
 
     async def go():
         bus = MessageBus()
         store = JsonChannelStore(path=Path(tempfile.mkdtemp()) / "store.json")
-        await store.set_thread_id("feishu", "chat_1", "deer-thread-card", topic_id="om_card", user_id="user_1")
+        await store.set_thread_id("feishu", "chat_1", "harbor-thread-card", topic_id="om_card", user_id="user_1")
         channel = FeishuChannel(bus, {"app_id": "test", "app_secret": "test", "channel_store": store})
         key = channel._pending_key("chat_1", "user_1")
-        channel._pending_clarifications[key] = [_pending("om_pending", thread_id="deer-thread-pending")]
+        channel._pending_clarifications[key] = [_pending("om_pending", thread_id="harbor-thread-pending")]
         event = _make_text_event("answer", message_id="msg_reply", root_id="om_unknown_root", parent_id="om_card")
 
         with pytest.MonkeyPatch.context() as m:
@@ -1359,7 +1359,7 @@ def test_feishu_sdk_loop_callback_restores_the_pending_mapping_through_the_bridg
         store = JsonChannelStore(path=Path(tempfile.mkdtemp()) / "store.json")
         channel = FeishuChannel(bus, {"app_id": "test", "app_secret": "test", "channel_store": store})
         key = channel._pending_key("chat_1", "user_1")
-        channel._pending_clarifications[key] = [_pending("om_original", thread_id="deer-thread-1", card_message_id="om_card")]
+        channel._pending_clarifications[key] = [_pending("om_original", thread_id="harbor-thread-1", card_message_id="om_card")]
 
         with pytest.MonkeyPatch.context() as m:
             mock_make_inbound = MagicMock()
@@ -1371,7 +1371,7 @@ def test_feishu_sdk_loop_callback_restores_the_pending_mapping_through_the_bridg
         assert metadata["topic_id"] == "om_original"
         assert metadata[RESOLVED_FROM_PENDING_CLARIFICATION_METADATA_KEY] is True
         assert key not in channel._pending_clarifications
-        assert await store.get_thread_id("feishu", "chat_1", topic_id="om_original") == "deer-thread-1"
+        assert await store.get_thread_id("feishu", "chat_1", topic_id="om_original") == "harbor-thread-1"
         assert "event-loop thread" not in caplog.text
         assert "Gateway loop" not in caplog.text
 
@@ -1572,7 +1572,7 @@ def test_feishu_post_keeps_mentions_like_a_text_message():
             "title": "",
             "content": [
                 [
-                    {"tag": "at", "user_id": "@_user_1", "user_name": "DeerFlow", "style": []},
+                    {"tag": "at", "user_id": "@_user_1", "user_name": "Harbor", "style": []},
                     {"tag": "text", "text": "please ask", "style": []},
                     {"tag": "at", "user_id": "@_user_2", "user_name": "Alice", "style": []},
                     {"tag": "text", "text": "to review", "style": []},
@@ -1630,7 +1630,7 @@ async def test_feishu_post_goal_parses_caption_before_loading_files(tmp_path, mo
     monkeypatch.setattr(channel, "_schedule_prepare_inbound", schedule)
     event = _make_post_event(
         {
-            "content": [[{"tag": "at", "user_id": "@_user_1", "user_name": "DeerFlow", "style": []}, {"tag": "text", "text": f"/goal {argument}"}]],
+            "content": [[{"tag": "at", "user_id": "@_user_1", "user_name": "Harbor", "style": []}, {"tag": "text", "text": f"/goal {argument}"}]],
             "files": [{"file_key": "file_a"}, {"file_key": "file_b"}],
         }
     )
@@ -2148,9 +2148,9 @@ def test_feishu_plain_reply_consumes_pending_clarification_topic():
     async def go():
         bus = MessageBus()
         store = JsonChannelStore(path=Path(tempfile.mkdtemp()) / "store.json")
-        await store.set_thread_id("feishu", "chat_1", "deer-thread-1", topic_id="om_original", user_id="user_1")
+        await store.set_thread_id("feishu", "chat_1", "harbor-thread-1", topic_id="om_original", user_id="user_1")
         channel = FeishuChannel(bus, {"app_id": "test", "app_secret": "test", "channel_store": store})
-        channel._pending_clarifications[channel._pending_key("chat_1", "user_1")] = [_pending("om_original", thread_id="deer-thread-1", card_message_id="om_card")]
+        channel._pending_clarifications[channel._pending_key("chat_1", "user_1")] = [_pending("om_original", thread_id="harbor-thread-1", card_message_id="om_card")]
 
         with pytest.MonkeyPatch.context() as m:
             mock_make_inbound = MagicMock()
@@ -2164,7 +2164,7 @@ def test_feishu_plain_reply_consumes_pending_clarification_topic():
             assert metadata[RESOLVED_FROM_PENDING_CLARIFICATION_METADATA_KEY] is True
             assert channel._pending_key("chat_1", "user_1") not in channel._pending_clarifications
             # The pending clarification's mapping was restored through the store on the Gateway loop.
-            assert await store.get_thread_id("feishu", "chat_1", topic_id="om_original") == "deer-thread-1"
+            assert await store.get_thread_id("feishu", "chat_1", topic_id="om_original") == "harbor-thread-1"
 
     _run(go())
 
@@ -2172,7 +2172,7 @@ def test_feishu_plain_reply_consumes_pending_clarification_topic():
 def test_feishu_pending_clarification_is_consumed_once():
     bus = MessageBus()
     channel = FeishuChannel(bus, {"app_id": "test", "app_secret": "test"})
-    channel._pending_clarifications[channel._pending_key("chat_1", "user_1")] = [_pending("om_original", thread_id="deer-thread-1", card_message_id="om_card")]
+    channel._pending_clarifications[channel._pending_key("chat_1", "user_1")] = [_pending("om_original", thread_id="harbor-thread-1", card_message_id="om_card")]
 
     with pytest.MonkeyPatch.context() as m:
         created = []
@@ -2203,7 +2203,7 @@ def test_feishu_expired_pending_clarification_is_ignored(monkeypatch):
     bus = MessageBus()
     channel = FeishuChannel(bus, {"app_id": "test", "app_secret": "test"})
     monkeypatch.setattr("app.channels.feishu.time.time", lambda: 10_000.0)
-    channel._pending_clarifications[channel._pending_key("chat_1", "user_1")] = [_pending("om_original", thread_id="deer-thread-1", card_message_id="om_card", created_at=0.0)]
+    channel._pending_clarifications[channel._pending_key("chat_1", "user_1")] = [_pending("om_original", thread_id="harbor-thread-1", card_message_id="om_card", created_at=0.0)]
 
     with pytest.MonkeyPatch.context() as m:
         mock_make_inbound = MagicMock()
@@ -2220,7 +2220,7 @@ def test_feishu_command_does_not_consume_pending_clarification():
     bus = MessageBus()
     channel = FeishuChannel(bus, {"app_id": "test", "app_secret": "test"})
     key = channel._pending_key("chat_1", "user_1")
-    channel._pending_clarifications[key] = [_pending("om_original", thread_id="deer-thread-1", card_message_id="om_card")]
+    channel._pending_clarifications[key] = [_pending("om_original", thread_id="harbor-thread-1", card_message_id="om_card")]
 
     with pytest.MonkeyPatch.context() as m:
         mock_make_inbound = MagicMock()
@@ -2240,7 +2240,7 @@ def test_feishu_remembers_pending_clarification_only_after_final_card_success():
     outbound = OutboundMessage(
         channel_name="feishu",
         chat_id="chat_1",
-        thread_id="deer-thread-1",
+        thread_id="harbor-thread-1",
         text="clarify?",
         thread_ts="om_original",
         metadata={
@@ -2257,7 +2257,7 @@ def test_feishu_remembers_pending_clarification_only_after_final_card_success():
     channel._remember_pending_clarification(outbound, "om_card")
     pending = channel._pending_clarifications[channel._pending_key("chat_1", "user_1")][0]
     assert pending["topic_id"] == "om_original"
-    assert pending["thread_id"] == "deer-thread-1"
+    assert pending["thread_id"] == "harbor-thread-1"
     assert pending["card_message_id"] == "om_card"
 
 
@@ -2266,8 +2266,8 @@ def test_feishu_multiple_pending_clarifications_are_consumed_in_order():
     channel = FeishuChannel(bus, {"app_id": "test", "app_secret": "test"})
     key = channel._pending_key("chat_1", "user_1")
     channel._pending_clarifications[key] = [
-        _pending("om_first", thread_id="deer-thread-1"),
-        _pending("om_second", thread_id="deer-thread-2"),
+        _pending("om_first", thread_id="harbor-thread-1"),
+        _pending("om_second", thread_id="harbor-thread-2"),
     ]
 
     with pytest.MonkeyPatch.context() as m:
@@ -2290,10 +2290,10 @@ def test_feishu_explicit_reply_prefers_stored_mapping_over_pending():
     async def go():
         bus = MessageBus()
         store = JsonChannelStore(path=Path(tempfile.mkdtemp()) / "store.json")
-        await store.set_thread_id("feishu", "chat_1", "deer-thread-card", topic_id="om_card", user_id="user_1")
+        await store.set_thread_id("feishu", "chat_1", "harbor-thread-card", topic_id="om_card", user_id="user_1")
         channel = FeishuChannel(bus, {"app_id": "test", "app_secret": "test", "channel_store": store})
         key = channel._pending_key("chat_1", "user_1")
-        channel._pending_clarifications[key] = [_pending("om_pending", thread_id="deer-thread-pending")]
+        channel._pending_clarifications[key] = [_pending("om_pending", thread_id="harbor-thread-pending")]
 
         with pytest.MonkeyPatch.context() as m:
             mock_make_inbound = MagicMock()

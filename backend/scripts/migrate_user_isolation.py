@@ -20,10 +20,10 @@ import shutil
 import sys
 from pathlib import Path
 
-from deerflow.config.app_config import get_app_config
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.config.paths import Paths, get_paths
-from deerflow.persistence.thread_meta.directory_upgrade import classify_thread_directories, is_provisioner_thread_bucket
+from harbor.config.app_config import get_app_config
+from harbor.config.database_config import DatabaseConfig
+from harbor.config.paths import Paths, get_paths
+from harbor.persistence.thread_meta.directory_upgrade import classify_thread_directories, is_provisioner_thread_bucket
 
 logger = logging.getLogger(__name__)
 
@@ -345,7 +345,7 @@ def _build_owner_map_from_db(database: DatabaseConfig) -> dict[str, str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Migrate DeerFlow data to per-user layout")
+    parser = argparse.ArgumentParser(description="Migrate Harbor data to per-user layout")
     parser.add_argument("--dry-run", action="store_true", help="Log actions without making changes")
     parser.add_argument(
         "--user-id",

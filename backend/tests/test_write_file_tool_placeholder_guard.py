@@ -30,11 +30,11 @@ from langchain_core.messages import AIMessage
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
 
-from deerflow.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY, ReadBeforeWriteMiddleware
-from deerflow.sandbox import tools as tools_module
-from deerflow.sandbox.exceptions import SandboxCapacityExceededError
-from deerflow.sandbox.tools import str_replace_tool, write_file_tool
-from deerflow.tools.types import Runtime
+from harbor.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY, ReadBeforeWriteMiddleware
+from harbor.sandbox import tools as tools_module
+from harbor.sandbox.exceptions import SandboxCapacityExceededError
+from harbor.sandbox.tools import str_replace_tool, write_file_tool
+from harbor.tools.types import Runtime
 
 # Spelled out rather than imported so the rejection tests fail on base for the
 # right reason (no guard) instead of erroring on a missing import. The last test
@@ -239,8 +239,8 @@ def test_literal_matches_the_constant_the_middleware_renders():
     the right reason; this pins it to the shared constant the middleware uses to
     render the placeholder, so the two cannot drift.
     """
-    from deerflow.agents.middlewares.tool_output_budget_middleware import _ELIDED_WRITE_CONTENT_TEMPLATE
-    from deerflow.constants import WRITE_ELISION_PLACEHOLDER_TEMPLATE
+    from harbor.agents.middlewares.tool_output_budget_middleware import _ELIDED_WRITE_CONTENT_TEMPLATE
+    from harbor.constants import WRITE_ELISION_PLACEHOLDER_TEMPLATE
 
     assert PLACEHOLDER == WRITE_ELISION_PLACEHOLDER_TEMPLATE
     assert _ELIDED_WRITE_CONTENT_TEMPLATE == WRITE_ELISION_PLACEHOLDER_TEMPLATE
@@ -253,8 +253,8 @@ def test_gate_placeholder_literal_matches_what_the_gate_renders():
     the write tools, so nothing else would notice the two spellings drifting
     apart -- and a guard that matches a stale spelling refuses nothing.
     """
-    from deerflow.agents.middlewares.read_before_write_middleware import _ELIDED_PAYLOAD_TEMPLATE
-    from deerflow.constants import READ_BEFORE_WRITE_ELISION_PLACEHOLDER_TEMPLATE
+    from harbor.agents.middlewares.read_before_write_middleware import _ELIDED_PAYLOAD_TEMPLATE
+    from harbor.constants import READ_BEFORE_WRITE_ELISION_PLACEHOLDER_TEMPLATE
 
     assert GATE_PLACEHOLDER == READ_BEFORE_WRITE_ELISION_PLACEHOLDER_TEMPLATE
     assert _ELIDED_PAYLOAD_TEMPLATE == READ_BEFORE_WRITE_ELISION_PLACEHOLDER_TEMPLATE

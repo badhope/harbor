@@ -21,18 +21,18 @@ from blockbuster import BlockingError
 from langchain_core.messages import HumanMessage
 from support.vefaas_sandbox import FakeAioSandbox, FakeVeFaaSServer, install_vefaas_provider, make_vefaas_app_config
 
-from deerflow.community.vefaas_sandbox import VeFaaSClient, VeFaaSSandboxProvider
-from deerflow.community.vefaas_sandbox import provider as provider_mod
-from deerflow.sandbox import prewarm
-from deerflow.sandbox.identity import derive_sandbox_scope_token
-from deerflow.sandbox.lease import (
+from harbor.community.vefaas_sandbox import VeFaaSClient, VeFaaSSandboxProvider
+from harbor.community.vefaas_sandbox import provider as provider_mod
+from harbor.sandbox import prewarm
+from harbor.sandbox.identity import derive_sandbox_scope_token
+from harbor.sandbox.lease import (
     ensure_sandbox_lease_owner,
     register_sandbox_prewarm_cleanup,
     release_sandbox_execution_lease_async,
 )
-from deerflow.sandbox.ownership import RenewOutcome
-from deerflow.sandbox.sandbox_provider import hold_sandbox_shutdown_ownership, reset_sandbox_provider, set_sandbox_provider
-from deerflow.sandbox.tools import ensure_sandbox_initialized_async
+from harbor.sandbox.ownership import RenewOutcome
+from harbor.sandbox.sandbox_provider import hold_sandbox_shutdown_ownership, reset_sandbox_provider, set_sandbox_provider
+from harbor.sandbox.tools import ensure_sandbox_initialized_async
 
 pytestmark = pytest.mark.asyncio
 
@@ -274,7 +274,7 @@ async def test_prewarm_acquire_and_claim_stay_off_event_loop(tmp_path: Path, mon
         rt = SimpleNamespace(context=context, state={})
 
         prewarm.start_sandbox_prewarm({"messages": [HumanMessage(content="```sh\npytest tests\n```")]}, rt)
-        handle = context["__deerflow_sandbox_prewarm"]
+        handle = context["__harbor_sandbox_prewarm"]
         sandbox_id = await handle.task
         assert isinstance(sandbox_id, str) and sandbox_id
 

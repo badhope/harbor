@@ -114,7 +114,7 @@ type SandboxCopy = {
 };
 
 const VEFAAS_SANDBOX_URL =
-  "https://www.byteplus.com/en/product/vefaas?utm_campaign=deer_flow&utm_content=deer_flow&utm_medium=devrel&utm_source=OWO&utm_term=deer_flow";
+  "https://www.byteplus.com/en/product/vefaas?utm_campaign=harbor&utm_content=harbor&utm_medium=devrel&utm_source=OWO&utm_term=harbor";
 
 const SANDBOX_COPY: Record<Locale, SandboxCopy> = {
   "en-US": {
@@ -269,45 +269,45 @@ export function SandboxSection({
       <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-10">
         {/* Left: Visual Mount-Path Topology & Runtime Backends */}
         <div className="min-w-0 space-y-5 lg:col-span-5">
-          <div className="rounded-xl border border-[var(--df-border)] bg-[var(--df-panel)] p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--df-border-soft)] pb-3.5">
+          <div className="rounded-xl border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--harbor-border-soft)] pb-3.5">
               <div className="flex items-center gap-2">
                 <HardDrive
-                  className="size-4 shrink-0 text-[var(--df-accent)]"
+                  className="size-4 shrink-0 text-[var(--harbor-accent)]"
                   aria-hidden="true"
                 />
-                <h3 className="font-mono text-xs font-semibold tracking-[0.12em] text-[var(--df-ink)] uppercase">
+                <h3 className="font-mono text-xs font-semibold tracking-[0.12em] text-[var(--harbor-ink)] uppercase">
                   {copy.topologyTitle}
                 </h3>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--df-accent-soft,rgba(28,93,74,0.09))] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[var(--df-accent)]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--harbor-accent-soft,rgba(28,93,74,0.09))] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[var(--harbor-accent)]">
                 <span
-                  className="size-1.5 rounded-full bg-[var(--df-accent)]"
+                  className="size-1.5 rounded-full bg-[var(--harbor-accent)]"
                   aria-hidden="true"
                 />
                 {copy.containerBadge}
               </span>
             </div>
 
-            <div className="mt-4 space-y-2.5 border-l-2 border-[var(--df-border)] pl-3.5">
+            <div className="mt-4 space-y-2.5 border-l-2 border-[var(--harbor-border)] pl-3.5">
               {copy.mounts.map((mount) => (
                 <div
                   key={mount.path}
-                  className="rounded-lg border border-[var(--df-border-soft)] bg-[var(--df-surface)] px-3.5 py-2.5"
+                  className="rounded-lg border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)] px-3.5 py-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="flex min-w-0 items-center gap-1.5 font-mono text-xs font-semibold break-all text-[var(--df-ink)]">
+                    <span className="flex min-w-0 items-center gap-1.5 font-mono text-xs font-semibold break-all text-[var(--harbor-ink)]">
                       <FolderGit2
-                        className="size-3.5 shrink-0 text-[var(--df-accent)]"
+                        className="size-3.5 shrink-0 text-[var(--harbor-accent)]"
                         aria-hidden="true"
                       />
                       <span>{mount.path}</span>
                     </span>
-                    <span className="shrink-0 rounded border border-[var(--df-border)] bg-[var(--df-panel)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--df-accent)] uppercase">
+                    <span className="shrink-0 rounded border border-[var(--harbor-border)] bg-[var(--harbor-panel)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--harbor-accent)] uppercase">
                       {mount.mode}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs leading-5 text-[var(--df-muted-fg)]">
+                  <p className="mt-1 text-xs leading-5 text-[var(--harbor-muted-fg)]">
                     {mount.note}
                   </p>
                 </div>
@@ -315,8 +315,8 @@ export function SandboxSection({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[var(--df-border)] bg-[var(--df-panel)] p-5">
-            <p className="font-mono text-[11px] font-semibold tracking-[0.14em] text-[var(--df-muted-fg)] uppercase">
+          <div className="rounded-xl border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-5">
+            <p className="font-mono text-[11px] font-semibold tracking-[0.14em] text-[var(--harbor-muted-fg)] uppercase">
               {copy.backendsHeading}
             </p>
 
@@ -324,9 +324,9 @@ export function SandboxSection({
               {copy.backends.map((backend) => (
                 <span
                   key={backend.id}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--df-border)] bg-[var(--df-surface)] px-3 py-1 font-mono text-xs font-medium text-[var(--df-ink)]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--harbor-border)] bg-[var(--harbor-surface)] px-3 py-1 font-mono text-xs font-medium text-[var(--harbor-ink)]"
                 >
-                  <span className="text-[var(--df-accent)]">
+                  <span className="text-[var(--harbor-accent)]">
                     <BackendIcon id={backend.id} />
                   </span>
                   <span>{backend.label}</span>
@@ -334,36 +334,36 @@ export function SandboxSection({
               ))}
             </div>
 
-            <p className="mt-3.5 text-xs leading-6 text-[var(--df-muted-fg)] sm:text-sm">
+            <p className="mt-3.5 text-xs leading-6 text-[var(--harbor-muted-fg)] sm:text-sm">
               {copy.runtimePrefix}
               <a
                 href="https://github.com/agent-infra/sandbox"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-[var(--df-ink)] underline decoration-[var(--df-border-strong)] underline-offset-4 transition-colors duration-150 hover:text-[var(--df-accent)] hover:decoration-[var(--df-accent)]"
+                className="font-medium text-[var(--harbor-ink)] underline decoration-[var(--harbor-border-strong)] underline-offset-4 transition-colors duration-150 hover:text-[var(--harbor-accent)] hover:decoration-[var(--harbor-accent)]"
               >
                 {copy.runtimeLinkText}
               </a>
               {copy.runtimeSuffix}
             </p>
 
-            <p className="mt-2.5 text-xs leading-6 text-[var(--df-muted-fg)] sm:text-sm">
+            <p className="mt-2.5 text-xs leading-6 text-[var(--harbor-muted-fg)] sm:text-sm">
               {copy.cloudPrefix}
               <a
                 href={VEFAAS_SANDBOX_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-[var(--df-ink)] underline decoration-[var(--df-border-strong)] underline-offset-4 transition-colors duration-150 hover:text-[var(--df-accent)] hover:decoration-[var(--df-accent)]"
+                className="font-medium text-[var(--harbor-ink)] underline decoration-[var(--harbor-border-strong)] underline-offset-4 transition-colors duration-150 hover:text-[var(--harbor-accent)] hover:decoration-[var(--harbor-accent)]"
               >
                 {copy.cloudLinkText}
               </a>
               {copy.cloudSuffix}
             </p>
 
-            <div className="mt-4 border-t border-[var(--df-border-soft)] pt-3.5">
+            <div className="mt-4 border-t border-[var(--harbor-border-soft)] pt-3.5">
               <Link
                 href={`/${lang}/docs/harness/sandbox`}
-                className="focus-visible:ring-ring/50 inline-flex items-center gap-1.5 rounded font-mono text-xs font-medium text-[var(--df-accent)] transition-colors duration-150 hover:text-[var(--df-accent-strong)] focus-visible:ring-2 focus-visible:outline-none"
+                className="focus-visible:ring-ring/50 inline-flex items-center gap-1.5 rounded font-mono text-xs font-medium text-[var(--harbor-accent)] transition-colors duration-150 hover:text-[var(--harbor-accent-strong)] focus-visible:ring-2 focus-visible:outline-none"
               >
                 <span>{copy.docsLink}</span>
                 <ArrowUpRight className="size-3.5" aria-hidden="true" />
@@ -373,11 +373,11 @@ export function SandboxSection({
         </div>
 
         {/* Right: Editorial Interactive Console */}
-        <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--df-border)] bg-[var(--df-panel)] shadow-[0_10px_28px_var(--df-shadow)] lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--df-border)] bg-[var(--df-bg-soft)] px-4 py-3 sm:px-5">
-            <div className="flex min-w-0 items-center gap-2 font-mono text-xs text-[var(--df-text-soft)]">
+        <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--harbor-border)] bg-[var(--harbor-panel)] shadow-[0_10px_28px_var(--harbor-shadow)] lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--harbor-border)] bg-[var(--harbor-bg-soft)] px-4 py-3 sm:px-5">
+            <div className="flex min-w-0 items-center gap-2 font-mono text-xs text-[var(--harbor-text-soft)]">
               <TerminalIcon
-                className="size-3.5 shrink-0 text-[var(--df-accent)]"
+                className="size-3.5 shrink-0 text-[var(--harbor-accent)]"
                 aria-hidden="true"
               />
               <span className="truncate">{activeScene.cwd}</span>
@@ -407,8 +407,8 @@ export function SandboxSection({
                     className={cn(
                       "focus-visible:ring-ring/50 min-h-[32px] rounded-full px-3 py-1 font-mono text-[11px] font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                       isSelected
-                        ? "bg-[var(--df-cta)] text-[var(--df-cta-fg)]"
-                        : "border border-[var(--df-border)] bg-[var(--df-panel)] text-[var(--df-muted-fg)] hover:border-[var(--df-accent)]/50 hover:text-[var(--df-ink)]",
+                        ? "bg-[var(--harbor-cta)] text-[var(--harbor-cta-fg)]"
+                        : "border border-[var(--harbor-border)] bg-[var(--harbor-panel)] text-[var(--harbor-muted-fg)] hover:border-[var(--harbor-accent)]/50 hover:text-[var(--harbor-ink)]",
                     )}
                   >
                     {scene.tabLabel}
@@ -435,23 +435,23 @@ export function SandboxSection({
                     {line.kind === "command" && (
                       <>
                         <span
-                          className="shrink-0 font-semibold text-[var(--df-accent)] select-none"
+                          className="shrink-0 font-semibold text-[var(--harbor-accent)] select-none"
                           aria-hidden="true"
                         >
                           $
                         </span>
-                        <span className="font-medium text-[var(--df-ink)]">
+                        <span className="font-medium text-[var(--harbor-ink)]">
                           {line.text}
                         </span>
                       </>
                     )}
                     {line.kind === "output" && (
-                      <span className="pl-4 text-[var(--df-muted-fg)]">
+                      <span className="pl-4 text-[var(--harbor-muted-fg)]">
                         {line.text}
                       </span>
                     )}
                     {line.kind === "info" && (
-                      <span className="pl-4 text-[var(--df-accent)]">
+                      <span className="pl-4 text-[var(--harbor-accent)]">
                         {line.text}
                       </span>
                     )}
@@ -465,10 +465,10 @@ export function SandboxSection({
               </code>
             </pre>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--df-border-soft)] bg-[var(--df-surface)] px-5 py-2.5 font-mono text-[11px] text-[var(--df-muted-fg)]">
-              <span className="inline-flex items-center gap-1.5 text-[var(--df-accent)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)] px-5 py-2.5 font-mono text-[11px] text-[var(--harbor-muted-fg)]">
+              <span className="inline-flex items-center gap-1.5 text-[var(--harbor-accent)]">
                 <span
-                  className="size-1.5 rounded-full bg-[var(--df-accent)]"
+                  className="size-1.5 rounded-full bg-[var(--harbor-accent)]"
                   aria-hidden="true"
                 />
                 {copy.statusIsolated}

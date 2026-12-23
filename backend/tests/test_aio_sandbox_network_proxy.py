@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from deerflow.community.aio_sandbox import network_proxy
+from harbor.community.aio_sandbox import network_proxy
 
 
 def test_domain_matches_exact_and_leading_wildcard_only() -> None:
@@ -92,8 +92,8 @@ def test_local_use_nat64_prefix_rejected_independent_of_interpreter_flags(monkey
 
 def test_policy_denial_and_temporary_or_sandbox_grants(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(network_proxy, "POLICY_DB", tmp_path / "policy.sqlite3")
-    monkeypatch.setenv("DEERFLOW_NETWORK_MODE", "allowlist")
-    monkeypatch.setenv("DEERFLOW_ALLOW_DOMAINS_JSON", json.dumps(["pypi.org"]))
+    monkeypatch.setenv("HARBOR_NETWORK_MODE", "allowlist")
+    monkeypatch.setenv("HARBOR_ALLOW_DOMAINS_JSON", json.dumps(["pypi.org"]))
 
     assert network_proxy.policy_allows("pypi.org", 443, now=100)
     assert not network_proxy.policy_allows("example.com", 443, now=100)
@@ -244,9 +244,9 @@ async def test_resolve_public_returns_every_validated_answer_and_open_retries(mo
 @pytest.mark.parametrize("mode", ["isolated", "allowlist"])
 async def test_denied_destination_is_rejected_without_dns_resolution(tmp_path, monkeypatch, mode: str) -> None:
     monkeypatch.setattr(network_proxy, "POLICY_DB", tmp_path / "policy.sqlite3")
-    monkeypatch.setenv("DEERFLOW_NETWORK_MODE", mode)
-    monkeypatch.setenv("DEERFLOW_ALLOW_DOMAINS_JSON", json.dumps(["allowed.example"]))
-    monkeypatch.delenv("DEERFLOW_RECORD_DENIALS", raising=False)
+    monkeypatch.setenv("HARBOR_NETWORK_MODE", mode)
+    monkeypatch.setenv("HARBOR_ALLOW_DOMAINS_JSON", json.dumps(["allowed.example"]))
+    monkeypatch.delenv("HARBOR_RECORD_DENIALS", raising=False)
     resolutions: list[tuple[str, int]] = []
 
     async def fake_resolve_public(host: str, port: int):
@@ -376,7 +376,7 @@ async def test_sandbox_api_relay_requires_per_sandbox_token(monkeypatch) -> None
     upstream = await asyncio.start_server(upstream_handler, "127.0.0.1", 0)
     upstream_port = upstream.sockets[0].getsockname()[1]
     monkeypatch.setenv(network_proxy.RELAY_TOKEN_ENV, "test-relay-token")
-    monkeypatch.setenv("DEERFLOW_SANDBOX_TARGET", f"127.0.0.1:{upstream_port}")
+    monkeypatch.setenv("HARBOR_SANDBOX_TARGET", f"127.0.0.1:{upstream_port}")
     relay = await asyncio.start_server(network_proxy.handle_relay, "127.0.0.1", 0)
     relay_port = relay.sockets[0].getsockname()[1]
     try:
@@ -472,9 +472,9 @@ async def test_denied_destination_still_gets_403_when_the_policy_database_fails(
     (and may rewrite an expired one), and recording the denial writes a row.
     """
     monkeypatch.setattr(network_proxy, "POLICY_DB", tmp_path / "policy.sqlite3")
-    monkeypatch.setenv("DEERFLOW_NETWORK_MODE", "allowlist")
-    monkeypatch.setenv("DEERFLOW_ALLOW_DOMAINS_JSON", json.dumps(["allowed.example"]))
-    monkeypatch.setenv("DEERFLOW_RECORD_DENIALS", "1")
+    monkeypatch.setenv("HARBOR_NETWORK_MODE", "allowlist")
+    monkeypatch.setenv("HARBOR_ALLOW_DOMAINS_JSON", json.dumps(["allowed.example"]))
+    monkeypatch.setenv("HARBOR_RECORD_DENIALS", "1")
 
     def full_database() -> None:
         # sqlite3 errors are not OSError subclasses, so this is not caught by the
@@ -550,7 +550,7 @@ def test_pruning_never_removes_a_card_a_user_is_currently_viewing(tmp_path, monk
     longer resolves, so ``decide`` would silently return False on their click.
     """
     monkeypatch.setattr(network_proxy, "POLICY_DB", tmp_path / "policy.sqlite3")
-    monkeypatch.setenv("DEERFLOW_NETWORK_MODE", "allowlist")
+    monkeypatch.setenv("HARBOR_NETWORK_MODE", "allowlist")
     surfaced = network_proxy.record_denial("card.example", 443, "CONNECT")
     assert [event["request_id"] for event in network_proxy.pending_events()] == [surfaced]
 
@@ -599,9 +599,9 @@ async def test_oversized_method_is_truncated_in_storage_and_denials_stay_bounded
     """
     db_path = tmp_path / "policy.sqlite3"
     monkeypatch.setattr(network_proxy, "POLICY_DB", db_path)
-    monkeypatch.setenv("DEERFLOW_NETWORK_MODE", "allowlist")
-    monkeypatch.setenv("DEERFLOW_ALLOW_DOMAINS_JSON", json.dumps(["allowed.example"]))
-    monkeypatch.setenv("DEERFLOW_RECORD_DENIALS", "1")
+    monkeypatch.setenv("HARBOR_NETWORK_MODE", "allowlist")
+    monkeypatch.setenv("HARBOR_ALLOW_DOMAINS_JSON", json.dumps(["allowed.example"]))
+    monkeypatch.setenv("HARBOR_RECORD_DENIALS", "1")
 
     oversized_method = b"X" * 60_000
     proxy = await asyncio.start_server(network_proxy.handle_proxy, "127.0.0.1", 0)
@@ -640,7 +640,7 @@ def test_recently_answered_old_card_survives_history_pruning(tmp_path, monkeypat
     """
     monkeypatch.setattr(network_proxy, "POLICY_DB", tmp_path / "policy.sqlite3")
     monkeypatch.setattr(network_proxy, "MAX_EVENTS", 5)
-    monkeypatch.setenv("DEERFLOW_NETWORK_MODE", "allowlist")
+    monkeypatch.setenv("HARBOR_NETWORK_MODE", "allowlist")
 
     old = network_proxy.record_denial("old.example", 443, "CONNECT")
     assert [event["request_id"] for event in network_proxy.pending_events()] == [old]
@@ -731,9 +731,9 @@ async def test_lookup_failure_does_not_create_an_approval_card(tmp_path, monkeyp
     expiring one. Lookup errors fail closed without creating an event.
     """
     monkeypatch.setattr(network_proxy, "POLICY_DB", tmp_path / "policy.sqlite3")
-    monkeypatch.setenv("DEERFLOW_NETWORK_MODE", "allowlist")
-    monkeypatch.setenv("DEERFLOW_ALLOW_DOMAINS_JSON", json.dumps([]))
-    monkeypatch.setenv("DEERFLOW_RECORD_DENIALS", "1")
+    monkeypatch.setenv("HARBOR_NETWORK_MODE", "allowlist")
+    monkeypatch.setenv("HARBOR_ALLOW_DOMAINS_JSON", json.dumps([]))
+    monkeypatch.setenv("HARBOR_RECORD_DENIALS", "1")
 
     def failing_lookup(host: str, port: int) -> bool:
         raise sqlite3.OperationalError("database is locked")

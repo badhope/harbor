@@ -12,12 +12,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from app.mcp_tasks.errors import PermanentNotificationError
-from deerflow.constants import (
+from harbor.constants import (
     MCP_TASK_POLL_AFTER_MAX_SECONDS,
     MCP_TASK_REMOTE_ID_MAX_LENGTH,
     MCP_TASK_RESULT_ARTIFACT_MAX_BYTES,
 )
-from deerflow.mcp.tasks import (
+from harbor.mcp.tasks import (
     McpTaskConnectionUnavailableError,
     McpTaskDriverRegistry,
     McpTaskProtocolError,
@@ -26,10 +26,10 @@ from deerflow.mcp.tasks import (
     TaskStatus,
     TaskSubmitRequest,
 )
-from deerflow.persistence.mcp_tasks import DuplicateMcpRemoteTaskError
-from deerflow.runtime.cancellation import wait_for_task_until
-from deerflow.runtime.runs.manager import ConflictError
-from deerflow.runtime.runs.schemas import RunStatus
+from harbor.persistence.mcp_tasks import DuplicateMcpRemoteTaskError
+from harbor.runtime.cancellation import wait_for_task_until
+from harbor.runtime.runs.manager import ConflictError
+from harbor.runtime.runs.schemas import RunStatus
 
 logger = logging.getLogger(__name__)
 
@@ -1661,7 +1661,7 @@ class McpTaskService:
         self._stopping_task = None
         self._stop_deadline = None
         self._stop_timeout_logged = False
-        task = asyncio.create_task(self._run_loop(), name="deerflow-mcp-task-poller")
+        task = asyncio.create_task(self._run_loop(), name="harbor-mcp-task-poller")
         self._task = task
         task.add_done_callback(self._poller_done)
 
@@ -1725,7 +1725,7 @@ class McpTaskService:
         """Finish the bounded drain before propagating caller cancellation."""
         drain_task = asyncio.create_task(
             self._drain_compensation_tasks(deadline=deadline),
-            name="deerflow-mcp-compensation-drain",
+            name="harbor-mcp-compensation-drain",
         )
         try:
             await asyncio.shield(drain_task)

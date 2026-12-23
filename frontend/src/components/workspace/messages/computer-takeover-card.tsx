@@ -120,7 +120,7 @@ export function ComputerTakeoverCard({
     : session && !session.active
       ? copy.sessionInactive
       : session?.active && !liveAvailable
-        ? // Only the local driver runs on the DeerFlow host; a remote
+        ? // Only the local driver runs on the Harbor host; a remote
           // desktop without a stream cannot be reached by the user at all.
           session.backend === "local_cua_driver"
           ? copy.instructionsUnavailable

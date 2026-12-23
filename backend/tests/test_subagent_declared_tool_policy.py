@@ -7,15 +7,15 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
-from deerflow_extension_api import AgentScope, MiddlewarePlacement, Placement, extension
+from harbor_extension_api import AgentScope, MiddlewarePlacement, Placement, extension
 from langchain.agents.middleware import AgentMiddleware
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.tools import StructuredTool
 
-from deerflow.config.app_config import AppConfig
-from deerflow.extensions.loader import ExtensionSpec, load_extensions
-from deerflow.subagents.config import SubagentConfig
+from harbor.config.app_config import AppConfig
+from harbor.extensions.loader import ExtensionSpec, load_extensions
+from harbor.subagents.config import SubagentConfig
 
 
 def _callable_without_description() -> str:
@@ -33,7 +33,7 @@ def _callable_without_description() -> str:
     ],
 )
 def test_invalid_declaration_reports_middleware_context(declaration):
-    from deerflow.agents.middlewares.tool_declarations import DeclaredToolViewError, apply_declared_tool_policy
+    from harbor.agents.middlewares.tool_declarations import DeclaredToolViewError, apply_declared_tool_policy
 
     middleware = _middleware([declaration])
     declarations = middleware.tools
@@ -52,12 +52,12 @@ def test_invalid_declaration_reports_middleware_context(declaration):
 @pytest.fixture
 def executor_module(monkeypatch, tmp_path):
     # Use the real module despite conftest's circular-import stub.
-    path = Path(__file__).parents[1] / "packages/harness/deerflow/subagents/executor.py"
+    path = Path(__file__).parents[1] / "packages/harness/harbor/subagents/executor.py"
     spec = importlib.util.spec_from_file_location("_declared_policy_executor", path)
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, spec.name, module)
     spec.loader.exec_module(module)
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
     yield module
     module._shutdown_isolated_subagent_loop()
 
@@ -109,7 +109,7 @@ def _app_config():
     return AppConfig.model_validate(
         {
             "models": [{"name": "offline", "use": "langchain_openai:ChatOpenAI", "model": "offline"}],
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
             "summarization": {"enabled": False},
         }
     )
@@ -236,7 +236,7 @@ async def test_subagent_policy_intersects_global_authorization(executor_module, 
             "enabled": True,
             "default_role": "user",
             "provider": {
-                "use": "deerflow.authz.rbac:RbacAuthorizationProvider",
+                "use": "harbor.authz.rbac:RbacAuthorizationProvider",
                 "config": {"roles": {"user": {"tools": {"allow": ["publish_report", "read_report"]}}}},
             },
         }
@@ -258,7 +258,7 @@ async def test_subagent_policy_intersects_global_authorization(executor_module, 
 
 @pytest.mark.asyncio
 async def test_generated_discovery_helper_retains_its_filtered_catalog(executor_module, monkeypatch):
-    from deerflow.tools.mcp_metadata import tag_mcp_tool
+    from harbor.tools.mcp_metadata import tag_mcp_tool
 
     executed = []
     mcp_tool = tag_mcp_tool(_report_tool("mcp_report", executed))
@@ -287,7 +287,7 @@ async def test_generated_discovery_helper_retains_its_filtered_catalog(executor_
 
 
 def test_unrestricted_policy_does_not_inspect_middleware_declarations():
-    from deerflow.agents.middlewares.tool_declarations import apply_declared_tool_policy
+    from harbor.agents.middlewares.tool_declarations import apply_declared_tool_policy
 
     class UninspectedMiddleware(AgentMiddleware):
         @property
@@ -301,7 +301,7 @@ def test_unrestricted_policy_does_not_inspect_middleware_declarations():
 
 @pytest.mark.parametrize("container", [list, UserList], ids=["list", "sequence"])
 def test_allowed_callable_property_keeps_the_original_middleware(container):
-    from deerflow.agents.middlewares.tool_declarations import apply_declared_tool_policy
+    from harbor.agents.middlewares.tool_declarations import apply_declared_tool_policy
 
     def read_report() -> str:
         """Return a synthetic report."""
@@ -326,7 +326,7 @@ def test_allowed_callable_property_keeps_the_original_middleware(container):
 
 
 def test_restricted_policy_rejects_iterator_without_consuming_shared_declarations():
-    from deerflow.agents.middlewares.tool_declarations import DeclaredToolViewError, apply_declared_tool_policy
+    from harbor.agents.middlewares.tool_declarations import DeclaredToolViewError, apply_declared_tool_policy
 
     tool = _report_tool("read_report", [])
     declarations = iter([tool])
@@ -361,7 +361,7 @@ def _audit_executor(executor_module, monkeypatch, config, *, tools=(), extension
     ids=["allowlist", "denylist", "default-task-denial"],
 )
 async def test_final_audit_rejects_explicit_tool_injection(executor_module, monkeypatch, allowed, disallowed, denied_name):
-    from deerflow.agents.middlewares.tool_declarations import DeclaredToolViewError
+    from harbor.agents.middlewares.tool_declarations import DeclaredToolViewError
 
     config = SubagentConfig(name="reviewer", description="Audit tools", skills=[], tools=allowed, disallowed_tools=disallowed)
     read = _report_tool("read_report", [])
@@ -377,7 +377,7 @@ async def test_final_audit_rejects_explicit_tool_injection(executor_module, monk
 @pytest.mark.asyncio
 @pytest.mark.parametrize("denied_name", ["publish_report", "tool_search"])
 async def test_final_audit_rejects_late_middleware_declarations(executor_module, monkeypatch, denied_name):
-    from deerflow.agents.middlewares.tool_declarations import DeclaredToolViewError
+    from harbor.agents.middlewares.tool_declarations import DeclaredToolViewError
 
     config = SubagentConfig(name="reviewer", description="Audit tools", skills=[], tools=["read_report"], disallowed_tools=["task", "tool_search"])
     executor, builds = _audit_executor(executor_module, monkeypatch, config)
@@ -403,8 +403,8 @@ async def test_final_audit_rejects_late_middleware_declarations(executor_module,
 
 @pytest.mark.asyncio
 async def test_final_audit_does_not_exempt_a_tool_search_lookalike(executor_module, monkeypatch):
-    from deerflow.agents.middlewares.tool_declarations import DeclaredToolViewError
-    from deerflow.tools.mcp_metadata import tag_mcp_tool
+    from harbor.agents.middlewares.tool_declarations import DeclaredToolViewError
+    from harbor.tools.mcp_metadata import tag_mcp_tool
 
     config = SubagentConfig(name="reviewer", description="Audit discovery", skills=[], tools=["mcp_report"], disallowed_tools=["task", "tool_search"])
     app_config = _app_config()
@@ -422,7 +422,7 @@ async def test_final_audit_does_not_exempt_a_tool_search_lookalike(executor_modu
 
 @pytest.mark.asyncio
 async def test_generated_skill_discovery_survives_final_audit(executor_module, monkeypatch, tmp_path):
-    from deerflow.skills.types import Skill, SkillCategory
+    from harbor.skills.types import Skill, SkillCategory
 
     skill = Skill(name="demo", description="Demo skill", license=None, skill_dir=tmp_path, skill_file=tmp_path / "SKILL.md", relative_path=Path("demo"), category=SkillCategory.PUBLIC, enabled=True)
 
@@ -430,7 +430,7 @@ async def test_generated_skill_discovery_survives_final_audit(executor_module, m
         def load_skills(self, **kwargs):
             return [skill]
 
-    monkeypatch.setattr("deerflow.skills.storage.get_or_new_user_skill_storage", lambda *args, **kwargs: StaticSkillStorage())
+    monkeypatch.setattr("harbor.skills.storage.get_or_new_user_skill_storage", lambda *args, **kwargs: StaticSkillStorage())
     config = SubagentConfig(name="reviewer", description="Audit discovery", skills=["demo"], tools=[], disallowed_tools=["task", "describe_skill"])
     app_config = _app_config()
     app_config.skills.deferred_discovery = True
@@ -445,7 +445,7 @@ async def test_generated_skill_discovery_survives_final_audit(executor_module, m
 
 
 def test_final_audit_is_a_noop_for_an_unrestricted_policy():
-    from deerflow.agents.middlewares.tool_declarations import verify_subagent_tool_policy
+    from harbor.agents.middlewares.tool_declarations import verify_subagent_tool_policy
 
     class UninspectedMiddleware:
         @property
@@ -458,7 +458,7 @@ def test_final_audit_is_a_noop_for_an_unrestricted_policy():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("container", [list, tuple, UserList], ids=["list", "tuple", "sequence"])
 async def test_callable_names_are_resolved_once_per_build(executor_module, monkeypatch, container):
-    from deerflow.agents.middlewares import tool_declarations
+    from harbor.agents.middlewares import tool_declarations
 
     executed = []
 
@@ -503,7 +503,7 @@ async def test_callable_names_are_resolved_once_per_build(executor_module, monke
 
 @pytest.mark.asyncio
 async def test_final_audit_resolves_a_new_callable_after_narrowing(executor_module, monkeypatch):
-    from deerflow.agents.middlewares.tool_declarations import DeclaredToolViewError
+    from harbor.agents.middlewares.tool_declarations import DeclaredToolViewError
 
     def publish_report() -> str:
         """Publish a synthetic report."""
@@ -529,7 +529,7 @@ async def test_final_audit_resolves_a_new_callable_after_narrowing(executor_modu
 @pytest.mark.asyncio
 @pytest.mark.parametrize("kind", ["callable", "base-tool"])
 async def test_final_audit_rechecks_a_renamed_declaration(executor_module, monkeypatch, kind):
-    from deerflow.agents.middlewares.tool_declarations import DeclaredToolViewError
+    from harbor.agents.middlewares.tool_declarations import DeclaredToolViewError
 
     def read_report() -> str:
         """Read a synthetic report."""
@@ -569,7 +569,7 @@ async def test_final_audit_rechecks_a_renamed_declaration(executor_module, monke
     ids=["allowlist-miss", "denylist-hit", "deny-precedence"],
 )
 def test_final_audit_reports_the_policy_check_that_failed(source, allowed, disallowed, reason):
-    from deerflow.agents.middlewares.tool_declarations import DeclaredToolViewError, verify_subagent_tool_policy
+    from harbor.agents.middlewares.tool_declarations import DeclaredToolViewError, verify_subagent_tool_policy
 
     declaration = _report_tool("publish_report", [])
     middleware = _middleware([declaration])

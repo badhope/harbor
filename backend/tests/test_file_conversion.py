@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from deerflow.utils.file_conversion import (
+from harbor.utils.file_conversion import (
     _MIN_CHARS_PER_PAGE,
     CONVERTIBLE_EXTENSIONS,
     MAX_OUTLINE_ENTRIES,
@@ -108,7 +108,7 @@ class TestDoConvert:
         docx.write_bytes(b"PK fake docx")
 
         with patch(
-            "deerflow.utils.file_conversion._convert_with_markitdown",
+            "harbor.utils.file_conversion._convert_with_markitdown",
             return_value="# Markdown from MarkItDown",
         ) as mock_md:
             result = _do_convert(docx, "auto")
@@ -125,14 +125,14 @@ class TestDoConvert:
 
         with (
             patch(
-                "deerflow.utils.file_conversion._convert_pdf_with_pymupdf4llm",
+                "harbor.utils.file_conversion._convert_pdf_with_pymupdf4llm",
                 return_value=dense_text,
             ),
             patch(
-                "deerflow.utils.file_conversion._pymupdf_output_too_sparse",
+                "harbor.utils.file_conversion._pymupdf_output_too_sparse",
                 return_value=False,
             ),
-            patch("deerflow.utils.file_conversion._convert_with_markitdown") as mock_md,
+            patch("harbor.utils.file_conversion._convert_with_markitdown") as mock_md,
         ):
             result = _do_convert(pdf, "auto")
 
@@ -146,15 +146,15 @@ class TestDoConvert:
 
         with (
             patch(
-                "deerflow.utils.file_conversion._convert_pdf_with_pymupdf4llm",
+                "harbor.utils.file_conversion._convert_pdf_with_pymupdf4llm",
                 return_value="x" * 612,  # 19.7 chars/page for 31-page doc
             ),
             patch(
-                "deerflow.utils.file_conversion._pymupdf_output_too_sparse",
+                "harbor.utils.file_conversion._pymupdf_output_too_sparse",
                 return_value=True,
             ),
             patch(
-                "deerflow.utils.file_conversion._convert_with_markitdown",
+                "harbor.utils.file_conversion._convert_with_markitdown",
                 return_value="OCR result via MarkItDown",
             ) as mock_md,
         ):
@@ -172,10 +172,10 @@ class TestDoConvert:
 
         with (
             patch(
-                "deerflow.utils.file_conversion._convert_pdf_with_pymupdf4llm",
+                "harbor.utils.file_conversion._convert_pdf_with_pymupdf4llm",
                 return_value=sparse_text,
             ),
-            patch("deerflow.utils.file_conversion._convert_with_markitdown") as mock_md,
+            patch("harbor.utils.file_conversion._convert_with_markitdown") as mock_md,
         ):
             result = _do_convert(pdf, "pymupdf4llm")
 
@@ -188,9 +188,9 @@ class TestDoConvert:
         pdf.write_bytes(b"%PDF-1.4 fake")
 
         with (
-            patch("deerflow.utils.file_conversion._convert_pdf_with_pymupdf4llm") as mock_pymu,
+            patch("harbor.utils.file_conversion._convert_pdf_with_pymupdf4llm") as mock_pymu,
             patch(
-                "deerflow.utils.file_conversion._convert_with_markitdown",
+                "harbor.utils.file_conversion._convert_with_markitdown",
                 return_value="MarkItDown result",
             ),
         ):
@@ -206,11 +206,11 @@ class TestDoConvert:
 
         with (
             patch(
-                "deerflow.utils.file_conversion._convert_pdf_with_pymupdf4llm",
+                "harbor.utils.file_conversion._convert_pdf_with_pymupdf4llm",
                 return_value=None,  # None signals not installed
             ),
             patch(
-                "deerflow.utils.file_conversion._convert_with_markitdown",
+                "harbor.utils.file_conversion._convert_with_markitdown",
                 return_value="MarkItDown fallback",
             ) as mock_md,
         ):
@@ -225,21 +225,21 @@ class TestGetPdfConverter:
         cfg = MagicMock()
         cfg.uploads = {"pdf_converter": "markitdown"}
 
-        with patch("deerflow.utils.file_conversion.get_app_config", return_value=cfg):
+        with patch("harbor.utils.file_conversion.get_app_config", return_value=cfg):
             assert _get_pdf_converter() == "markitdown"
 
     def test_reads_attribute_backed_uploads_config(self):
         cfg = MagicMock()
         cfg.uploads = MagicMock(pdf_converter="pymupdf4llm")
 
-        with patch("deerflow.utils.file_conversion.get_app_config", return_value=cfg):
+        with patch("harbor.utils.file_conversion.get_app_config", return_value=cfg):
             assert _get_pdf_converter() == "pymupdf4llm"
 
     def test_invalid_value_falls_back_to_auto(self):
         cfg = MagicMock()
         cfg.uploads = {"pdf_converter": "not-a-real-converter"}
 
-        with patch("deerflow.utils.file_conversion.get_app_config", return_value=cfg):
+        with patch("harbor.utils.file_conversion.get_app_config", return_value=cfg):
             assert _get_pdf_converter() == "auto"
 
 
@@ -263,8 +263,8 @@ class TestConvertFileToMarkdown:
 
         try:
             with (
-                patch("deerflow.utils.file_conversion._get_pdf_converter", return_value="auto"),
-                patch("deerflow.utils.file_conversion._do_convert", side_effect=convert),
+                patch("harbor.utils.file_conversion._get_pdf_converter", return_value="auto"),
+                patch("harbor.utils.file_conversion._do_convert", side_effect=convert),
             ):
                 md_path = _run(convert_file_to_markdown(source))
         finally:
@@ -288,8 +288,8 @@ class TestConvertFileToMarkdown:
             raise RuntimeError("conversion failed")
 
         with (
-            patch("deerflow.utils.file_conversion._get_pdf_converter", return_value="auto"),
-            patch("deerflow.utils.file_conversion._do_convert", side_effect=fail_conversion),
+            patch("harbor.utils.file_conversion._get_pdf_converter", return_value="auto"),
+            patch("harbor.utils.file_conversion._do_convert", side_effect=fail_conversion),
         ):
             result = _run(convert_file_to_markdown(pdf))
 
@@ -305,9 +305,9 @@ class TestConvertFileToMarkdown:
         chinese_content = "# 中文报告\n\n这是测试内容。"
 
         with (
-            patch("deerflow.utils.file_conversion._get_pdf_converter", return_value="auto"),
+            patch("harbor.utils.file_conversion._get_pdf_converter", return_value="auto"),
             patch(
-                "deerflow.utils.file_conversion._do_convert",
+                "harbor.utils.file_conversion._do_convert",
                 return_value=chinese_content,
             ),
         ):
@@ -524,7 +524,7 @@ def test_cancelled_conversion_drains_write_and_removes_partial(tmp_path, monkeyp
     src.write_text("hello")
 
     # Isolate write cancellation from parser imports and conversion latency.
-    monkeypatch.setattr("deerflow.utils.file_conversion._do_convert", lambda _path, _converter: "hello")
+    monkeypatch.setattr("harbor.utils.file_conversion._do_convert", lambda _path, _converter: "hello")
     monkeypatch.setattr(Path, "write_text", _blocking_write_text)
 
     async def _scenario():
@@ -569,7 +569,7 @@ def test_conversion_inside_file_io_worker_runs_nested_offload_inline(tmp_path, m
     """
     import threading
 
-    from deerflow.utils import file_io
+    from harbor.utils import file_io
 
     observed: dict[str, object] = {}
 
@@ -619,7 +619,7 @@ def test_registered_suffix_is_converted_by_the_extension(tmp_path, load_document
     load_document_converter(convert)
     source = tmp_path / "report.HWP"
     source.write_bytes(b"hwp bytes")
-    with patch("deerflow.utils.file_conversion._do_convert") as builtin:
+    with patch("harbor.utils.file_conversion._do_convert") as builtin:
         result = asyncio.run(convert_file_to_markdown(source))
     assert result == tmp_path / "report.md"
     assert result.read_text(encoding="utf-8") == "# From the extension"
@@ -629,7 +629,7 @@ def test_registered_suffix_is_converted_by_the_extension(tmp_path, load_document
 
 
 def test_registered_converter_serves_every_new_event_loop(tmp_path, load_document_converter):
-    """DeerFlowClient and the project shelf call asyncio.run() once per file."""
+    """HarborClient and the project shelf call asyncio.run() once per file."""
     load_document_converter(lambda path: path.read_text(encoding="utf-8").upper())
     for index in range(3):
         source = tmp_path / f"{index}.hwp"
@@ -641,16 +641,16 @@ def test_registered_converter_serves_every_new_event_loop(tmp_path, load_documen
 def test_built_in_suffix_never_reaches_an_extension_converter(tmp_path, load_document_converter):
     import dataclasses
 
-    from deerflow.extensions import EMPTY_EXTENSIONS, set_loaded_extensions
+    from harbor.extensions import EMPTY_EXTENSIONS, set_loaded_extensions
 
     # The registry refuses this overlap; conversion does not rely on that.
     load_document_converter(lambda path: "unused")
     set_loaded_extensions(dataclasses.replace(EMPTY_EXTENSIONS, document_converters=(("ext-a", ("demo", (".docx",), lambda path: "from the extension")),)))
     source = tmp_path / "report.docx"
     source.write_bytes(b"docx bytes")
-    with patch("deerflow.utils.file_conversion._do_convert", return_value="from DeerFlow") as builtin:
+    with patch("harbor.utils.file_conversion._do_convert", return_value="from Harbor") as builtin:
         result = asyncio.run(convert_file_to_markdown(source))
-    assert result.read_text(encoding="utf-8") == "from DeerFlow"
+    assert result.read_text(encoding="utf-8") == "from Harbor"
     builtin.assert_called_once()
 
 
@@ -682,7 +682,7 @@ def test_cancellation_raised_by_the_converter_itself_is_a_failed_conversion(tmp_
         result = await convert_file_to_markdown(source)
         return result, task.cancelling()
 
-    with caplog.at_level("ERROR", logger="deerflow.utils.file_conversion"):
+    with caplog.at_level("ERROR", logger="harbor.utils.file_conversion"):
         assert asyncio.run(scenario()) == (None, 0)
     assert not (tmp_path / "report.md").exists()
     assert "cancelled by its own operation" in caplog.text

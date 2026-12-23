@@ -26,20 +26,20 @@ from app.gateway import services
 from app.gateway.auth.models import User
 from app.gateway.routers import threads
 from app.gateway.routers.thread_runs import RunCreateRequest
-from deerflow.config import paths as paths_module
-from deerflow.config.app_config import AppConfig, pop_current_app_config, push_current_app_config
-from deerflow.config.paths import Paths
-from deerflow.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
-from deerflow.persistence.projects import ProjectRepository
-from deerflow.persistence.run.model import CompletedRunSnapshotRow, RunChangeClockRow, RunProducerPolicyRow, RunRow
-from deerflow.persistence.run.sql import RunRepository
-from deerflow.persistence.thread_meta import ThreadMetaRepository
-from deerflow.persistence.thread_meta.model import ThreadMetaRow
-from deerflow.runtime import ConflictError, RunManager, RunStatus
-from deerflow.runtime.events.producer import RunEventProducerRejected
-from deerflow.runtime.events.store.db import DbRunEventStore
-from deerflow.runtime.stream_bridge.memory import MemoryStreamBridge
-from deerflow.runtime.user_context import reset_current_user, set_current_user
+from harbor.config import paths as paths_module
+from harbor.config.app_config import AppConfig, pop_current_app_config, push_current_app_config
+from harbor.config.paths import Paths
+from harbor.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
+from harbor.persistence.projects import ProjectRepository
+from harbor.persistence.run.model import CompletedRunSnapshotRow, RunChangeClockRow, RunProducerPolicyRow, RunRow
+from harbor.persistence.run.sql import RunRepository
+from harbor.persistence.thread_meta import ThreadMetaRepository
+from harbor.persistence.thread_meta.model import ThreadMetaRow
+from harbor.runtime import ConflictError, RunManager, RunStatus
+from harbor.runtime.events.producer import RunEventProducerRejected
+from harbor.runtime.events.store.db import DbRunEventStore
+from harbor.runtime.stream_bridge.memory import MemoryStreamBridge
+from harbor.runtime.user_context import reset_current_user, set_current_user
 
 
 @pytest_asyncio.fixture
@@ -71,15 +71,15 @@ async def history_gateway(monkeypatch, tmp_path):
         app.state.project_repo = ProjectRepository(sf)
         app.state.stream_bridge = MemoryStreamBridge()
         app.include_router(threads.router)
-        monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
+        monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "home"))
         monkeypatch.setattr(paths_module, "_paths", Paths(tmp_path / "home"))
         extensions_path = tmp_path / "extensions_config.json"
         extensions_path.write_text('{"mcpServers": {}, "skills": {}}', encoding="utf-8")
-        monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+        monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions_path))
         config = AppConfig.model_validate(
             {
                 "models": [{"name": "history-test-model", "use": "langchain_openai:ChatOpenAI", "model": "unused", "api_key": "unused"}],
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
                 "skills": {"path": str(tmp_path / "skills")},
                 "title": {"enabled": False},
                 "memory": {"enabled": False},
@@ -212,7 +212,7 @@ async def test_strict_branch_history_is_seeded(history_gateway, turns):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("turns", [1, 2])
 async def test_strict_first_branch_run_is_admitted_with_inherited_history(history_gateway, monkeypatch, turns):
-    from deerflow.agents.lead_agent import agent as lead_agent
+    from harbor.agents.lead_agent import agent as lead_agent
 
     db = history_gateway
     # The raw router helper uses integer channel versions. Let the real

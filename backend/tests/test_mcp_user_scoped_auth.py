@@ -10,16 +10,16 @@ from langchain_mcp_adapters.interceptors import MCPToolCallRequest
 from mcp.types import CallToolResult
 from pydantic import BaseModel, ValidationError
 
-from deerflow.config.extensions_config import (
+from harbor.config.extensions_config import (
     ExtensionsConfig,
     McpServerConfig,
     McpUserScopedAuthConfig,
 )
-from deerflow.mcp.interceptors import build_mcp_tool_interceptors
-from deerflow.mcp.lifecycle import _stdio_fingerprints
-from deerflow.mcp.session_pool import MCPSessionPool, normalized_connection_fingerprint
-from deerflow.mcp.tools import _make_session_pool_tool, _prepare_server_discovery
-from deerflow.mcp.user_scoped_auth import build_user_scoped_auth_interceptor
+from harbor.mcp.interceptors import build_mcp_tool_interceptors
+from harbor.mcp.lifecycle import _stdio_fingerprints
+from harbor.mcp.session_pool import MCPSessionPool, normalized_connection_fingerprint
+from harbor.mcp.tools import _make_session_pool_tool, _prepare_server_discovery
+from harbor.mcp.user_scoped_auth import build_user_scoped_auth_interceptor
 
 
 def _config(**user_auth_kwargs) -> ExtensionsConfig:
@@ -119,7 +119,7 @@ def test_on_missing_passthrough_keeps_static_headers():
 def test_default_user_fallback_is_denied_when_unmapped():
     """Without any resolvable identity the DEFAULT_USER_ID fallback must not inherit a credential."""
     interceptor = build_user_scoped_auth_interceptor(_config(users={"u1": "Bearer t1"}))
-    with patch("deerflow.mcp.user_scoped_auth._current_runtime", return_value=None), pytest.raises(ToolException):
+    with patch("harbor.mcp.user_scoped_auth._current_runtime", return_value=None), pytest.raises(ToolException):
         asyncio.run(interceptor(_request(runtime=None), AsyncMock()))
 
 
@@ -460,7 +460,7 @@ def test_user_credential_wins_over_oauth_set_header_through_real_composition():
     interceptor that actually sets Authorization must lose the final header to
     the per-user credential, through the same composition the session-pool
     tool path uses."""
-    from deerflow.mcp.interceptors import compose_tool_interceptors
+    from harbor.mcp.interceptors import compose_tool_interceptors
 
     config = _config(users={"u1": "Bearer user-cred"})
 
@@ -520,7 +520,7 @@ def _stdio_config(users: dict[str, str]) -> ExtensionsConfig:
 
 @pytest.mark.asyncio
 async def test_user_stdio_discovery_marks_a_catalog_incomplete_after_server_failure(monkeypatch):
-    from deerflow.mcp import tools as mcp_tools
+    from harbor.mcp import tools as mcp_tools
 
     async def fail_discovery(*_args, **_kwargs):
         return {}
@@ -593,7 +593,7 @@ def test_stdio_user_auth_requires_explicit_environment_opt_in_and_fail_closed_po
 
 @pytest.mark.asyncio
 async def test_stdio_credential_rollback_uses_a_fresh_session_generation(monkeypatch, tmp_path):
-    from deerflow.mcp import tools as mcp_tools
+    from harbor.mcp import tools as mcp_tools
 
     class EmptyArgs(BaseModel):
         pass
@@ -620,11 +620,11 @@ async def test_stdio_credential_rollback_uses_a_fresh_session_generation(monkeyp
     wrapped = _make_session_pool_tool(tool, "shared", connection, pool=pool, binding=binding, stdio_user_id="alice", stdio_user_auth_env_var="SERVICE_TOKEN")
     runtime = SimpleNamespace(context={"thread_id": "thread-rollback", "thread_incarnation": None, "user_id": "alice"}, config={})
 
-    await wrapped.coroutine(deerflow_runtime=runtime)
+    await wrapped.coroutine(harbor_runtime=runtime)
     current = _stdio_config({"alice": "credential-b"})
-    await wrapped.coroutine(deerflow_runtime=runtime)
+    await wrapped.coroutine(harbor_runtime=runtime)
     current = _stdio_config({"alice": "credential-a"})
-    await wrapped.coroutine(deerflow_runtime=runtime)
+    await wrapped.coroutine(harbor_runtime=runtime)
 
     assert len(set(pool.scopes)) == 3
     assert all(secret not in scope for scope in pool.scopes for secret in ("credential-a", "credential-b"))
@@ -659,7 +659,7 @@ def test_stdio_user_discovery_uses_caller_credential_with_shared_binding():
 
 
 def test_stdio_catalog_revision_tracks_only_the_selected_user_credential(monkeypatch):
-    from deerflow.mcp.user_scoped_auth import user_scoped_stdio_catalog_revision
+    from harbor.mcp.user_scoped_auth import user_scoped_stdio_catalog_revision
 
     config = _stdio_config({"alice": "alice-a", "bob": "bob-a"})
     monkeypatch.setattr(ExtensionsConfig, "from_file", classmethod(lambda cls, config_path=None: config))
@@ -678,7 +678,7 @@ def test_stdio_catalog_revision_tracks_only_the_selected_user_credential(monkeyp
 
 @pytest.mark.asyncio
 async def test_stdio_tool_applies_rotated_credentials_and_denies_removed_credentials(monkeypatch, tmp_path):
-    from deerflow.mcp import tools as mcp_tools
+    from harbor.mcp import tools as mcp_tools
 
     class EmptyArgs(BaseModel):
         pass
@@ -718,9 +718,9 @@ async def test_stdio_tool_applies_rotated_credentials_and_denies_removed_credent
     )
     runtime = SimpleNamespace(context={"thread_id": "thread-1", "thread_incarnation": None, "user_id": "alice"}, config={})
 
-    await wrapped.coroutine(deerflow_runtime=runtime)
+    await wrapped.coroutine(harbor_runtime=runtime)
     current = _stdio_config({"alice": "rotated-secret"})
-    await wrapped.coroutine(deerflow_runtime=runtime)
+    await wrapped.coroutine(harbor_runtime=runtime)
 
     assert [call[2]["env"]["SERVICE_TOKEN"] for call in pool.calls] == ["old-secret", "rotated-secret"]
     assert pool.calls[0][1] != pool.calls[1][1]
@@ -728,14 +728,14 @@ async def test_stdio_tool_applies_rotated_credentials_and_denies_removed_credent
 
     current = _stdio_config({})
     with pytest.raises(ToolException, match="No credential is configured"):
-        await wrapped.coroutine(deerflow_runtime=runtime)
+        await wrapped.coroutine(harbor_runtime=runtime)
     assert len(pool.calls) == 2
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("selected", [set(), {"missing"}, {"disabled"}])
 async def test_stdio_discovery_ignores_unselected_and_disabled_servers(monkeypatch, selected):
-    from deerflow.mcp import tools as mcp_tools
+    from harbor.mcp import tools as mcp_tools
 
     config = _stdio_config({"alice": "alice-secret"})
     config.mcp_servers["disabled"] = config.mcp_servers["shared"].model_copy(update={"enabled": False})
@@ -749,9 +749,9 @@ async def test_stdio_discovery_ignores_unselected_and_disabled_servers(monkeypat
 async def test_stdio_discovery_and_calls_isolate_real_user_processes(monkeypatch, tmp_path):
     import sys
 
-    from deerflow.config.paths import Paths
-    from deerflow.mcp import tools as mcp_tools
-    from deerflow.mcp_scope import mcp_scope_belongs_to_thread
+    from harbor.config.paths import Paths
+    from harbor.mcp import tools as mcp_tools
+    from harbor.mcp_scope import mcp_scope_belongs_to_thread
 
     script = tmp_path / "stdio_server.py"
     script.write_text(
@@ -783,18 +783,18 @@ async def test_stdio_discovery_and_calls_isolate_real_user_processes(monkeypatch
             return SimpleNamespace(context={"user_id": owner, "thread_id": "thread", "thread_incarnation": "inc-1"}, config={})
 
         for owner, tool in (("alice", alice_tool), ("bob", bob_tool)):
-            content, _artifact = await tool.coroutine(deerflow_runtime=runtime(owner))
+            content, _artifact = await tool.coroutine(harbor_runtime=runtime(owner))
             assert [(block["type"], block["text"]) for block in content] == [("text", owner)]
         with pytest.raises(ToolException, match="another user"):
-            await alice_tool.coroutine(deerflow_runtime=runtime("bob"))
+            await alice_tool.coroutine(harbor_runtime=runtime("bob"))
 
         first_keys = set(pool._entries)
         config.mcp_servers["shared"].user_auth.users["alice"] = "rotated-secret"
-        await alice_tool.coroutine(deerflow_runtime=runtime("alice"))
+        await alice_tool.coroutine(harbor_runtime=runtime("alice"))
         assert len(set(pool._entries) - first_keys) == 1
         config.mcp_servers["shared"].user_auth.users.pop("alice")
         with pytest.raises(ToolException, match="No credential"):
-            await alice_tool.coroutine(deerflow_runtime=runtime("alice"))
+            await alice_tool.coroutine(harbor_runtime=runtime("alice"))
 
         await pool.close_thread_scope(user_id="alice", thread_id="thread")
         assert len(pool._entries) == 1
@@ -807,8 +807,8 @@ async def test_stdio_discovery_and_calls_isolate_real_user_processes(monkeypatch
 async def test_stdio_credential_reload_runs_off_the_event_loop(monkeypatch):
     import threading
 
-    from deerflow.mcp.client import build_server_params, without_env_var
-    from deerflow.mcp.user_scoped_auth import resolve_stdio_user_connection
+    from harbor.mcp.client import build_server_params, without_env_var
+    from harbor.mcp.user_scoped_auth import resolve_stdio_user_connection
 
     config = _stdio_config({"alice": "alice-secret"})
     event_loop_thread = threading.get_ident()

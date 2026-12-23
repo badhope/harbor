@@ -9,15 +9,15 @@ from fastapi import HTTPException
 from pydantic import SecretStr
 
 from app.gateway.routers import managed_models as router
-from deerflow.config.app_config import AppConfig
-from deerflow.config.managed_models import ManagedModel, ManagedModelStore
+from harbor.config.app_config import AppConfig
+from harbor.config.managed_models import ManagedModel, ManagedModelStore
 
 ADMIN = SimpleNamespace(state=SimpleNamespace(user=SimpleNamespace(system_role="admin")))
 
 
 @pytest.fixture
 def setup(monkeypatch, tmp_path):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
     monkeypatch.setattr(router, "get_app_config", lambda: AppConfig.model_validate({"sandbox": {"use": "test"}}))
     return ManagedModelStore()
 
@@ -172,7 +172,7 @@ async def test_import_reuses_disabled_record_without_enabling_or_overwriting(set
 
 def test_provider_projection_is_metadata_not_an_sdk_argument():
     from app.gateway.routers.models import _model_response
-    from deerflow.models.factory import create_chat_model
+    from harbor.models.factory import create_chat_model
 
     profile = ManagedModel(provider="openai", model="gpt-6.1-sol", api_key="secret")
     config = profile.runtime_config()
@@ -185,7 +185,7 @@ def test_provider_projection_is_metadata_not_an_sdk_argument():
 
 def test_model_response_projects_configured_context_window():
     from app.gateway.routers.models import _model_response
-    from deerflow.config.model_config import ModelConfig
+    from harbor.config.model_config import ModelConfig
 
     unknown = ModelConfig(name="unknown", model="unknown", use="langchain_openai:ChatOpenAI")
     configured = ModelConfig(name="configured", model="configured", use="langchain_openai:ChatOpenAI", context_window=200_000)

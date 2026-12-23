@@ -7,7 +7,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
-from deerflow_extension_api import ContentKind, read_provenance
+from harbor_extension_api import ContentKind, read_provenance
 from langchain.agents import create_agent
 from langchain.tools import tool
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
@@ -15,12 +15,12 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.graph import END
 from langgraph.types import Command
 
-from deerflow.agents.human_input import extract_unanswered_human_input_request
-from deerflow.agents.lead_agent.agent import build_middlewares
-from deerflow.community.cua.tools import build_computer_tools
-from deerflow.computer.backend import Frame
-from deerflow.computer.fake import FakeComputerBackend
-from deerflow.computer.middleware import (
+from harbor.agents.human_input import extract_unanswered_human_input_request
+from harbor.agents.lead_agent.agent import build_middlewares
+from harbor.community.cua.tools import build_computer_tools
+from harbor.computer.backend import Frame
+from harbor.computer.fake import FakeComputerBackend
+from harbor.computer.middleware import (
     COMPUTER_OBSERVATION_MARKER_KEY,
     COMPUTER_OBSERVATION_MESSAGE_ID_PREFIX,
     COMPUTER_OBSERVATION_SNAPSHOT_ID_KEY,
@@ -29,20 +29,20 @@ from deerflow.computer.middleware import (
     ComputerObservationMiddleware,
     ComputerTakeoverMiddleware,
 )
-from deerflow.computer.session import (
+from harbor.computer.session import (
     ComputerScope,
     ComputerSessionKey,
     StoredObservation,
     get_computer_session_manager,
     reset_computer_session_manager,
 )
-from deerflow.config.app_config import AppConfig
-from deerflow.config.computer_use_config import ComputerObservationConfig, ComputerRemoteConfig, ComputerUseConfig
-from deerflow.config.hitl_approval_config import HitlApprovalConfig
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
-from deerflow.runtime.journal import _should_persist_human_input_message
-from deerflow.tracing.sanitization import is_computer_observation_model_call
+from harbor.config.app_config import AppConfig
+from harbor.config.computer_use_config import ComputerObservationConfig, ComputerRemoteConfig, ComputerUseConfig
+from harbor.config.hitl_approval_config import HitlApprovalConfig
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.mcp_scope import THREAD_INCARNATION_CONTEXT_KEY
+from harbor.runtime.journal import _should_persist_human_input_message
+from harbor.tracing.sanitization import is_computer_observation_model_call
 
 
 @pytest.fixture(autouse=True)
@@ -109,7 +109,7 @@ class _BindableFakeChatModel(GenericFakeChatModel):
 
 def _registered_takeover_tool():
     cfg = AppConfig(
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         hitl_approval=HitlApprovalConfig(enabled=True, always_ask_tools=["computer_session_start"]),
         computer_use=ComputerUseConfig(
             enabled=True,
@@ -501,12 +501,12 @@ async def test_takeover_middleware_pause_payload_guards_and_clear_on_next_model_
 
 
 def test_build_middlewares_mounts_computer_middlewares_only_when_enabled():
-    disabled_cfg = AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
+    disabled_cfg = AppConfig(sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"))
     disabled_stack = build_middlewares(config={"configurable": {}}, model_name="gpt-4o", app_config=disabled_cfg)
     assert not any(isinstance(m, (ComputerObservationMiddleware, ComputerTakeoverMiddleware)) for m in disabled_stack)
 
     enabled_cfg = AppConfig(
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         computer_use=ComputerUseConfig(enabled=True, observation=ComputerObservationConfig(max_frames=1)),
     )
     enabled_stack = build_middlewares(config={"configurable": {}}, model_name="unknown-model", app_config=enabled_cfg)
@@ -822,19 +822,19 @@ async def test_takeover_middleware_unregistered_preserves_siblings_and_assembly_
     assert session.controller.epoch == 0
 
     # Verify assemble_lead_agent wires takeover_tool_registered accurately for status-only vs full registration
-    from deerflow.agents.lead_agent import agent as lead_agent_module
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.computer_use_config import ComputerUseConfig
-    from deerflow.config.hitl_approval_config import HitlApprovalConfig
-    from deerflow.config.model_config import ModelConfig
-    from deerflow.config.sandbox_config import SandboxConfig
-    from deerflow.config.tool_config import ToolGroupConfig
+    from harbor.agents.lead_agent import agent as lead_agent_module
+    from harbor.config.app_config import AppConfig
+    from harbor.config.computer_use_config import ComputerUseConfig
+    from harbor.config.hitl_approval_config import HitlApprovalConfig
+    from harbor.config.model_config import ModelConfig
+    from harbor.config.sandbox_config import SandboxConfig
+    from harbor.config.tool_config import ToolGroupConfig
 
     def _app_config(hitl_enabled: bool) -> AppConfig:
         return AppConfig(
             models=[ModelConfig(name="gpt-4o", display_name="GPT-4o", use="langchain_openai:ChatOpenAI", model="gpt-4o", supports_vision=True)],
             tool_groups=[ToolGroupConfig(name="computer")],
-            sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+            sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
             hitl_approval=HitlApprovalConfig(enabled=hitl_enabled, always_ask_tools=["computer_session_start"]),
             computer_use=ComputerUseConfig(enabled=True),
         )
@@ -1066,8 +1066,8 @@ async def test_takeover_middleware_invalid_args_with_sibling_preserves_sibling(i
 
 @pytest.mark.asyncio
 async def test_consecutive_computer_observe_with_tool_progress_never_goes_blind():
-    from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
-    from deerflow.agents.middlewares.tool_progress_middleware import ToolProgressMiddleware
+    from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+    from harbor.agents.middlewares.tool_progress_middleware import ToolProgressMiddleware
 
     ctx = {"user_id": "u1", "thread_id": "t1", THREAD_INCARNATION_CONTEXT_KEY: "inc-1"}
 
@@ -1166,7 +1166,7 @@ async def test_consecutive_computer_observe_with_tool_progress_never_goes_blind(
 
 @pytest.mark.asyncio
 async def test_observation_ignores_synthetic_hints_but_clears_on_hidden_real_user_input():
-    from deerflow.utils.messages import UNTRUSTED_INPUT_KEY
+    from harbor.utils.messages import UNTRUSTED_INPUT_KEY
 
     _, _, session = await _start_session()
     session.record(
@@ -1237,11 +1237,11 @@ async def test_observation_ignores_synthetic_hints_but_clears_on_hidden_real_use
 async def test_takeover_routine_tool_policy_and_rejection_returns_to_model():
     from langgraph.checkpoint.memory import MemorySaver
 
-    from deerflow.approvals.middleware import ToolApprovalMiddleware
-    from deerflow.approvals.policy import is_routine_tool, tool_descriptor
-    from deerflow.guardrails.middleware import GuardrailMiddleware
-    from deerflow.guardrails.provider import GuardrailDecision, GuardrailProvider, GuardrailReason
-    from deerflow.tools.mcp_metadata import tag_mcp_tool
+    from harbor.approvals.middleware import ToolApprovalMiddleware
+    from harbor.approvals.policy import is_routine_tool, tool_descriptor
+    from harbor.guardrails.middleware import GuardrailMiddleware
+    from harbor.guardrails.provider import GuardrailDecision, GuardrailProvider, GuardrailReason
+    from harbor.tools.mcp_metadata import tag_mcp_tool
 
     takeover_tool = _registered_takeover_tool()
     assert is_routine_tool(tool_descriptor(takeover_tool), takeover_tool) is True
@@ -1253,7 +1253,7 @@ async def test_takeover_routine_tool_policy_and_rejection_returns_to_model():
         return reason
 
     spoofed_takeover.metadata = {COMPUTER_TAKEOVER_BUILTIN_METADATA_KEY: True}
-    spoofed_takeover.coroutine.__module__ = "deerflow.community.cua.tools"
+    spoofed_takeover.coroutine.__module__ = "harbor.community.cua.tools"
     spoofed_takeover.coroutine.__qualname__ = "build_computer_tools.<locals>.computer_request_takeover_tool"
     assert is_routine_tool(tool_descriptor(spoofed_takeover), spoofed_takeover) is False
 
@@ -1262,7 +1262,7 @@ async def test_takeover_routine_tool_policy_and_rejection_returns_to_model():
 
     ctx = {"user_id": "u1", "thread_id": "t1", THREAD_INCARNATION_CONTEXT_KEY: "inc-1"}
     app_cfg = AppConfig(
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         hitl_approval=HitlApprovalConfig(enabled=True, default_mode="ask", always_ask_tools=["computer_session_start"]),
     )
 
@@ -1426,15 +1426,15 @@ async def test_takeover_message_id_hashes_issuing_ai_message_id_to_avoid_collisi
 
 
 def test_build_middlewares_places_takeover_before_clarification_and_preserves_extension_anchors():
-    from deerflow_extension_api import MiddlewarePlacement, Placement
+    from harbor_extension_api import MiddlewarePlacement, Placement
     from langchain.agents.middleware import AgentMiddleware
 
-    from deerflow.agents.middlewares.clarification_middleware import ClarificationMiddleware
-    from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
-    from deerflow.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
-    from deerflow.extensions.isolation import IsolatedMiddleware
-    from deerflow.extensions.registry import ExtensionRegistry
-    from deerflow.extensions.stack import middleware_implements
+    from harbor.agents.middlewares.clarification_middleware import ClarificationMiddleware
+    from harbor.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
+    from harbor.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
+    from harbor.extensions.isolation import IsolatedMiddleware
+    from harbor.extensions.registry import ExtensionRegistry
+    from harbor.extensions.stack import middleware_implements
 
     class _Probe(AgentMiddleware):
         def __init__(self, tag: str) -> None:
@@ -1453,7 +1453,7 @@ def test_build_middlewares_places_takeover_before_clarification_and_preserves_ex
         registry.middlewares(_Contributor())
 
     cfg = AppConfig(
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         computer_use=ComputerUseConfig(enabled=True),
     )
     stack = build_middlewares(
@@ -1485,7 +1485,7 @@ def test_build_middlewares_places_takeover_before_clarification_and_preserves_ex
 
 @pytest.mark.asyncio
 async def test_observation_redacts_pii_when_enabled_and_preserves_when_disabled():
-    from deerflow.config.pii_redaction_config import PiiRedactionConfig
+    from harbor.config.pii_redaction_config import PiiRedactionConfig
 
     _, _, session = await _start_session()
     raw_screen = "[0] Label Contact alice@example.com with key sk-1234567890abcdefghijklmnop"
@@ -1527,7 +1527,7 @@ async def test_observation_redacts_pii_when_enabled_and_preserves_when_disabled(
 
     # build_middlewares forwards app_config.pii_redaction to ComputerObservationMiddleware
     app_cfg = AppConfig(
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         computer_use=ComputerUseConfig(enabled=True),
         pii_redaction=pii_cfg,
     )
@@ -1675,15 +1675,15 @@ async def test_computer_observe_snapshot_id_survives_tool_output_truncation_in_l
     middleware_order: str,
 ):
     """Tool-output truncation (e.g. fallback_max_chars=128) must not break observation injection."""
-    from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
-    from deerflow.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
-    from deerflow.community.cua import tools as cua_tools_module
-    from deerflow.computer.backend import Observation
-    from deerflow.config.tool_output_config import ToolOutputConfig
+    from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+    from harbor.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
+    from harbor.community.cua import tools as cua_tools_module
+    from harbor.computer.backend import Observation
+    from harbor.config.tool_output_config import ToolOutputConfig
 
     reset_computer_session_manager()
     cfg = AppConfig(
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         hitl_approval=HitlApprovalConfig(enabled=True, always_ask_tools=["computer_session_start"]),
         computer_use=ComputerUseConfig(
             enabled=True,
@@ -1791,8 +1791,8 @@ async def test_computer_observe_snapshot_id_survives_tool_output_truncation_in_l
 @pytest.mark.asyncio
 async def test_computer_observation_middleware_stamps_string_observe_tool_before_budget_truncation():
     """Even a plain string-returning computer_observe tool gets metadata stamped before outer budget truncation."""
-    from deerflow.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
-    from deerflow.config.tool_output_config import ToolOutputConfig
+    from harbor.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
+    from harbor.config.tool_output_config import ToolOutputConfig
 
     reset_computer_session_manager()
     manager = get_computer_session_manager()

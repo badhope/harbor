@@ -18,8 +18,8 @@ from langchain_core.runnables import Runnable
 from langchain_core.tools import tool as as_tool
 from pydantic import PrivateAttr
 
-from deerflow.agents.middlewares import loop_detection_middleware as loop_detection_module
-from deerflow.agents.middlewares.loop_detection_middleware import (
+from harbor.agents.middlewares import loop_detection_middleware as loop_detection_module
+from harbor.agents.middlewares.loop_detection_middleware import (
     _HARD_STOP_MSG,
     _MAX_PENDING_WARNINGS_PER_RUN,
     LoopDetectionMiddleware,
@@ -751,7 +751,7 @@ class TestLoopDetection:
         ``SubagentExecutor`` sets ``context["run_id"] = self.run_id``
         unconditionally (no truthiness guard), so an embedded/TUI-dispatched
         subagent — whose ``run_id`` is never assigned per ``AGENTS.md``'s
-        description of the embedded ``DeerFlowClient`` — runs with a context
+        description of the embedded ``HarborClient`` — runs with a context
         that legitimately carries ``run_id=None`` (the key is *present*, not
         absent). The executor later reads the reason back with the raw
         attribute: ``consume_stop_reason(self.run_id)``, i.e.
@@ -1354,9 +1354,9 @@ class TestLoopDetectionAgentGraphIntegration:
     @pytest.mark.parametrize("failure", ["provider-error", "empty-response"])
     def test_loop_warning_survives_a_retried_model_call_in_real_agent_graph(self, failure, invoke_async):
         """LLMErrorHandlingMiddleware retries a failed call or an empty stop response by running the inner wraps again; the retry must still carry the warning."""
-        from deerflow.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
-        from deerflow.config.app_config import AppConfig, LlmCallConfig
-        from deerflow.config.sandbox_config import SandboxConfig
+        from harbor.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
+        from harbor.config.app_config import AppConfig, LlmCallConfig
+        from harbor.config.sandbox_config import SandboxConfig
 
         class ProviderUnavailable(Exception):
             def __init__(self) -> None:
@@ -1835,7 +1835,7 @@ class TestFromConfig:
 
     @staticmethod
     def _config(**kwargs):
-        from deerflow.config.loop_detection_config import LoopDetectionConfig
+        from harbor.config.loop_detection_config import LoopDetectionConfig
 
         return LoopDetectionConfig(**kwargs)
 
@@ -1980,7 +1980,7 @@ class TestWarningLetsAgentSaveResultsFirst:
 
     @pytest.mark.asyncio
     async def test_warned_agent_can_recover_an_existing_file_save_through_the_real_gate(self, tmp_path):
-        from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+        from harbor.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
 
         output = tmp_path / "out.md"
         output.write_text("previous attempt", encoding="utf-8")
@@ -2016,9 +2016,9 @@ class TestWarningLetsAgentSaveResultsFirst:
         warnings = [message for message in model.seen_messages[3] if isinstance(message, HumanMessage) and message.name == "loop_warning"]
         assert len(warnings) == 1 and "retry the save once" in warnings[0].content
         blocked = next(message for message in result["messages"] if isinstance(message, ToolMessage) and message.tool_call_id == "blocked_save")
-        assert blocked.status == "error" and "deerflow_write_block" in blocked.additional_kwargs
+        assert blocked.status == "error" and "harbor_write_block" in blocked.additional_kwargs
         read = next(message for message in result["messages"] if isinstance(message, ToolMessage) and message.name == "read_file")
-        assert read.additional_kwargs["deerflow_read_mark"]["path"] == str(output)
+        assert read.additional_kwargs["harbor_read_mark"]["path"] == str(output)
         assert executed == [("read", "previous attempt"), ("write", "partial results")]
         assert output.read_text(encoding="utf-8") == "partial results"
         assert result["messages"][-1].content == "Saved partial results."
@@ -2068,7 +2068,7 @@ class TestStagnationCycleAndJitterDetection:
     """Module B2 tests: period-k ping-pong cycles, argument-jitter stagnation, and edit-boundary error progress."""
 
     def test_pingpong_edit_test_same_error_warns_and_hard_stops_early(self):
-        from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+        from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
 
         @as_tool
         def str_replace(path: str, old_str: str, new_str: str) -> str:
@@ -2097,7 +2097,7 @@ class TestStagnationCycleAndJitterDetection:
         assert len(model.seen_messages) <= 7
 
     def test_jitter_bash_same_error_warns_and_hard_stops(self):
-        from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+        from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
 
         @as_tool
         def bash(command: str) -> str:
@@ -2123,7 +2123,7 @@ class TestStagnationCycleAndJitterDetection:
         assert any("argument-jitter" in str(w) and "ModuleNotFoundError" in str(w) for w in warnings)
 
     def test_iterative_debug_with_changing_error_class_across_edits_has_zero_false_positives(self):
-        from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+        from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
 
         step = {"n": 0}
 
@@ -2161,7 +2161,7 @@ class TestStagnationCycleAndJitterDetection:
         assert warnings == []
 
     def test_error_stagnation_catches_divergent_failing_commands_and_resets_after_write(self):
-        from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+        from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
 
         @as_tool
         def str_replace(path: str, old_str: str, new_str: str) -> str:
@@ -2207,23 +2207,23 @@ class TestStagnationCycleAndJitterDetection:
     @pytest.mark.parametrize(
         "queries",
         [
-            pytest.param([f"deerflow prompt cache guide{suffix}" for suffix in ("", " tips", " docs", " overview", " reference")], id="ascii"),
-            pytest.param([f"deerflow prompt cache guide 中文{suffix}" for suffix in ("", " tips", " docs", " overview", " reference")], id="mixed"),
-            pytest.param([f"deerflow prompt cache guide 中文文档{suffix}" for suffix in ("", " tips", " docs", " overview", " reference")], id="long-cjk"),
+            pytest.param([f"harbor prompt cache guide{suffix}" for suffix in ("", " tips", " docs", " overview", " reference")], id="ascii"),
+            pytest.param([f"harbor prompt cache guide 中文{suffix}" for suffix in ("", " tips", " docs", " overview", " reference")], id="mixed"),
+            pytest.param([f"harbor prompt cache guide 中文文档{suffix}" for suffix in ("", " tips", " docs", " overview", " reference")], id="long-cjk"),
             pytest.param([f"Windows 11 installation guide 中文{suffix}" for suffix in ("", " tips", " docs", " overview", " reference")], id="integer-version"),
             pytest.param([f"Windows 11.0 installation guide 中文{suffix}" for suffix in ("", " tips", " docs", " overview", " reference")], id="dotted-version"),
-            pytest.param([f"deerflow prompt cache guide 中文 2026{suffix}" for suffix in ("", " tips", " docs", " overview", " reference")], id="trailing-year"),
+            pytest.param([f"harbor prompt cache guide 中文 2026{suffix}" for suffix in ("", " tips", " docs", " overview", " reference")], id="trailing-year"),
             pytest.param([f"Windows installation guide 中文 11.0{suffix}" for suffix in ("", " tips", " docs", " overview", " reference")], id="trailing-dotted-version"),
             pytest.param([f"prompt cache 中文{suffix}" for suffix in ("", " tips", " docs", " overview", " reference")], id="short-english"),
             pytest.param([f"{prefix}北京今日天气预报 2026" for prefix in ("", "查询", "最新", "实时", "详情")], id="joined-with-year"),
             pytest.param([f"2026 北京今日天气预报{suffix}" for suffix in ("", "查询", "最新", "实时", "详情")], id="year-with-joined-suffix"),
-            pytest.param([f"deerflow prompt cache guide 中文 {s}" for s in ("tips", "docs", "overview", "reference", "examples")], id="no-base"),
+            pytest.param([f"harbor prompt cache guide 中文 {s}" for s in ("tips", "docs", "overview", "reference", "examples")], id="no-base"),
             pytest.param([f"developer's prompt cache guide 中文 {s}" for s in ("docs", "overview", "examples", "tutorial", "reference")], id="possessive"),
             pytest.param([f"developer’s prompt cache guide 中文 {s}" for s in ("docs", "overview", "examples", "tutorial", "reference")], id="curly-possessive"),
-            pytest.param([f"{name} prompt cache guide 中文" for name in ("deerflow", "Deerflow", "DeerFlow", "DEERFLOW", "DEERflow")], id="case-only"),
-            pytest.param([f"DeerFlow prompt cache guide{suffix} 中文" for suffix in ("", " tips", " docs", " overview", " reference")], id="infix"),
-            pytest.param([f"deerflow prompt cache guide 中文{suffix}" for suffix in ("", " TIPS", " DOCS", " OVERVIEW", " REFERENCE")], id="uppercase"),
-            pytest.param(["deerflow prompt cache guide 中文" + s for s in ("", " tips", " docs", " overview")] + ["DeerFlow prompt cache guide 中文 reference"], id="case-at-stop"),
+            pytest.param([f"{name} prompt cache guide 中文" for name in ("harbor", "Harbor", "Harbor", "HARBOR", "HARBOR")], id="case-only"),
+            pytest.param([f"Harbor prompt cache guide{suffix} 中文" for suffix in ("", " tips", " docs", " overview", " reference")], id="infix"),
+            pytest.param([f"harbor prompt cache guide 中文{suffix}" for suffix in ("", " TIPS", " DOCS", " OVERVIEW", " REFERENCE")], id="uppercase"),
+            pytest.param(["harbor prompt cache guide 中文" + s for s in ("", " tips", " docs", " overview")] + ["Harbor prompt cache guide 中文 reference"], id="case-at-stop"),
         ],
     )
     def test_jitter_unchanged_non_error_result_warns_and_hard_stops(self, queries):
@@ -2269,7 +2269,7 @@ class TestStagnationCycleAndJitterDetection:
         assert [m for msgs in ok_model.seen_messages for m in msgs if isinstance(m, HumanMessage) and m.name == "loop_warning"] == []
 
     def test_rotating_error_classes_across_edits_warns_and_hard_stops(self):
-        from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+        from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
 
         step = {"n": 0}
 
@@ -2303,7 +2303,7 @@ class TestStagnationCycleAndJitterDetection:
         assert "TypeError" in str(warnings[0]) and "KeyError" in str(warnings[0])
 
     def test_distinct_unconverged_error_classes_across_edits_eventually_stops(self):
-        from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+        from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
 
         errors = ["TypeError", "KeyError", "ValueError", "NameError", "IndexError", "ZeroDivisionError", "AttributeError"]
         step = {"n": 0}
@@ -2349,7 +2349,7 @@ class TestStagnationCycleAndJitterDetection:
         assert loop_detection_module._extract_error_signature(msg) == "AssertionError"
 
     def test_period_3_pingpong_cycle_warns_then_hard_stops(self):
-        from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+        from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
 
         @as_tool
         def read_file(path: str) -> str:
@@ -2385,7 +2385,7 @@ class TestStagnationCycleAndJitterDetection:
         assert "ValueError" in str(warnings[0])
 
     def test_stagnation_detection_disabled_keeps_all_new_detectors_inert(self):
-        from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+        from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
 
         @as_tool
         def str_replace(path: str, old_str: str, new_str: str) -> str:
@@ -2422,7 +2422,7 @@ class TestStagnationCycleAndJitterDetection:
         assert [m for msgs in model_jit.seen_messages for m in msgs if isinstance(m, HumanMessage) and m.name == "loop_warning"] == []
 
     def test_stagnation_warn_once_dedup_before_hard_stop(self):
-        from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+        from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
 
         @as_tool
         def bash(command: str) -> str:
@@ -2461,7 +2461,7 @@ class TestStagnationCycleAndJitterDetection:
         assert not mw._stagnation_warned.get(_scope_key("prec-t", "prec-r"))
 
     def test_mixed_batch_sibling_error_does_not_penalize_succeeding_bash(self):
-        from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+        from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
 
         ran: list[str] = []
 
@@ -2522,7 +2522,7 @@ class TestStagnationCycleAndJitterDetection:
 
     @pytest.mark.parametrize("enabled", [True, False])
     def test_malformed_web_fetch_url_does_not_crash_after_model(self, enabled):
-        from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+        from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
 
         @as_tool
         def web_fetch(url: str) -> str:
@@ -2544,8 +2544,8 @@ class TestStagnationCycleAndJitterDetection:
     def test_unclassified_bash_unknown_errors_do_not_merge_across_unrelated_commands(self):
         from types import SimpleNamespace
 
-        from deerflow.sandbox.sandbox import CommandOutput
-        from deerflow.sandbox.tools import _bash_command_result
+        from harbor.sandbox.sandbox import CommandOutput
+        from harbor.sandbox.tools import _bash_command_result
 
         mw = LoopDetectionMiddleware()
         runtime = _make_runtime("unk-t", "unk-r")
@@ -2632,7 +2632,7 @@ class TestStagnationCycleAndJitterDetection:
         ],
     )
     def test_jitter_tokenizer_preserves_ascii_parity_and_multilingual_tokens(self, raw, expected_present, expected_absent):
-        from deerflow.agents.middlewares.loop_detection_middleware import _extract_jitter_feature
+        from harbor.agents.middlewares.loop_detection_middleware import _extract_jitter_feature
 
         feat = _extract_jitter_feature([{"name": "web_search", "args": {"query": raw}}])
         assert feat is not None
@@ -2641,7 +2641,7 @@ class TestStagnationCycleAndJitterDetection:
         assert tokens.isdisjoint(expected_absent)
 
     def test_distinct_cjk_grep_patterns_in_same_dir_do_not_trigger_jitter(self):
-        from deerflow.agents.middlewares.loop_detection_middleware import (
+        from harbor.agents.middlewares.loop_detection_middleware import (
             _CallObservation,
             _extract_jitter_feature,
             _extract_target_signature,
@@ -2679,12 +2679,12 @@ class TestStagnationCycleAndJitterDetection:
         [
             ("比亚迪财务数据", "比亚迪财务数据", True),
             ("比亚迪财务数据", "宁德时代产能规划", False),
-            ("DeerFlow 中文文档", "deerflow 中文文档", True),
-            ("DeerFlow 中文文档", "deerflow 中文文档 tips", False),
+            ("Harbor 中文文档", "harbor 中文文档", True),
+            ("Harbor 中文文档", "harbor 中文文档 tips", False),
         ],
     )
     def test_cjk_target_signatures_are_distinct_and_control_pingpong_breakout(self, query, next_query, expect_pingpong):
-        from deerflow.agents.middlewares.loop_detection_middleware import _extract_target_signature
+        from harbor.agents.middlewares.loop_detection_middleware import _extract_target_signature
 
         sig_a = _extract_target_signature([{"name": "web_search", "args": {"query": query}}])
         sig_b = _extract_target_signature([{"name": "web_search", "args": {"query": next_query}}])
@@ -2740,21 +2740,21 @@ class TestStagnationCycleAndJitterDetection:
             ("symbols-at-end", [f"US NYSE 2026 年度财务报告 {symbol}" for symbol in ("TIPS", "DOCS", "PDF", "SUMMARY", "LATEST")]),
             ("symbols-after-base", ["US NYSE 2026 年度财务报告" + s for s in ("", " TIPS", " DOCS", " PDF", " SUMMARY")]),
             ("symbols-after-title", ["年度财务报告" + s for s in ("", " tips", " docs", " pdf", " summary")]),
-            ("page-after-base", ["页面加载性能分析 deerflow route" + s for s in ("", " docs", " overview", " examples", " tutorial")]),
+            ("page-after-base", ["页面加载性能分析 harbor route" + s for s in ("", " docs", " overview", " examples", " tutorial")]),
             ("symbols-after-year", [f"年度财务报告 US NYSE 2026 {symbol}" for symbol in ("tips", "docs", "pdf", "summary", "latest")]),
-            ("spaced-label", [f"deerflow web api endpoint : {word} 中文" for word in ("docs", "overview", "examples", "tutorial", "reference")]),
-            ("other-names", [f"deerflow web api component {word} 中文" for word in ("docs", "overview", "examples", "tutorial", "reference")]),
-            ("marked-names", [f"deerflow web api endpoint: {word} 中文" for word in ("docs", "overview", "examples", "tutorial", "reference")]),
+            ("spaced-label", [f"harbor web api endpoint : {word} 中文" for word in ("docs", "overview", "examples", "tutorial", "reference")]),
+            ("other-names", [f"harbor web api component {word} 中文" for word in ("docs", "overview", "examples", "tutorial", "reference")]),
+            ("marked-names", [f"harbor web api endpoint: {word} 中文" for word in ("docs", "overview", "examples", "tutorial", "reference")]),
             ("supplementary", [f"{name} market analysis annual report statistics" for name in "𠮷𠀀𠮟𠀋𠜎"]),
-            ("route-names", [f"deerflow route {word} 页面加载性能分析" for word in ("docs", "overview", "examples", "tutorial", "reference")]),
-            ("english-route-names", [f"deerflow web route {word} 中文" for word in ("docs", "overview", "examples", "tutorial", "reference")]),
-            ("english-route-after-base", [f"deerflow web route{suffix} 中文" for suffix in ("", " docs", " overview", " examples", " tutorial")]),
-            ("route-after-base", ["deerflow route 页面加载性能分析", *(f"deerflow route {word} 页面加载性能分析" for word in ("docs", "overview", "examples", "tutorial"))]),
-            ("route-at-end", [f"页面加载性能分析 deerflow route {word}" for word in ("docs", "overview", "examples", "tutorial", "reference")]),
+            ("route-names", [f"harbor route {word} 页面加载性能分析" for word in ("docs", "overview", "examples", "tutorial", "reference")]),
+            ("english-route-names", [f"harbor web route {word} 中文" for word in ("docs", "overview", "examples", "tutorial", "reference")]),
+            ("english-route-after-base", [f"harbor web route{suffix} 中文" for suffix in ("", " docs", " overview", " examples", " tutorial")]),
+            ("route-after-base", ["harbor route 页面加载性能分析", *(f"harbor route {word} 页面加载性能分析" for word in ("docs", "overview", "examples", "tutorial"))]),
+            ("route-at-end", [f"页面加载性能分析 harbor route {word}" for word in ("docs", "overview", "examples", "tutorial", "reference")]),
             ("module-names", [f"project api module {word} 使用说明" for word in ("docs", "overview", "examples", "tutorial", "reference")]),
-            ("quoted-phrases", [f'软件技术文档 "deerflow {word} guide"' for word in ("tips", "docs", "pdf", "summary", "latest")]),
+            ("quoted-phrases", [f'软件技术文档 "harbor {word} guide"' for word in ("tips", "docs", "pdf", "summary", "latest")]),
             ("single-quotes", [f"developer's 'prompt {word} cache guide' 中文" for word in ("docs", "overview", "examples", "tutorial", "reference")]),
-            ("curly-quotes", [f"deerflow ‘prompt {word} cache guide’ 中文" for word in ("docs", "overview", "examples", "tutorial", "reference")]),
+            ("curly-quotes", [f"harbor ‘prompt {word} cache guide’ 中文" for word in ("docs", "overview", "examples", "tutorial", "reference")]),
             ("compounds", [f"{word}引擎 使用性能分析报告" for word in ("查询", "搜索", "最新", "实时", "详细")]),
             ("hangul", [f"{city} 한국 경제 연간 연구 통계 보고서" for city in ("서울", "부산", "대구", "인천", "대전")]),
             ("numbered", ["年度统计公报", *(f"年度统计公报 {year}" for year in range(2020, 2024))]),
@@ -2830,12 +2830,12 @@ class TestStagnationCycleAndJitterDetection:
         from ddgs.ddgs import DDGS
         from ddgs.results import TextResult
 
-        from deerflow.community.ddg_search.tools import web_search_tool
-        from deerflow.config.app_config import AppConfig, pop_current_app_config, push_current_app_config
-        from deerflow.config.tool_config import ToolConfig
+        from harbor.community.ddg_search.tools import web_search_tool
+        from harbor.config.app_config import AppConfig, pop_current_app_config, push_current_app_config
+        from harbor.config.tool_config import ToolConfig
 
         options = {"max_results": configured_limit} if configured_limit is not None else {}
-        tool = ToolConfig(name="web_search", group="web", use="deerflow.community.ddg_search.tools:web_search_tool", **options)
+        tool = ToolConfig(name="web_search", group="web", use="harbor.community.ddg_search.tools:web_search_tool", **options)
         rows = [TextResult(title=f"Result {i}", href=f"https://example.com/{i}", body="Weather") for i in range(6)]
         engine = SimpleNamespace(provider="offline", name="offline", search=MagicMock(return_value=rows))
         monkeypatch.setattr(DDGS, "_get_network_client", lambda self: None)

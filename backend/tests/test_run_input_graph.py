@@ -15,22 +15,22 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 from pydantic import ConfigDict
 
-from deerflow.agents.middlewares.run_input_middleware import RunInputAdmissionMiddleware, RunInputMiddleware, RunInputReplanMiddleware
-from deerflow.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
-from deerflow.agents.thread_state import ThreadState
-from deerflow.config.token_budget_config import TokenBudgetConfig
-from deerflow.runtime.runs.input_control import ChildInputGate, RunInputControl
-from deerflow.runtime.runs.inputs import INPUT_CONTEXT_KEY, RunInputs
-from deerflow.runtime.runs.store.memory import MemoryRunStore
-from deerflow.subagents.context_snapshot import ParentContextSnapshot
-from deerflow.subagents.status_contract import SUBAGENT_TOKEN_USAGE_KEY
-from deerflow.utils.messages import message_content_to_text
+from harbor.agents.middlewares.run_input_middleware import RunInputAdmissionMiddleware, RunInputMiddleware, RunInputReplanMiddleware
+from harbor.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
+from harbor.agents.thread_state import ThreadState
+from harbor.config.token_budget_config import TokenBudgetConfig
+from harbor.runtime.runs.input_control import ChildInputGate, RunInputControl
+from harbor.runtime.runs.inputs import INPUT_CONTEXT_KEY, RunInputs
+from harbor.runtime.runs.store.memory import MemoryRunStore
+from harbor.subagents.context_snapshot import ParentContextSnapshot
+from harbor.subagents.status_contract import SUBAGENT_TOKEN_USAGE_KEY
+from harbor.utils.messages import message_content_to_text
 
 
 def test_input_control_reaches_the_factory_only_from_the_worker():
-    from deerflow.agents.lead_agent.agent import _get_runtime_config
-    from deerflow.runtime.runs.worker import _build_runtime_context, _install_runtime_context, _release_run_scoped_references
-    from deerflow.runtime.secret_context import redact_config_secrets
+    from harbor.agents.lead_agent.agent import _get_runtime_config
+    from harbor.runtime.runs.worker import _build_runtime_context, _install_runtime_context, _release_run_scoped_references
+    from harbor.runtime.secret_context import redact_config_secrets
 
     context = _build_runtime_context("thread", "run", {INPUT_CONTEXT_KEY: "forged"})
     assert INPUT_CONTEXT_KEY not in context
@@ -105,7 +105,7 @@ async def test_steer_pauses_a_child_even_before_its_handler_starts():
         assert not control.child("child").resume.is_set()
         release.set()
         await asyncio.gather(*control.tasks)
-        from deerflow.agents.middlewares.message_utils import requires_input_sanitization
+        from harbor.agents.middlewares.message_utils import requires_input_sanitization
 
         assert requires_input_sanitization(control.receipts[0])
     finally:
@@ -115,7 +115,7 @@ async def test_steer_pauses_a_child_even_before_its_handler_starts():
 
 @pytest.mark.asyncio
 async def test_native_task_pending_and_final_results_share_an_id_per_invocation():
-    from deerflow.tools.builtins.task_tool import task_tool
+    from harbor.tools.builtins.task_tool import task_tool
 
     store = MemoryRunStore()
     await store.put("run", thread_id="thread", user_id="owner", status="running", owner_worker_id="worker")
@@ -231,7 +231,7 @@ class ParallelTaskModel(InputModel):
 
 @pytest.mark.asyncio
 async def test_graph_keeps_a_pending_result_for_every_parallel_task():
-    from deerflow.agents.middlewares.dangling_tool_call_middleware import DanglingToolCallMiddleware
+    from harbor.agents.middlewares.dangling_tool_call_middleware import DanglingToolCallMiddleware
 
     store = MemoryRunStore()
     await store.put("run", thread_id="thread", user_id="owner", status="running", owner_worker_id="worker")
@@ -393,10 +393,10 @@ async def test_deferred_usage_survives_a_compacted_dispatch(usage, charged):
 
 
 def test_deferred_usage_with_no_ai_message_to_charge_is_reported(caplog):
-    from deerflow.agents.middlewares.token_usage_middleware import attribute_deferred_subagent_usage
+    from harbor.agents.middlewares.token_usage_middleware import attribute_deferred_subagent_usage
 
     usage = {"input_tokens": 3, "output_tokens": 4, "total_tokens": 7}
-    with caplog.at_level("WARNING", logger="deerflow.agents.middlewares.token_usage_middleware"):
+    with caplog.at_level("WARNING", logger="harbor.agents.middlewares.token_usage_middleware"):
         assert attribute_deferred_subagent_usage([HumanMessage(content="Only input")], [("lost", usage)]) == []
     assert "lost" in caplog.text
 
@@ -404,8 +404,8 @@ def test_deferred_usage_with_no_ai_message_to_charge_is_reported(caplog):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("capped", [False, True])
 async def test_input_during_inference_defers_old_actions_but_never_overrides_budget(capped):
-    from deerflow.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
-    from deerflow.config.token_budget_config import TokenBudgetConfig
+    from harbor.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
+    from harbor.config.token_budget_config import TokenBudgetConfig
 
     store = MemoryRunStore()
     await store.put("run", thread_id="thread", user_id="owner", status="running", owner_worker_id="worker")
@@ -525,7 +525,7 @@ async def test_replacing_work_discards_only_the_abandoned_todos(calls, execution
 
     from _agent_e2e_helpers import FakeToolCallingModel
 
-    from deerflow.agents.middlewares.todo_middleware import TodoMiddleware
+    from harbor.agents.middlewares.todo_middleware import TodoMiddleware
 
     inputs, saver, control = await _run_controller()
     control.agent_runs.authorize_control = AsyncMock()
@@ -578,9 +578,9 @@ async def test_replacing_work_discards_only_the_abandoned_todos(calls, execution
 async def test_control_tool_cannot_cancel_without_an_authorized_direct_input(steered):
     from unittest.mock import AsyncMock
 
-    from deerflow_extension_api.agent_runs import AgentRunError
+    from harbor_extension_api.agent_runs import AgentRunError
 
-    from deerflow.agents.middlewares.run_input_middleware import manage_current_work
+    from harbor.agents.middlewares.run_input_middleware import manage_current_work
 
     capability = SimpleNamespace(authorize_control=AsyncMock(side_effect=AgentRunError(403, "Cancellation denied")))
     control = RunInputControl(RunInputs(MemoryRunStore(), "run", "owner", "worker"), agent_runs=capability, thread_id="thread", checkpointer=None)
@@ -616,8 +616,8 @@ async def test_child_accepts_late_requirements_before_finalizing_but_not_after_c
 
 @pytest.mark.asyncio
 async def test_paused_children_do_not_require_expanding_the_execution_pool():
-    from deerflow.config.subagent_runtime_config import SubagentRuntimeConfig
-    from deerflow.subagents.capacity import SubagentCapacityRejected, SubagentExecutionCapacity
+    from harbor.config.subagent_runtime_config import SubagentRuntimeConfig
+    from harbor.subagents.capacity import SubagentCapacityRejected, SubagentExecutionCapacity
 
     control = RunInputControl(RunInputs(MemoryRunStore(), "run", "owner", "worker"), agent_runs=None, thread_id="thread", checkpointer=None)
     gate = control.child("old")
@@ -636,7 +636,7 @@ async def test_paused_children_do_not_require_expanding_the_execution_pool():
 async def test_control_tool_authority_is_independent_of_input_source_order(sources):
     from langchain.agents.middleware.types import ModelRequest
 
-    from deerflow.agents.middlewares.run_input_middleware import manage_current_work
+    from harbor.agents.middlewares.run_input_middleware import manage_current_work
 
     store = MemoryRunStore()
     await store.put("run", thread_id="thread", user_id="owner", status="running", owner_worker_id="worker")
@@ -844,7 +844,7 @@ class ReplacementReusingCallIdModel(InputModel):
 
 @pytest.mark.asyncio
 async def test_steer_withdrawn_from_a_replacement_reusing_a_call_id_releases_it():
-    from deerflow.agents.middlewares.dangling_tool_call_middleware import DanglingToolCallMiddleware
+    from harbor.agents.middlewares.dangling_tool_call_middleware import DanglingToolCallMiddleware
 
     store = MemoryRunStore()
     await store.put("run", thread_id="thread", user_id="owner", status="running", owner_worker_id="worker")
@@ -931,8 +931,8 @@ async def test_withdrawn_steer_keeps_children_held_by_the_delivered_steer_paused
 
 @pytest.mark.asyncio
 async def test_terminal_queue_worker_remains_owned_until_it_stops():
-    from deerflow.runtime.runs.manager import RunManager
-    from deerflow.runtime.runs.schemas import RunStatus
+    from harbor.runtime.runs.manager import RunManager
+    from harbor.runtime.runs.schemas import RunStatus
 
     manager = RunManager(store=MemoryRunStore())
     record = await manager.create("thread")
@@ -955,27 +955,27 @@ async def test_terminal_queue_worker_remains_owned_until_it_stops():
 
 @pytest.mark.asyncio
 async def test_build_middlewares_places_run_input_replan_before_downstream_after_model_guards(tmp_path, monkeypatch):
-    from deerflow_extension_api import ExtensionData
+    from harbor_extension_api import ExtensionData
 
-    from deerflow.agents.lead_agent.agent import build_middlewares
-    from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
-    from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
-    from deerflow.agents.middlewares.model_length_finish_reason_middleware import ModelLengthFinishReasonMiddleware
-    from deerflow.agents.middlewares.safety_finish_reason_middleware import SafetyFinishReasonMiddleware
-    from deerflow.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
-    from deerflow.agents.middlewares.todo_middleware import TodoMiddleware
-    from deerflow.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
-    from deerflow.agents.middlewares.token_usage_middleware import CompletedSubagentUsageMiddleware, TokenUsageMiddleware
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.paths import Paths
-    from deerflow.config.sandbox_config import SandboxConfig
-    from deerflow.extensions.registry import LoadedExtensions
+    from harbor.agents.lead_agent.agent import build_middlewares
+    from harbor.agents.middlewares.durable_context_middleware import DurableContextMiddleware
+    from harbor.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
+    from harbor.agents.middlewares.model_length_finish_reason_middleware import ModelLengthFinishReasonMiddleware
+    from harbor.agents.middlewares.safety_finish_reason_middleware import SafetyFinishReasonMiddleware
+    from harbor.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
+    from harbor.agents.middlewares.todo_middleware import TodoMiddleware
+    from harbor.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
+    from harbor.agents.middlewares.token_usage_middleware import CompletedSubagentUsageMiddleware, TokenUsageMiddleware
+    from harbor.config.app_config import AppConfig
+    from harbor.config.paths import Paths
+    from harbor.config.sandbox_config import SandboxConfig
+    from harbor.extensions.registry import LoadedExtensions
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", Paths(str(tmp_path)))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    monkeypatch.setattr("harbor.config.paths._paths", Paths(str(tmp_path)))
     _, _, control = await _run_controller()
     try:
-        app_config = AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
+        app_config = AppConfig(sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"))
         app_config.title.enabled = False
         app_config.memory.enabled = False
         app_config.summarization.enabled = False
@@ -1023,18 +1023,18 @@ async def test_default_usage_backfills_completed_subagent_before_steer_replan(tm
     that child's tokens. Replanning otherwise skips TokenUsageMiddleware, and
     the inserted steer separates the tool result from the next attribution pass.
     """
-    from deerflow_extension_api import ExtensionData
+    from harbor_extension_api import ExtensionData
     from pydantic import ConfigDict
 
-    from deerflow.agents.lead_agent.agent import build_middlewares
-    from deerflow.agents.middlewares.token_usage_middleware import CompletedSubagentUsageMiddleware
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.paths import Paths
-    from deerflow.config.sandbox_config import SandboxConfig
-    from deerflow.extensions.registry import LoadedExtensions
+    from harbor.agents.lead_agent.agent import build_middlewares
+    from harbor.agents.middlewares.token_usage_middleware import CompletedSubagentUsageMiddleware
+    from harbor.config.app_config import AppConfig
+    from harbor.config.paths import Paths
+    from harbor.config.sandbox_config import SandboxConfig
+    from harbor.extensions.registry import LoadedExtensions
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", Paths(str(tmp_path)))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    monkeypatch.setattr("harbor.config.paths._paths", Paths(str(tmp_path)))
     inputs, saver, control = await _run_controller()
     child_usage = {"input_tokens": 300, "output_tokens": 100, "total_tokens": 400}
 
@@ -1084,7 +1084,7 @@ async def test_default_usage_backfills_completed_subagent_before_steer_replan(tm
                 message = AIMessage(id="final", content="New requirement applied", usage_metadata={"input_tokens": 8, "output_tokens": 2, "total_tokens": 10})
             return ChatResult(generations=[ChatGeneration(message=message)])
 
-    app_config = AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
+    app_config = AppConfig(sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"))
     app_config.title.enabled = False
     app_config.memory.enabled = False
     app_config.summarization.enabled = False
@@ -1130,17 +1130,17 @@ async def test_default_usage_backfills_completed_subagent_before_steer_replan(tm
 @pytest.mark.asyncio
 @pytest.mark.parametrize("placement", ["standard", "tool_visible"])
 async def test_late_steer_replans_after_extension_before_dispatch(tmp_path, monkeypatch, placement):
-    from deerflow_extension_api import MiddlewarePlacement, Placement
+    from harbor_extension_api import MiddlewarePlacement, Placement
     from langchain.agents.middleware import AgentMiddleware
 
-    from deerflow.agents.lead_agent.agent import build_middlewares
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.paths import Paths
-    from deerflow.config.sandbox_config import SandboxConfig
-    from deerflow.extensions.registry import ExtensionRegistry
+    from harbor.agents.lead_agent.agent import build_middlewares
+    from harbor.config.app_config import AppConfig
+    from harbor.config.paths import Paths
+    from harbor.config.sandbox_config import SandboxConfig
+    from harbor.extensions.registry import ExtensionRegistry
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", Paths(str(tmp_path)))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    monkeypatch.setattr("harbor.config.paths._paths", Paths(str(tmp_path)))
     inputs, saver, control = await _run_controller()
     entered, release = asyncio.Event(), asyncio.Event()
     executed = []
@@ -1173,7 +1173,7 @@ async def test_late_steer_replans_after_extension_before_dispatch(tmp_path, monk
     registry = ExtensionRegistry()
     with registry.attributed_to("test:steer"):
         registry.middlewares(Contributor())
-    app_config = AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
+    app_config = AppConfig(sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"))
     app_config.title.enabled = False
     app_config.memory.enabled = False
     app_config.summarization.enabled = False
@@ -1209,12 +1209,12 @@ async def test_late_steer_replans_after_extension_before_dispatch(tmp_path, monk
 async def test_mid_inference_steer_replans_before_delegation_quota_and_loop_guards():
     from pydantic import ConfigDict
 
-    from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
-    from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
-    from deerflow.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
-    from deerflow.agents.middlewares.token_usage_middleware import TOKEN_USAGE_ATTRIBUTION_KEY, TokenUsageMiddleware
-    from deerflow.config.loop_detection_config import LoopDetectionConfig
-    from deerflow.subagents.status_contract import make_subagent_additional_kwargs
+    from harbor.agents.middlewares.durable_context_middleware import DurableContextMiddleware
+    from harbor.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
+    from harbor.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
+    from harbor.agents.middlewares.token_usage_middleware import TOKEN_USAGE_ATTRIBUTION_KEY, TokenUsageMiddleware
+    from harbor.config.loop_detection_config import LoopDetectionConfig
+    from harbor.subagents.status_contract import make_subagent_additional_kwargs
 
     inputs, saver, control = await _run_controller()
     executed: list[str] = []
@@ -1321,8 +1321,8 @@ async def test_mid_inference_steer_replans_before_delegation_quota_and_loop_guar
 async def test_mid_inference_steer_is_not_swallowed_when_obsolete_calls_hit_loop_hard_limit():
     from pydantic import ConfigDict
 
-    from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
-    from deerflow.config.loop_detection_config import LoopDetectionConfig
+    from harbor.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
+    from harbor.config.loop_detection_config import LoopDetectionConfig
 
     inputs, saver, control = await _run_controller()
     executed: list[str] = []

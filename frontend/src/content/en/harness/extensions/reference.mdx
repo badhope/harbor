@@ -1,19 +1,19 @@
 ---
 title: Reference
-description: Every public name in deerflow-extension-api 0.2.4, grouped by topic, with signatures, fields, and defaults. Also covers the compatibility rules and the contract's version history.
+description: Every public name in harbor-extension-api 0.2.4, grouped by topic, with signatures, fields, and defaults. Also covers the compatibility rules and the contract's version history.
 ---
 
 import { Callout } from "nextra/components";
 
 # Reference
 
-This page documents every name in `deerflow_extension_api.__all__` as of contract version **0.2.4**, plus the `CompactionEvent` identity fields added in 0.2.10. The other names added since 0.2.4 are listed under [Version history](#version-history) but are not described on this page yet. Import any name from the package root:
+This page documents every name in `harbor_extension_api.__all__` as of contract version **0.2.4**, plus the `CompactionEvent` identity fields added in 0.2.10. The other names added since 0.2.4 are listed under [Version history](#version-history) but are not described on this page yet. Import any name from the package root:
 
 ```python
-from deerflow_extension_api import ExtensionRegistry, MiddlewarePlacement, Placement
+from harbor_extension_api import ExtensionRegistry, MiddlewarePlacement, Placement
 ```
 
-The package has no dependencies and never imports DeerFlow. Types written as `Any` below, such as a middleware or a router, are validated by the host at runtime rather than by the contract.
+The package has no dependencies and never imports Harbor. Types written as `Any` below, such as a middleware or a router, are validated by the host at runtime rather than by the contract.
 
 ## Entry point and registry
 
@@ -27,7 +27,7 @@ The signature of the function named by a `plugins:` record's `use`. The second a
 
 ### `extension(*, api, name=None)`
 
-Decorator that stamps an install function with the contract version it was written against (`__deerflow_api__`) and an optional name (`__deerflow_name__`). Optional; see [Compatibility rules](#compatibility-rules).
+Decorator that stamps an install function with the contract version it was written against (`__harbor_api__`) and an optional name (`__harbor_name__`). Optional; see [Compatibility rules](#compatibility-rules).
 
 ```python
 @extension(api="0.2.0", name="hello")
@@ -42,7 +42,7 @@ The write-only, runtime-checkable protocol passed to `install()`. Subclasses inh
 | ---------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------- |
 | `middlewares(contributor: MiddlewareContributor)`          | `None`  | A middleware contributor                                                                 |
 | `task_lifecycle(contributor: TaskLifecycleContributor)`    | `None`  | Start and stop hooks for lead runs and subagents                                        |
-| `system_model_observer(observer: SystemModelCallObserver)` | `None`  | An observer of DeerFlow-owned model calls                                                |
+| `system_model_observer(observer: SystemModelCallObserver)` | `None`  | An observer of Harbor-owned model calls                                                |
 | `agent_assembly_observer(observer: AgentAssemblyObserver)` | `None`  | An observer of assembled agents                                                          |
 | `context_compaction_observer(observer: ContextCompactionObserver)` | `None` | An observer of summarization                                                       |
 | `service(service: ExtensionService)`                       | `None`  | A Gateway-lifetime service                                                               |
@@ -52,10 +52,10 @@ The write-only, runtime-checkable protocol passed to `install()`. Subclasses inh
 
 ### Optional capabilities
 
-Since `deerflow-extension-api>=0.2.15,<0.3`, hosts can implement `CapabilityLookup` separately from `ExtensionRegistry`. Use `require_capability` when the extension needs the integration to work.
+Since `harbor-extension-api>=0.2.15,<0.3`, hosts can implement `CapabilityLookup` separately from `ExtensionRegistry`. Use `require_capability` when the extension needs the integration to work.
 
 ```python
-from deerflow_extension_api import RunEventStoreRegistry, require_capability
+from harbor_extension_api import RunEventStoreRegistry, require_capability
 
 def install(registry, config):
     stores = require_capability(registry, RunEventStoreRegistry)
@@ -113,7 +113,7 @@ Frozen dataclass passed to `contribute_middlewares()`.
 
 ### `HostPolicySnapshot`
 
-Frozen dataclass: the limits the host enforces, projected so extensions do not depend on DeerFlow's config types. Every field has a default.
+Frozen dataclass: the limits the host enforces, projected so extensions do not depend on Harbor's config types. Every field has a default.
 
 | Field                   | Type            | Default |
 | ----------------------- | --------------- | ------- |
@@ -146,7 +146,7 @@ Return the task-scoped store from a LangGraph runtime (`request.runtime` in a wr
 
 ### `EXTENSION_TASK_STORE_KEY`
 
-`"__deerflow_extension_task_store"`. The host-owned runtime-context key behind `task_store_from_runtime()`. Read it only through that helper and never write it.
+`"__harbor_extension_task_store"`. The host-owned runtime-context key behind `task_store_from_runtime()`. Read it only through that helper and never write it.
 
 ## Task lifecycle
 
@@ -337,12 +337,12 @@ An operator selects the store by setting `run_events.backend` to its registered 
 
 ### `DocumentConverterRegistry`
 
-An [optional capability](#optional-capabilities), since `deerflow-extension-api>=0.2.16,<0.3`. It registers a converter for upload formats DeerFlow does not read itself.
+An [optional capability](#optional-capabilities), since `harbor-extension-api>=0.2.16,<0.3`. It registers a converter for upload formats Harbor does not read itself.
 
 ```python
 from pathlib import Path
 
-from deerflow_extension_api import DocumentConverterRegistry, require_capability
+from harbor_extension_api import DocumentConverterRegistry, require_capability
 
 def to_markdown(path: Path) -> str: ...
 
@@ -354,11 +354,11 @@ def install(registry, config):
 `document_converter(name, suffixes, convert)` returns `None`. It raises `ValueError`, so the extension fails to load with a diagnostic, for:
 
 - a name or suffix that fails the syntax check. Suffixes are lowercase and start with a dot.
-- a suffix DeerFlow converts itself (`.pdf`, `.pptx`, `.xls`, `.xlsx`, `.docx`), or `.md`.
+- a suffix Harbor converts itself (`.pdf`, `.pptx`, `.xls`, `.xlsx`, `.docx`), or `.md`.
 - a name or suffix another converter already registered. The message names that converter and its extension.
 - a `convert` that is not a synchronous callable.
 
-A registered suffix is then treated like a built-in one: with `uploads.auto_convert_documents: true`, thread uploads, queued attachments and project documents with that suffix get a Markdown companion. The embedded `DeerFlowClient` converts DeerFlow's own formats whatever the setting is, and a registered suffix only when it is on. Suffixes are matched without regard to case.
+A registered suffix is then treated like a built-in one: with `uploads.auto_convert_documents: true`, thread uploads, queued attachments and project documents with that suffix get a Markdown companion. The embedded `HarborClient` converts Harbor's own formats whatever the setting is, and a registered suffix only when it is on. Suffixes are matched without regard to case.
 
 ### `DocumentConverter`
 
@@ -409,7 +409,7 @@ Like `resolve_run_evidence_reader()`, but raises `NotImplementedError("request-s
 
 ### `RUN_EVIDENCE_READER_RESOLVER_KEY`
 
-`"deerflow_extension_run_evidence_reader_resolver"`. The `app.state` attribute the host installs its request-scoped resolver under. Host-owned.
+`"harbor_extension_run_evidence_reader_resolver"`. The `app.state` attribute the host installs its request-scoped resolver under. Host-owned.
 
 ### `InvalidRunEvidenceCursor`
 
@@ -431,7 +431,7 @@ Return the principal if it is an administrator, otherwise raise `PermissionError
 
 ### `EXTENSION_PRINCIPAL_RESOLVER_KEY`
 
-`"deerflow_extension_principal_resolver"`. The `app.state` attribute the host installs its resolver under. Host-owned.
+`"harbor_extension_principal_resolver"`. The `app.state` attribute the host installs its resolver under. Host-owned.
 
 ### `require_plugin_management(request: object, namespace: str, *, scope: Literal["read", "write"] = "read") -> ExtensionPrincipal`
 
@@ -447,11 +447,11 @@ The async form of `require_plugin_management`, for `async def` endpoints. It awa
 
 ### `EXTENSION_PLUGIN_AUTHZ_RESOLVER_KEY`
 
-`"deerflow_extension_plugin_authz_resolver"`. The `app.state` attribute the host installs the synchronous `plugin_management` resolver under, answering `(request, namespace, scope) -> bool | None`. Host-owned.
+`"harbor_extension_plugin_authz_resolver"`. The `app.state` attribute the host installs the synchronous `plugin_management` resolver under, answering `(request, namespace, scope) -> bool | None`. Host-owned.
 
 ### `EXTENSION_PLUGIN_AUTHZ_RESOLVER_ASYNC_KEY`
 
-`"deerflow_extension_plugin_authz_resolver_async"`. The async counterpart, answering `async (request, namespace, scope) -> bool | None`. Host-owned.
+`"harbor_extension_plugin_authz_resolver_async"`. The async counterpart, answering `async (request, namespace, scope) -> bool | None`. Host-owned.
 
 ## Message provenance
 
@@ -459,9 +459,9 @@ Middleware that injects messages stamps them, so an observer can tell an injecte
 
 | Constant                         | Value                           |
 | -------------------------------- | ------------------------------- |
-| `MESSAGE_CONTENT_KIND_KEY`       | `"deerflow_content_kind"`       |
-| `MESSAGE_PRODUCER_KIND_KEY`      | `"deerflow_producer_kind"`      |
-| `MESSAGE_PRODUCER_ENTITY_ID_KEY` | `"deerflow_producer_entity_id"` |
+| `MESSAGE_CONTENT_KIND_KEY`       | `"harbor_content_kind"`       |
+| `MESSAGE_PRODUCER_KIND_KEY`      | `"harbor_producer_kind"`      |
+| `MESSAGE_PRODUCER_ENTITY_ID_KEY` | `"harbor_producer_entity_id"` |
 | `PROVENANCE_KEYS`                | `frozenset` of the three keys. The host treats them as server-owned and strips caller-supplied values from untrusted input |
 
 ### `ContentKind`
@@ -601,29 +601,29 @@ The host's contract version as a dotted string, such as `"0.2.10"`. Always equal
   - from 1.0: the same major, and the host's version is at least the declared one.
 
   A marker that is not a dotted numeric string is refused. An install function without a marker is not checked.
-- **Package metadata** is the primary mechanism: declare `deerflow-extension-api>=0.2,<0.3` so the resolver rejects a mismatched host before anything loads. The marker covers installs that bypass resolution.
+- **Package metadata** is the primary mechanism: declare `harbor-extension-api>=0.2,<0.3` so the resolver rejects a mismatched host before anything loads. The marker covers installs that bypass resolution.
 - **Declare frameworks yourself.** The contract depends on nothing. An extension that imports LangChain, LangGraph, or FastAPI declares them.
 
 ## Version history
 
 | Version | PR | Added |
 | ------- | -- | ----- |
-| 0.1.0 | [#4636](https://github.com/bytedance/deer-flow/pull/4636) | The foundation: `install()` and `@extension`, `ExtensionRegistry.middlewares`, `MiddlewareContributor`, `MiddlewarePlacement`, `Placement`, `AgentScope`, `AgentBuildContext`, `HostPolicySnapshot`, `ExtensionData`, `task_store_from_runtime`, `EXTENSION_TASK_STORE_KEY`, `API_VERSION` |
-| 0.1.1 | [#4684](https://github.com/bytedance/deer-flow/pull/4684) | `task_lifecycle` and `system_model_observer` registrations with `TaskLifecycleContributor`, `TaskInfo`, `TaskOutcome`, `SystemModelCallObserver`, `SystemModelRequest`, `SystemModelResult`, `SystemOperationKind` |
-| 0.1.2 | [#4780](https://github.com/bytedance/deer-flow/pull/4780) | `service` and `routers` registrations with `ExtensionService` and `ExtensionRuntimeDeps`; the packaged-extension manager |
-| 0.2.0 | [#4863](https://github.com/bytedance/deer-flow/pull/4863) | `agent_assembly_observer` and `context_compaction_observer` with `AgentAssemblyDescriptor`, `ToolDescriptor`, `MiddlewareDescriptor`, `CompactionEvent`; message provenance; release policies and canonical hashing; `ExtensionPrincipal`, `resolve_principal`, `require_admin` |
-| 0.2.1 | [#5405](https://github.com/bytedance/deer-flow/pull/5405) | `ExtensionRuntimeDeps.run_evidence_reader` with `RunEvidenceReader`, `RunPage`, `RunEventPage`, `RunStatusView`, `RunEventView`, `InvalidRunEvidenceCursor` |
-| 0.2.2 | [#5647](https://github.com/bytedance/deer-flow/pull/5647) | Experimental `registry.plugin()` with `PluginContribution`, `BrowserModule`, `BackendAction`, `ModelTool`, `ActionContext`, `ToolContext`, `SettingsField` |
-| 0.2.3 | [#5727](https://github.com/bytedance/deer-flow/pull/5727), [#5685](https://github.com/bytedance/deer-flow/pull/5685) | Request-scoped run evidence: `resolve_run_evidence_reader`, `require_run_evidence_reader`, `RUN_EVIDENCE_READER_RESOLVER_KEY` (#5727). Packaged browser resources: `BrowserAssets`, and `PluginContribution.frontend` also accepts it (#5685) |
-| 0.2.4 | [#5842](https://github.com/bytedance/deer-flow/pull/5842) | Plugin resource authorization: `require_plugin_management`, `arequire_plugin_management`, `EXTENSION_PLUGIN_AUTHZ_RESOLVER_KEY`, `EXTENSION_PLUGIN_AUTHZ_RESOLVER_ASYNC_KEY` |
-| 0.2.5 | [#5796](https://github.com/bytedance/deer-flow/pull/5796), [#6190](https://github.com/bytedance/deer-flow/pull/6190) | Bounded host model calls: `ExtensionRuntimeDeps.model_invoker` with `ModelInvoker`, `ModelMessage`, `ModelInvocationRequest`, `ModelInvocationResult`, `ModelUsage`, and the errors `ModelInvocationError`, `ModelInvocationUnavailable`, `ModelInvocationUnauthorized`, `ModelInvocationFailed`, `ModelOutputValidationError` (#5796). Host-bound Agent run control: `AgentRuns`, `AgentRun`, `AgentRunError`, `resolve_agent_runs`, `require_agent_runs`, `AGENT_RUNS_RESOLVER_KEY`, `AGENT_RUNS_CONTEXT_KEY`, `ActionContext.agent_runs` (#6190) |
-| 0.2.6 | [#6861](https://github.com/bytedance/deer-flow/pull/6861) | `PluginToolResult` and `ModelTool.response_format`, so a plugin tool can return a JSON artifact with its text |
-| 0.2.7 | [#6904](https://github.com/bytedance/deer-flow/pull/6904) | `ExtensionRegistry.knowledge_provider()` for read-only knowledge retrieval providers |
-| 0.2.8 | [#6920](https://github.com/bytedance/deer-flow/pull/6920), [#5645](https://github.com/bytedance/deer-flow/pull/5645), [#7075](https://github.com/bytedance/deer-flow/pull/7075) | `AgentRuns.configuration_evidence()`, `read_artifact()`, `configuration_revision()`, and `ActionContext.interaction` (#6920). Completed-run evidence and host-owned updates of existing custom skills: `ExtensionRuntimeDeps.completed_run_evidence` and `skill_mutations`, with `CompletedRunEvidenceReader`, `CompletedRunSnapshot`, `CompletedRunEvent`, `CompletedRunEventPage`, `EvidenceLimits`, `SkillMutationService`, `MutationCapabilities`, `Proposal`, `ProposalBundle`, `BundleFile`, `Operation`, `AssessmentRef`, `AssetRevision`, `HostCheckResult`, `SkillRevisionView`, and the shared `HostCapabilityError` (#5645). The `durable` argument of `configuration_revision()` (#7075) |
-| 0.2.9 | [#7138](https://github.com/bytedance/deer-flow/pull/7138) | `ExecutionFence`, and the `execution_fence` argument of `AgentRuns.start()` and `cancel()` |
-| 0.2.10 | [#7729](https://github.com/bytedance/deer-flow/pull/7729), [#7831](https://github.com/bytedance/deer-flow/pull/7831) | `AgentRuns.send_input()`, `list_inputs()`, `authorize_control()`, `dispatch_input()` (#7729). `CompactionEvent.task_id`, `run_id`, `thread_id`; compaction observers receive the live task store, and every task store carries its `TaskInfo` (#7831) |
-| 0.2.14 | [#9178](https://github.com/bytedance/deer-flow/pull/9178) | `run_event_store` registration with `RunEventStoreFactory` |
-| 0.2.15 | [#9374](https://github.com/bytedance/deer-flow/pull/9374) | [Optional capabilities](#optional-capabilities) with `RunEventStoreRegistry` and `TestRegistry` |
-| 0.2.16 | [#9465](https://github.com/bytedance/deer-flow/pull/9465) | [`DocumentConverterRegistry`](#document-converters) with `DocumentConverter`, and `TestRegistry(document_converters=True)` |
+| 0.1.0 | [#4636](https://github.com/badhope/harbor/pull/4636) | The foundation: `install()` and `@extension`, `ExtensionRegistry.middlewares`, `MiddlewareContributor`, `MiddlewarePlacement`, `Placement`, `AgentScope`, `AgentBuildContext`, `HostPolicySnapshot`, `ExtensionData`, `task_store_from_runtime`, `EXTENSION_TASK_STORE_KEY`, `API_VERSION` |
+| 0.1.1 | [#4684](https://github.com/badhope/harbor/pull/4684) | `task_lifecycle` and `system_model_observer` registrations with `TaskLifecycleContributor`, `TaskInfo`, `TaskOutcome`, `SystemModelCallObserver`, `SystemModelRequest`, `SystemModelResult`, `SystemOperationKind` |
+| 0.1.2 | [#4780](https://github.com/badhope/harbor/pull/4780) | `service` and `routers` registrations with `ExtensionService` and `ExtensionRuntimeDeps`; the packaged-extension manager |
+| 0.2.0 | [#4863](https://github.com/badhope/harbor/pull/4863) | `agent_assembly_observer` and `context_compaction_observer` with `AgentAssemblyDescriptor`, `ToolDescriptor`, `MiddlewareDescriptor`, `CompactionEvent`; message provenance; release policies and canonical hashing; `ExtensionPrincipal`, `resolve_principal`, `require_admin` |
+| 0.2.1 | [#5405](https://github.com/badhope/harbor/pull/5405) | `ExtensionRuntimeDeps.run_evidence_reader` with `RunEvidenceReader`, `RunPage`, `RunEventPage`, `RunStatusView`, `RunEventView`, `InvalidRunEvidenceCursor` |
+| 0.2.2 | [#5647](https://github.com/badhope/harbor/pull/5647) | Experimental `registry.plugin()` with `PluginContribution`, `BrowserModule`, `BackendAction`, `ModelTool`, `ActionContext`, `ToolContext`, `SettingsField` |
+| 0.2.3 | [#5727](https://github.com/badhope/harbor/pull/5727), [#5685](https://github.com/badhope/harbor/pull/5685) | Request-scoped run evidence: `resolve_run_evidence_reader`, `require_run_evidence_reader`, `RUN_EVIDENCE_READER_RESOLVER_KEY` (#5727). Packaged browser resources: `BrowserAssets`, and `PluginContribution.frontend` also accepts it (#5685) |
+| 0.2.4 | [#5842](https://github.com/badhope/harbor/pull/5842) | Plugin resource authorization: `require_plugin_management`, `arequire_plugin_management`, `EXTENSION_PLUGIN_AUTHZ_RESOLVER_KEY`, `EXTENSION_PLUGIN_AUTHZ_RESOLVER_ASYNC_KEY` |
+| 0.2.5 | [#5796](https://github.com/badhope/harbor/pull/5796), [#6190](https://github.com/badhope/harbor/pull/6190) | Bounded host model calls: `ExtensionRuntimeDeps.model_invoker` with `ModelInvoker`, `ModelMessage`, `ModelInvocationRequest`, `ModelInvocationResult`, `ModelUsage`, and the errors `ModelInvocationError`, `ModelInvocationUnavailable`, `ModelInvocationUnauthorized`, `ModelInvocationFailed`, `ModelOutputValidationError` (#5796). Host-bound Agent run control: `AgentRuns`, `AgentRun`, `AgentRunError`, `resolve_agent_runs`, `require_agent_runs`, `AGENT_RUNS_RESOLVER_KEY`, `AGENT_RUNS_CONTEXT_KEY`, `ActionContext.agent_runs` (#6190) |
+| 0.2.6 | [#6861](https://github.com/badhope/harbor/pull/6861) | `PluginToolResult` and `ModelTool.response_format`, so a plugin tool can return a JSON artifact with its text |
+| 0.2.7 | [#6904](https://github.com/badhope/harbor/pull/6904) | `ExtensionRegistry.knowledge_provider()` for read-only knowledge retrieval providers |
+| 0.2.8 | [#6920](https://github.com/badhope/harbor/pull/6920), [#5645](https://github.com/badhope/harbor/pull/5645), [#7075](https://github.com/badhope/harbor/pull/7075) | `AgentRuns.configuration_evidence()`, `read_artifact()`, `configuration_revision()`, and `ActionContext.interaction` (#6920). Completed-run evidence and host-owned updates of existing custom skills: `ExtensionRuntimeDeps.completed_run_evidence` and `skill_mutations`, with `CompletedRunEvidenceReader`, `CompletedRunSnapshot`, `CompletedRunEvent`, `CompletedRunEventPage`, `EvidenceLimits`, `SkillMutationService`, `MutationCapabilities`, `Proposal`, `ProposalBundle`, `BundleFile`, `Operation`, `AssessmentRef`, `AssetRevision`, `HostCheckResult`, `SkillRevisionView`, and the shared `HostCapabilityError` (#5645). The `durable` argument of `configuration_revision()` (#7075) |
+| 0.2.9 | [#7138](https://github.com/badhope/harbor/pull/7138) | `ExecutionFence`, and the `execution_fence` argument of `AgentRuns.start()` and `cancel()` |
+| 0.2.10 | [#7729](https://github.com/badhope/harbor/pull/7729), [#7831](https://github.com/badhope/harbor/pull/7831) | `AgentRuns.send_input()`, `list_inputs()`, `authorize_control()`, `dispatch_input()` (#7729). `CompactionEvent.task_id`, `run_id`, `thread_id`; compaction observers receive the live task store, and every task store carries its `TaskInfo` (#7831) |
+| 0.2.14 | [#9178](https://github.com/badhope/harbor/pull/9178) | `run_event_store` registration with `RunEventStoreFactory` |
+| 0.2.15 | [#9374](https://github.com/badhope/harbor/pull/9374) | [Optional capabilities](#optional-capabilities) with `RunEventStoreRegistry` and `TestRegistry` |
+| 0.2.16 | [#9465](https://github.com/badhope/harbor/pull/9465) | [`DocumentConverterRegistry`](#document-converters) with `DocumentConverter`, and `TestRegistry(document_converters=True)` |
 
 No release has removed a public name.

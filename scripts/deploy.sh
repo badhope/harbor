@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# deploy.sh - Build, start, or stop DeerFlow production services
+# deploy.sh - Build, start, or stop Harbor production services
 #
 # Commands:
 #   deploy.sh                    — build + start
@@ -10,7 +10,7 @@
 #   deploy.sh down               — stop and remove containers
 #
 # Sandbox mode (local / aio / provisioner) is auto-detected from config.yaml.
-# Set DEER_FLOW_COMPOSE_POSTGRES=1 in the deployment env file to include PostgreSQL.
+# Set HARBOR_COMPOSE_POSTGRES=1 in the deployment env file to include PostgreSQL.
 #
 # Examples:
 #   deploy.sh                    # build + start
@@ -44,7 +44,7 @@ esac
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-ENV_FILE_SELECTOR="${DEER_FLOW_COMPOSE_ENV_FILE:-}"
+ENV_FILE_SELECTOR="${HARBOR_COMPOSE_ENV_FILE:-}"
 ENV_FILE="${ENV_FILE_SELECTOR:-$REPO_ROOT/.env}"
 # Docker Compose's interpolation file and service env_file must select the same
 # host file. Relative selectors are rooted at this checkout, not docker/.
@@ -54,17 +54,17 @@ elif [[ "$ENV_FILE" != /* ]]; then
     ENV_FILE="$REPO_ROOT/$ENV_FILE"
 fi
 if [ -n "$ENV_FILE_SELECTOR" ] && [ "$CMD" != "down" ] && { [ ! -f "$ENV_FILE" ] || [ ! -r "$ENV_FILE" ]; }; then
-    echo "DEER_FLOW_COMPOSE_ENV_FILE must name a readable file: $ENV_FILE" >&2
+    echo "HARBOR_COMPOSE_ENV_FILE must name a readable file: $ENV_FILE" >&2
     exit 1
 fi
-export DEER_FLOW_COMPOSE_ENV_FILE="$ENV_FILE"
+export HARBOR_COMPOSE_ENV_FILE="$ENV_FILE"
 DOCKER_DIR="$REPO_ROOT/docker"
 source "$REPO_ROOT/scripts/compose-dotenv.sh"
 COMPOSE_ENV_FILE_ARGS=()
 if [ -f "$ENV_FILE" ]; then
     COMPOSE_ENV_FILE_ARGS=(--env-file "$ENV_FILE")
 fi
-COMPOSE_CMD=(docker compose "${COMPOSE_ENV_FILE_ARGS[@]}" -p deer-flow -f "$DOCKER_DIR/docker-compose.yaml")
+COMPOSE_CMD=(docker compose "${COMPOSE_ENV_FILE_ARGS[@]}" -p harbor -f "$DOCKER_DIR/docker-compose.yaml")
 if [ "$CMD" = "start-nightly" ]; then
     COMPOSE_CMD+=(-f "$DOCKER_DIR/docker-compose.nightly.yaml")
 fi
@@ -123,14 +123,14 @@ RED='\033[0;31m'
 NC='\033[0m'
 
 # ── Runtime paths ────────────────────────────────────────────────────────────
-# Compose interpolates DEER_FLOW_HOME, DEER_FLOW_CONFIG_PATH and
-# DEER_FLOW_EXTENSIONS_CONFIG_PATH into the bind mounts from the shell first and
+# Compose interpolates HARBOR_HOME, HARBOR_CONFIG_PATH and
+# HARBOR_EXTENSIONS_CONFIG_PATH into the bind mounts from the shell first and
 # --env-file second. This script creates the home, persists secrets in it and
 # seeds the config files before Compose runs, so it must use the same paths:
 # exporting a default while $ENV_FILE sets the key would replace the operator's
 # value. Each path is the shell value, else what Compose resolves from $ENV_FILE,
 # else the default. A relative path is rooted at this checkout, like the
-# DEER_FLOW_COMPOSE_ENV_FILE selector, and exported absolute so the script and
+# HARBOR_COMPOSE_ENV_FILE selector, and exported absolute so the script and
 # the mounts name one location (Compose would root it at docker/).
 
 # Set _DOTENV_PATH to the value Compose interpolates for one key, read from the
@@ -223,54 +223,54 @@ resolve_runtime_path() {
     export "$key=$value"
 }
 
-resolve_runtime_path DEER_FLOW_HOME "$REPO_ROOT/backend/.deer-flow"
-echo -e "${BLUE}DEER_FLOW_HOME=$DEER_FLOW_HOME${NC}"
-export DEER_FLOW_REPO_ROOT="$REPO_ROOT" # Skills host path in DooD.
-resolve_runtime_path DEER_FLOW_CONFIG_PATH "$REPO_ROOT/config.yaml"
-resolve_runtime_path DEER_FLOW_EXTENSIONS_CONFIG_PATH "$REPO_ROOT/extensions_config.json"
+resolve_runtime_path HARBOR_HOME "$REPO_ROOT/backend/.harbor"
+echo -e "${BLUE}HARBOR_HOME=$HARBOR_HOME${NC}"
+export HARBOR_REPO_ROOT="$REPO_ROOT" # Skills host path in DooD.
+resolve_runtime_path HARBOR_CONFIG_PATH "$REPO_ROOT/config.yaml"
+resolve_runtime_path HARBOR_EXTENSIONS_CONFIG_PATH "$REPO_ROOT/extensions_config.json"
 
 if [ "$CMD" = "down" ]; then
     # Compose needs the resolved paths to parse the project even if those
     # mounts are unavailable. The placeholders are only for interpolation.
     export BETTER_AUTH_SECRET="${BETTER_AUTH_SECRET:-placeholder}"
-    export DEER_FLOW_INTERNAL_AUTH_TOKEN="${DEER_FLOW_INTERNAL_AUTH_TOKEN:-placeholder}"
-    export DEER_FLOW_POSTGRES_PASSWORD=placeholder
+    export HARBOR_INTERNAL_AUTH_TOKEN="${HARBOR_INTERNAL_AUTH_TOKEN:-placeholder}"
+    export HARBOR_POSTGRES_PASSWORD=placeholder
     "${COMPOSE_CMD[@]}" down
     exit 0
 fi
 
-# ── DEER_FLOW_HOME ────────────────────────────────────────────────────────────
+# ── HARBOR_HOME ────────────────────────────────────────────────────────────
 
-mkdir -p "$DEER_FLOW_HOME"
+mkdir -p "$HARBOR_HOME"
 
-# ── DEER_FLOW_HOME writability preflight ─────────────────────────────────────
+# ── HARBOR_HOME writability preflight ─────────────────────────────────────
 
 # `make docker-start` bind-mounts the host `backend/` directory into the gateway
 # container, whose process runs as root, so state it creates under
-# backend/.deer-flow ends up owned by root on the host. A later `make up` runs
+# backend/.harbor ends up owned by root on the host. A later `make up` runs
 # this script as the invoking user and only fails deep into the run with a bare
 # "Permission denied" while persisting generated secrets. Detect it up front and
 # print the exact recovery command instead.
 fail_home_permission() {
     echo -e "${RED}✗ $1 is not $2 by '$(id -un)'.${NC}" >&2
     echo -e "${RED}  This usually happens when the dev stack (make docker-start) created it as root.${NC}" >&2
-    echo -e "${YELLOW}  Recover with: sudo chown -R $(id -u):$(id -g) '$DEER_FLOW_HOME'${NC}" >&2
+    echo -e "${YELLOW}  Recover with: sudo chown -R $(id -u):$(id -g) '$HARBOR_HOME'${NC}" >&2
     exit 1
 }
 
-if [ ! -w "$DEER_FLOW_HOME" ]; then
-    fail_home_permission "$DEER_FLOW_HOME" writable
+if [ ! -w "$HARBOR_HOME" ]; then
+    fail_home_permission "$HARBOR_HOME" writable
 fi
 
 # ── config.yaml ───────────────────────────────────────────────────────────────
 
-if [ ! -f "$DEER_FLOW_CONFIG_PATH" ]; then
+if [ ! -f "$HARBOR_CONFIG_PATH" ]; then
     # Try to seed from repo (config.example.yaml is the canonical template)
     if [ -f "$REPO_ROOT/config.example.yaml" ]; then
-        cp "$REPO_ROOT/config.example.yaml" "$DEER_FLOW_CONFIG_PATH"
-        echo -e "${GREEN}✓ Seeded config.example.yaml → $DEER_FLOW_CONFIG_PATH${NC}"
+        cp "$REPO_ROOT/config.example.yaml" "$HARBOR_CONFIG_PATH"
+        echo -e "${GREEN}✓ Seeded config.example.yaml → $HARBOR_CONFIG_PATH${NC}"
         echo -e "${YELLOW}⚠ config.yaml was seeded from the example template.${NC}"
-        echo "  Run 'make setup' to generate a minimal config, or edit $DEER_FLOW_CONFIG_PATH manually before use."
+        echo "  Run 'make setup' to generate a minimal config, or edit $HARBOR_CONFIG_PATH manually before use."
     else
         echo -e "${RED}✗ No config.yaml found.${NC}"
         echo "  Run 'make setup' from the repo root (recommended),"
@@ -278,26 +278,26 @@ if [ ! -f "$DEER_FLOW_CONFIG_PATH" ]; then
         exit 1
     fi
 else
-    echo -e "${GREEN}✓ config.yaml: $DEER_FLOW_CONFIG_PATH${NC}"
+    echo -e "${GREEN}✓ config.yaml: $HARBOR_CONFIG_PATH${NC}"
 fi
 
 # ── extensions_config.json ───────────────────────────────────────────────────
 
-if [ ! -f "$DEER_FLOW_EXTENSIONS_CONFIG_PATH" ]; then
+if [ ! -f "$HARBOR_EXTENSIONS_CONFIG_PATH" ]; then
     if [ -f "$REPO_ROOT/extensions_config.json" ]; then
-        cp "$REPO_ROOT/extensions_config.json" "$DEER_FLOW_EXTENSIONS_CONFIG_PATH"
-        echo -e "${GREEN}✓ Seeded extensions_config.json → $DEER_FLOW_EXTENSIONS_CONFIG_PATH${NC}"
+        cp "$REPO_ROOT/extensions_config.json" "$HARBOR_EXTENSIONS_CONFIG_PATH"
+        echo -e "${GREEN}✓ Seeded extensions_config.json → $HARBOR_EXTENSIONS_CONFIG_PATH${NC}"
     else
         # Create a minimal empty config so the gateway doesn't fail on startup
-        echo '{"mcpServers":{},"skills":{}}' > "$DEER_FLOW_EXTENSIONS_CONFIG_PATH"
-        echo -e "${YELLOW}⚠ extensions_config.json not found, created empty config at $DEER_FLOW_EXTENSIONS_CONFIG_PATH${NC}"
+        echo '{"mcpServers":{},"skills":{}}' > "$HARBOR_EXTENSIONS_CONFIG_PATH"
+        echo -e "${YELLOW}⚠ extensions_config.json not found, created empty config at $HARBOR_EXTENSIONS_CONFIG_PATH${NC}"
     fi
 else
-    echo -e "${GREEN}✓ extensions_config.json: $DEER_FLOW_EXTENSIONS_CONFIG_PATH${NC}"
+    echo -e "${GREEN}✓ extensions_config.json: $HARBOR_EXTENSIONS_CONFIG_PATH${NC}"
 fi
 
 
-# Compose interpolates ${BETTER_AUTH_SECRET} and ${DEER_FLOW_INTERNAL_AUTH_TOKEN}
+# Compose interpolates ${BETTER_AUTH_SECRET} and ${HARBOR_INTERNAL_AUTH_TOKEN}
 # from the shell environment first and --env-file second. A secret the operator
 # wrote to $ENV_FILE therefore only reaches the stack while this script does not
 # export a competing value: generating or reloading one here would silently
@@ -317,13 +317,13 @@ fi
 compose_interpolated_value() {
     local key="$1"
     local rendered=""
-    if ! rendered="$(printf 'services:\n  probe:\n    image: scratch\n    environment:\n      DEER_FLOW_PROBE_VALUE: ${%s}\n' "$key" \
+    if ! rendered="$(printf 'services:\n  probe:\n    image: scratch\n    environment:\n      HARBOR_PROBE_VALUE: ${%s}\n' "$key" \
         | docker compose "${COMPOSE_ENV_FILE_ARGS[@]}" --project-directory "$DOCKER_DIR" -f - config 2>&1)"; then
         echo -e "${RED}✗ docker compose could not resolve $key from the environment and $ENV_FILE:${NC}" >&2
         printf '%s\n' "$rendered" >&2
         exit 1
     fi
-    printf '%s\n' "$rendered" | sed -n 's/^[[:space:]]*DEER_FLOW_PROBE_VALUE: //p' | head -n 1
+    printf '%s\n' "$rendered" | sed -n 's/^[[:space:]]*HARBOR_PROBE_VALUE: //p' | head -n 1
 }
 
 dotenv_provides_secret() {
@@ -337,7 +337,7 @@ dotenv_provides_secret() {
 # Required by Next.js in production. Generated once and persisted so auth
 # sessions survive container restarts.
 
-_secret_file="$DEER_FLOW_HOME/.better-auth-secret"
+_secret_file="$HARBOR_HOME/.better-auth-secret"
 if [ -z "$BETTER_AUTH_SECRET" ] && dotenv_provides_secret BETTER_AUTH_SECRET; then
     echo -e "${GREEN}✓ BETTER_AUTH_SECRET loaded from $ENV_FILE${NC}"
 elif [ -z "$BETTER_AUTH_SECRET" ]; then
@@ -372,55 +372,55 @@ elif [ -z "$BETTER_AUTH_SECRET" ]; then
     fi
 fi
 
-# ── DEER_FLOW_INTERNAL_AUTH_TOKEN ────────────────────────────────────────────
+# ── HARBOR_INTERNAL_AUTH_TOKEN ────────────────────────────────────────────
 # Shared by all Gateway workers so channel workers can call internal Gateway
 # APIs even when the request is handled by a different Uvicorn worker.
 
-_internal_auth_token_file="$DEER_FLOW_HOME/.internal-auth-token"
-if [ -z "$DEER_FLOW_INTERNAL_AUTH_TOKEN" ] && dotenv_provides_secret DEER_FLOW_INTERNAL_AUTH_TOKEN; then
-    echo -e "${GREEN}✓ DEER_FLOW_INTERNAL_AUTH_TOKEN loaded from $ENV_FILE${NC}"
-elif [ -z "$DEER_FLOW_INTERNAL_AUTH_TOKEN" ]; then
+_internal_auth_token_file="$HARBOR_HOME/.internal-auth-token"
+if [ -z "$HARBOR_INTERNAL_AUTH_TOKEN" ] && dotenv_provides_secret HARBOR_INTERNAL_AUTH_TOKEN; then
+    echo -e "${GREEN}✓ HARBOR_INTERNAL_AUTH_TOKEN loaded from $ENV_FILE${NC}"
+elif [ -z "$HARBOR_INTERNAL_AUTH_TOKEN" ]; then
     if [ -f "$_internal_auth_token_file" ]; then
         if [ ! -r "$_internal_auth_token_file" ]; then
             fail_home_permission "$_internal_auth_token_file" readable
         fi
-        export DEER_FLOW_INTERNAL_AUTH_TOKEN
-        DEER_FLOW_INTERNAL_AUTH_TOKEN="$(cat "$_internal_auth_token_file")"
-        echo -e "${GREEN}✓ DEER_FLOW_INTERNAL_AUTH_TOKEN loaded from $_internal_auth_token_file${NC}"
+        export HARBOR_INTERNAL_AUTH_TOKEN
+        HARBOR_INTERNAL_AUTH_TOKEN="$(cat "$_internal_auth_token_file")"
+        echo -e "${GREEN}✓ HARBOR_INTERNAL_AUTH_TOKEN loaded from $_internal_auth_token_file${NC}"
     else
-        export DEER_FLOW_INTERNAL_AUTH_TOKEN
+        export HARBOR_INTERNAL_AUTH_TOKEN
         if command -v python3 > /dev/null 2>&1 && \
-            DEER_FLOW_INTERNAL_AUTH_TOKEN="$(python3 -c 'import sys; sys.version_info >= (3, 6) or sys.exit(1); import secrets; print(secrets.token_urlsafe(32))' 2>/dev/null)"; then
+            HARBOR_INTERNAL_AUTH_TOKEN="$(python3 -c 'import sys; sys.version_info >= (3, 6) or sys.exit(1); import secrets; print(secrets.token_urlsafe(32))' 2>/dev/null)"; then
             true
         elif command -v python > /dev/null 2>&1 && \
-            DEER_FLOW_INTERNAL_AUTH_TOKEN="$(python -c 'import sys; sys.version_info >= (3, 6) or sys.exit(1); import secrets; print(secrets.token_urlsafe(32))' 2>/dev/null)"; then
+            HARBOR_INTERNAL_AUTH_TOKEN="$(python -c 'import sys; sys.version_info >= (3, 6) or sys.exit(1); import secrets; print(secrets.token_urlsafe(32))' 2>/dev/null)"; then
             true
         elif command -v openssl > /dev/null 2>&1 && \
-            DEER_FLOW_INTERNAL_AUTH_TOKEN="$(openssl rand -hex 32)"; then
+            HARBOR_INTERNAL_AUTH_TOKEN="$(openssl rand -hex 32)"; then
             true
         else
-            echo -e "${RED}✗ Cannot generate DEER_FLOW_INTERNAL_AUTH_TOKEN: python3, python, and openssl are all unavailable.${NC}" >&2
-            echo -e "${RED}  Set DEER_FLOW_INTERNAL_AUTH_TOKEN manually before running make up.${NC}" >&2
+            echo -e "${RED}✗ Cannot generate HARBOR_INTERNAL_AUTH_TOKEN: python3, python, and openssl are all unavailable.${NC}" >&2
+            echo -e "${RED}  Set HARBOR_INTERNAL_AUTH_TOKEN manually before running make up.${NC}" >&2
             exit 1
         fi
-        echo "$DEER_FLOW_INTERNAL_AUTH_TOKEN" > "$_internal_auth_token_file"
+        echo "$HARBOR_INTERNAL_AUTH_TOKEN" > "$_internal_auth_token_file"
         chmod 600 "$_internal_auth_token_file"
-        echo -e "${GREEN}✓ DEER_FLOW_INTERNAL_AUTH_TOKEN generated → $_internal_auth_token_file${NC}"
+        echo -e "${GREEN}✓ HARBOR_INTERNAL_AUTH_TOKEN generated → $_internal_auth_token_file${NC}"
     fi
 fi
 
-# ── DEER_FLOW_CREDENTIALS_KEY ────────────────────────────────────────────────
+# ── HARBOR_CREDENTIALS_KEY ────────────────────────────────────────────────
 # At-rest Fernet key the Gateway encrypts stored credentials with. Losing it
 # makes those credentials unreadable, so back the file up. It is persisted
 # under the name the Gateway itself generates in its runtime home (the
-# $DEER_FLOW_HOME bind mount), so a key either side created first is the one
+# $HARBOR_HOME bind mount), so a key either side created first is the one
 # both keep. noclobber turns the redirection into an exclusive (O_EXCL)
 # create: when a concurrent run wins, its key is read back instead of ours.
 
-_credentials_key_file="$DEER_FLOW_HOME/.credentials_key"
-if [ -z "$DEER_FLOW_CREDENTIALS_KEY" ] && dotenv_provides_secret DEER_FLOW_CREDENTIALS_KEY; then
-    echo -e "${GREEN}✓ DEER_FLOW_CREDENTIALS_KEY loaded from $ENV_FILE${NC}"
-elif [ -z "$DEER_FLOW_CREDENTIALS_KEY" ]; then
+_credentials_key_file="$HARBOR_HOME/.credentials_key"
+if [ -z "$HARBOR_CREDENTIALS_KEY" ] && dotenv_provides_secret HARBOR_CREDENTIALS_KEY; then
+    echo -e "${GREEN}✓ HARBOR_CREDENTIALS_KEY loaded from $ENV_FILE${NC}"
+elif [ -z "$HARBOR_CREDENTIALS_KEY" ]; then
     _generated_credentials_key=""
     if [ ! -f "$_credentials_key_file" ]; then
         # urlsafe base64 of 32 random bytes, the Fernet key format.
@@ -434,8 +434,8 @@ elif [ -z "$DEER_FLOW_CREDENTIALS_KEY" ]; then
             _generated_credentials_key="$(openssl rand -base64 32 | tr '+/' '-_')"; then
             true
         else
-            echo -e "${RED}✗ Cannot generate DEER_FLOW_CREDENTIALS_KEY: python3, python, and openssl are all unavailable.${NC}" >&2
-            echo -e "${RED}  Set DEER_FLOW_CREDENTIALS_KEY manually before running make up.${NC}" >&2
+            echo -e "${RED}✗ Cannot generate HARBOR_CREDENTIALS_KEY: python3, python, and openssl are all unavailable.${NC}" >&2
+            echo -e "${RED}  Set HARBOR_CREDENTIALS_KEY manually before running make up.${NC}" >&2
             exit 1
         fi
         if ! ( umask 077; set -o noclobber; printf '%s\n' "$_generated_credentials_key" > "$_credentials_key_file" ) 2>/dev/null; then
@@ -443,15 +443,15 @@ elif [ -z "$DEER_FLOW_CREDENTIALS_KEY" ]; then
         fi
     fi
     if [ -n "$_generated_credentials_key" ]; then
-        export DEER_FLOW_CREDENTIALS_KEY="$_generated_credentials_key"
-        echo -e "${GREEN}✓ DEER_FLOW_CREDENTIALS_KEY generated → $_credentials_key_file (back it up)${NC}"
+        export HARBOR_CREDENTIALS_KEY="$_generated_credentials_key"
+        echo -e "${GREEN}✓ HARBOR_CREDENTIALS_KEY generated → $_credentials_key_file (back it up)${NC}"
     else
         if [ ! -r "$_credentials_key_file" ]; then
             fail_home_permission "$_credentials_key_file" readable
         fi
-        export DEER_FLOW_CREDENTIALS_KEY
-        DEER_FLOW_CREDENTIALS_KEY="$(cat "$_credentials_key_file")"
-        echo -e "${GREEN}✓ DEER_FLOW_CREDENTIALS_KEY loaded from $_credentials_key_file${NC}"
+        export HARBOR_CREDENTIALS_KEY
+        HARBOR_CREDENTIALS_KEY="$(cat "$_credentials_key_file")"
+        echo -e "${GREEN}✓ HARBOR_CREDENTIALS_KEY loaded from $_credentials_key_file${NC}"
     fi
     unset _generated_credentials_key
 fi
@@ -520,7 +520,7 @@ fi
 # ── detect_sandbox_mode ───────────────────────────────────────────────────────
 
 detect_sandbox_mode() {
-    bash "$REPO_ROOT/scripts/sandbox-mode.sh" "$DEER_FLOW_CONFIG_PATH"
+    bash "$REPO_ROOT/scripts/sandbox-mode.sh" "$HARBOR_CONFIG_PATH"
 }
 
 # ── build ────────────────────────────────────────────────────────────────────
@@ -528,7 +528,7 @@ detect_sandbox_mode() {
 
 if [ "$CMD" = "build" ]; then
     echo "=========================================="
-    echo "  DeerFlow — Building Images"
+    echo "  Harbor — Building Images"
     echo "=========================================="
     echo ""
 
@@ -547,7 +547,7 @@ fi
 # ── Banner ────────────────────────────────────────────────────────────────────
 
 echo "=========================================="
-echo "  DeerFlow Production Deployment"
+echo "  Harbor Production Deployment"
 echo "=========================================="
 echo ""
 
@@ -565,14 +565,14 @@ if [ "$sandbox_mode" = "provisioner" ]; then
     services="$services provisioner"
 fi
 
-# ── DEER_FLOW_DOCKER_SOCKET (aio / pure-DooD mode only) ──────────────────────
+# ── HARBOR_DOCKER_SOCKET (aio / pure-DooD mode only) ──────────────────────
 # Only aio mode (AioSandboxProvider without provisioner_url) needs the host
 # Docker socket. It is mounted via the opt-in docker-compose.dood.yaml overlay,
 # appended here, so the default (local) and provisioner modes never expose the
 # host daemon. Mounting the socket = root-equivalent host control; see SECURITY.md.
 
 if [ "$sandbox_mode" = "aio" ]; then
-    docker_socket="$(read_dotenv_value DEER_FLOW_DOCKER_SOCKET)"
+    docker_socket="$(read_dotenv_value HARBOR_DOCKER_SOCKET)"
     docker_socket="${docker_socket:-/var/run/docker.sock}"
     if [ ! -S "$docker_socket" ]; then
         # On Windows (Git Bash / MSYS), Docker Desktop mounts the default
@@ -588,9 +588,9 @@ if [ "$sandbox_mode" = "aio" ]; then
     # On Windows (Git Bash / MSYS), exporting /var/run/docker.sock causes MSYS to
     # convert it to C:\Program Files\Git\var\run\docker.sock when invoking native
     # docker compose, triggering mkdir errors. Unsetting the default allows Compose
-    # to evaluate its own default literal fallback (${DEER_FLOW_DOCKER_SOCKET:-/var/run/docker.sock}).
-    if [[ "$(uname -s)" =~ ^(MINGW|MSYS|CYGWIN) ]] && [ "$DEER_FLOW_DOCKER_SOCKET" = "/var/run/docker.sock" ]; then
-        unset DEER_FLOW_DOCKER_SOCKET
+    # to evaluate its own default literal fallback (${HARBOR_DOCKER_SOCKET:-/var/run/docker.sock}).
+    if [[ "$(uname -s)" =~ ^(MINGW|MSYS|CYGWIN) ]] && [ "$HARBOR_DOCKER_SOCKET" = "/var/run/docker.sock" ]; then
+        unset HARBOR_DOCKER_SOCKET
     fi
     echo -e "${GREEN}✓ Docker socket: $docker_socket${NC}"
     echo -e "${YELLOW}  Mounting host Docker socket into gateway (DooD = host root-equivalent). See SECURITY.md.${NC}"
@@ -614,7 +614,7 @@ report_startup_failure() {
         log_services+=(postgres)
     fi
 
-    echo -e "${RED}✗ DeerFlow services failed to become ready.${NC}" >&2
+    echo -e "${RED}✗ Harbor services failed to become ready.${NC}" >&2
     echo '  If Docker Compose reports "unknown flag: --wait", upgrade to a version that' >&2
     echo '  supports `docker compose up --wait`.' >&2
     echo '  If it reports "env_file.0 must be a string", upgrade to Docker Compose 2.24+.' >&2
@@ -654,7 +654,7 @@ fi
 
 echo ""
 echo "=========================================="
-echo "  DeerFlow is running!"
+echo "  Harbor is running!"
 echo "=========================================="
 echo ""
 echo "  🌐 Application: http://localhost:${RESOLVED_PORT}"
@@ -676,7 +676,7 @@ echo "  Manage:"
 echo "    make down — stop and remove containers"
 echo "    Follow production logs"
 if [ -n "$ENV_FILE_SELECTOR" ]; then
-    printf '      DEER_FLOW_COMPOSE_ENV_FILE=%q make prod-logs\n' "$ENV_FILE_SELECTOR"
+    printf '      HARBOR_COMPOSE_ENV_FILE=%q make prod-logs\n' "$ENV_FILE_SELECTOR"
 else
     echo "      make prod-logs"
 fi

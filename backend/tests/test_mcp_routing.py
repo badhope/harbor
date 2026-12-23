@@ -17,13 +17,13 @@ from langchain_core.utils.function_calling import convert_to_openai_function
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel, ValidationError
 
-from deerflow.agents.lead_agent.prompt import apply_prompt_template
-from deerflow.agents.middlewares.deferred_tool_filter_middleware import DeferredToolFilterMiddleware
-from deerflow.agents.middlewares.mcp_routing_middleware import McpRoutingMiddleware, assert_mcp_routing_before_deferred_filter
-from deerflow.agents.thread_state import ThreadState
-from deerflow.config.extensions_config import ExtensionsConfig, McpServerConfig, resolve_effective_mcp_routing
-from deerflow.tools.builtins.tool_search import assemble_deferred_tools, build_mcp_routing_middleware, get_mcp_routing_hints_prompt_section
-from deerflow.tools.mcp_metadata import MCP_TOOL_METADATA_KEY, MCP_TOOL_ROUTING_METADATA_KEY, get_mcp_routing, tag_mcp_routing, tag_mcp_tool
+from harbor.agents.lead_agent.prompt import apply_prompt_template
+from harbor.agents.middlewares.deferred_tool_filter_middleware import DeferredToolFilterMiddleware
+from harbor.agents.middlewares.mcp_routing_middleware import McpRoutingMiddleware, assert_mcp_routing_before_deferred_filter
+from harbor.agents.thread_state import ThreadState
+from harbor.config.extensions_config import ExtensionsConfig, McpServerConfig, resolve_effective_mcp_routing
+from harbor.tools.builtins.tool_search import assemble_deferred_tools, build_mcp_routing_middleware, get_mcp_routing_hints_prompt_section
+from harbor.tools.mcp_metadata import MCP_TOOL_METADATA_KEY, MCP_TOOL_ROUTING_METADATA_KEY, get_mcp_routing, tag_mcp_routing, tag_mcp_tool
 
 
 class _Args(BaseModel):
@@ -411,7 +411,7 @@ def test_get_mcp_routing_returns_none_for_off_mode():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("transport", ["http", "stdio"])
 async def test_get_mcp_tools_tags_effective_routing_metadata(transport: str):
-    from deerflow.mcp.tools import get_mcp_tools
+    from harbor.mcp.tools import get_mcp_tools
 
     tool = _tool("postgres_query")
     extensions_config = ExtensionsConfig.model_validate(
@@ -440,13 +440,13 @@ async def test_get_mcp_tools_tags_effective_routing_metadata(transport: str):
     )
 
     with (
-        patch("deerflow.mcp.tools.ExtensionsConfig.from_file", return_value=extensions_config),
+        patch("harbor.mcp.tools.ExtensionsConfig.from_file", return_value=extensions_config),
         patch(
-            "deerflow.mcp.tools.build_servers_config",
+            "harbor.mcp.tools.build_servers_config",
             return_value={"postgres": {"transport": transport, "url": "http://localhost:8000/mcp", "command": "npx"}},
         ),
-        patch("deerflow.mcp.tools.get_initial_oauth_headers", return_value={}),
-        patch("deerflow.mcp.tools.build_oauth_tool_interceptor", return_value=None),
+        patch("harbor.mcp.tools.get_initial_oauth_headers", return_value={}),
+        patch("harbor.mcp.tools.build_oauth_tool_interceptor", return_value=None),
         patch("langchain_mcp_adapters.client.MultiServerMCPClient") as MockClient,
     ):
         MockClient.return_value.get_tools = AsyncMock(return_value=[tool])
@@ -544,9 +544,9 @@ def test_apply_prompt_template_places_routing_hints_after_deferred_tools(monkeyp
         ]
     )
     empty_storage = SimpleNamespace(load_skills=lambda *, enabled_only: [])
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kwargs: empty_storage)
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda *args, **kwargs: empty_storage)
-    monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_agent_soul", lambda agent_name=None, **kwargs: "")
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kwargs: empty_storage)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda *args, **kwargs: empty_storage)
+    monkeypatch.setattr("harbor.agents.lead_agent.prompt.get_agent_soul", lambda agent_name=None, **kwargs: "")
 
     prompt = apply_prompt_template(
         app_config=_minimal_prompt_app_config(),

@@ -54,11 +54,11 @@ def _build_fake_create_chat_model(agent_name: str):
 
 
 @pytest.fixture
-def isolated_deer_flow_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, isolated_extensions_config: Path):
+def isolated_harbor_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, isolated_extensions_config: Path):
     """Start the Gateway with a private runtime home, minimal YAML and empty extensions."""
-    home = tmp_path / "deer-flow-home"
+    home = tmp_path / "harbor-home"
     home.mkdir()
-    monkeypatch.setenv("DEER_FLOW_HOME", str(home))
+    monkeypatch.setenv("HARBOR_HOME", str(home))
     monkeypatch.setenv("OPENAI_API_KEY", "sk-fake-key-not-used-because-llm-is-mocked")
     monkeypatch.setenv("OPENAI_API_BASE", "https://example.invalid")
 
@@ -66,10 +66,10 @@ def isolated_deer_flow_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, iso
     # ``config.yaml`` at the repo root. CI's ``actions/checkout`` only ships
     # ``config.example.yaml`` (and its ``models:`` list is commented out, so
     # AppConfig validation would reject it). Write a minimal, self-sufficient
-    # config to tmp_path and pin ``DEER_FLOW_CONFIG_PATH`` to it.
+    # config to tmp_path and pin ``HARBOR_CONFIG_PATH`` to it.
     staged_config = tmp_path / "config.yaml"
     staged_config.write_text(_MINIMAL_CONFIG_YAML, encoding="utf-8", newline="\n")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(staged_config))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(staged_config))
 
     return home
 
@@ -90,7 +90,7 @@ models:
     api_key: $OPENAI_API_KEY
     base_url: $OPENAI_API_BASE
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: harbor.sandbox.local:LocalSandboxProvider
 agents_api:
   enabled: true
 database:
@@ -100,9 +100,9 @@ database:
 
 def _reset_process_singletons(monkeypatch: pytest.MonkeyPatch) -> None:
     """Use the staged config, home and SQLite engine, then restore the previous bindings."""
-    from deerflow.config import app_config as app_config_module
-    from deerflow.config import paths as paths_module
-    from deerflow.persistence import engine as engine_module
+    from harbor.config import app_config as app_config_module
+    from harbor.config import paths as paths_module
+    from harbor.persistence import engine as engine_module
 
     for module, attr in (
         (app_config_module, "_app_config"),
@@ -120,20 +120,20 @@ def _reset_process_singletons(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def isolated_app(isolated_deer_flow_home: Path, monkeypatch: pytest.MonkeyPatch):
-    """Build a fresh FastAPI app inside a clean DEER_FLOW_HOME.
+def isolated_app(isolated_harbor_home: Path, monkeypatch: pytest.MonkeyPatch):
+    """Build a fresh FastAPI app inside a clean HARBOR_HOME.
 
     Each test gets its own sqlite DB and checkpoint store under ``tmp_path``,
     with no cross-test contamination.
     """
     _reset_process_singletons(monkeypatch)
 
-    # Re-resolve the config from the test-only DEER_FLOW_HOME and pin its
+    # Re-resolve the config from the test-only HARBOR_HOME and pin its
     # sqlite path into tmp_path so the lifespan-time engine init lands there.
-    from deerflow.config import app_config as app_config_module
+    from harbor.config import app_config as app_config_module
 
     cfg = app_config_module.get_app_config()
-    cfg.database.sqlite_dir = str(isolated_deer_flow_home / "db")
+    cfg.database.sqlite_dir = str(isolated_harbor_home / "db")
 
     from app.gateway.app import create_app
 
@@ -187,7 +187,7 @@ def _wait_for_file(path: Path, *, timeout: float = 10.0) -> bool:
 @pytest.mark.no_auto_user
 def test_real_http_create_agent_lands_in_authenticated_user_dir(
     isolated_app: Any,
-    isolated_deer_flow_home: Path,
+    isolated_harbor_home: Path,
     monkeypatch: pytest.MonkeyPatch,
 ):
     """The full real-server contract test.
@@ -199,18 +199,18 @@ def test_real_http_create_agent_lands_in_authenticated_user_dir(
     4. Assert SOUL.md exists under users/<authenticated_uid>/agents/<name>/.
     5. Assert NOTHING exists under users/default/agents/<name>/.
     """
-    # ``deerflow.agents.lead_agent.agent`` imports ``create_chat_model`` with
-    # ``from deerflow.models import create_chat_model`` at module load time,
+    # ``harbor.agents.lead_agent.agent`` imports ``create_chat_model`` with
+    # ``from harbor.models import create_chat_model`` at module load time,
     # rebinding the symbol into its own namespace. So the only patch that
     # intercepts the call is the bound name on ``lead_agent.agent`` — patching
-    # ``deerflow.models.create_chat_model`` would be too late.
+    # ``harbor.models.create_chat_model`` would be too late.
     agent_name = "real-http-agent"
 
     from starlette.testclient import TestClient
 
     with (
         patch(
-            "deerflow.agents.lead_agent.agent.create_chat_model",
+            "harbor.agents.lead_agent.agent.create_chat_model",
             new=_build_fake_create_chat_model(agent_name),
         ),
         TestClient(isolated_app) as client,
@@ -283,8 +283,8 @@ def test_real_http_create_agent_lands_in_authenticated_user_dir(
         assert "event:" in transcript, f"no SSE events in response: {transcript[:500]!r}"
 
         # --- 4. Verify filesystem outcome ---
-        expected_dir = isolated_deer_flow_home / "users" / auth_uid / "agents" / agent_name
-        default_dir = isolated_deer_flow_home / "users" / "default" / "agents" / agent_name
+        expected_dir = isolated_harbor_home / "users" / auth_uid / "agents" / agent_name
+        default_dir = isolated_harbor_home / "users" / "default" / "agents" / agent_name
 
         # The setup_agent tool runs inside the background asyncio task spawned
         # by start_run; SSE-drain typically waits for it, but we add a bounded
@@ -292,7 +292,7 @@ def test_real_http_create_agent_lands_in_authenticated_user_dir(
         assert _wait_for_file(expected_dir / "SOUL.md", timeout=15.0), (
             "SOUL.md did not appear under users/<auth_uid>/agents/. "
             f"Expected: {expected_dir / 'SOUL.md'}. "
-            f"tmp tree: {sorted(str(p.relative_to(isolated_deer_flow_home)) for p in isolated_deer_flow_home.rglob('SOUL.md'))}. "
+            f"tmp tree: {sorted(str(p.relative_to(isolated_harbor_home)) for p in isolated_harbor_home.rglob('SOUL.md'))}. "
             f"SSE transcript tail: {transcript[-1000:]!r}"
         )
 
@@ -306,7 +306,7 @@ def test_real_http_create_agent_lands_in_authenticated_user_dir(
 @pytest.mark.no_auto_user
 def test_real_http_only_an_admin_can_replace_the_default_agent_soul(
     isolated_app: Any,
-    isolated_deer_flow_home: Path,
+    isolated_harbor_home: Path,
 ):
     """A bootstrap run without ``agent_name`` makes setup_agent write the
     shared ``{base_dir}/SOUL.md`` that every user's default agent reads. A
@@ -315,7 +315,7 @@ def test_real_http_only_an_admin_can_replace_the_default_agent_soul(
 
     from starlette.testclient import TestClient
 
-    global_soul = isolated_deer_flow_home / "SOUL.md"
+    global_soul = isolated_harbor_home / "SOUL.md"
 
     def bootstrap_default_agent(client: Any) -> tuple[int, str]:
         csrf_token = client.cookies.get("csrf_token")
@@ -332,7 +332,7 @@ def test_real_http_only_an_admin_can_replace_the_default_agent_soul(
             return resp.status_code, _drain_stream(resp)
 
     with (
-        patch("deerflow.agents.lead_agent.agent.create_chat_model", new=_build_fake_create_chat_model("the default agent")),
+        patch("harbor.agents.lead_agent.agent.create_chat_model", new=_build_fake_create_chat_model("the default agent")),
         TestClient(isolated_app) as client,
     ):
         admin = client.post("/api/v1/auth/initialize", json={"email": "admin@example.com", "password": "very-strong-password-123"})

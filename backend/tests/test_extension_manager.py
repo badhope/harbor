@@ -18,9 +18,9 @@ import pytest
 import yaml
 from support.symlinks import symlink_or_skip
 
-from deerflow.extensions.cli import find_project_root
-from deerflow.extensions.loader import ExtensionSpec
-from deerflow.extensions.manager import (
+from harbor.extensions.cli import find_project_root
+from harbor.extensions.loader import ExtensionSpec
+from harbor.extensions.manager import (
     ExtensionManager,
     _controlled_uv_environment,
     _detect_extra_flags,
@@ -28,7 +28,7 @@ from deerflow.extensions.manager import (
     _validate_locked_local_sources,
     _validate_remote_source,
 )
-from deerflow.tui.cli import main as deerflow_main
+from harbor.tui.cli import main as harbor_main
 
 
 @pytest.fixture(autouse=True)
@@ -55,7 +55,7 @@ def _write_local_extension(
     source: Path,
     *,
     with_entry_point: bool = True,
-    distribution: str = "deerflow-extension-demo",
+    distribution: str = "harbor-extension-demo",
     entry_target: str = "demo_extension:install",
 ) -> None:
     package = source / "demo_extension"
@@ -66,7 +66,7 @@ def _write_local_extension(
     )
     entry_point = (
         f"""\
-[project.entry-points."deerflow.extensions"]
+[project.entry-points."harbor.extensions"]
 demo = "{entry_target}"
 """
         if with_entry_point
@@ -182,7 +182,7 @@ def _assert_demo_entry_point_loads(backend: Path) -> None:
         [
             str(backend / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")),
             "-c",
-            "from importlib.metadata import entry_points; eps=entry_points(group='deerflow.extensions'); assert [(e.name, e.value) for e in eps] == [('demo', 'demo_extension:install')]; assert callable(next(iter(eps)).load())",
+            "from importlib.metadata import entry_points; eps=entry_points(group='harbor.extensions'); assert [(e.name, e.value) for e in eps] == [('demo', 'demo_extension:install')]; assert callable(next(iter(eps)).load())",
         ],
         check=False,
         capture_output=True,
@@ -193,16 +193,16 @@ def _assert_demo_entry_point_loads(backend: Path) -> None:
 
 def _write_demo_wheel(directory: Path, *, version: str = "1.0.0", marker: str | None = None) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
-    wheel = directory / f"deerflow_extension_demo-{version}-py3-none-any.whl"
-    dist_info = f"deerflow_extension_demo-{version}.dist-info"
+    wheel = directory / f"harbor_extension_demo-{version}-py3-none-any.whl"
+    dist_info = f"harbor_extension_demo-{version}.dist-info"
     init = "def install(registry, config):\n    return None\n"
     if marker is not None:
         init = f"MARKER = {marker!r}\n{init}"
     records = {
         "demo_extension/__init__.py": init,
-        f"{dist_info}/METADATA": (f"Metadata-Version: 2.1\nName: deerflow-extension-demo\nVersion: {version}\nRequires-Python: >=3.12\n"),
-        f"{dist_info}/WHEEL": ("Wheel-Version: 1.0\nGenerator: deerflow-extension-test\nRoot-Is-Purelib: true\nTag: py3-none-any\n"),
-        f"{dist_info}/entry_points.txt": ("[deerflow.extensions]\ndemo = demo_extension:install\n"),
+        f"{dist_info}/METADATA": (f"Metadata-Version: 2.1\nName: harbor-extension-demo\nVersion: {version}\nRequires-Python: >=3.12\n"),
+        f"{dist_info}/WHEEL": ("Wheel-Version: 1.0\nGenerator: harbor-extension-test\nRoot-Is-Purelib: true\nTag: py3-none-any\n"),
+        f"{dist_info}/entry_points.txt": ("[harbor.extensions]\ndemo = demo_extension:install\n"),
     }
     records[f"{dist_info}/RECORD"] = "".join(f"{name},,\n" for name in (*records, f"{dist_info}/RECORD"))
     with zipfile.ZipFile(wheel, "w") as archive:
@@ -212,7 +212,7 @@ def _write_demo_wheel(directory: Path, *, version: str = "1.0.0", marker: str | 
 
 
 def test_install_local_directory_makes_it_deployable_and_enabled(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -222,21 +222,21 @@ def test_install_local_directory_makes_it_deployable_and_enabled(tmp_path: Path)
     result = ExtensionManager(root).install(str(source), yes=True)
 
     assert result.name == "demo"
-    assert result.distribution == "deerflow-extension-demo"
+    assert result.distribution == "harbor-extension-demo"
     assert result.use == "demo_extension:install"
 
-    managed_source = root / "backend" / "extensions" / "sources" / "deerflow-extension-demo"
+    managed_source = root / "backend" / "extensions" / "sources" / "harbor-extension-demo"
     assert (managed_source / "demo_extension" / "__init__.py").is_file()
     project = tomllib.loads((root / "backend" / "pyproject.toml").read_text(encoding="utf-8"))
-    assert project["dependency-groups"]["extensions"] == ["deerflow-extension-demo"]
-    assert project["tool"]["uv"]["sources"]["deerflow-extension-demo"] == {"path": "extensions/sources/deerflow-extension-demo"}
+    assert project["dependency-groups"]["extensions"] == ["harbor-extension-demo"]
+    assert project["tool"]["uv"]["sources"]["harbor-extension-demo"] == {"path": "extensions/sources/harbor-extension-demo"}
     assert "workspace" not in project["tool"]["uv"]
 
     config = yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8"))
     assert config["plugins"] == [
         {
             "name": "demo",
-            "package": "deerflow-extension-demo",
+            "package": "harbor-extension-demo",
             "use": "demo_extension:install",
             "enabled": True,
             "required": False,
@@ -248,7 +248,7 @@ def test_install_local_directory_makes_it_deployable_and_enabled(tmp_path: Path)
 
 
 def test_install_rejects_an_already_snapshotted_local_directory(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -262,7 +262,7 @@ def test_install_rejects_an_already_snapshotted_local_directory(tmp_path: Path) 
 
 
 def test_upgrade_replaces_local_snapshot_and_preserves_private_config(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -285,13 +285,13 @@ def test_upgrade_replaces_local_snapshot_and_preserves_private_config(tmp_path: 
     result = manager.upgrade(str(source), yes=True)
 
     assert result.name == "demo"
-    managed = root / "backend" / "extensions" / "sources" / "deerflow-extension-demo"
+    managed = root / "backend" / "extensions" / "sources" / "harbor-extension-demo"
     assert "MARKER = 'v2'" in (managed / "demo_extension" / "__init__.py").read_text(encoding="utf-8")
     plugins = yaml.safe_load(config_path.read_text(encoding="utf-8"))["plugins"]
     assert plugins == [
         {
             "name": "demo",
-            "package": "deerflow-extension-demo",
+            "package": "harbor-extension-demo",
             "use": "demo_extension:install",
             "enabled": False,
             "required": True,
@@ -302,7 +302,7 @@ def test_upgrade_replaces_local_snapshot_and_preserves_private_config(tmp_path: 
 
 
 def test_failed_upgrade_restores_the_previous_snapshot_and_config(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -315,7 +315,7 @@ def test_failed_upgrade_restores_the_previous_snapshot_and_config(tmp_path: Path
     config["plugins"][0]["config"] = {"label": "keep-this"}
     original_config = yaml.safe_dump(config, sort_keys=False)
     config_path.write_text(original_config, encoding="utf-8")
-    original_init = (root / "backend" / "extensions" / "sources" / "deerflow-extension-demo" / "demo_extension" / "__init__.py").read_text(encoding="utf-8")
+    original_init = (root / "backend" / "extensions" / "sources" / "harbor-extension-demo" / "demo_extension" / "__init__.py").read_text(encoding="utf-8")
     original_pyproject = (root / "backend" / "pyproject.toml").read_bytes()
 
     broken = tmp_path / "broken-source"
@@ -325,7 +325,7 @@ def test_failed_upgrade_restores_the_previous_snapshot_and_config(tmp_path: Path
     with pytest.raises(ValueError, match="could not be loaded"):
         manager.upgrade(str(broken), yes=True)
 
-    managed = root / "backend" / "extensions" / "sources" / "deerflow-extension-demo"
+    managed = root / "backend" / "extensions" / "sources" / "harbor-extension-demo"
     assert (managed / "demo_extension" / "__init__.py").read_text(encoding="utf-8") == original_init
     assert (root / "backend" / "pyproject.toml").read_bytes() == original_pyproject
     assert yaml.safe_load(config_path.read_text(encoding="utf-8"))["plugins"][0]["config"] == {"label": "keep-this"}
@@ -333,35 +333,35 @@ def test_failed_upgrade_restores_the_previous_snapshot_and_config(tmp_path: Path
     assert leftover == []
 
 
-def test_deerflow_extensions_upgrade_exposes_the_local_replace_flow(
+def test_harbor_extensions_upgrade_exposes_the_local_replace_flow(
     tmp_path: Path,
     monkeypatch,
     capsys,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
     _write_host_project(root)
     _write_local_extension(source)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
-    assert deerflow_main(["extensions", "install", str(source), "--yes"]) == 0
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(root))
+    assert harbor_main(["extensions", "install", str(source), "--yes"]) == 0
     capsys.readouterr()
 
     (source / "demo_extension" / "__init__.py").write_text(
         "MARKER = 'v2'\ndef install(registry, config):\n    return None\n",
         encoding="utf-8",
     )
-    exit_code = deerflow_main(["extensions", "upgrade", str(source), "--yes"])
+    exit_code = harbor_main(["extensions", "upgrade", str(source), "--yes"])
 
     assert exit_code == 0
     assert "Upgraded demo" in capsys.readouterr().out
-    managed = root / "backend" / "extensions" / "sources" / "deerflow-extension-demo"
+    managed = root / "backend" / "extensions" / "sources" / "harbor-extension-demo"
     assert "MARKER = 'v2'" in (managed / "demo_extension" / "__init__.py").read_text(encoding="utf-8")
 
 
 def test_upgrade_rejects_a_local_source_that_is_not_installed(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -371,21 +371,21 @@ def test_upgrade_rejects_a_local_source_that_is_not_installed(tmp_path: Path) ->
     with pytest.raises(ValueError, match="not installed"):
         ExtensionManager(root).upgrade(str(source), yes=True)
 
-    assert not (root / "backend" / "extensions" / "sources" / "deerflow-extension-demo").exists()
+    assert not (root / "backend" / "extensions" / "sources" / "harbor-extension-demo").exists()
     assert yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8")).get("plugins") is None
 
 
 def test_upgrade_rejects_a_requirement_that_is_not_installed(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
 
     with pytest.raises(ValueError, match="not installed"):
-        ExtensionManager(root).upgrade("deerflow-extension-demo==2.0.0", yes=True)
+        ExtensionManager(root).upgrade("harbor-extension-demo==2.0.0", yes=True)
 
 
 def test_upgrade_rejects_a_git_source_that_is_not_installed(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     pyproject = root / "backend" / "pyproject.toml"
@@ -393,7 +393,7 @@ def test_upgrade_rejects_a_git_source_that_is_not_installed(tmp_path: Path) -> N
 
     with pytest.raises(ValueError, match="not installed"):
         ExtensionManager(root).upgrade(
-            "git+https://github.com/acme/deerflow-extension-demo.git@main",
+            "git+https://github.com/acme/harbor-extension-demo.git@main",
             yes=True,
         )
 
@@ -402,7 +402,7 @@ def test_upgrade_rejects_a_git_source_that_is_not_installed(tmp_path: Path) -> N
 
 
 def test_upgrade_repins_an_installed_git_source_and_preserves_private_config(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-git-source"
     root.mkdir()
     source.mkdir()
@@ -462,12 +462,12 @@ def test_upgrade_repins_an_installed_git_source_and_preserves_private_config(tmp
     assert result.name == "demo"
     assert marker == "v2"
     assert second_revision in (root / "backend" / "uv.lock").read_text(encoding="utf-8")
-    assert not (root / "backend" / "extensions" / "sources" / "deerflow-extension-demo").exists()
+    assert not (root / "backend" / "extensions" / "sources" / "harbor-extension-demo").exists()
     plugins = yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8"))["plugins"]
     assert plugins == [
         {
             "name": "demo",
-            "package": "deerflow-extension-demo",
+            "package": "harbor-extension-demo",
             "use": "demo_extension:install",
             "enabled": False,
             "required": True,
@@ -485,9 +485,9 @@ def test_upgrade_repins_an_installed_requirement_and_preserves_private_config(
     added_names is empty; identification must take the added_specs fallback so
     private config/required/enabled survive the lock re-pin.
     """
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     simple_root = tmp_path / "simple"
-    package_dir = simple_root / "deerflow-extension-demo"
+    package_dir = simple_root / "harbor-extension-demo"
     root.mkdir()
     _write_host_project(root)
     _write_demo_wheel(package_dir, version="2.0.0", marker="v2")
@@ -496,8 +496,8 @@ def test_upgrade_repins_an_installed_requirement_and_preserves_private_config(
         """\
 <!DOCTYPE html>
 <html><body>
-<a href="deerflow_extension_demo-2.0.0-py3-none-any.whl">deerflow_extension_demo-2.0.0-py3-none-any.whl</a>
-<a href="deerflow_extension_demo-3.0.0-py3-none-any.whl">deerflow_extension_demo-3.0.0-py3-none-any.whl</a>
+<a href="harbor_extension_demo-2.0.0-py3-none-any.whl">harbor_extension_demo-2.0.0-py3-none-any.whl</a>
+<a href="harbor_extension_demo-3.0.0-py3-none-any.whl">harbor_extension_demo-3.0.0-py3-none-any.whl</a>
 </body></html>
 """,
         encoding="utf-8",
@@ -506,7 +506,7 @@ def test_upgrade_repins_an_installed_requirement_and_preserves_private_config(
     with _serve_directory(simple_root) as index_url:
         monkeypatch.setenv("UV_DEFAULT_INDEX", index_url)
         manager = ExtensionManager(root)
-        manager.install("deerflow-extension-demo==2.0.0", yes=True)
+        manager.install("harbor-extension-demo==2.0.0", yes=True)
         config_path = root / "config.yaml"
         config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
         config["plugins"][0]["required"] = True
@@ -514,7 +514,7 @@ def test_upgrade_repins_an_installed_requirement_and_preserves_private_config(
         config["plugins"][0]["enabled"] = False
         config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
 
-        result = manager.upgrade("deerflow-extension-demo==3.0.0", yes=True)
+        result = manager.upgrade("harbor-extension-demo==3.0.0", yes=True)
 
         _assert_demo_entry_point_loads(root / "backend")
         marker = subprocess.run(
@@ -532,15 +532,15 @@ def test_upgrade_repins_an_installed_requirement_and_preserves_private_config(
     lock = (root / "backend" / "uv.lock").read_text(encoding="utf-8")
     assert result.name == "demo"
     assert marker == "v3"
-    assert "deerflow-extension-demo==3.0.0" in pyproject
-    assert "deerflow-extension-demo==2.0.0" not in pyproject
-    assert re.search(r'name = "deerflow-extension-demo"\s+version = "3.0.0"', lock) is not None
-    assert not (root / "backend" / "extensions" / "sources" / "deerflow-extension-demo").exists()
+    assert "harbor-extension-demo==3.0.0" in pyproject
+    assert "harbor-extension-demo==2.0.0" not in pyproject
+    assert re.search(r'name = "harbor-extension-demo"\s+version = "3.0.0"', lock) is not None
+    assert not (root / "backend" / "extensions" / "sources" / "harbor-extension-demo").exists()
     plugins = yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8"))["plugins"]
     assert plugins == [
         {
             "name": "demo",
-            "package": "deerflow-extension-demo",
+            "package": "harbor-extension-demo",
             "use": "demo_extension:install",
             "enabled": False,
             "required": True,
@@ -556,7 +556,7 @@ def test_failed_upgrade_leaves_snapshot_when_staging_rename_fails(tmp_path: Path
     that like a failed install would rmtree the original snapshot that was
     never replaced.
     """
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -568,7 +568,7 @@ def test_failed_upgrade_leaves_snapshot_when_staging_rename_fails(tmp_path: Path
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     config["plugins"][0]["config"] = {"label": "keep-this"}
     config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
-    managed = root / "backend" / "extensions" / "sources" / "deerflow-extension-demo"
+    managed = root / "backend" / "extensions" / "sources" / "harbor-extension-demo"
     original_init = (managed / "demo_extension" / "__init__.py").read_text(encoding="utf-8")
 
     (source / "demo_extension" / "__init__.py").write_text(
@@ -582,7 +582,7 @@ def test_failed_upgrade_leaves_snapshot_when_staging_rename_fails(tmp_path: Path
             raise OSError("snapshot file in use")
         return original_rename(self, target)
 
-    monkeypatch.setattr("deerflow.extensions.manager.Path.rename", _rename)
+    monkeypatch.setattr("harbor.extensions.manager.Path.rename", _rename)
 
     with pytest.raises(OSError, match="snapshot file in use"):
         manager.upgrade(str(source), yes=True)
@@ -596,7 +596,7 @@ def test_failed_upgrade_restores_snapshot_when_a_concurrent_dependency_edit_bloc
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -604,7 +604,7 @@ def test_failed_upgrade_restores_snapshot_when_a_concurrent_dependency_edit_bloc
     _write_local_extension(source)
     manager = ExtensionManager(root)
     manager.install(str(source), yes=True)
-    original_init = (root / "backend" / "extensions" / "sources" / "deerflow-extension-demo" / "demo_extension" / "__init__.py").read_text(encoding="utf-8")
+    original_init = (root / "backend" / "extensions" / "sources" / "harbor-extension-demo" / "demo_extension" / "__init__.py").read_text(encoding="utf-8")
     pyproject_path = root / "backend" / "pyproject.toml"
 
     (source / "demo_extension" / "__init__.py").write_text(
@@ -619,12 +619,12 @@ def test_failed_upgrade_restores_snapshot_when_a_concurrent_dependency_edit_bloc
         )
         raise RuntimeError("simulated dependency sync failure")
 
-    monkeypatch.setattr("deerflow.extensions.manager._sync_environment", _fail_after_operator_edit)
+    monkeypatch.setattr("harbor.extensions.manager._sync_environment", _fail_after_operator_edit)
 
     with pytest.raises(RuntimeError, match="recovery.*dependency"):
         manager.upgrade(str(source), yes=True)
 
-    managed = root / "backend" / "extensions" / "sources" / "deerflow-extension-demo"
+    managed = root / "backend" / "extensions" / "sources" / "harbor-extension-demo"
     assert (managed / "demo_extension" / "__init__.py").read_text(encoding="utf-8") == original_init
     assert "# operator edit during upgrade" in pyproject_path.read_text(encoding="utf-8")
     assert list((root / "backend" / "extensions" / "sources").glob(".*.upgrade-*")) == []
@@ -634,7 +634,7 @@ def test_install_defaults_to_a_fail_open_plugin_record(tmp_path: Path) -> None:
     """A managed install must not silently choose the fail-closed side: with
     `required: true`, a later broken extension aborts Gateway startup entirely,
     and recovery needs shell access to run `extensions disable`."""
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -648,7 +648,7 @@ def test_install_defaults_to_a_fail_open_plugin_record(tmp_path: Path) -> None:
 
 
 def test_install_records_required_when_the_operator_opts_in(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -662,15 +662,15 @@ def test_install_records_required_when_the_operator_opts_in(tmp_path: Path) -> N
 
 
 def test_cli_install_exposes_the_required_opt_in(tmp_path: Path, monkeypatch, capsys) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
     _write_host_project(root)
     _write_local_extension(source)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(root))
 
-    assert deerflow_main(["extensions", "install", str(source), "--yes", "--required"]) == 0
+    assert harbor_main(["extensions", "install", str(source), "--yes", "--required"]) == 0
 
     capsys.readouterr()
     config = yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8"))
@@ -697,7 +697,7 @@ def test_contended_lock_waits_instead_of_failing() -> None:
 
 
 def test_mutating_operations_are_serialized_for_one_checkout(tmp_path: Path, monkeypatch) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     first_entered = threading.Event()
     release_first = threading.Event()
@@ -727,20 +727,20 @@ def test_mutating_operations_are_serialized_for_one_checkout(tmp_path: Path, mon
     assert second_entered.is_set()
 
 
-def test_deerflow_extensions_install_exposes_the_local_install_flow(
+def test_harbor_extensions_install_exposes_the_local_install_flow(
     tmp_path: Path,
     monkeypatch,
     capsys,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
     _write_host_project(root)
     _write_local_extension(source)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(root))
 
-    exit_code = deerflow_main(["extensions", "install", str(source), "--yes"])
+    exit_code = harbor_main(["extensions", "install", str(source), "--yes"])
 
     assert exit_code == 0
     assert "Installed and enabled demo" in capsys.readouterr().out
@@ -752,21 +752,21 @@ def test_hidden_source_env_option_reads_the_install_source_outside_the_shell_rec
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
     _write_host_project(root)
     _write_local_extension(source)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
-    monkeypatch.setenv("DEER_FLOW_EXTENSION_SOURCE", str(source))
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("HARBOR_EXTENSION_SOURCE", str(source))
 
-    exit_code = deerflow_main(
+    exit_code = harbor_main(
         [
             "extensions",
             "install",
             "--source-env",
-            "__deerflow_extension_source__",
+            "__harbor_extension_source__",
             "--yes",
         ]
     )
@@ -780,15 +780,15 @@ def test_explicit_invalid_project_root_does_not_fall_back_to_current_checkout(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path / "not-a-checkout"))
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(tmp_path / "not-a-checkout"))
     monkeypatch.chdir(Path(__file__).resolve().parents[2])
 
-    with pytest.raises(FileNotFoundError, match="DEER_FLOW_PROJECT_ROOT"):
+    with pytest.raises(FileNotFoundError, match="HARBOR_PROJECT_ROOT"):
         find_project_root()
 
 
 def test_install_git_source_discovers_and_enables_its_packaging_entry_point(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-git-source"
     root.mkdir()
     source.mkdir()
@@ -808,10 +808,10 @@ def test_install_git_source_discovers_and_enables_its_packaging_entry_point(tmp_
 
     assert result == result.__class__(
         name="demo",
-        distribution="deerflow-extension-demo",
+        distribution="harbor-extension-demo",
         use="demo_extension:install",
     )
-    assert not (root / "backend" / "extensions" / "sources" / "deerflow-extension-demo").exists()
+    assert not (root / "backend" / "extensions" / "sources" / "harbor-extension-demo").exists()
     assert revision in (root / "backend" / "uv.lock").read_text(encoding="utf-8")
     config = yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8"))
     assert config["plugins"][0]["name"] == "demo"
@@ -821,7 +821,7 @@ def test_install_rejects_a_pypi_requirement_resolved_from_an_external_local_whee
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     wheels = tmp_path / "wheels"
     root.mkdir()
     _write_host_project(root, no_index=True)
@@ -832,7 +832,7 @@ def test_install_rejects_a_pypi_requirement_resolved_from_an_external_local_whee
     before = (pyproject_path.read_bytes(), config_path.read_bytes())
 
     with pytest.raises(ValueError, match="build context"):
-        ExtensionManager(root).install("deerflow-extension-demo==1.0.0", yes=True)
+        ExtensionManager(root).install("harbor-extension-demo==1.0.0", yes=True)
 
     assert (pyproject_path.read_bytes(), config_path.read_bytes()) == before
     assert not (root / "backend" / "uv.lock").exists()
@@ -844,7 +844,7 @@ def test_install_rejects_a_local_wheel_directory_ignored_by_the_docker_context(
     monkeypatch,
     relative_wheels: str,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root, no_index=True)
     wheels = root / "backend" / relative_wheels
@@ -856,7 +856,7 @@ def test_install_rejects_a_local_wheel_directory_ignored_by_the_docker_context(
     before = (pyproject_path.read_bytes(), config_path.read_bytes())
 
     with pytest.raises(ValueError, match="build context"):
-        ExtensionManager(root).install("deerflow-extension-demo==1.0.0", yes=True)
+        ExtensionManager(root).install("harbor-extension-demo==1.0.0", yes=True)
 
     assert (pyproject_path.read_bytes(), config_path.read_bytes()) == before
     assert not (root / "backend" / "uv.lock").exists()
@@ -866,7 +866,7 @@ def test_install_rejects_a_relative_find_links_wheelhouse_outside_the_build_cont
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root, no_index=True)
     _write_demo_wheel(root / "backend" / "wheelhouse")
@@ -879,7 +879,7 @@ def test_install_rejects_a_relative_find_links_wheelhouse_outside_the_build_cont
     before = (pyproject_path.read_bytes(), config_path.read_bytes())
 
     with pytest.raises(ValueError, match="build context"):
-        ExtensionManager(root).install("deerflow-extension-demo==1.0.0", yes=True)
+        ExtensionManager(root).install("harbor-extension-demo==1.0.0", yes=True)
 
     assert (pyproject_path.read_bytes(), config_path.read_bytes()) == before
     assert not (root / "backend" / "uv.lock").exists()
@@ -888,7 +888,7 @@ def test_install_rejects_a_relative_find_links_wheelhouse_outside_the_build_cont
 def _write_audit_host(backend: Path) -> None:
     (backend / "packages" / "harness").mkdir(parents=True)
     (backend / "packages" / "extension-api").mkdir(parents=True)
-    (backend / "extensions" / "sources" / "deerflow-extension-demo").mkdir(parents=True)
+    (backend / "extensions" / "sources" / "harbor-extension-demo").mkdir(parents=True)
     (backend / "pyproject.toml").write_text(
         '[tool.uv.workspace]\nmembers = ["packages/harness", "packages/extension-api"]\n',
         encoding="utf-8",
@@ -911,22 +911,22 @@ version = "0.0.0"
 source = { virtual = "." }
 
 [package.metadata.requires-dev]
-extensions = [{ name = "deerflow-extension-demo", directory = "extensions/sources/deerflow-extension-demo" }]
+extensions = [{ name = "harbor-extension-demo", directory = "extensions/sources/harbor-extension-demo" }]
 
 [[package]]
-name = "deerflow-harness"
+name = "harbor-harness"
 version = "0.0.0"
 source = { editable = "packages/harness" }
 
 [[package]]
-name = "deerflow-extension-api"
+name = "harbor-extension-api"
 version = "0.0.0"
 source = { editable = "packages/extension-api" }
 
 [[package]]
-name = "deerflow-extension-demo"
+name = "harbor-extension-demo"
 version = "1.0.0"
-source = { directory = "extensions/sources/deerflow-extension-demo" }
+source = { directory = "extensions/sources/harbor-extension-demo" }
 
 [[package]]
 name = "git-extension"
@@ -1048,7 +1048,7 @@ version = "1.0.0"
         encoding="utf-8",
     )
 
-    with caplog.at_level("WARNING", logger="deerflow.extensions.manager"):
+    with caplog.at_level("WARNING", logger="harbor.extensions.manager"):
         _validate_locked_local_sources(lock_path, backend)
 
     assert "loopback" in caplog.text
@@ -1082,7 +1082,7 @@ wheels = [
         encoding="utf-8",
     )
 
-    with caplog.at_level("WARNING", logger="deerflow.extensions.manager"):
+    with caplog.at_level("WARNING", logger="harbor.extensions.manager"):
         _validate_locked_local_sources(lock_path, backend)
 
     assert caplog.text == ""
@@ -1105,7 +1105,7 @@ version = "0.0.0"
 source = {{ virtual = "." }}
 
 [[package]]
-name = "deerflow-harness"
+name = "harbor-harness"
 version = "0.0.0"
 source = {{ editable = "{workspace_member.as_posix()}" }}
 """,
@@ -1117,7 +1117,7 @@ source = {{ editable = "{workspace_member.as_posix()}" }}
 
 
 def test_file_urls_are_rejected_because_they_cannot_enter_the_docker_build_context(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
 
@@ -1126,7 +1126,7 @@ def test_file_urls_are_rejected_because_they_cannot_enter_the_docker_build_conte
 
 
 def test_install_rolls_back_when_the_declared_entry_point_cannot_be_imported(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -1140,23 +1140,23 @@ def test_install_rolls_back_when_the_declared_entry_point_cannot_be_imported(tmp
 
     assert pyproject.read_bytes() == original
     assert not (root / "backend" / "uv.lock").exists()
-    assert not (root / "backend" / "extensions" / "sources" / "deerflow-extension-demo").exists()
+    assert not (root / "backend" / "extensions" / "sources" / "harbor-extension-demo").exists()
     assert yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8")).get("plugins") is None
 
 
 @pytest.mark.parametrize(
     "source",
     [
-        "deerflow-extension-demo @ ../outside",
-        "../outside/deerflow-extension-demo",
-        "deerflow-extension-demo @ /outside/demo.whl",
+        "harbor-extension-demo @ ../outside",
+        "../outside/harbor-extension-demo",
+        "harbor-extension-demo @ /outside/demo.whl",
     ],
 )
 def test_relative_or_absolute_direct_paths_must_use_the_managed_directory_snapshot(
     tmp_path: Path,
     source: str,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     pyproject = root / "backend" / "pyproject.toml"
@@ -1170,7 +1170,7 @@ def test_relative_or_absolute_direct_paths_must_use_the_managed_directory_snapsh
 
 
 def test_install_preserves_unrelated_config_comments_and_layout(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -1203,7 +1203,7 @@ database:
 
 
 def test_toggle_preserves_the_next_section_header_and_crlf_style(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     config_path = root / "config.yaml"
@@ -1211,7 +1211,7 @@ def test_toggle_preserves_the_next_section_header_and_crlf_style(tmp_path: Path)
         b"config_version: 1\r\n"
         b"plugins:\r\n"
         b"  - name: demo\r\n"
-        b"    package: deerflow-extension-demo\r\n"
+        b"    package: harbor-extension-demo\r\n"
         b"    use: demo_extension:install\r\n"
         b"    enabled: true\r\n"
         b"    config:\r\n"
@@ -1233,12 +1233,12 @@ def test_toggle_preserves_the_next_section_header_and_crlf_style(tmp_path: Path)
     assert parsed["plugins"][0]["enabled"] is False
 
 
-def test_deerflow_extensions_disable_keeps_the_plugin_configuration(
+def test_harbor_extensions_disable_keeps_the_plugin_configuration(
     tmp_path: Path,
     monkeypatch,
     capsys,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     config_path = root / "config.yaml"
@@ -1248,7 +1248,7 @@ def test_deerflow_extensions_disable_keeps_the_plugin_configuration(
 config_version: 1
 plugins:
   - name: demo
-    package: deerflow-extension-demo
+    package: harbor-extension-demo
     use: demo_extension:install
     enabled: true
     required: true
@@ -1257,9 +1257,9 @@ plugins:
 """,
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(root))
 
-    exit_code = deerflow_main(["extensions", "disable", "demo"])
+    exit_code = harbor_main(["extensions", "disable", "demo"])
 
     assert exit_code == 0
     assert "Disabled demo" in capsys.readouterr().out
@@ -1267,7 +1267,7 @@ plugins:
     assert updated["plugins"] == [
         {
             "name": "demo",
-            "package": "deerflow-extension-demo",
+            "package": "harbor-extension-demo",
             "use": "demo_extension:install",
             "enabled": False,
             "required": True,
@@ -1281,23 +1281,23 @@ def test_hidden_name_env_option_reads_the_extension_name_outside_the_shell_recip
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     config_path = root / "config.yaml"
     config_path.write_text(
-        "plugins:\n  - name: demo\n    package: deerflow-extension-demo\n    use: demo_extension:install\n    enabled: true\n",
+        "plugins:\n  - name: demo\n    package: harbor-extension-demo\n    use: demo_extension:install\n    enabled: true\n",
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
-    monkeypatch.setenv("DEER_FLOW_EXTENSION_NAME", "demo")
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("HARBOR_EXTENSION_NAME", "demo")
 
-    exit_code = deerflow_main(
+    exit_code = harbor_main(
         [
             "extensions",
             "disable",
             "--name-env",
-            "__deerflow_extension_name__",
+            "__harbor_extension_name__",
         ]
     )
 
@@ -1305,12 +1305,12 @@ def test_hidden_name_env_option_reads_the_extension_name_outside_the_shell_recip
     assert yaml.safe_load(config_path.read_text(encoding="utf-8"))["plugins"][0]["enabled"] is False
 
 
-def test_deerflow_extensions_enable_reactivates_a_configured_plugin(
+def test_harbor_extensions_enable_reactivates_a_configured_plugin(
     tmp_path: Path,
     monkeypatch,
     capsys,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     config_path = root / "config.yaml"
@@ -1319,7 +1319,7 @@ def test_deerflow_extensions_enable_reactivates_a_configured_plugin(
 config_version: 1
 plugins:
   - name: demo
-    package: deerflow-extension-demo
+    package: harbor-extension-demo
     use: demo_extension:install
     enabled: false
     required: true
@@ -1327,9 +1327,9 @@ plugins:
 """,
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(root))
 
-    exit_code = deerflow_main(["extensions", "enable", "demo"])
+    exit_code = harbor_main(["extensions", "enable", "demo"])
 
     assert exit_code == 0
     assert "Enabled demo" in capsys.readouterr().out
@@ -1338,26 +1338,26 @@ plugins:
 
 
 def test_distribution_identifier_uses_pep_503_normalization(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     config_path = root / "config.yaml"
     config_path.write_text(
-        "plugins:\n  - name: demo\n    package: DeerFlow_Extension.Demo\n    use: demo_extension:install\n    enabled: true\n",
+        "plugins:\n  - name: demo\n    package: Harbor_Extension.Demo\n    use: demo_extension:install\n    enabled: true\n",
         encoding="utf-8",
     )
 
-    ExtensionManager(root).set_enabled("deerflow-extension-demo", enabled=False)
+    ExtensionManager(root).set_enabled("harbor-extension-demo", enabled=False)
 
     assert yaml.safe_load(config_path.read_text(encoding="utf-8"))["plugins"][0]["enabled"] is False
 
 
-def test_deerflow_extensions_list_reports_activation_and_package(
+def test_harbor_extensions_list_reports_activation_and_package(
     tmp_path: Path,
     monkeypatch,
     capsys,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     (root / "config.yaml").write_text(
@@ -1365,7 +1365,7 @@ def test_deerflow_extensions_list_reports_activation_and_package(
 config_version: 1
 plugins:
   - name: demo
-    package: deerflow-extension-demo
+    package: harbor-extension-demo
     use: demo_extension:install
     enabled: true
     required: true
@@ -1373,15 +1373,15 @@ plugins:
 """,
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(root))
 
-    exit_code = deerflow_main(["extensions", "list"])
+    exit_code = harbor_main(["extensions", "list"])
 
     assert exit_code == 0
     output = capsys.readouterr().out
     assert "demo" in output
     assert "enabled" in output
-    assert "deerflow-extension-demo" in output
+    assert "harbor-extension-demo" in output
     assert "demo_extension:install" in output
 
 
@@ -1390,17 +1390,17 @@ def test_cli_reports_invalid_config_without_a_traceback(
     monkeypatch,
     capsys,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     (root / "config.yaml").write_text("plugins: [\n", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(root))
 
-    exit_code = deerflow_main(["extensions", "list"])
+    exit_code = harbor_main(["extensions", "list"])
 
     captured = capsys.readouterr()
     assert exit_code == 1
-    assert "invalid DeerFlow config YAML" in captured.err
+    assert "invalid Harbor config YAML" in captured.err
     assert "Traceback" not in captured.err
 
 
@@ -1409,22 +1409,22 @@ def test_cli_reports_invalid_config_without_a_traceback(
     [42, {"name": "missing-use"}],
     ids=["non-mapping", "missing-use"],
 )
-def test_deerflow_extensions_list_rejects_entries_the_runtime_schema_rejects(
+def test_harbor_extensions_list_rejects_entries_the_runtime_schema_rejects(
     tmp_path: Path,
     monkeypatch,
     capsys,
     malformed_plugin: object,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     (root / "config.yaml").write_text(
         yaml.safe_dump({"config_version": 1, "plugins": [malformed_plugin]}, sort_keys=False),
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(root))
 
-    exit_code = deerflow_main(["extensions", "list"])
+    exit_code = harbor_main(["extensions", "list"])
 
     captured = capsys.readouterr()
     assert exit_code == 1
@@ -1433,37 +1433,37 @@ def test_deerflow_extensions_list_rejects_entries_the_runtime_schema_rejects(
     assert "Traceback" not in captured.err
 
 
-def test_deerflow_extensions_remove_uninstalls_dependency_source_and_activation(
+def test_harbor_extensions_remove_uninstalls_dependency_source_and_activation(
     tmp_path: Path,
     monkeypatch,
     capsys,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
     _write_host_project(root)
     _write_local_extension(source)
     ExtensionManager(root).install(str(source), yes=True)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(root))
 
-    exit_code = deerflow_main(["extensions", "remove", "demo"])
+    exit_code = harbor_main(["extensions", "remove", "demo"])
 
     assert exit_code == 0
     output = capsys.readouterr().out
     assert "Removed demo" in output
-    assert "Restart DeerFlow" in output
+    assert "Restart Harbor" in output
     config = yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8"))
     assert config["plugins"] == []
-    assert not (root / "backend" / "extensions" / "sources" / "deerflow-extension-demo").exists()
+    assert not (root / "backend" / "extensions" / "sources" / "harbor-extension-demo").exists()
     pyproject = (root / "backend" / "pyproject.toml").read_text(encoding="utf-8")
-    assert "deerflow-extension-demo" not in pyproject
+    assert "harbor-extension-demo" not in pyproject
 
 
 def test_remove_one_configured_instance_keeps_its_shared_distribution_runnable(
     tmp_path: Path,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -1477,7 +1477,7 @@ def test_remove_one_configured_instance_keeps_its_shared_distribution_runnable(
     second = {
         **installed,
         "name": "second",
-        "package": "DeerFlow_Extension.Demo",
+        "package": "Harbor_Extension.Demo",
         "config": {"instance": 2},
     }
     config_path.write_text(
@@ -1493,7 +1493,7 @@ def test_remove_one_configured_instance_keeps_its_shared_distribution_runnable(
     assert removed == "first"
     assert yaml.safe_load(config_path.read_text(encoding="utf-8"))["plugins"] == [second]
     assert (pyproject_path.read_bytes(), lock_path.read_bytes()) == dependency_files_before
-    assert (root / "backend" / "extensions" / "sources" / "deerflow-extension-demo").is_dir()
+    assert (root / "backend" / "extensions" / "sources" / "harbor-extension-demo").is_dir()
     _assert_demo_entry_point_loads(root / "backend")
 
 
@@ -1502,23 +1502,23 @@ def test_install_prompts_for_trust_when_yes_is_not_supplied(
     monkeypatch,
     capsys,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
     _write_host_project(root)
     _write_local_extension(source)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(root))
     monkeypatch.setattr("builtins.input", lambda _prompt: "yes")
 
-    exit_code = deerflow_main(["extensions", "install", str(source)])
+    exit_code = harbor_main(["extensions", "install", str(source)])
 
     assert exit_code == 0
     assert "executes code with Gateway privileges" in capsys.readouterr().out
 
 
 def test_failed_entry_point_discovery_rolls_back_dependency_and_lock(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "broken-git-source"
     root.mkdir()
     source.mkdir()
@@ -1544,7 +1544,7 @@ def test_failed_entry_point_discovery_rolls_back_dependency_and_lock(tmp_path: P
         [
             str(root / "backend" / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")),
             "-c",
-            "from importlib.metadata import PackageNotFoundError, version; \ntry: version('deerflow-extension-demo')\nexcept PackageNotFoundError: raise SystemExit(0)\nraise SystemExit(1)",
+            "from importlib.metadata import PackageNotFoundError, version; \ntry: version('harbor-extension-demo')\nexcept PackageNotFoundError: raise SystemExit(0)\nraise SystemExit(1)",
         ],
         check=False,
     )
@@ -1555,7 +1555,7 @@ def test_failed_install_does_not_overwrite_a_concurrent_operator_config_edit(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -1563,7 +1563,7 @@ def test_failed_install_does_not_overwrite_a_concurrent_operator_config_edit(
     _write_local_extension(source)
     config_path = root / "config.yaml"
     operator_edit = "config_version: 1\nlog_level: debug # edited during install\n"
-    from deerflow.extensions import manager as manager_module
+    from harbor.extensions import manager as manager_module
 
     original_sync = manager_module._sync_environment
     calls = 0
@@ -1576,7 +1576,7 @@ def test_failed_install_does_not_overwrite_a_concurrent_operator_config_edit(
             raise RuntimeError("simulated dependency sync failure")
         return original_sync(*args, **kwargs)
 
-    monkeypatch.setattr("deerflow.extensions.manager._sync_environment", _fail_after_operator_edit)
+    monkeypatch.setattr("harbor.extensions.manager._sync_environment", _fail_after_operator_edit)
 
     with pytest.raises(RuntimeError, match="sync failure"):
         ExtensionManager(root).install(str(source), yes=True)
@@ -1588,7 +1588,7 @@ def test_failed_install_preserves_a_concurrent_dependency_file_edit(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -1603,20 +1603,20 @@ def test_failed_install_preserves_a_concurrent_dependency_file_edit(
         )
         raise RuntimeError("simulated dependency sync failure")
 
-    monkeypatch.setattr("deerflow.extensions.manager._sync_environment", _fail_after_operator_edit)
+    monkeypatch.setattr("harbor.extensions.manager._sync_environment", _fail_after_operator_edit)
 
     with pytest.raises(RuntimeError, match="recovery.*dependency"):
         ExtensionManager(root).install(str(source), yes=True)
 
     assert "# operator edit during install" in pyproject_path.read_text(encoding="utf-8")
-    assert (root / "backend" / "extensions" / "sources" / "deerflow-extension-demo").is_dir()
+    assert (root / "backend" / "extensions" / "sources" / "harbor-extension-demo").is_dir()
 
 
 def test_uv_add_partial_writes_are_rolled_back_when_the_command_fails(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -1638,19 +1638,19 @@ def test_uv_add_partial_writes_are_rolled_back_when_the_command_fails(
             lock_path.write_text("partial uv lock write\n", encoding="utf-8")
             raise subprocess.CalledProcessError(1, command)
 
-    monkeypatch.setattr("deerflow.extensions.manager._run_uv", _partially_write_then_fail)
+    monkeypatch.setattr("harbor.extensions.manager._run_uv", _partially_write_then_fail)
 
     with pytest.raises(subprocess.CalledProcessError):
         ExtensionManager(root).install(str(source), yes=True)
 
     assert (pyproject_path.read_bytes(), config_path.read_bytes()) == before
     assert not lock_path.exists()
-    assert not (root / "backend" / "extensions" / "sources" / "deerflow-extension-demo").exists()
+    assert not (root / "backend" / "extensions" / "sources" / "harbor-extension-demo").exists()
     assert uv_commands == ["add", "sync"]
 
 
 def test_local_install_rejects_symlinks_before_copying_or_resolving(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -1670,7 +1670,7 @@ def test_local_install_rejects_symlinks_before_copying_or_resolving(tmp_path: Pa
 
 @pytest.mark.skipif(os.name == "nt", reason="named pipes are POSIX-specific")
 def test_local_install_rejects_special_files_before_snapshotting(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -1692,7 +1692,7 @@ def test_local_install_rejects_likely_secret_files(
     tmp_path: Path,
     secret_name: str,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -1711,7 +1711,7 @@ def test_local_install_rejects_distribution_names_that_escape_the_managed_root(
     tmp_path: Path,
     distribution: str,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -1725,7 +1725,7 @@ def test_local_install_rejects_distribution_names_that_escape_the_managed_root(
 
 
 def test_install_adopts_an_existing_manual_plugin_instead_of_loading_it_twice(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -1753,7 +1753,7 @@ plugins:
             "required": False,
             "config": {"label": "keep-this"},
             "name": "demo",
-            "package": "deerflow-extension-demo",
+            "package": "harbor-extension-demo",
             "enabled": True,
         }
     ]
@@ -1768,12 +1768,12 @@ plugins:
             "config": {"keep": True},
         },
         {
-            "package": "deerflow-extension-demo",
+            "package": "harbor-extension-demo",
             "use": "other_extension:install",
             "config": {"keep": True},
         },
         {
-            "package": "deerflow_extension.demo",
+            "package": "harbor_extension.demo",
             "use": "other_extension:install",
             "config": {"keep": True},
         },
@@ -1783,7 +1783,7 @@ def test_install_rejects_identity_collisions_with_a_different_entry_point(
     tmp_path: Path,
     configured_plugin: dict[str, object],
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -1800,12 +1800,12 @@ def test_install_rejects_identity_collisions_with_a_different_entry_point(
         ExtensionManager(root).install(str(source), yes=True)
 
     assert config_path.read_text(encoding="utf-8") == original
-    assert not (root / "backend" / "extensions" / "sources" / "deerflow-extension-demo").exists()
-    assert "deerflow-extension-demo" not in (root / "backend" / "pyproject.toml").read_text(encoding="utf-8")
+    assert not (root / "backend" / "extensions" / "sources" / "harbor-extension-demo").exists()
+    assert "harbor-extension-demo" not in (root / "backend" / "pyproject.toml").read_text(encoding="utf-8")
 
 
 def test_install_replaces_inline_empty_plugins_with_one_schema_valid_block(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -1825,7 +1825,7 @@ def test_install_replaces_inline_empty_plugins_with_one_schema_valid_block(tmp_p
     assert config["log_level"] == "info"
     parsed = ExtensionSpec.model_validate(config["plugins"][0])
     assert parsed.name == "demo"
-    assert parsed.package == "deerflow-extension-demo"
+    assert parsed.package == "harbor-extension-demo"
     assert parsed.enabled is True
 
 
@@ -1837,12 +1837,12 @@ def test_disable_replaces_nonempty_flow_style_plugins_without_duplicate_key(
     tmp_path: Path,
     plugins_key: str,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     config_path = root / "config.yaml"
     config_path.write_text(
-        f'{plugins_key}: [{{name: demo, package: deerflow-extension-demo, use: "demo_extension:install", enabled: true}}]\nlog_level: info\n',
+        f'{plugins_key}: [{{name: demo, package: harbor-extension-demo, use: "demo_extension:install", enabled: true}}]\nlog_level: info\n',
         encoding="utf-8",
     )
 
@@ -1858,7 +1858,7 @@ def test_disable_replaces_nonempty_flow_style_plugins_without_duplicate_key(
 def test_toggle_rejects_duplicate_top_level_plugins_keys_without_mutating_config(
     tmp_path: Path,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     config_path = root / "config.yaml"
@@ -1867,7 +1867,7 @@ plugins: []
 log_level: info
 "plugins":
   - name: demo
-    package: deerflow-extension-demo
+    package: harbor-extension-demo
     use: demo_extension:install
     enabled: true
 """
@@ -1884,7 +1884,7 @@ def test_plugins_rewrite_preserves_the_next_quoted_or_plain_top_level_section(
     tmp_path: Path,
     next_key: str,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     config_path = root / "config.yaml"
@@ -1907,7 +1907,7 @@ def test_plugins_rewrite_preserves_a_following_section_with_an_unconventional_ke
 ) -> None:
     """`AppConfig` allows extra top-level keys, so the managed rewrite must not
     assume the next section is named like a Python identifier."""
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     config_path = root / "config.yaml"
@@ -1926,7 +1926,7 @@ def test_plugins_rewrite_preserves_a_following_section_with_an_unconventional_ke
 def test_plugins_rewrite_preserves_trailing_content_below_a_final_plugins_block(tmp_path: Path) -> None:
     """The manager appends `plugins:` at end of file, so the steady-state shape
     has no following key; trailing operator notes still must survive a toggle."""
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     config_path = root / "config.yaml"
@@ -1945,7 +1945,7 @@ def test_plugins_rewrite_preserves_trailing_content_below_a_final_plugins_block(
 
 
 def test_null_plugins_is_treated_as_the_runtime_default_and_can_be_managed(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     config_path = root / "config.yaml"
@@ -1956,19 +1956,19 @@ def test_null_plugins_is_treated_as_the_runtime_default_and_can_be_managed(tmp_p
 
 
 def test_list_uses_the_same_boolean_coercion_as_the_runtime_loader(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     (root / "config.yaml").write_text(
         """\
 plugins:
   - name: numeric
-    package: deerflow-extension-numeric
+    package: harbor-extension-numeric
     use: numeric_extension:install
     enabled: 0
     required: 1
   - name: yaml-booleans
-    package: deerflow-extension-yaml-booleans
+    package: harbor-extension-yaml-booleans
     use: yaml_boolean_extension:install
     enabled: yes
     required: no
@@ -1988,7 +1988,7 @@ def test_cli_install_updates_the_runtime_selected_config_file(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     runtime_config = tmp_path / "deployment.yaml"
     root.mkdir()
@@ -1998,10 +1998,10 @@ def test_cli_install_updates_the_runtime_selected_config_file(
     root_config = root / "config.yaml"
     original_root_config = root_config.read_bytes()
     runtime_config.write_text("config_version: 1\n", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(runtime_config))
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(runtime_config))
 
-    assert deerflow_main(["extensions", "install", str(source), "--yes"]) == 0
+    assert harbor_main(["extensions", "install", str(source), "--yes"]) == 0
 
     assert root_config.read_bytes() == original_root_config
     runtime = yaml.safe_load(runtime_config.read_text(encoding="utf-8"))
@@ -2009,7 +2009,7 @@ def test_cli_install_updates_the_runtime_selected_config_file(
 
 
 def test_manager_falls_back_to_the_legacy_backend_config_path(tmp_path: Path) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     (root / "config.yaml").unlink()
@@ -2023,7 +2023,7 @@ def test_remove_rolls_back_package_lock_config_source_and_environment_when_confi
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -2034,7 +2034,7 @@ def test_remove_rolls_back_package_lock_config_source_and_environment_when_confi
     pyproject_path = root / "backend" / "pyproject.toml"
     lock_path = root / "backend" / "uv.lock"
     config_path = root / "config.yaml"
-    managed_source = root / "backend" / "extensions" / "sources" / "deerflow-extension-demo"
+    managed_source = root / "backend" / "extensions" / "sources" / "harbor-extension-demo"
     before = (
         pyproject_path.read_bytes(),
         lock_path.read_bytes(),
@@ -2044,7 +2044,7 @@ def test_remove_rolls_back_package_lock_config_source_and_environment_when_confi
     def _fail_replace(_source, _target):
         raise OSError("simulated config replacement failure")
 
-    monkeypatch.setattr("deerflow.extensions.manager.os.replace", _fail_replace)
+    monkeypatch.setattr("harbor.extensions.manager.os.replace", _fail_replace)
 
     with pytest.raises(OSError, match="replacement failure"):
         manager.remove("demo")
@@ -2055,7 +2055,7 @@ def test_remove_rolls_back_package_lock_config_source_and_environment_when_confi
         [
             str(root / "backend" / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")),
             "-c",
-            "from importlib.metadata import version; assert version('deerflow-extension-demo') == '1.0.0'",
+            "from importlib.metadata import version; assert version('harbor-extension-demo') == '1.0.0'",
         ],
         check=False,
     )
@@ -2066,7 +2066,7 @@ def test_failed_remove_preserves_a_concurrent_operator_config_edit(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -2076,7 +2076,7 @@ def test_failed_remove_preserves_a_concurrent_operator_config_edit(
     manager.install(str(source), yes=True)
     config_path = root / "config.yaml"
     operator_edit = "config_version: 1\nplugins: []\nlog_level: debug # edited during remove\n"
-    from deerflow.extensions import manager as manager_module
+    from harbor.extensions import manager as manager_module
 
     original_sync = manager_module._sync_environment
     calls = 0
@@ -2089,7 +2089,7 @@ def test_failed_remove_preserves_a_concurrent_operator_config_edit(
             raise RuntimeError("simulated dependency sync failure")
         return original_sync(*args, **kwargs)
 
-    monkeypatch.setattr("deerflow.extensions.manager._sync_environment", _fail_after_operator_edit)
+    monkeypatch.setattr("harbor.extensions.manager._sync_environment", _fail_after_operator_edit)
 
     with pytest.raises(
         RuntimeError,
@@ -2098,14 +2098,14 @@ def test_failed_remove_preserves_a_concurrent_operator_config_edit(
         manager.remove("demo")
 
     assert config_path.read_text(encoding="utf-8") == operator_edit
-    assert (root / "backend" / "extensions" / "sources" / "deerflow-extension-demo").is_dir()
+    assert (root / "backend" / "extensions" / "sources" / "harbor-extension-demo").is_dir()
 
 
 def test_failed_remove_preserves_a_concurrent_dependency_file_edit(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -2122,13 +2122,13 @@ def test_failed_remove_preserves_a_concurrent_dependency_file_edit(
         )
         raise RuntimeError("simulated dependency sync failure")
 
-    monkeypatch.setattr("deerflow.extensions.manager._sync_environment", _fail_after_operator_edit)
+    monkeypatch.setattr("harbor.extensions.manager._sync_environment", _fail_after_operator_edit)
 
     with pytest.raises(RuntimeError, match="recovery.*dependency"):
         manager.remove("demo")
 
     assert "# operator edit during remove" in pyproject_path.read_text(encoding="utf-8")
-    assert (root / "backend" / "extensions" / "sources" / "deerflow-extension-demo").is_dir()
+    assert (root / "backend" / "extensions" / "sources" / "harbor-extension-demo").is_dir()
     assert yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8"))["plugins"] == []
 
 
@@ -2136,7 +2136,7 @@ def test_uv_remove_partial_writes_are_rolled_back_when_the_command_fails(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -2147,7 +2147,7 @@ def test_uv_remove_partial_writes_are_rolled_back_when_the_command_fails(
     pyproject_path = root / "backend" / "pyproject.toml"
     lock_path = root / "backend" / "uv.lock"
     config_path = root / "config.yaml"
-    managed_source = root / "backend" / "extensions" / "sources" / "deerflow-extension-demo"
+    managed_source = root / "backend" / "extensions" / "sources" / "harbor-extension-demo"
     before = (pyproject_path.read_bytes(), lock_path.read_bytes(), config_path.read_bytes())
     uv_commands: list[str] = []
 
@@ -2164,7 +2164,7 @@ def test_uv_remove_partial_writes_are_rolled_back_when_the_command_fails(
             )
             raise subprocess.CalledProcessError(1, command)
 
-    monkeypatch.setattr("deerflow.extensions.manager._run_uv", _partially_write_then_fail)
+    monkeypatch.setattr("harbor.extensions.manager._run_uv", _partially_write_then_fail)
 
     with pytest.raises(subprocess.CalledProcessError):
         manager.remove("demo")
@@ -2179,15 +2179,15 @@ def test_cli_reports_uv_install_failure_without_traceback_or_partial_state(
     monkeypatch,
     capsys,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     pyproject_path = root / "backend" / "pyproject.toml"
     config_path = root / "config.yaml"
     original = (pyproject_path.read_bytes(), config_path.read_bytes())
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(root))
 
-    exit_code = deerflow_main(["extensions", "install", "not a valid @ requirement @@", "--yes"])
+    exit_code = harbor_main(["extensions", "install", "not a valid @ requirement @@", "--yes"])
 
     captured = capsys.readouterr()
     assert exit_code == 1
@@ -2201,14 +2201,14 @@ def test_cli_reports_uv_install_failure_without_traceback_or_partial_state(
     [
         "git+https://token@example.com/acme/demo.git@0123456789012345678901234567890123456789",
         "https://user:password@example.com/demo.whl",
-        "deerflow-extension-demo @ https://user:password@example.com/demo.whl",
+        "harbor-extension-demo @ https://user:password@example.com/demo.whl",
     ],
 )
 def test_remote_sources_with_embedded_credentials_are_rejected_before_uv(
     tmp_path: Path,
     source: str,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     original = (root / "backend" / "pyproject.toml").read_bytes()
@@ -2272,16 +2272,16 @@ def test_benign_query_parameters_remain_installable(source: str) -> None:
 @pytest.mark.parametrize(
     "source",
     [
-        "git+ssh://git@github.com/acme/deerflow-extension-demo.git@main",
-        "deerflow-extension-demo @ git+ssh://git@github.com/acme/deerflow-extension-demo.git@main",
-        "ssh://git@github.com/acme/deerflow-extension-demo.git@main",
+        "git+ssh://git@github.com/acme/harbor-extension-demo.git@main",
+        "harbor-extension-demo @ git+ssh://git@github.com/acme/harbor-extension-demo.git@main",
+        "ssh://git@github.com/acme/harbor-extension-demo.git@main",
     ],
 )
 def test_remote_git_ssh_sources_are_rejected_before_uv(
     tmp_path: Path,
     source: str,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     pyproject_path = root / "backend" / "pyproject.toml"
@@ -2297,10 +2297,10 @@ def test_remote_git_ssh_sources_are_rejected_before_uv(
 @pytest.mark.parametrize(
     "source",
     [
-        "git@github.com:acme/deerflow-extension-demo.git",
-        "git+git@github.com:acme/deerflow-extension-demo.git",
-        "deerflow-extension-demo @ git+git@github.com:acme/deerflow-extension-demo.git",
-        "deploy@internal.example:acme/deerflow-extension-demo.git",
+        "git@github.com:acme/harbor-extension-demo.git",
+        "git+git@github.com:acme/harbor-extension-demo.git",
+        "harbor-extension-demo @ git+git@github.com:acme/harbor-extension-demo.git",
+        "deploy@internal.example:acme/harbor-extension-demo.git",
     ],
 )
 def test_git_ssh_shorthand_points_at_the_https_correction(source: str) -> None:
@@ -2320,18 +2320,18 @@ def test_cli_rejects_git_ssh_without_traceback_or_partial_state(
     monkeypatch,
     capsys,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     pyproject_path = root / "backend" / "pyproject.toml"
     original = pyproject_path.read_bytes()
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(root))
 
-    exit_code = deerflow_main(
+    exit_code = harbor_main(
         [
             "extensions",
             "install",
-            "git+ssh://git@github.com/acme/deerflow-extension-demo.git@main",
+            "git+ssh://git@github.com/acme/harbor-extension-demo.git@main",
             "--yes",
         ]
     )
@@ -2347,8 +2347,8 @@ def test_cli_rejects_git_ssh_without_traceback_or_partial_state(
 @pytest.mark.parametrize(
     "source",
     [
-        "git+https://github.com/acme/deerflow-extension-demo.git@0123456789012345678901234567890123456789",
-        "deerflow-extension-demo @ git+https://github.com/acme/deerflow-extension-demo.git@0123456789012345678901234567890123456789",
+        "git+https://github.com/acme/harbor-extension-demo.git@0123456789012345678901234567890123456789",
+        "harbor-extension-demo @ git+https://github.com/acme/harbor-extension-demo.git@0123456789012345678901234567890123456789",
     ],
 )
 def test_public_git_https_sources_remain_allowed(source: str) -> None:
@@ -2359,7 +2359,7 @@ def test_public_git_https_sources_remain_allowed(source: str) -> None:
     "source",
     [
         "http://packages.example/demo.whl",
-        "git+git://github.com/acme/deerflow-extension-demo.git@main",
+        "git+git://github.com/acme/harbor-extension-demo.git@main",
         "ftp://packages.example/demo.whl",
     ],
 )
@@ -2373,13 +2373,13 @@ def test_cli_never_echoes_rejected_source_credentials(
     monkeypatch,
     capsys,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(root))
     source = "https://operator:super-secret@example.com/extension.whl"
 
-    assert deerflow_main(["extensions", "install", source, "--yes"]) == 1
+    assert harbor_main(["extensions", "install", source, "--yes"]) == 1
 
     output = capsys.readouterr()
     assert "super-secret" not in output.out
@@ -2391,7 +2391,7 @@ def test_install_uses_one_controlled_uv_project_and_deferred_sync(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -2413,7 +2413,7 @@ def test_install_uses_one_controlled_uv_project_and_deferred_sync(
             return subprocess.CompletedProcess(command, 0)
         return subprocess.CompletedProcess(command, 0, stdout='[["demo", "demo_extension:install"]]\n')
 
-    monkeypatch.setattr("deerflow.extensions.manager.subprocess.run", _record_run)
+    monkeypatch.setattr("harbor.extensions.manager.subprocess.run", _record_run)
 
     ExtensionManager(root).install(str(source), yes=True)
 
@@ -2426,7 +2426,7 @@ def test_install_uses_one_controlled_uv_project_and_deferred_sync(
     assert add[-2] == "--"
     # The manager passes the snapshot's native relative path; compare as paths
     # so the assertion is separator-neutral.
-    assert Path(add[-1]) == Path("extensions/sources/deerflow-extension-demo")
+    assert Path(add[-1]) == Path("extensions/sources/harbor-extension-demo")
     assert ["--project", backend] == sync[sync.index("--project") : sync.index("--project") + 2]
     assert "--locked" in sync
     assert "--no-sync" not in sync
@@ -2481,7 +2481,7 @@ def test_install_validates_the_config_before_running_third_party_build_hooks(
     """`uv add`/`uv sync` execute the package's build backend, so a config the
     manager can never write to must be rejected before that code runs — not
     after it, via rollback."""
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -2498,7 +2498,7 @@ def test_install_validates_the_config_before_running_third_party_build_hooks(
         commands.append(list(command))
         return subprocess.CompletedProcess(command, 0, stdout="uv 0.11.1\n")
 
-    monkeypatch.setattr("deerflow.extensions.manager.subprocess.run", _record)
+    monkeypatch.setattr("harbor.extensions.manager.subprocess.run", _record)
 
     with pytest.raises(expected_error, match=message):
         ExtensionManager(root).install(str(source), yes=True)
@@ -2514,7 +2514,7 @@ def test_failed_recovery_sync_still_restores_the_dependency_files(
     """The recovery `uv sync` runs without `--locked` when the checkout had no
     lock, so uv writes one while resolving. If that sync then fails, the
     operator must not be left holding a lock file they never had."""
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -2532,7 +2532,7 @@ def test_failed_recovery_sync_still_restores_the_dependency_files(
             return subprocess.CompletedProcess(command, 0, stdout='[["demo", "demo_extension:install"]]\n')
         if command[1] == "add":
             pyproject_path.write_text(
-                original_pyproject.replace("extensions = []", 'extensions = ["deerflow-extension-demo"]'),
+                original_pyproject.replace("extensions = []", 'extensions = ["harbor-extension-demo"]'),
                 encoding="utf-8",
             )
             lock_path.write_text('version = 1\nrequires-python = ">=3.12"\n', encoding="utf-8")
@@ -2541,7 +2541,7 @@ def test_failed_recovery_sync_still_restores_the_dependency_files(
             lock_path.write_text("version = 1\n# written by the recovery resolve\n", encoding="utf-8")
         raise subprocess.CalledProcessError(1, command)
 
-    monkeypatch.setattr("deerflow.extensions.manager.subprocess.run", _run)
+    monkeypatch.setattr("harbor.extensions.manager.subprocess.run", _run)
 
     with pytest.raises(RuntimeError, match="original failure"):
         ExtensionManager(root).install(str(source), yes=True)
@@ -2557,7 +2557,7 @@ def test_interrupt_during_install_restores_files_without_a_recovery_resolve(
     """Ctrl-C must not be answered by blocking on a full dependency resolve: a
     second interrupt during that sync would escape the handler and strand the
     checkout mid-transaction."""
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -2576,7 +2576,7 @@ def test_interrupt_during_install_restores_files_without_a_recovery_resolve(
             return subprocess.CompletedProcess(command, 0, stdout='[["demo", "demo_extension:install"]]\n')
         if command[1] == "add":
             pyproject_path.write_text(
-                original_pyproject.replace("extensions = []", 'extensions = ["deerflow-extension-demo"]'),
+                original_pyproject.replace("extensions = []", 'extensions = ["harbor-extension-demo"]'),
                 encoding="utf-8",
             )
             lock_path.write_text('version = 1\nrequires-python = ">=3.12"\n', encoding="utf-8")
@@ -2584,7 +2584,7 @@ def test_interrupt_during_install_restores_files_without_a_recovery_resolve(
         syncs.append(list(command))
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("deerflow.extensions.manager.subprocess.run", _run)
+    monkeypatch.setattr("harbor.extensions.manager.subprocess.run", _run)
 
     with pytest.raises(KeyboardInterrupt):
         ExtensionManager(root).install(str(source), yes=True)
@@ -2592,7 +2592,7 @@ def test_interrupt_during_install_restores_files_without_a_recovery_resolve(
     assert len(syncs) == 1
     assert not lock_path.exists()
     assert pyproject_path.read_text(encoding="utf-8") == original_pyproject
-    assert not (backend / "extensions" / "sources" / "deerflow-extension-demo").exists()
+    assert not (backend / "extensions" / "sources" / "harbor-extension-demo").exists()
 
 
 def test_entry_point_discovery_tolerates_interpreter_startup_output(
@@ -2601,7 +2601,7 @@ def test_entry_point_discovery_tolerates_interpreter_startup_output(
 ) -> None:
     """A `sitecustomize`/`.pth` banner on the child interpreter's stdout must
     not roll back an otherwise-successful install with a JSON parse error."""
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -2621,7 +2621,7 @@ def test_entry_point_discovery_tolerates_interpreter_startup_output(
             stdout='vendor sitecustomize loaded\n[["demo", "demo_extension:install"]]\n',
         )
 
-    monkeypatch.setattr("deerflow.extensions.manager.subprocess.run", _run)
+    monkeypatch.setattr("harbor.extensions.manager.subprocess.run", _run)
 
     result = ExtensionManager(root).install(str(source), yes=True)
 
@@ -2632,7 +2632,7 @@ def test_install_rejects_uv_versions_without_no_workspace_support(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     source = tmp_path / "demo-source"
     root.mkdir()
     source.mkdir()
@@ -2646,7 +2646,7 @@ def test_install_rejects_uv_versions_without_no_workspace_support(
             return subprocess.CompletedProcess(command, 0, stdout="uv 0.7.20\n")
         return subprocess.CompletedProcess(command, 0)
 
-    monkeypatch.setattr("deerflow.extensions.manager.subprocess.run", _old_uv)
+    monkeypatch.setattr("harbor.extensions.manager.subprocess.run", _old_uv)
 
     with pytest.raises(RuntimeError, match="uv 0.8.0 or newer"):
         ExtensionManager(root).install(str(source), yes=True)
@@ -2659,7 +2659,7 @@ def test_remove_uses_deferred_uv_mutation_then_the_same_controlled_sync(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    root = tmp_path / "deer-flow"
+    root = tmp_path / "harbor"
     root.mkdir()
     _write_host_project(root)
     (root / "config.yaml").write_text(
@@ -2667,7 +2667,7 @@ def test_remove_uses_deferred_uv_mutation_then_the_same_controlled_sync(
 config_version: 1
 plugins:
   - name: demo
-    package: deerflow-extension-demo
+    package: harbor-extension-demo
     use: demo_extension:install
     enabled: true
     required: true
@@ -2688,7 +2688,7 @@ plugins:
                 (root / "backend" / "uv.lock").write_text('version = 1\nrequires-python = ">=3.12"\n', encoding="utf-8")
         return subprocess.CompletedProcess(command, 0)
 
-    monkeypatch.setattr("deerflow.extensions.manager.subprocess.run", _record_run)
+    monkeypatch.setattr("harbor.extensions.manager.subprocess.run", _record_run)
 
     ExtensionManager(root).remove("demo")
 
@@ -2697,7 +2697,7 @@ plugins:
     remove, sync = (uv_calls[0][0], uv_calls[1][0])
     assert ["--project", backend] == remove[remove.index("--project") : remove.index("--project") + 2]
     assert "--no-sync" in remove
-    assert remove[-2:] == ["--", "deerflow-extension-demo"]
+    assert remove[-2:] == ["--", "harbor-extension-demo"]
     assert ["--project", backend] == sync[sync.index("--project") : sync.index("--project") + 2]
     assert "--locked" in sync
     assert "--no-sync" not in sync
@@ -2726,8 +2726,8 @@ def test_dependency_sync_uses_the_same_configured_optional_extras_as_startup(
         encoding="utf-8",
     )
     monkeypatch.delenv("UV_EXTRAS", raising=False)
-    monkeypatch.delenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", raising=False)
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
+    monkeypatch.delenv("HARBOR_STREAM_BRIDGE_REDIS_URL", raising=False)
+    monkeypatch.delenv("HARBOR_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
 
     assert _detect_extra_flags(repository_root, config_path) == [
         "--extra",

@@ -2,7 +2,7 @@
 
 日期：2026-12-01
 状态：已实现（`feat/ddg-domain-filters` 分支）
-上游议题：[bytedance/deer-flow#8666](https://github.com/bytedance/deer-flow/issues/8666)
+上游议题：[badhope/harbor#8666](https://github.com/badhope/harbor/issues/8666)
 评审结论：**PROCEED，仅限本 spec 的域名过滤范围**。
 
 ## 1. 目标与验收一句话
@@ -18,9 +18,9 @@
 | 项目            | 当前行为                                                                   | 证据                                                                      |
 | --------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | 默认 provider   | `config.example.yaml` 默认启用 DDG，无需 API key                           | `config.example.yaml:980-987`                                             |
-| DDG 配置        | 只读取 `max_results`、`region`、`safesearch`、`backend`                    | `backend/packages/harness/deerflow/community/ddg_search/tools.py:194-204` |
+| DDG 配置        | 只读取 `max_results`、`region`、`safesearch`、`backend`                    | `backend/packages/harness/harbor/community/ddg_search/tools.py:194-204` |
 | DDG 输出        | `{query,total_results,results}`，结果行使用 `title/url/content`            | 同文件 `:222-237`                                                         |
-| Serper 域名规则 | 已有域名校验、IDNA 归一化、精确主机/子域匹配和排除优先                     | `backend/packages/harness/deerflow/community/serper/tools.py:110-171`     |
+| Serper 域名规则 | 已有域名校验、IDNA 归一化、精确主机/子域匹配和排除优先                     | `backend/packages/harness/harbor/community/serper/tools.py:110-171`     |
 | Serper 上游召回 | 另外把过滤条件改写为 Google `site:` 查询；本地匹配仍是最终边界             | 同文件 `:142-152,397-424`                                                 |
 | URL 安全        | DDG 在输出前调用 `safe_public_result_url`，不把域名过滤等同于 URL 安全策略 | `ddg_search/tools.py:222-229`                                             |
 
@@ -65,7 +65,7 @@ PY
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.ddg_search.tools:web_search_tool
+    use: harbor.community.ddg_search.tools:web_search_tool
     max_results: 5
     # include_domains: [docs.python.org, developer.mozilla.org]
     # exclude_domains: [ads.example.com]
@@ -96,7 +96,7 @@ tools:
 新增：
 
 ```text
-backend/packages/harness/deerflow/community/search_filters.py
+backend/packages/harness/harbor/community/search_filters.py
 ```
 
 将 Serper 当前下列通用逻辑移入该模块，并改为供两个 provider 使用的模块内公开函数：
@@ -135,7 +135,7 @@ matches_domain_scope(value: object, include: list[str], exclude: list[str]) -> b
    - 返回 `{"error": "<字段级错误>", "query": <原始 query>}`；
    - 不构造 DDGS client，不发起搜索；
    - `error` 字符串只含字段名和通用原因，不包含 query、任何已配置域名值或原始非法值；顶层 `query` 字段仍按现有错误 envelope 保留；
-   - 使用模块 provider logger（`deerflow.community.ddg_search.tools`）调用 `logger.error` 恰好一次；日志不得包含 query、任何域名值或原始非法值。
+   - 使用模块 provider logger（`harbor.community.ddg_search.tools`）调用 `logger.error` 恰好一次；日志不得包含 query、任何域名值或原始非法值。
 3. 按现状调用 `_search_text`。`query`、region、safesearch、backend、time range 和 `max_results` 的请求语义不变。
 4. 按下方三态表处理上游空结果；任一过滤列表非空时，即使 `_search_text` 返回 `[]` 也继续执行后续成功空结果路径。
 5. 若任一过滤列表非空，对上游结果逐条调用 `matches_domain_scope`：
@@ -191,11 +191,11 @@ ddgs 的精确 `No results found.` 哨兵不属于第一态：`_search_text` 已
 
 | 文件                                                              | 变更                                          |
 | ----------------------------------------------------------------- | --------------------------------------------- |
-| `backend/packages/harness/deerflow/community/search_filters.py`   | 新增共享域名规范化、列表解析和 URL scope 匹配 |
+| `backend/packages/harness/harbor/community/search_filters.py`   | 新增共享域名规范化、列表解析和 URL scope 匹配 |
 | `backend/packages/harness/pyproject.toml`                       | 声明共享助手直接使用的 `idna` 依赖                  |
-| `backend/packages/harness/deerflow/community/serper/tools.py`     | 切换到共享助手；保留 provider 专有查询逻辑    |
-| `backend/packages/harness/deerflow/community/ddg_search/tools.py` | 读取、校验并应用两个可选过滤列表              |
-| `backend/packages/harness/deerflow/community/ddg_search/AGENTS.md` | 更新上游失败与两类空结果的三态契约            |
+| `backend/packages/harness/harbor/community/serper/tools.py`     | 切换到共享助手；保留 provider 专有查询逻辑    |
+| `backend/packages/harness/harbor/community/ddg_search/tools.py` | 读取、校验并应用两个可选过滤列表              |
+| `backend/packages/harness/harbor/community/ddg_search/AGENTS.md` | 更新上游失败与两类空结果的三态契约            |
 | `backend/tests/test_search_filters.py`                            | 新增共享纯函数边界测试                        |
 | `backend/tests/test_search_filters_single_owner.py`               | 新增 DDG/Serper 共享 owner 的 AST census gate   |
 | `backend/tests/test_provider_credentials_single_owner.py`         | docstring 改指 `community/search_filters.py::matches_domain_scope`；保持 gate 语义 |
@@ -227,7 +227,7 @@ ddgs 的精确 `No results found.` 哨兵不属于第一态：`_search_text` 已
 
 `test_search_filters_single_owner.py` 在最终变更中执行 single-owner source-pattern gate；运行时行为语义仍由 `test_ddg_search_tools.py` 和 `test_serper_domain_filters.py` 证明：
 
-- 定义 `SHARED_OWNER_PROVIDERS = {"ddg_search", "serper"}`。两个 provider 的 `tools.py` 必须能解析到对 `deerflow.community.search_filters` 的 import；允许 `Import` / `ImportFrom`、直接函数 import、module import 及 `as` alias，不强制某一种写法。
+- 定义 `SHARED_OWNER_PROVIDERS = {"ddg_search", "serper"}`。两个 provider 的 `tools.py` 必须能解析到对 `harbor.community.search_filters` 的 import；允许 `Import` / `ImportFrom`、直接函数 import、module import 及 `as` alias，不强制某一种写法。
 - 从共享 import 建立 module/function alias 映射，再检查解析后的 `domain_list` 和 `matches_domain_scope` 引用均存在；引用可以是 `Name` 或 `Attribute`。两次显式调用、generator、函数 alias 和 `search_filters.domain_list(...)` 都是合法形态，不得断言调用次数或固定 AST 调用形状。
 - `include_domains` 和 `exclude_domains` 只要求作为字符串常量出现在 module AST 中，不绑定其调用位置或出现次数。
 - census 只使用 `COMMUNITY_ROOT.glob("*/tools.py")`，不得改成 `rglob("*.py")`，避免把 `community/aio_sandbox/network_proxy.py` 的独立 IDNA 归一化误报为搜索过滤副本。
@@ -240,7 +240,7 @@ ddgs 的精确 `No results found.` 哨兵不属于第一态：`_search_text` 已
 - 未配置时，畸形 URL 行仍按现有逻辑保留并清洗；启用过滤后同类行被删除。
 - include/exclude 组合、精确主机、子域、IDNA 和排除优先通过完整 `web_search_tool.invoke` 路径验证。
 - 过滤路径分别覆盖：只有 `link` 时正常回退并参与匹配；`href=None, link=<合法 URL>` 和 `href="", link=<合法 URL>` 均不得回退到 `link`，两行都必须被丢弃。
-- 非法配置在 `_search_text` 之前失败；断言未调用搜索，caplog 恰好包含一条 `ERROR`，`record.name == "deerflow.community.ddg_search.tools"`，且日志不包含 query/域名值/非法原值。
+- 非法配置在 `_search_text` 之前失败；断言未调用搜索，caplog 恰好包含一条 `ERROR`，`record.name == "harbor.community.ddg_search.tools"`，且日志不包含 query/域名值/非法原值。
 - 同一失败路径中，`result["error"]` 不含 query、任何已配置域名值或原始非法值；仅顶层 `query` 字段保留原始 query。
 - 上游结果全部排除及上游空结果在启用过滤时均返回 `total_results: 0`；未启用过滤的空结果错误不变。
 - 启用过滤时，注入 `_search_text` 抛出 `DDGSearchError`，工具仍返回结构化 `error`，不得被成功空结果吞掉；测试必须断言失败注入确实触发，不得用工具不捕获的 `RuntimeError` 代替该路径。

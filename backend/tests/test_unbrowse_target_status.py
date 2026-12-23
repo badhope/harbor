@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY, normalize_tool_result
-from deerflow.community.unbrowse import tools
+from harbor.agents.middlewares.tool_result_meta import TOOL_META_KEY, normalize_tool_result
+from harbor.community.unbrowse import tools
 
 
 @pytest.mark.parametrize("structured", [False, True], ids=["text", "structured"])
@@ -195,7 +195,7 @@ def test_tool_call_preserves_target_http_status_artifact(monkeypatch, structured
     msg = _fetch_tool_call(monkeypatch, structured, {"title": "Page", "statusCode": status}, markdown=markdown)
     normalize_tool_result(msg, tool_call_id="tc-1")
     meta = msg.additional_kwargs[TOOL_META_KEY]
-    assert msg.artifact == {"deerflow_http_response": {"status_code": status}}
+    assert msg.artifact == {"harbor_http_response": {"status_code": status}}
     if status == 200 and not markdown:
         assert (meta["status"], meta["error_type"]) == ("error", "unknown")
     else:

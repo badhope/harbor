@@ -51,7 +51,7 @@ def _set_secret(monkeypatch: pytest.MonkeyPatch) -> None:
     ``monkeypatch.setenv``.
     """
     monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", SECRET)
-    monkeypatch.delenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
+    monkeypatch.delenv("HARBOR_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
 
 
 @pytest.fixture(autouse=True)
@@ -355,7 +355,7 @@ def test_unset_secret_rejects_with_503_by_default(client: TestClient, monkeypatc
     a restart).
     """
     monkeypatch.delenv("GITHUB_WEBHOOK_SECRET", raising=False)
-    monkeypatch.delenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
+    monkeypatch.delenv("HARBOR_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
     body = json.dumps({"zen": "ok"}).encode()
 
     with caplog.at_level("ERROR", logger="app.gateway.routers.github_webhooks"):
@@ -368,16 +368,16 @@ def test_unset_secret_rejects_with_503_by_default(client: TestClient, monkeypatc
     assert response.status_code == 503
     detail = response.json()["detail"]
     assert "GITHUB_WEBHOOK_SECRET" in detail
-    assert "DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS" in detail
+    assert "HARBOR_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS" in detail
     assert any("rejecting delivery" in rec.message for rec in caplog.records)
 
 
 def test_unset_secret_with_dev_optin_accepts_unverified(client: TestClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
-    """Explicit dev/loopback opt-in: ``DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS=1``
+    """Explicit dev/loopback opt-in: ``HARBOR_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS=1``
     causes the handler to accept unverified deliveries with a loud WARNING.
     """
     monkeypatch.delenv("GITHUB_WEBHOOK_SECRET", raising=False)
-    monkeypatch.setenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", "1")
+    monkeypatch.setenv("HARBOR_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", "1")
     body = json.dumps({"zen": "ok"}).encode()
 
     with caplog.at_level("WARNING", logger="app.gateway.routers.github_webhooks"):
@@ -397,7 +397,7 @@ def test_empty_string_secret_rejects_without_optin(client: TestClient, monkeypat
     the explicit unverified opt-in is set.
     """
     monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", "   ")
-    monkeypatch.delenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
+    monkeypatch.delenv("HARBOR_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
     body = json.dumps({"zen": "ok"}).encode()
     response = client.post(
         "/api/webhooks/github",
@@ -414,7 +414,7 @@ def test_unverified_optin_falsy_values_reject(client: TestClient, monkeypatch: p
     else — including 0/false/empty — keeps the fail-closed posture.
     """
     monkeypatch.delenv("GITHUB_WEBHOOK_SECRET", raising=False)
-    monkeypatch.setenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", value)
+    monkeypatch.setenv("HARBOR_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", value)
     body = json.dumps({"zen": "ok"}).encode()
     response = client.post(
         "/api/webhooks/github",
@@ -429,7 +429,7 @@ def test_unverified_optin_falsy_values_reject(client: TestClient, monkeypatch: p
 def test_unverified_optin_truthy_values_accept(client: TestClient, monkeypatch: pytest.MonkeyPatch, value: str) -> None:
     """Case-insensitive accepted truthy values for the dev opt-in."""
     monkeypatch.delenv("GITHUB_WEBHOOK_SECRET", raising=False)
-    monkeypatch.setenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", value)
+    monkeypatch.setenv("HARBOR_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", value)
     body = json.dumps({"zen": "ok"}).encode()
     response = client.post(
         "/api/webhooks/github",
@@ -445,20 +445,20 @@ def test_is_route_enabled_requires_secret_or_optin(monkeypatch: pytest.MonkeyPat
     mounting the router. Fail-closed: neither var set => route NOT mounted.
     """
     monkeypatch.delenv("GITHUB_WEBHOOK_SECRET", raising=False)
-    monkeypatch.delenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
+    monkeypatch.delenv("HARBOR_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
     assert github_webhooks.is_route_enabled() is False
 
     monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", "anything")
     assert github_webhooks.is_route_enabled() is True
 
     monkeypatch.delenv("GITHUB_WEBHOOK_SECRET", raising=False)
-    monkeypatch.setenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", "1")
+    monkeypatch.setenv("HARBOR_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", "1")
     assert github_webhooks.is_route_enabled() is True
 
     # Empty / whitespace-only secret is treated as unset, so the opt-in
     # alone decides.
     monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", "  ")
-    monkeypatch.delenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
+    monkeypatch.delenv("HARBOR_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
     assert github_webhooks.is_route_enabled() is False
 
 
@@ -804,7 +804,7 @@ def test_operator_default_mention_login_is_threaded_to_fanout(client: TestClient
     ``operator_default_mention_login`` to ``fanout_event``. Without this,
     the documented operator default is never honoured: an agent named
     ``coder`` with ``require_mention: true`` silently requires ``@coder``
-    mentions instead of the configured ``@deerflow-bot``.
+    mentions instead of the configured ``@harbor-bot``.
     """
     bus = MessageBus()
 
@@ -817,7 +817,7 @@ def test_operator_default_mention_login_is_threaded_to_fanout(client: TestClient
 
         def get_channel_config(self, name: str) -> dict | None:
             if name == "github":
-                return {"enabled": True, "default_mention_login": "deerflow-bot"}
+                return {"enabled": True, "default_mention_login": "harbor-bot"}
             return None
 
     import app.channels.service as service_module
@@ -851,7 +851,7 @@ def test_operator_default_mention_login_is_threaded_to_fanout(client: TestClient
     assert fake_fanout.await_count == 1
     # The kwarg must have been passed through with the configured value.
     _, kwargs = fake_fanout.await_args
-    assert kwargs["operator_default_mention_login"] == "deerflow-bot"
+    assert kwargs["operator_default_mention_login"] == "harbor-bot"
 
 
 def test_operator_default_mention_login_absent_passes_none(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -929,9 +929,9 @@ def test_webhook_issue_comment_blocks_external_mention_and_allows_owner(
     import yaml
 
     from app.gateway.github.registry import _invalidate_cache
-    from deerflow.config import paths as paths_module
+    from harbor.config import paths as paths_module
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
     monkeypatch.setattr(paths_module, "_paths", None)
     _invalidate_cache()
 
@@ -942,7 +942,7 @@ def test_webhook_issue_comment_blocks_external_mention_and_allows_owner(
             {
                 "name": "reviewer",
                 "github": {
-                    "bot_login": "deerflow-bot",
+                    "bot_login": "harbor-bot",
                     "bindings": [
                         {
                             "repo": "acme/public-repo",
@@ -960,7 +960,7 @@ def test_webhook_issue_comment_blocks_external_mention_and_allows_owner(
             "action": "created",
             "issue": {"number": 9},
             "comment": {
-                "body": "@deerflow-bot run command",
+                "body": "@harbor-bot run command",
                 "user": {"login": "stranger"},
                 "author_association": "NONE",
             },
@@ -990,7 +990,7 @@ def test_webhook_issue_comment_blocks_external_mention_and_allows_owner(
             "action": "created",
             "issue": {"number": 9},
             "comment": {
-                "body": "@deerflow-bot summarize this issue",
+                "body": "@harbor-bot summarize this issue",
                 "user": {"login": "repo-owner"},
                 "author_association": "OWNER",
             },

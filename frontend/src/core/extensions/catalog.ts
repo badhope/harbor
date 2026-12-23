@@ -14,10 +14,10 @@ import type { LoadedContribution } from "./registry";
 export const extensionCatalog = [
   {
     key: "bookmarks",
-    package: "deerflow-extension-bookmarks",
+    package: "harbor-extension-bookmarks",
     namespace: "community.bookmarks",
   },
-  { key: "example", package: "deerflow-extension-example", namespace: null },
+  { key: "example", package: "harbor-extension-example", namespace: null },
 ] as const;
 
 export interface ExtensionCatalogEntry {
@@ -94,7 +94,7 @@ export function extensionDirectory(
       ...copy[item.key],
       category: meta.category,
       package: item.package,
-      guide: `https://github.com/bytedance/deer-flow/tree/main/examples/${item.package}#readme`,
+      guide: `https://github.com/badhope/harbor/tree/main/examples/${item.package}#readme`,
       icon: meta.icon,
       loaded: loaded.find((entry) => entry.namespace === item.namespace),
     };

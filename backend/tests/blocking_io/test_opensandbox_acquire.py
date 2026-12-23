@@ -23,8 +23,8 @@ import pytest
 from blockbuster import BlockingError
 from test_opensandbox_provider import _FakeRemote, _FakeSandboxClass, _install
 
-from deerflow.config.paths import Paths
-from deerflow.skills.projection import SkillProjectionPaths
+from harbor.config.paths import Paths
+from harbor.skills.projection import SkillProjectionPaths
 
 pytestmark = pytest.mark.asyncio
 
@@ -63,7 +63,7 @@ async def test_sync_acquire_on_loop_trips_the_gate(tmp_path: Path, monkeypatch: 
 async def test_agent_skill_upload_is_off_loop_and_drains_before_cancellation(tmp_path, monkeypatch):
     provider, sdk = _install(monkeypatch)
     paths = await asyncio.to_thread(Paths, base_dir=tmp_path)
-    monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.config.paths.get_paths", lambda: paths)
     root = paths.thread_skills_view_dir("thread-anchor", user_id="u-anchor")
     projection = SkillProjectionPaths(root / "public", root / "custom", root / "legacy", root / "integrations")
 

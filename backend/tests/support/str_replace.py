@@ -12,8 +12,8 @@ TEST_PATH = f"{WORKSPACE}/test.txt"
 
 @pytest.fixture
 def batch_file(tmp_path, monkeypatch):
-    from deerflow.sandbox import tools
-    from deerflow.sandbox.local.local_sandbox import LocalSandbox
+    from harbor.sandbox import tools
+    from harbor.sandbox.local.local_sandbox import LocalSandbox
 
     sandbox = LocalSandbox("local:batch-test")
     sandbox.read_file = Mock(wraps=sandbox.read_file)
@@ -37,8 +37,8 @@ def read_then_replace(path, **args):
 def edit_agent(model, *middleware, replacement=None, checkpointer=None):
     from langchain.agents import create_agent
 
-    from deerflow.agents.thread_state import ThreadState
-    from deerflow.sandbox.tools import read_file_tool, str_replace_tool
+    from harbor.agents.thread_state import ThreadState
+    from harbor.sandbox.tools import read_file_tool, str_replace_tool
 
     tools = [read_file_tool, replacement or str_replace_tool]
     return create_agent(model, tools=tools, middleware=list(middleware), state_schema=ThreadState, checkpointer=checkpointer)

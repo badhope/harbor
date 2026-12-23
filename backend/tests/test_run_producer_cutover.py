@@ -10,10 +10,10 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from support.postgres import asyncpg_test_url
 
-from deerflow.config.run_events_config import RunEventsConfig
-from deerflow.persistence.base import Base
-from deerflow.persistence.run.sql import RunRepository
-from deerflow.runtime.events.store.db import DbRunEventStore
+from harbor.config.run_events_config import RunEventsConfig
+from harbor.persistence.base import Base
+from harbor.persistence.run.sql import RunRepository
+from harbor.runtime.events.store.db import DbRunEventStore
 
 
 @pytest_asyncio.fixture
@@ -21,7 +21,7 @@ async def cutover_db():
     uri = os.environ.get("TEST_POSTGRES_URI")
     if not uri:
         pytest.skip("requires TEST_POSTGRES_URI")
-    import deerflow.persistence.models  # noqa: F401
+    import harbor.persistence.models  # noqa: F401
 
     schema = "cutover_" + uuid4().hex
     engine = create_async_engine(asyncpg_test_url(uri), pool_size=1, max_overflow=0, connect_args={"server_settings": {"search_path": schema, "application_name": schema}})
@@ -53,7 +53,7 @@ def test_strict_fencing_still_requires_db():
 
 @pytest.mark.asyncio
 async def test_unaware_sql_writer_is_rejected_after_cutover(cutover_db):
-    from deerflow.persistence.run.producer import activate_producer_fencing
+    from harbor.persistence.run.producer import activate_producer_fencing
 
     engine, sf, _ = cutover_db
     runs = RunRepository(sf)
@@ -73,7 +73,7 @@ async def test_unaware_sql_writer_is_rejected_after_cutover(cutover_db):
 
 @pytest.mark.asyncio
 async def test_cutover_refuses_live_run(cutover_db):
-    from deerflow.persistence.run.producer import activate_producer_fencing
+    from harbor.persistence.run.producer import activate_producer_fencing
 
     _, sf, _ = cutover_db
     await RunRepository(sf).put("run", thread_id="thread", user_id="alice", status="running")
@@ -83,7 +83,7 @@ async def test_cutover_refuses_live_run(cutover_db):
 
 @pytest.mark.asyncio
 async def test_cutover_refuses_other_database_sessions(cutover_db):
-    from deerflow.persistence.run.producer import activate_producer_fencing
+    from harbor.persistence.run.producer import activate_producer_fencing
 
     _, sf, schema = cutover_db
     other = create_async_engine(asyncpg_test_url(os.environ["TEST_POSTGRES_URI"]), connect_args={"server_settings": {"search_path": schema}})
@@ -98,8 +98,8 @@ async def test_cutover_refuses_other_database_sessions(cutover_db):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("method", ["put", "put_batch", "put_if_absent"])
 async def test_original_apis_reject_missing_authority_and_metadata_forgery(cutover_db, method):
-    from deerflow.persistence.run.producer import activate_producer_fencing
-    from deerflow.runtime.events.producer import RunEventProducerRejected
+    from harbor.persistence.run.producer import activate_producer_fencing
+    from harbor.runtime.events.producer import RunEventProducerRejected
 
     _, sf, _ = cutover_db
     runs = RunRepository(sf)
@@ -120,8 +120,8 @@ async def test_original_apis_reject_missing_authority_and_metadata_forgery(cutov
 async def test_audit_grant_is_named_and_independent_of_closed_producer(cutover_db):
     from types import SimpleNamespace
 
-    from deerflow.persistence.run.producer import activate_producer_fencing
-    from deerflow.runtime.events.producer import RunEventProducerRejected, audit_authority, producer_authority, producer_scope
+    from harbor.persistence.run.producer import activate_producer_fencing
+    from harbor.runtime.events.producer import RunEventProducerRejected, audit_authority, producer_authority, producer_scope
 
     _, sf, _ = cutover_db
     runs = RunRepository(sf)
@@ -160,7 +160,7 @@ async def test_gateway_rejects_activated_database_with_downgraded_event_backend(
     from fastapi import FastAPI
 
     from app.gateway.deps import langgraph_runtime
-    from deerflow.persistence.run.producer import activate_producer_fencing
+    from harbor.persistence.run.producer import activate_producer_fencing
 
     _, sf, _ = cutover_db
     await activate_producer_fencing(sf, cutover_id="upgrade-1")
@@ -172,12 +172,12 @@ async def test_gateway_rejects_activated_database_with_downgraded_event_backend(
     async def noop(*args):
         pass
 
-    monkeypatch.setattr("deerflow.runtime.checkpointer.async_provider.make_checkpointer", resource)
-    monkeypatch.setattr("deerflow.runtime.make_stream_bridge", resource)
-    monkeypatch.setattr("deerflow.runtime.make_store", resource)
-    monkeypatch.setattr("deerflow.persistence.engine.init_engine_from_config", noop)
-    monkeypatch.setattr("deerflow.persistence.engine.close_engine", noop)
-    monkeypatch.setattr("deerflow.persistence.engine.get_session_factory", lambda: sf)
+    monkeypatch.setattr("harbor.runtime.checkpointer.async_provider.make_checkpointer", resource)
+    monkeypatch.setattr("harbor.runtime.make_stream_bridge", resource)
+    monkeypatch.setattr("harbor.runtime.make_store", resource)
+    monkeypatch.setattr("harbor.persistence.engine.init_engine_from_config", noop)
+    monkeypatch.setattr("harbor.persistence.engine.close_engine", noop)
+    monkeypatch.setattr("harbor.persistence.engine.get_session_factory", lambda: sf)
     config = SimpleNamespace(database=SimpleNamespace(backend="postgres", checkpoint_channel_mode="full", checkpoint_delta=SimpleNamespace(snapshot_frequency=10)), run_events=RunEventsConfig(backend=backend))
     with pytest.raises(RuntimeError, match="unfenced Gateway"):
         async with langgraph_runtime(FastAPI(), config):

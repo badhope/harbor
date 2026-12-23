@@ -38,7 +38,7 @@ export const env = createEnv({
     // so these mocks never depend on this default.
     NEXT_PUBLIC_EXTENSION_REGISTRY_URL:
       process.env.NEXT_PUBLIC_EXTENSION_REGISTRY_URL?.trim() ??
-      "https://deer-flow.github.io/deer-flow-registry/catalog.json",
+      "https://harbor.github.io/harbor-registry/catalog.json",
     NEXT_PUBLIC_LANGGRAPH_BASE_URL: process.env.NEXT_PUBLIC_LANGGRAPH_BASE_URL,
     NEXT_PUBLIC_STATIC_WEBSITE_ONLY:
       process.env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY,

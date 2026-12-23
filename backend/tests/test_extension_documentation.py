@@ -8,15 +8,15 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from deerflow_extension_api.auth import EXTENSION_PRINCIPAL_RESOLVER_KEY, ExtensionPrincipal
-from deerflow_extension_api.plugins import PluginContribution
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from harbor_extension_api.auth import EXTENSION_PRINCIPAL_RESOLVER_KEY, ExtensionPrincipal
+from harbor_extension_api.plugins import PluginContribution
 
 from app.gateway.routers.plugins import router
-from deerflow.extensions.documentation import CATEGORIES, FILENAME, ICONS, validate_documentation
-from deerflow.extensions.loader import ExtensionSpec, load_extensions
 from extension_test_fixtures import demo_extensions
+from harbor.extensions.documentation import CATEGORIES, FILENAME, ICONS, validate_documentation
+from harbor.extensions.loader import ExtensionSpec, load_extensions
 
 SOURCE = "extension_test_fixtures.demo_extensions:install_ok"
 PAGE = {
@@ -213,7 +213,7 @@ def test_bundled_documentation_snapshot_is_current():
     script = runpy.run_path(str(root / "scripts/sync_extension_documentation.py"))
     assert script["DESTINATION"].read_text(encoding="utf-8") == script["render"]()
     pages = json.loads(script["render"]())
-    assert set(pages) == {"deerflow-extension-bookmarks", "deerflow-extension-example"}
+    assert set(pages) == {"harbor-extension-bookmarks", "harbor-extension-example"}
     assert all(page.get("category") in CATEGORIES and page.get("icon") in ICONS for page in pages.values())
 
 
@@ -240,7 +240,7 @@ def test_bundled_generator_rejects_missing_language_and_shared_size_limit(tmp_pa
     script = runpy.run_path(str(root / "scripts/sync_extension_documentation.py"))
     namespace = script["render"].__globals__
     monkeypatch.setitem(namespace, "ROOT", tmp_path)
-    path = tmp_path / "examples/deerflow-extension-test/package/deerflow-extension.json"
+    path = tmp_path / "examples/harbor-extension-test/package/harbor-extension.json"
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps(PAGE))
     with pytest.raises(ValueError, match="English and Chinese"):
@@ -248,7 +248,7 @@ def test_bundled_generator_rejects_missing_language_and_shared_size_limit(tmp_pa
     value = copy.deepcopy(PAGE)
     value["locales"]["zh"] = copy.deepcopy(value["locales"]["en-US"])
     path.write_text(json.dumps(value))
-    assert "deerflow-extension-test" in script["render"]()
+    assert "harbor-extension-test" in script["render"]()
     monkeypatch.setitem(namespace, "MAX_BYTES", 1)
     with pytest.raises(ValueError, match="too large"):
         script["render"]()

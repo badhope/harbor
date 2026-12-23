@@ -9,10 +9,10 @@ from unittest.mock import MagicMock
 import httpx
 import pytest
 
-import deerflow.community.jina_ai.jina_client as jina_client_module
-from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY, normalize_tool_message
-from deerflow.community.fetch_signals import analyze_html_for_escalation, format_escalation_note
-from deerflow.community.jina_ai.tools import DEFAULT_MAX_CHARS, _coerce_max_chars, web_fetch_tool
+import harbor.community.jina_ai.jina_client as jina_client_module
+from harbor.agents.middlewares.tool_result_meta import TOOL_META_KEY, normalize_tool_message
+from harbor.community.fetch_signals import analyze_html_for_escalation, format_escalation_note
+from harbor.community.jina_ai.tools import DEFAULT_MAX_CHARS, _coerce_max_chars, web_fetch_tool
 
 
 def _install_jina_transport(monkeypatch, handler, **tool_extra):
@@ -34,8 +34,8 @@ def _install_jina_transport(monkeypatch, handler, **tool_extra):
     tool_cfg = SimpleNamespace(model_extra=tool_extra) if tool_extra else None
     mock_config = MagicMock()
     mock_config.get_tool_config.return_value = tool_cfg
-    monkeypatch.setattr("deerflow.community.jina_ai.tools.get_app_config", lambda: mock_config)
-    monkeypatch.setattr("deerflow.utils.readability._readability_js_available", lambda: False)
+    monkeypatch.setattr("harbor.community.jina_ai.tools.get_app_config", lambda: mock_config)
+    monkeypatch.setattr("harbor.utils.readability._readability_js_available", lambda: False)
 
 
 class TestFetchSignalsDetector:
@@ -364,7 +364,7 @@ async def test_jina_web_fetch_configurable_max_chars_and_truncation_note(monkeyp
     assert "[web_fetch: truncated to the first 4096 of " in msg_default.content
     assert "dynamic page signals detected" not in msg_default.content
     assert msg_default.artifact is not None
-    sig = msg_default.artifact["deerflow_fetch_signals"]
+    sig = msg_default.artifact["harbor_fetch_signals"]
     assert sig["truncated"] is True
     assert sig["should_escalate"] is False
     assert sig["retained_chars"] == 4096
@@ -403,7 +403,7 @@ async def test_jina_web_fetch_emits_escalation_signals_for_dynamic_and_iframe_pa
     assert "[web_fetch: dynamic page signals detected (interactive_chart_or_canvas, embedded_iframes);" in msg.content
     assert "bi.example.org" not in msg.content
     assert msg.artifact is not None
-    sig = msg.artifact["deerflow_fetch_signals"]
+    sig = msg.artifact["harbor_fetch_signals"]
     assert sig["should_escalate"] is True
     assert sig["reasons"] == ["interactive_chart_or_canvas", "embedded_iframes"]
     assert sig["substantive_iframe_count"] == 1
@@ -427,13 +427,13 @@ async def test_jina_web_fetch_survives_malformed_iframe_url_and_detects_external
     msg_malformed = await web_fetch_tool.ainvoke({"type": "tool_call", "name": "web_fetch", "id": "tc-4", "args": {"url": "https://example.com/malformed"}})
     assert "Malformed iframe src must not discard this extracted article." in msg_malformed.content
     assert "embedded_iframes" in msg_malformed.content
-    assert msg_malformed.artifact["deerflow_fetch_signals"]["substantive_iframe_count"] == 1
+    assert msg_malformed.artifact["harbor_fetch_signals"]["substantive_iframe_count"] == 1
 
     spa_html = '<html><body><div id="root"></div><script type="module" src="/assets/index.js"></script></body></html>'
     _install_jina_transport(monkeypatch, lambda request: httpx.Response(200, text=spa_html, request=request))
     msg_spa = await web_fetch_tool.ainvoke({"type": "tool_call", "name": "web_fetch", "id": "tc-5", "args": {"url": "https://example.com/spa"}})
     assert "spa_empty_root" in msg_spa.content
-    assert msg_spa.artifact["deerflow_fetch_signals"]["reasons"] == ["spa_empty_root"]
+    assert msg_spa.artifact["harbor_fetch_signals"]["reasons"] == ["spa_empty_root"]
 
 
 @pytest.mark.anyio
@@ -469,7 +469,7 @@ async def test_jina_web_fetch_treats_short_populated_ssr_root_same_as_plain_arti
     _install_jina_transport(monkeypatch, lambda request: httpx.Response(200, text=island_html, request=request))
     msg_island = await web_fetch_tool.ainvoke({"type": "tool_call", "name": "web_fetch", "id": "tc-8", "args": {"url": "https://example.com/museum-island"}})
     assert "spa_empty_root" in msg_island.content
-    assert msg_island.artifact["deerflow_fetch_signals"]["reasons"] == ["spa_empty_root"]
+    assert msg_island.artifact["harbor_fetch_signals"]["reasons"] == ["spa_empty_root"]
 
     # Present blank srcdoc renders an empty frame and must not fall through to fallback src.
     blank_srcdoc_html = f"""

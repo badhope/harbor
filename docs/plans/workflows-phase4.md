@@ -13,7 +13,7 @@
 
 ## Validation boundaries
 
-The Gateway acceptance suite in the [Workflows repository](https://github.com/deer-flow/deerflow-extension-workflows) starts two real Gateways with
+The Gateway acceptance suite in the [Workflows repository](https://github.com/harbor/harbor-extension-workflows) starts two real Gateways with
 normal login/CSRF, shared PostgreSQL 17, Redis 7, and nginx round-robin routing.
 The deterministic model replaces provider answers, not AgentRuns, admission,
 LangGraph/checkpoints, storage or authorization. Test-only barriers pause real

@@ -9,11 +9,11 @@ from unittest.mock import MagicMock
 import httpx
 import pytest
 
-import deerflow.community.jina_ai.jina_client as jina_client_module
-from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY, normalize_tool_message
-from deerflow.community.jina_ai import tools as jina_tools
-from deerflow.community.jina_ai.jina_client import JinaClient
-from deerflow.community.jina_ai.tools import (
+import harbor.community.jina_ai.jina_client as jina_client_module
+from harbor.agents.middlewares.tool_result_meta import TOOL_META_KEY, normalize_tool_message
+from harbor.community.jina_ai import tools as jina_tools
+from harbor.community.jina_ai.jina_client import JinaClient
+from harbor.community.jina_ai.tools import (
     _coerce_bool,
     _coerce_proxy,
     _coerce_timeout,
@@ -153,10 +153,10 @@ async def test_crawl_transient_failure_logs_without_traceback(jina_client, monke
 
     monkeypatch.setattr(httpx.AsyncClient, "post", mock_post)
 
-    with caplog.at_level(logging.DEBUG, logger="deerflow.community.jina_ai.jina_client"):
+    with caplog.at_level(logging.DEBUG, logger="harbor.community.jina_ai.jina_client"):
         result = await jina_client.crawl("https://example.com")
 
-    jina_records = [r for r in caplog.records if r.name == "deerflow.community.jina_ai.jina_client" and r.levelno >= logging.WARNING]
+    jina_records = [r for r in caplog.records if r.name == "harbor.community.jina_ai.jina_client" and r.levelno >= logging.WARNING]
     assert len(jina_records) == 1, f"expected exactly one log record, got {len(jina_records)}"
     record = jina_records[0]
     assert record.levelno == logging.WARNING, f"expected WARNING, got {record.levelname}"
@@ -276,7 +276,7 @@ async def test_crawl_warns_once_when_api_key_missing(jina_client, monkeypatch, c
     monkeypatch.setattr(httpx.AsyncClient, "post", mock_post)
     monkeypatch.delenv("JINA_API_KEY", raising=False)
 
-    with caplog.at_level(logging.WARNING, logger="deerflow.community.jina_ai.jina_client"):
+    with caplog.at_level(logging.WARNING, logger="harbor.community.jina_ai.jina_client"):
         await jina_client.crawl("https://example.com")
         await jina_client.crawl("https://example.com")
 
@@ -310,10 +310,10 @@ async def test_web_fetch_screens_target_before_post(monkeypatch, caplog):
 
     client = partial(httpx.AsyncClient, transport=httpx.MockTransport(respond))
     monkeypatch.setattr(jina_client_module, "httpx", SimpleNamespace(AsyncClient=client))
-    monkeypatch.setattr("deerflow.community.jina_ai.tools.get_app_config", lambda: SimpleNamespace(get_tool_config=lambda _: None))
+    monkeypatch.setattr("harbor.community.jina_ai.tools.get_app_config", lambda: SimpleNamespace(get_tool_config=lambda _: None))
     monkeypatch.setattr("socket.getaddrinfo", lambda *args, **kwargs: pytest.fail("Hosted fetch must leave DNS to the provider"))
     monkeypatch.setenv("JINA_API_KEY", "synthetic-test-key")
-    caplog.set_level(logging.DEBUG, logger="deerflow.community.jina_ai")
+    caplog.set_level(logging.DEBUG, logger="harbor.community.jina_ai")
 
     result = await web_fetch_tool.ainvoke({"url": "https://jina-test-marker.localhost/article"})
     assert requests == []
@@ -335,7 +335,7 @@ async def test_web_fetch_tool_returns_error_on_crawl_failure(monkeypatch):
 
     mock_config = MagicMock()
     mock_config.get_tool_config.return_value = None
-    monkeypatch.setattr("deerflow.community.jina_ai.tools.get_app_config", lambda: mock_config)
+    monkeypatch.setattr("harbor.community.jina_ai.tools.get_app_config", lambda: mock_config)
     monkeypatch.setattr(JinaClient, "crawl", mock_crawl)
     result = await web_fetch_tool.ainvoke("https://example.com")
     assert result.startswith("Error:")
@@ -382,7 +382,7 @@ async def test_web_fetch_tool_preserves_jina_http_failure_status(install_jina_fe
     meta = normalize_tool_message(message).additional_kwargs[TOOL_META_KEY]
     assert (meta["status"], meta["error_type"]) == (expected_status, expected_category)
     if expected_status == "error":
-        assert message.artifact["deerflow_http_response"]["status_code"] == http_status
+        assert message.artifact["harbor_http_response"]["status_code"] == http_status
     if http_status == 401:
         assert "JINA_API_KEY" in message.content
         assert message.content == await web_fetch_tool.ainvoke({"url": url})
@@ -419,7 +419,7 @@ async def test_tool_response_limit_retains_http_status(install_jina_fetch_transp
     assert "provider-body" not in message.content
     meta = normalize_tool_message(message).additional_kwargs[TOOL_META_KEY]
     assert (meta["status"], meta["error_type"]) == ("error", category)
-    assert message.artifact["deerflow_http_response"]["status_code"] == status
+    assert message.artifact["harbor_http_response"]["status_code"] == status
     assert ("JINA_API_KEY" in message.content) == (status == 401)
 
 
@@ -432,7 +432,7 @@ async def test_web_fetch_tool_returns_markdown_on_success(monkeypatch):
 
     mock_config = MagicMock()
     mock_config.get_tool_config.return_value = None
-    monkeypatch.setattr("deerflow.community.jina_ai.tools.get_app_config", lambda: mock_config)
+    monkeypatch.setattr("harbor.community.jina_ai.tools.get_app_config", lambda: mock_config)
     monkeypatch.setattr(JinaClient, "crawl", mock_crawl)
     result = await web_fetch_tool.ainvoke("https://example.com")
     assert "Hello world" in result
@@ -456,7 +456,7 @@ async def test_web_fetch_tool_forwards_proxy_and_trust_env(monkeypatch):
         "trust_env": "false",
     }
     mock_config.get_tool_config.return_value = mock_tool_config
-    monkeypatch.setattr("deerflow.community.jina_ai.tools.get_app_config", lambda: mock_config)
+    monkeypatch.setattr("harbor.community.jina_ai.tools.get_app_config", lambda: mock_config)
     monkeypatch.setattr(JinaClient, "crawl", mock_crawl)
 
     result = await web_fetch_tool.ainvoke("https://example.com")
@@ -483,7 +483,7 @@ async def test_web_fetch_tool_ignores_empty_proxy(monkeypatch):
     mock_tool_config = MagicMock()
     mock_tool_config.model_extra = {"proxy": "   ", "trust_env": True}
     mock_config.get_tool_config.return_value = mock_tool_config
-    monkeypatch.setattr("deerflow.community.jina_ai.tools.get_app_config", lambda: mock_config)
+    monkeypatch.setattr("harbor.community.jina_ai.tools.get_app_config", lambda: mock_config)
     monkeypatch.setattr(JinaClient, "crawl", mock_crawl)
 
     result = await web_fetch_tool.ainvoke("https://example.com")
@@ -503,7 +503,7 @@ async def test_web_fetch_tool_offloads_extraction_to_thread(monkeypatch):
 
     mock_config = MagicMock()
     mock_config.get_tool_config.return_value = None
-    monkeypatch.setattr("deerflow.community.jina_ai.tools.get_app_config", lambda: mock_config)
+    monkeypatch.setattr("harbor.community.jina_ai.tools.get_app_config", lambda: mock_config)
     monkeypatch.setattr(JinaClient, "crawl", mock_crawl)
 
     to_thread_called = False
@@ -514,7 +514,7 @@ async def test_web_fetch_tool_offloads_extraction_to_thread(monkeypatch):
         to_thread_called = True
         return await original_to_thread(func, *args, **kwargs)
 
-    monkeypatch.setattr("deerflow.community.jina_ai.tools.asyncio.to_thread", tracking_to_thread)
+    monkeypatch.setattr("harbor.community.jina_ai.tools.asyncio.to_thread", tracking_to_thread)
     result = await web_fetch_tool.ainvoke("https://example.com")
     assert to_thread_called, "extract_article must be called via asyncio.to_thread to avoid blocking the event loop"
     assert "threaded" in result
@@ -594,10 +594,10 @@ async def test_web_fetch_tool_truncates_to_max_chars_consistently(install_jina_f
     """Jina web_fetch shares Crawl4AI's max_chars parsing (including Unicode decimals) and truncation note."""
     body = "Sentence for cap regression test. " * 260  # > 8000 chars
     html = f"<html><body><article><p>{body}</p></article></body></html>"
-    monkeypatch.setattr("deerflow.utils.readability._readability_js_available", lambda: False)
+    monkeypatch.setattr("harbor.utils.readability._readability_js_available", lambda: False)
     extras = {} if max_chars_cfg is None else {"max_chars": max_chars_cfg}
     install_jina_fetch_transport(lambda request: httpx.Response(200, text=html, request=request), **extras)
 
     message = await web_fetch_tool.ainvoke({"type": "tool_call", "name": "web_fetch", "id": "fetch-cap", "args": {"url": "https://example.com/long"}})
     assert f"[web_fetch: truncated to the first {expected_cap} of " in message.content
-    assert message.artifact["deerflow_fetch_signals"]["retained_chars"] == expected_cap
+    assert message.artifact["harbor_fetch_signals"]["retained_chars"] == expected_cap

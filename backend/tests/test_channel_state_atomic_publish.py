@@ -43,7 +43,7 @@ def _fail_staged_write(monkeypatch):
     def failing_fsync(_fd):
         raise OSError("disk full")
 
-    monkeypatch.setattr("deerflow.utils.atomic_write.os.fsync", failing_fsync)
+    monkeypatch.setattr("harbor.utils.atomic_write.os.fsync", failing_fsync)
 
 
 def _no_sidecar(target: Path) -> bool:
@@ -111,7 +111,7 @@ def _fail_staged_write_and_cleanup(monkeypatch):
             raise PermissionError("staging is still open")
         return real_unlink(self, *args, **kwargs)
 
-    monkeypatch.setattr("deerflow.utils.atomic_write.os.fsync", failing_fsync)
+    monkeypatch.setattr("harbor.utils.atomic_write.os.fsync", failing_fsync)
     monkeypatch.setattr(Path, "unlink", failing_unlink)
 
 

@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from app.gateway.authz import require_permission
 from app.gateway.deps import get_run_event_store, get_run_manager, get_thread_store
 from app.gateway.search_corpus import GatewaySearchCorpus
-from deerflow.utils.thread_id import ThreadId
+from harbor.utils.thread_id import ThreadId
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["search"])

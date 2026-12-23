@@ -24,9 +24,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.constants import READ_BEFORE_WRITE_ELISION_PLACEHOLDER_TEMPLATE, WRITE_ELISION_PLACEHOLDER_TEMPLATE
-from deerflow.sandbox.local.local_sandbox import LocalSandbox
-from deerflow.sandbox.tools import str_replace_tool
+from harbor.constants import READ_BEFORE_WRITE_ELISION_PLACEHOLDER_TEMPLATE, WRITE_ELISION_PLACEHOLDER_TEMPLATE
+from harbor.sandbox.local.local_sandbox import LocalSandbox
+from harbor.sandbox.tools import str_replace_tool
 
 
 def _local_runtime(tmp_path: Path) -> SimpleNamespace:
@@ -55,8 +55,8 @@ def _str_replace(
     runtime = _local_runtime(tmp_path)
     target = tmp_path / "outputs" / "empty.txt"
     target.write_text(content, encoding="utf-8")
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox("t1"))
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox("t1"))
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
     result = str_replace_tool.func(
         runtime=runtime,
         description="replace in empty file",
@@ -145,9 +145,9 @@ def test_an_unmarked_remote_read_error_is_refused(monkeypatch) -> None:
     # the message on purpose, which is exactly the write-back this prevents.
     sandbox = _UnmarkedRemoteSandbox()
     runtime = SimpleNamespace(state={"sandbox": {"sandbox_id": "custom-remote"}}, context={"thread_id": "t1"})
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
-    monkeypatch.setattr("deerflow.sandbox.tools.is_local_sandbox", lambda runtime: False)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
+    monkeypatch.setattr("harbor.sandbox.tools.is_local_sandbox", lambda runtime: False)
 
     result = str_replace_tool.func(
         runtime=runtime,

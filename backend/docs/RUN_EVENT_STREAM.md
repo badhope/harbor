@@ -1,12 +1,12 @@
 # Run Event Stream
 
-The run event stream is DeerFlow's append-only record of what happened during
+The run event stream is Harbor's append-only record of what happened during
 an agent run. Producers write through `RunEventStore`; history, debug, subtask,
 memory-audit, and workspace-review consumers read projections of the same rows.
 
 The machine-readable contract is
 `contracts/run_event_stream_contract.json`. Canonical event names and
-categories live in `deerflow.runtime.events.catalog`; conformance tests require
+categories live in `harbor.runtime.events.catalog`; conformance tests require
 the runtime catalog and JSON contract to match exactly.
 
 ## Record Envelope
@@ -190,7 +190,7 @@ one. `run_event_store()` raises `ValueError` for a built-in name, a duplicate
 or a name that fails the syntax check, so the registering extension fails to
 load with a diagnostic; `False` is reserved for a host without support. A
 factory that raises stops startup with an error naming its extension. The built-in names
-and the name pattern live only in `deerflow/constants.py`
+and the name pattern live only in `harbor/constants.py`
 (`BUILTIN_RUN_EVENT_BACKENDS`, `RUN_EVENTS_BACKEND_PATTERN`).
 
 Confirmation is limited to the Store's declared failure and concurrency model:

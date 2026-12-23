@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.models import credential_loader
-from deerflow.models.claude_provider import ClaudeChatModel
+from harbor.models import credential_loader
+from harbor.models.claude_provider import ClaudeChatModel
 
 
 @pytest.fixture(autouse=True)

@@ -1,5 +1,5 @@
 {
-  "deerflow-extension-bookmarks": {
+  "harbor-extension-bookmarks": {
     "schema_version": 1,
     "id": "community.bookmarks",
     "category": "workspace",
@@ -34,9 +34,9 @@
         ]
       }
     },
-    "docs_url": "https://github.com/bytedance/deer-flow/tree/main/examples/deerflow-extension-bookmarks#readme"
+    "docs_url": "https://github.com/badhope/harbor/tree/main/examples/harbor-extension-bookmarks#readme"
   },
-  "deerflow-extension-example": {
+  "harbor-extension-example": {
     "schema_version": 1,
     "id": "catalog/example",
     "category": "examples",
@@ -71,6 +71,6 @@
         ]
       }
     },
-    "docs_url": "https://github.com/bytedance/deer-flow/tree/main/examples/deerflow-extension-example#readme"
+    "docs_url": "https://github.com/badhope/harbor/tree/main/examples/harbor-extension-example#readme"
   }
 }

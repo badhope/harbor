@@ -31,10 +31,10 @@ from test_hitl_approval_api import (  # noqa: F401
     _wait_run_status,
     _wait_run_terminal,
     isolated_app,
-    isolated_deer_flow_home,
+    isolated_harbor_home,
 )
 
-from deerflow.runtime.runs.worker import _hitl_action_calls, _pending_hitl_resume_actions
+from harbor.runtime.runs.worker import _hitl_action_calls, _pending_hitl_resume_actions
 
 pytestmark = pytest.mark.no_auto_user
 
@@ -122,6 +122,6 @@ async def test_journal_adopts_only_the_interrupts_answered_by_resume(monkeypatch
             yield SimpleNamespace(pending_writes=[("task", "__resume__", responses)])
         yield SimpleNamespace(pending_writes=[("task", "__interrupt__", interrupts)])
 
-    monkeypatch.setattr("deerflow.runtime.checkpoint_history.recent_checkpoint_history", history)
+    monkeypatch.setattr("harbor.runtime.checkpoint_history.recent_checkpoint_history", history)
     result = await _pending_hitl_resume_actions(object(), {}, Command(resume=resume))
     assert _hitl_action_calls(result) == ({} if wire in {"wrong_group", "consumed"} else {"call_1": "write_file", "call_2": "bash"})

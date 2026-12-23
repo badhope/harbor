@@ -13,14 +13,14 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-import deerflow.community.lightrag.formatting as lightrag_formatting
-import deerflow.community.lightrag.tools as lightrag_tools
-from deerflow.community.lightrag.client import LightRAGAPIError, LightRAGClient, LightRAGConnectionError
-from deerflow.community.lightrag.formatting import format_retrieval_result, normalize_retrieval_result
-from deerflow.config.tool_config import ToolConfig
-from deerflow.knowledge import format_result
-from deerflow.knowledge.sources import truncate
-from deerflow.tools.tools import get_available_tools
+import harbor.community.lightrag.formatting as lightrag_formatting
+import harbor.community.lightrag.tools as lightrag_tools
+from harbor.community.lightrag.client import LightRAGAPIError, LightRAGClient, LightRAGConnectionError
+from harbor.community.lightrag.formatting import format_retrieval_result, normalize_retrieval_result
+from harbor.config.tool_config import ToolConfig
+from harbor.knowledge import format_result
+from harbor.knowledge.sources import truncate
+from harbor.tools.tools import get_available_tools
 
 CHUNK_ID = "71a4613a-e91b-4d3b-bdff-6f45d9ac1f80"
 
@@ -72,7 +72,7 @@ def _config(
     search_config = ToolConfig(
         name="knowledge_search",
         group="knowledge",
-        use="deerflow.community.lightrag.tools:knowledge_search_tool",
+        use="harbor.community.lightrag.tools:knowledge_search_tool",
         **settings,
     )
     return SimpleNamespace(
@@ -187,7 +187,7 @@ async def test_invalid_settings_return_english_guidance_without_leaking_values(
     fake = FakeLightRAGClient()
     _install(monkeypatch, fake, config=_config(mode="vector"))
 
-    with caplog.at_level(logging.WARNING, logger="deerflow.community.lightrag.tools"):
+    with caplog.at_level(logging.WARNING, logger="harbor.community.lightrag.tools"):
         result = await lightrag_tools.knowledge_search("leave")
 
     assert result == "Error: Invalid LightRAG settings for knowledge_search; check config.yaml."
@@ -212,7 +212,7 @@ async def test_base_url_with_plain_or_encoded_userinfo_is_rejected_without_leaki
     fake = FakeLightRAGClient()
     _install(monkeypatch, fake, config=_config(base_url=base_url))
 
-    with caplog.at_level(logging.WARNING, logger="deerflow.community.lightrag.tools"):
+    with caplog.at_level(logging.WARNING, logger="harbor.community.lightrag.tools"):
         result = await lightrag_tools.knowledge_search("leave")
 
     assert result == "Error: Invalid LightRAG settings for knowledge_search; check config.yaml."
@@ -251,7 +251,7 @@ async def test_api_error_is_returned_as_readable_text_and_logged(
     fake = FakeLightRAGClient(error=LightRAGAPIError("RAG query is too short"))
     _install(monkeypatch, fake)
 
-    with caplog.at_level(logging.WARNING, logger="deerflow.community.lightrag.tools"):
+    with caplog.at_level(logging.WARNING, logger="harbor.community.lightrag.tools"):
         result = await lightrag_tools.knowledge_search("ab")
 
     assert result == "Error: RAG query is too short"
@@ -266,7 +266,7 @@ async def test_connection_error_is_english_and_does_not_leak_key(
     fake = FakeLightRAGClient(error=LightRAGConnectionError("ConnectError: refused lightrag-secret"))
     _install(monkeypatch, fake)
 
-    with caplog.at_level(logging.WARNING, logger="deerflow.community.lightrag.tools"):
+    with caplog.at_level(logging.WARNING, logger="harbor.community.lightrag.tools"):
         result = await lightrag_tools.knowledge_search("leave")
 
     assert result == "Error: Unable to connect to LightRAG (http://lightrag.test): ConnectError: refused [REDACTED]"
@@ -366,7 +366,7 @@ def test_tool_assembly_hides_credentials_without_network_io(monkeypatch: pytest.
     tool_config = ToolConfig(
         name="knowledge_search",
         group="knowledge",
-        use="deerflow.community.lightrag.tools:knowledge_search_tool",
+        use="harbor.community.lightrag.tools:knowledge_search_tool",
         base_url="http://lightrag.test",
         api_key="lightrag-secret",
         mode="hybrid",
@@ -406,18 +406,18 @@ def test_shared_knowledge_search_name_keeps_first_configured_entry() -> None:
     accidentally configuring both entries gets a documented outcome (the
     first entry wins) instead of silent provider swapping.
     """
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.sandbox_config import SandboxConfig
+    from harbor.config.app_config import AppConfig
+    from harbor.config.sandbox_config import SandboxConfig
 
     ragflow_entry = ToolConfig(
         name="knowledge_search",
         group="knowledge",
-        use="deerflow.community.ragflow.tools:knowledge_search_tool",
+        use="harbor.community.ragflow.tools:knowledge_search_tool",
     )
     lightrag_entry = ToolConfig(
         name="knowledge_search",
         group="knowledge",
-        use="deerflow.community.lightrag.tools:knowledge_search_tool",
+        use="harbor.community.lightrag.tools:knowledge_search_tool",
     )
 
     config = AppConfig(tools=[ragflow_entry, lightrag_entry], sandbox=SandboxConfig(use="example.remote:Sandbox"))

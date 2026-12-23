@@ -68,7 +68,7 @@ def _wait_container_stopped(container_name: str, *, timeout: float = 5.0) -> Non
 # Trap SIGTERM in PID 1 so `docker stop` inside `backend.destroy()` exits cleanly
 # instead of blocking for Docker's 10-second SIGTERM grace timeout per container.
 E2E_TEST_IMAGE = "busybox:latest"
-E2E_PREFIX = "deer-flow-sandbox-e2e-test"
+E2E_PREFIX = "harbor-sandbox-e2e-test"
 _SLEEP_CMD = ["sh", "-c", "trap 'exit 0' TERM; sleep 3600 & wait"]
 
 
@@ -111,7 +111,7 @@ class TestOrphanReconciliationE2E:
             assert _container_running(container_name), "Test container should be running"
 
             # Step 2: Create backend and list running containers
-            from deerflow.community.aio_sandbox.local_backend import LocalContainerBackend
+            from harbor.community.aio_sandbox.local_backend import LocalContainerBackend
 
             backend = LocalContainerBackend(
                 image=E2E_TEST_IMAGE,
@@ -155,7 +155,7 @@ class TestOrphanReconciliationE2E:
                 created_ids.append(_start_container(name))
                 containers.append(name)
 
-            from deerflow.community.aio_sandbox.local_backend import LocalContainerBackend
+            from harbor.community.aio_sandbox.local_backend import LocalContainerBackend
 
             backend = LocalContainerBackend(
                 image=E2E_TEST_IMAGE,
@@ -199,7 +199,7 @@ class TestOrphanReconciliationE2E:
             created_ids.append(_start_container(unrelated_name))
             created_ids.append(_start_container(our_name))
 
-            from deerflow.community.aio_sandbox.local_backend import LocalContainerBackend
+            from harbor.community.aio_sandbox.local_backend import LocalContainerBackend
 
             backend = LocalContainerBackend(
                 image=E2E_TEST_IMAGE,

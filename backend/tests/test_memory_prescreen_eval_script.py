@@ -24,7 +24,7 @@ import pytest
 
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts" / "eval_memory_prescreen.py"
 
-spec = importlib.util.spec_from_file_location("deerflow_eval_memory_prescreen", SCRIPT_PATH)
+spec = importlib.util.spec_from_file_location("harbor_eval_memory_prescreen", SCRIPT_PATH)
 assert spec is not None and spec.loader is not None
 eval_script = importlib.util.module_from_spec(spec)
 # dataclasses resolve ``cls.__module__`` through sys.modules, so register first.
@@ -33,7 +33,7 @@ spec.loader.exec_module(eval_script)
 
 
 def _payload(**overrides: Any) -> dict[str, Any]:
-    """A shadow record shaped exactly like the DeerMem ``extraction_callback`` payload."""
+    """A shadow record shaped exactly like the HarborMem ``extraction_callback`` payload."""
     payload: dict[str, Any] = {
         "thread_id": "thread-1",
         "success": True,

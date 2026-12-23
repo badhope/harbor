@@ -9,7 +9,7 @@ import httpx
 import pytest
 from tavily import AsyncTavilyClient
 
-from deerflow.community.tavily import tools
+from harbor.community.tavily import tools
 
 pytestmark = pytest.mark.asyncio
 

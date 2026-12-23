@@ -88,7 +88,7 @@ type InspectorCopy = {
 const INSPECTOR_COPY: Record<Locale, InspectorCopy> = {
   "en-US": {
     railAriaLabel: "Skill loading progression steps",
-    skillsListAriaLabel: "DeerFlow skills",
+    skillsListAriaLabel: "Harbor skills",
     mountPath: "/mnt/skills/",
     installedHeading: "Skill Registry",
     manifestOnlyLabel: "manifest",
@@ -230,7 +230,7 @@ const INSPECTOR_COPY: Record<Locale, InspectorCopy> = {
   },
   "zh-CN": {
     railAriaLabel: "技能加载三阶段进度",
-    skillsListAriaLabel: "DeerFlow 技能列表",
+    skillsListAriaLabel: "Harbor 技能列表",
     mountPath: "/mnt/skills/",
     installedHeading: "技能注册表",
     manifestOnlyLabel: "仅清单",
@@ -495,8 +495,8 @@ export default function ProgressiveSkillsAnimation({
               className={cn(
                 "group focus-visible:ring-ring/50 relative flex min-w-0 flex-col rounded-xl border p-4 text-left transition-all duration-200 focus-visible:ring-2 focus-visible:outline-none sm:p-5",
                 isCurrent
-                  ? "border-[var(--df-accent)]/60 bg-[var(--df-panel)] shadow-[0_8px_22px_var(--df-shadow)]"
-                  : "border-[var(--df-border)] bg-[var(--df-surface)] hover:border-[var(--df-border-strong)] hover:bg-[var(--df-panel)]",
+                  ? "border-[var(--harbor-accent)]/60 bg-[var(--harbor-panel)] shadow-[0_8px_22px_var(--harbor-shadow)]"
+                  : "border-[var(--harbor-border)] bg-[var(--harbor-surface)] hover:border-[var(--harbor-border-strong)] hover:bg-[var(--harbor-panel)]",
               )}
             >
               <div className="flex items-center justify-between gap-2">
@@ -505,10 +505,10 @@ export default function ProgressiveSkillsAnimation({
                   className={cn(
                     "inline-flex size-7 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold tabular-nums transition-colors duration-150",
                     isCurrent
-                      ? "bg-[var(--df-cta)] text-[var(--df-cta-fg)]"
+                      ? "bg-[var(--harbor-cta)] text-[var(--harbor-cta-fg)]"
                       : isCompleted
-                        ? "bg-[var(--df-accent-soft,rgba(28,93,74,0.09))] text-[var(--df-accent)]"
-                        : "border border-[var(--df-border-strong)] bg-[var(--df-panel)] text-[var(--df-muted-fg)]",
+                        ? "bg-[var(--harbor-accent-soft,rgba(28,93,74,0.09))] text-[var(--harbor-accent)]"
+                        : "border border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] text-[var(--harbor-muted-fg)]",
                   )}
                 >
                   {isCompleted ? (
@@ -523,19 +523,19 @@ export default function ProgressiveSkillsAnimation({
                     className={cn(
                       "hidden size-4 shrink-0 md:block",
                       isCurrent || isCompleted
-                        ? "text-[var(--df-accent)]"
-                        : "text-[var(--df-border-strong)]",
+                        ? "text-[var(--harbor-accent)]"
+                        : "text-[var(--harbor-border-strong)]",
                     )}
                     aria-hidden="true"
                   />
                 )}
               </div>
 
-              <p className="mt-3 text-sm font-semibold text-[var(--df-ink)] sm:text-base">
+              <p className="mt-3 text-sm font-semibold text-[var(--harbor-ink)] sm:text-base">
                 <span className="sr-only">{step.number} </span>
                 {step.title}
               </p>
-              <p className="mt-1 text-xs leading-5 text-[var(--df-muted-fg)] sm:text-sm">
+              <p className="mt-1 text-xs leading-5 text-[var(--harbor-muted-fg)] sm:text-sm">
                 {step.caption}
               </p>
             </button>
@@ -544,27 +544,27 @@ export default function ProgressiveSkillsAnimation({
       </div>
 
       {/* 2-Pane Skill Inspector */}
-      <div className="w-full min-w-0 overflow-hidden rounded-2xl border border-[var(--df-border)] bg-[var(--df-panel)] shadow-[0_8px_26px_var(--df-shadow)]">
+      <div className="w-full min-w-0 overflow-hidden rounded-2xl border border-[var(--harbor-border)] bg-[var(--harbor-panel)] shadow-[0_8px_26px_var(--harbor-shadow)]">
         {/* Inspector Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--df-border)] bg-[var(--df-bg-soft)] px-4 py-3 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--harbor-border)] bg-[var(--harbor-bg-soft)] px-4 py-3 sm:px-6">
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             <span
-              className="size-2 shrink-0 rounded-full bg-[var(--df-accent)]"
+              className="size-2 shrink-0 rounded-full bg-[var(--harbor-accent)]"
               aria-hidden="true"
             />
-            <span className="font-mono text-xs font-semibold text-[var(--df-ink)]">
+            <span className="font-mono text-xs font-semibold text-[var(--harbor-ink)]">
               {copy.mountPath}
             </span>
-            <span className="text-[var(--df-border-strong)]" aria-hidden="true">
+            <span className="text-[var(--harbor-border-strong)]" aria-hidden="true">
               /
             </span>
-            <span className="truncate font-mono text-xs text-[var(--df-accent)]">
+            <span className="truncate font-mono text-xs text-[var(--harbor-accent)]">
               {copy.stepStatus[activeStep]}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--df-accent-soft,rgba(28,93,74,0.09))] px-3 py-1 font-mono text-[11px] font-medium text-[var(--df-accent)] tabular-nums">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--harbor-accent-soft,rgba(28,93,74,0.09))] px-3 py-1 font-mono text-[11px] font-medium text-[var(--harbor-accent)] tabular-nums">
               <Layers className="size-3 shrink-0" aria-hidden="true" />
               <span>
                 {activeTokens.toLocaleString()} /{" "}
@@ -587,8 +587,8 @@ export default function ProgressiveSkillsAnimation({
               className={cn(
                 "focus-visible:ring-ring/50 inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3.5 py-1 font-mono text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45",
                 effectiveIsPlaying
-                  ? "bg-[var(--df-cta)] text-[var(--df-cta-fg)] hover:bg-[var(--df-cta-hover)]"
-                  : "border border-[var(--df-border-strong)] bg-[var(--df-panel)] text-[var(--df-ink)] enabled:hover:border-[var(--df-accent)] enabled:hover:text-[var(--df-accent)]",
+                  ? "bg-[var(--harbor-cta)] text-[var(--harbor-cta-fg)] hover:bg-[var(--harbor-cta-hover)]"
+                  : "border border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] text-[var(--harbor-ink)] enabled:hover:border-[var(--harbor-accent)] enabled:hover:text-[var(--harbor-accent)]",
               )}
             >
               {effectiveIsPlaying ? (
@@ -603,7 +603,7 @@ export default function ProgressiveSkillsAnimation({
               type="button"
               onClick={handleReset}
               aria-label={copy.reset}
-              className="focus-visible:ring-ring/50 inline-flex min-h-[34px] items-center justify-center rounded-full border border-[var(--df-border)] bg-[var(--df-panel)] px-2.5 py-1 text-[var(--df-muted-fg)] transition-colors duration-150 hover:border-[var(--df-accent)] hover:text-[var(--df-ink)] focus-visible:ring-2 focus-visible:outline-none"
+              className="focus-visible:ring-ring/50 inline-flex min-h-[34px] items-center justify-center rounded-full border border-[var(--harbor-border)] bg-[var(--harbor-panel)] px-2.5 py-1 text-[var(--harbor-muted-fg)] transition-colors duration-150 hover:border-[var(--harbor-accent)] hover:text-[var(--harbor-ink)] focus-visible:ring-2 focus-visible:outline-none"
             >
               <RotateCcw className="size-3.5" aria-hidden="true" />
             </button>
@@ -611,15 +611,15 @@ export default function ProgressiveSkillsAnimation({
         </div>
 
         {/* Split Body */}
-        <div className="grid grid-cols-1 divide-y divide-[var(--df-border)] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+        <div className="grid grid-cols-1 divide-y divide-[var(--harbor-border)] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
           {/* Left Pane: Interactive Skill Registry & Token Budget */}
-          <div className="flex min-w-0 flex-col justify-between bg-[var(--df-surface)] p-4 sm:p-6 lg:col-span-5">
+          <div className="flex min-w-0 flex-col justify-between bg-[var(--harbor-surface)] p-4 sm:p-6 lg:col-span-5">
             <div>
               <div className="mb-3 flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-semibold tracking-[0.16em] text-[var(--df-muted-fg)] uppercase">
+                <span className="font-mono text-[11px] font-semibold tracking-[0.16em] text-[var(--harbor-muted-fg)] uppercase">
                   {copy.installedHeading}
                 </span>
-                <span className="font-mono text-[11px] text-[var(--df-accent)]">
+                <span className="font-mono text-[11px] text-[var(--harbor-accent)]">
                   {copy.manifestSuffix}
                 </span>
               </div>
@@ -643,18 +643,18 @@ export default function ProgressiveSkillsAnimation({
                       className={cn(
                         "focus-visible:ring-ring/50 flex w-full min-w-0 flex-col rounded-xl border p-3.5 text-left transition-all duration-150 focus-visible:ring-2 focus-visible:outline-none",
                         isSelected
-                          ? "border-[var(--df-accent)]/60 bg-[var(--df-panel)] shadow-[0_4px_14px_var(--df-shadow)]"
-                          : "border-[var(--df-border-soft)] bg-[var(--df-panel)]/65 hover:border-[var(--df-border-strong)] hover:bg-[var(--df-panel)]",
+                          ? "border-[var(--harbor-accent)]/60 bg-[var(--harbor-panel)] shadow-[0_4px_14px_var(--harbor-shadow)]"
+                          : "border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)]/65 hover:border-[var(--harbor-border-strong)] hover:bg-[var(--harbor-panel)]",
                       )}
                     >
                       <div className="flex w-full min-w-0 items-center justify-between gap-2">
-                        <span className="flex min-w-0 items-center gap-2 font-mono text-xs font-semibold text-[var(--df-ink)]">
+                        <span className="flex min-w-0 items-center gap-2 font-mono text-xs font-semibold text-[var(--harbor-ink)]">
                           <FolderOpen
                             className={cn(
                               "size-3.5 shrink-0",
                               isSelected
-                                ? "text-[var(--df-accent)]"
-                                : "text-[var(--df-muted-fg)]",
+                                ? "text-[var(--harbor-accent)]"
+                                : "text-[var(--harbor-muted-fg)]",
                             )}
                             aria-hidden="true"
                           />
@@ -665,10 +665,10 @@ export default function ProgressiveSkillsAnimation({
                           className={cn(
                             "shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-medium",
                             isRunning
-                              ? "bg-[var(--df-cta)] text-[var(--df-cta-fg)]"
+                              ? "bg-[var(--harbor-cta)] text-[var(--harbor-cta-fg)]"
                               : isFullLoaded
-                                ? "bg-[var(--df-accent-soft,rgba(28,93,74,0.09))] text-[var(--df-accent)]"
-                                : "border border-[var(--df-border)] bg-[var(--df-surface)] text-[var(--df-muted-fg)]",
+                                ? "bg-[var(--harbor-accent-soft,rgba(28,93,74,0.09))] text-[var(--harbor-accent)]"
+                                : "border border-[var(--harbor-border)] bg-[var(--harbor-surface)] text-[var(--harbor-muted-fg)]",
                           )}
                         >
                           {isRunning
@@ -679,17 +679,17 @@ export default function ProgressiveSkillsAnimation({
                         </span>
                       </div>
 
-                      <p className="mt-1.5 text-xs leading-5 text-[var(--df-muted-fg)]">
+                      <p className="mt-1.5 text-xs leading-5 text-[var(--harbor-muted-fg)]">
                         {skill.tagline}
                       </p>
 
                       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tabular-nums">
-                        <span className="text-[var(--df-text-soft)]">
+                        <span className="text-[var(--harbor-text-soft)]">
                           {isFullLoaded
                             ? `${skill.fullTokens.toLocaleString()} tok`
                             : `~${skill.manifestTokens} tok`}
                         </span>
-                        <span className="text-[var(--df-muted-fg)]">
+                        <span className="text-[var(--harbor-muted-fg)]">
                           {skill.fullTokens.toLocaleString()}{" "}
                           {copy.fullPromptSuffix}
                         </span>
@@ -701,46 +701,46 @@ export default function ProgressiveSkillsAnimation({
             </div>
 
             {/* Context Budget Savings Card */}
-            <div className="mt-5 rounded-xl border border-[var(--df-border)] bg-[var(--df-panel)] p-4">
+            <div className="mt-5 rounded-xl border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-semibold tracking-[0.12em] text-[var(--df-ink)] uppercase">
+                <span className="font-mono text-[11px] font-semibold tracking-[0.12em] text-[var(--harbor-ink)] uppercase">
                   {copy.budgetTitle}
                 </span>
-                <span className="rounded-full bg-[var(--df-accent-soft,rgba(28,93,74,0.09))] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--df-accent)] tabular-nums">
+                <span className="rounded-full bg-[var(--harbor-accent-soft,rgba(28,93,74,0.09))] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--harbor-accent)] tabular-nums">
                   {copy.budgetSavedPrefix} {savedPercent}%{" "}
                   {copy.budgetSavedSuffix}
                 </span>
               </div>
 
               <div
-                className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[var(--df-muted)]"
+                className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[var(--harbor-muted)]"
                 aria-hidden="true"
               >
                 <div
-                  className="h-full rounded-full bg-[var(--df-cta)] transition-all duration-300"
+                  className="h-full rounded-full bg-[var(--harbor-cta)] transition-all duration-300"
                   style={{ width: `${usageWidthPercent}%` }}
                 />
               </div>
 
-              <p className="mt-2 font-mono text-[11px] text-[var(--df-muted-fg)] tabular-nums">
+              <p className="mt-2 font-mono text-[11px] text-[var(--harbor-muted-fg)] tabular-nums">
                 {copy.eagerPrefix} {totalEagerTokens.toLocaleString()} tok
               </p>
             </div>
           </div>
 
           {/* Right Pane: YAML Frontmatter & Execution Inspector */}
-          <div className="flex min-w-0 flex-col bg-[var(--df-panel)] p-4 sm:p-6 lg:col-span-7">
+          <div className="flex min-w-0 flex-col bg-[var(--harbor-panel)] p-4 sm:p-6 lg:col-span-7">
             {/* Active Prompt Context */}
-            <div className="rounded-xl border border-[var(--df-border)] bg-[var(--df-surface)] p-4">
+            <div className="rounded-xl border border-[var(--harbor-border)] bg-[var(--harbor-surface)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-[10px] font-semibold tracking-[0.18em] text-[var(--df-accent)] uppercase">
+                <span className="font-mono text-[10px] font-semibold tracking-[0.18em] text-[var(--harbor-accent)] uppercase">
                   {copy.promptLabel}
                 </span>
-                <span className="font-mono text-[11px] text-[var(--df-muted-fg)]">
+                <span className="font-mono text-[11px] text-[var(--harbor-muted-fg)]">
                   /mnt/skills/{selectedSkill.id}/SKILL.md
                 </span>
               </div>
-              <p className="mt-1.5 text-sm leading-6 font-medium text-[var(--df-ink)]">
+              <p className="mt-1.5 text-sm leading-6 font-medium text-[var(--harbor-ink)]">
                 {selectedSkill.prompt}
               </p>
             </div>
@@ -748,31 +748,31 @@ export default function ProgressiveSkillsAnimation({
             {/* Step 01: YAML Frontmatter */}
             <div className="mt-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="flex items-center gap-1.5 font-mono text-xs font-semibold text-[var(--df-ink)]">
+                <p className="flex items-center gap-1.5 font-mono text-xs font-semibold text-[var(--harbor-ink)]">
                   <FileCode2
-                    className="size-3.5 shrink-0 text-[var(--df-accent)]"
+                    className="size-3.5 shrink-0 text-[var(--harbor-accent)]"
                     aria-hidden="true"
                   />
                   <span>{copy.frontmatterHeading}</span>
                 </p>
-                <span className="font-mono text-[11px] text-[var(--df-accent)] tabular-nums">
+                <span className="font-mono text-[11px] text-[var(--harbor-accent)] tabular-nums">
                   ~{selectedSkill.manifestTokens} tok
                 </span>
               </div>
 
-              <pre className="mt-2.5 overflow-x-auto rounded-xl border border-[var(--df-border-soft)] bg-[var(--df-bg-soft)] p-3.5 font-mono text-xs leading-6 text-[var(--df-text-soft)]">
+              <pre className="mt-2.5 overflow-x-auto rounded-xl border border-[var(--harbor-border-soft)] bg-[var(--harbor-bg-soft)] p-3.5 font-mono text-xs leading-6 text-[var(--harbor-text-soft)]">
                 <code>{`---\nname: ${selectedSkill.id}\ntriggers: [${selectedSkill.triggers.join(", ")}]\nreference: ${selectedSkill.templateFile}\n---`}</code>
               </pre>
             </div>
 
             {/* Step 02: On-Demand Instructions */}
-            <div className="mt-5 border-t border-[var(--df-border-soft)] pt-4">
+            <div className="mt-5 border-t border-[var(--harbor-border-soft)] pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-mono text-xs font-semibold text-[var(--df-ink)]">
+                <p className="font-mono text-xs font-semibold text-[var(--harbor-ink)]">
                   {copy.instructionsHeading}
                 </p>
                 {stepIndex >= 1 && (
-                  <span className="font-mono text-[11px] text-[var(--df-accent)] tabular-nums">
+                  <span className="font-mono text-[11px] text-[var(--harbor-accent)] tabular-nums">
                     +{selectedSkill.fullTokens - selectedSkill.manifestTokens}{" "}
                     tok
                   </span>
@@ -780,15 +780,15 @@ export default function ProgressiveSkillsAnimation({
               </div>
 
               {stepIndex >= 1 ? (
-                <div className="mt-2.5 space-y-2 rounded-xl border border-[var(--df-border-soft)] bg-[var(--df-surface)] p-4">
-                  <div className="inline-flex items-center gap-1.5 rounded-md border border-[var(--df-border)] bg-[var(--df-panel)] px-2 py-0.5 font-mono text-[11px] text-[var(--df-accent)]">
+                <div className="mt-2.5 space-y-2 rounded-xl border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)] p-4">
+                  <div className="inline-flex items-center gap-1.5 rounded-md border border-[var(--harbor-border)] bg-[var(--harbor-panel)] px-2 py-0.5 font-mono text-[11px] text-[var(--harbor-accent)]">
                     <Check className="size-3 shrink-0" aria-hidden="true" />
                     <span>{selectedSkill.templateFile}</span>
                   </div>
-                  <ol className="space-y-1.5 pt-1 text-xs leading-6 text-[var(--df-text-soft)] sm:text-sm">
+                  <ol className="space-y-1.5 pt-1 text-xs leading-6 text-[var(--harbor-text-soft)] sm:text-sm">
                     {selectedSkill.instructions.map((line, index) => (
                       <li key={line} className="flex gap-2">
-                        <span className="shrink-0 font-mono text-xs font-semibold text-[var(--df-accent)] tabular-nums">
+                        <span className="shrink-0 font-mono text-xs font-semibold text-[var(--harbor-accent)] tabular-nums">
                           {index + 1}.
                         </span>
                         <span>{line}</span>
@@ -797,7 +797,7 @@ export default function ProgressiveSkillsAnimation({
                   </ol>
                 </div>
               ) : (
-                <p className="mt-2 text-xs leading-6 text-[var(--df-muted-fg)]">
+                <p className="mt-2 text-xs leading-6 text-[var(--harbor-muted-fg)]">
                   {reducedMotion
                     ? copy.onDemandHintReducedMotion
                     : copy.onDemandHint}
@@ -806,10 +806,10 @@ export default function ProgressiveSkillsAnimation({
             </div>
 
             {/* Step 03: Sandbox Execution */}
-            <div className="mt-5 border-t border-[var(--df-border-soft)] pt-4">
-              <p className="flex items-center gap-1.5 font-mono text-xs font-semibold text-[var(--df-ink)]">
+            <div className="mt-5 border-t border-[var(--harbor-border-soft)] pt-4">
+              <p className="flex items-center gap-1.5 font-mono text-xs font-semibold text-[var(--harbor-ink)]">
                 <Terminal
-                  className="size-3.5 shrink-0 text-[var(--df-accent)]"
+                  className="size-3.5 shrink-0 text-[var(--harbor-accent)]"
                   aria-hidden="true"
                 />
                 <span>{copy.sandboxHeading}</span>
@@ -817,16 +817,16 @@ export default function ProgressiveSkillsAnimation({
 
               {stepIndex >= 2 ? (
                 <div className="mt-2.5 space-y-3">
-                  <pre className="overflow-x-auto rounded-xl border border-[var(--df-border-soft)] bg-[var(--df-bg-soft)] p-3.5 font-mono text-xs leading-6">
+                  <pre className="overflow-x-auto rounded-xl border border-[var(--harbor-border-soft)] bg-[var(--harbor-bg-soft)] p-3.5 font-mono text-xs leading-6">
                     <code className="block space-y-1">
                       <div className="flex gap-2">
                         <span
-                          className="shrink-0 font-semibold text-[var(--df-accent)] select-none"
+                          className="shrink-0 font-semibold text-[var(--harbor-accent)] select-none"
                           aria-hidden="true"
                         >
                           $
                         </span>
-                        <span className="font-medium text-[var(--df-ink)]">
+                        <span className="font-medium text-[var(--harbor-ink)]">
                           {selectedSkill.command}
                         </span>
                       </div>
@@ -841,7 +841,7 @@ export default function ProgressiveSkillsAnimation({
                     </code>
                   </pre>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--df-accent)]/35 bg-[var(--df-accent-soft,rgba(28,93,74,0.09))] px-3.5 py-2.5 font-mono text-xs text-[var(--df-accent)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--harbor-accent)]/35 bg-[var(--harbor-accent-soft,rgba(28,93,74,0.09))] px-3.5 py-2.5 font-mono text-xs text-[var(--harbor-accent)]">
                     <span className="inline-flex items-center gap-1.5 font-medium">
                       <Check className="size-3.5 shrink-0" aria-hidden="true" />
                       <span>{copy.artifactDelivered}</span>
@@ -852,7 +852,7 @@ export default function ProgressiveSkillsAnimation({
                   </div>
                 </div>
               ) : (
-                <p className="mt-2 text-xs leading-6 text-[var(--df-muted-fg)]">
+                <p className="mt-2 text-xs leading-6 text-[var(--harbor-muted-fg)]">
                   {copy.executeHint}
                 </p>
               )}

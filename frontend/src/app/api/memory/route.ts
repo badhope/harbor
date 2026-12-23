@@ -5,13 +5,13 @@ import type { NextRequest } from "next/server";
 // A blank value counts as unset, as in the rewrite and auth resolvers: `new
 // URL()` would throw on it instead of falling back.
 const BACKEND_BASE_URL =
-  (process.env.DEER_FLOW_INTERNAL_GATEWAY_BASE_URL ?? "").trim() ||
+  (process.env.HARBOR_INTERNAL_GATEWAY_BASE_URL ?? "").trim() ||
   (process.env.NEXT_PUBLIC_BACKEND_BASE_URL ?? "").trim() ||
   "http://127.0.0.1:8001";
 
 function buildBackendUrl(request: NextRequest, pathname: string) {
   // Resolve under the configured base directory so a Gateway mounted under a
-  // sub-path (for example https://host/deerflow) keeps that prefix.
+  // sub-path (for example https://host/harbor) keeps that prefix.
   const base = `${BACKEND_BASE_URL.replace(/\/+$/, "")}/`;
   const url = new URL(pathname.replace(/^\/+/, ""), base);
   url.search = request.nextUrl.search;

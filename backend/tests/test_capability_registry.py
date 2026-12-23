@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.capabilities.catalog import load_catalog
-from deerflow.capabilities.runtime import filter_mcp_plugins, installation_id
-from deerflow.config.extensions_config import ExtensionsConfig
+from harbor.capabilities.catalog import load_catalog
+from harbor.capabilities.runtime import filter_mcp_plugins, installation_id
+from harbor.config.extensions_config import ExtensionsConfig
 
 
 def test_catalog_has_separate_transport_auth_and_contributions():
@@ -31,9 +31,9 @@ def test_installation_identity_ignores_display_and_credentials():
 def test_agent_selection_filters_by_source_not_tool_name():
     config = ExtensionsConfig.model_validate({"mcpServers": {"one": {"enabled": True}, "two": {"enabled": True}}})
     ordinary = SimpleNamespace(name="one_fake", metadata={})
-    first = SimpleNamespace(name="search", metadata={"deerflow_mcp": True, "deerflow_mcp_source": {"server_name": "one"}})
-    second = SimpleNamespace(name="one_search", metadata={"deerflow_mcp": True, "deerflow_mcp_source": {"server_name": "two"}})
-    unknown = SimpleNamespace(name="legacy", metadata={"deerflow_mcp": True})
+    first = SimpleNamespace(name="search", metadata={"harbor_mcp": True, "harbor_mcp_source": {"server_name": "one"}})
+    second = SimpleNamespace(name="one_search", metadata={"harbor_mcp": True, "harbor_mcp_source": {"server_name": "two"}})
+    unknown = SimpleNamespace(name="legacy", metadata={"harbor_mcp": True})
     tools = [ordinary, first, second, unknown]
     assert filter_mcp_plugins(tools, None, config) == tools
     assert filter_mcp_plugins(tools, [], config) == [ordinary]
@@ -57,11 +57,11 @@ async def test_selected_mcp_executes_real_stdio_tool_without_mutating_shared_cat
     """No network or LLM: discover and invoke an actual MCP subprocess."""
     import sys
 
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.sandbox_config import SandboxConfig
-    from deerflow.mcp.tools import get_mcp_tools
-    from deerflow.tools import get_available_tools
-    from deerflow.tools.mcp_metadata import is_mcp_tool
+    from harbor.config.app_config import AppConfig
+    from harbor.config.sandbox_config import SandboxConfig
+    from harbor.mcp.tools import get_mcp_tools
+    from harbor.tools import get_available_tools
+    from harbor.tools.mcp_metadata import is_mcp_tool
 
     server = tmp_path / "server.py"
     server.write_text('from mcp.server.fastmcp import FastMCP\nmcp = FastMCP("fixture")\n@mcp.tool()\ndef add(a: int, b: int) -> int:\n    """Add two numbers."""\n    return a + b\nmcp.run()\n')
@@ -69,8 +69,8 @@ async def test_selected_mcp_executes_real_stdio_tool_without_mutating_shared_cat
     monkeypatch.setattr(ExtensionsConfig, "from_file", lambda *args: config)
     discovered = await get_mcp_tools()
     assert len(discovered) == 1
-    monkeypatch.setattr("deerflow.mcp.cache.get_cached_mcp_tools", lambda: discovered)
-    app_config = AppConfig(models=[], sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
+    monkeypatch.setattr("harbor.mcp.cache.get_cached_mcp_tools", lambda: discovered)
+    app_config = AppConfig(models=[], sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"))
     selected = get_available_tools(app_config=app_config, mcp_plugins=[installation_id("fixture", {})])
     tool = next(tool for tool in selected if is_mcp_tool(tool))
     # Without a thread ID, the existing wrapper uses a temporary connection.
@@ -87,6 +87,6 @@ def test_ambiguous_installation_selection_fails_closed(collision):
     if collision != "fallback":
         servers["two"]["capability"] = {"id": identity}
     config = ExtensionsConfig.model_validate({"mcpServers": servers})
-    tools = [SimpleNamespace(name=name, metadata={"deerflow_mcp": True, "deerflow_mcp_source": {"server_name": name}}) for name in servers]
+    tools = [SimpleNamespace(name=name, metadata={"harbor_mcp": True, "harbor_mcp_source": {"server_name": name}}) for name in servers]
     assert filter_mcp_plugins(tools, [identity], config) == []
     assert filter_mcp_plugins(tools, None, config) == tools

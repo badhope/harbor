@@ -13,19 +13,19 @@ def auth_app(monkeypatch, tmp_path):
     from app.gateway.auth import config as auth_config
     from app.gateway.auth import login_throttle
     from app.gateway.routers import auth
-    from deerflow.config.app_config import pop_current_app_config, push_current_app_config, reload_app_config, reset_app_config
-    from deerflow.config.extensions_config import reset_extensions_config
-    from deerflow.extensions import get_loaded_extensions, get_runtime_diagnostics, initialize_runtime_diagnostics, set_loaded_extensions
-    from deerflow.persistence.engine import close_engine, init_engine
+    from harbor.config.app_config import pop_current_app_config, push_current_app_config, reload_app_config, reset_app_config
+    from harbor.config.extensions_config import reset_extensions_config
+    from harbor.extensions import get_loaded_extensions, get_runtime_diagnostics, initialize_runtime_diagnostics, set_loaded_extensions
+    from harbor.persistence.engine import close_engine, init_engine
 
     config_path = tmp_path / "config.yaml"
-    config_path.write_text("models: []\nsandbox:\n  use: deerflow.sandbox.local:LocalSandboxProvider\n", encoding="utf-8")
+    config_path.write_text("models: []\nsandbox:\n  use: harbor.sandbox.local:LocalSandboxProvider\n", encoding="utf-8")
     extensions_path = tmp_path / "extensions_config.json"
     extensions_path.write_text("{}\n", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "runtime"))
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "0")
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "runtime"))
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "0")
     monkeypatch.setattr(auth_config, "_auth_config", auth_config.AuthConfig(jwt_secret="disabled-admin-regression-secret-at-least-32"))
     monkeypatch.setattr(deps, "_cached_repo", None)
     monkeypatch.setattr(deps, "_cached_local_provider", None)

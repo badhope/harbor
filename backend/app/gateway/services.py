@@ -22,8 +22,8 @@ from dataclasses import dataclass, replace
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
-from deerflow_extension_api import PROVENANCE_KEYS
 from fastapi import HTTPException, Request
+from harbor_extension_api import PROVENANCE_KEYS
 from langchain_core.messages import BaseMessage, ChatMessage, HumanMessage, SystemMessage
 from langchain_core.messages.utils import convert_to_messages
 from langgraph.types import Command
@@ -45,32 +45,32 @@ from app.gateway.run_models import RunCreateRequest
 from app.gateway.run_origin import resolve_request_origin
 from app.gateway.utils import sanitize_log_param
 from app.mcp_tasks.errors import PermanentNotificationError
-from deerflow.agents.human_input import HumanInputResponse, extract_unanswered_human_input_request, read_human_input_response
-from deerflow.agents.interaction_policy import resolve_run_interaction_policy
-from deerflow.agents.language import ui_locale
-from deerflow.agents.middlewares.context_usage_middleware import CONTEXT_USAGE_KEY
-from deerflow.agents.middlewares.dynamic_context_middleware import _DYNAMIC_CONTEXT_REMINDER_KEY, _REMINDER_DATE_KEY
-from deerflow.agents.middlewares.input_sanitization_middleware import frame_untrusted_text
-from deerflow.agents.middlewares.loop_detection_middleware import LOOP_CAP_STATE_KEY
-from deerflow.agents.middlewares.message_utils import _SUMMARY_MESSAGE_NAME, is_genuine_user_message, latest_genuine_user_message
-from deerflow.agents.middlewares.skill_context import SKILL_CONTEXT_DENIED_KEY, SKILL_CONTEXT_ENTRY_KEY
-from deerflow.agents.middlewares.skill_usage import SKILL_USAGE_KEY, SKILL_USAGES_KEY
-from deerflow.agents.middlewares.tool_output_budget_middleware import TOOL_OUTPUT_BLOB_KEY
-from deerflow.agents.middlewares.tool_receipt import TOOL_RECEIPT_KEY, TOOL_RECEIPT_LEDGER_KEY
-from deerflow.agents.middlewares.tool_transform_meta import TOOL_TRANSFORMS_KEY
-from deerflow.agents.middlewares.view_image_middleware import _IMAGE_CONTEXT_MESSAGE_MARKER_KEY
-from deerflow.computer.middleware import COMPUTER_OBSERVATION_MARKER_KEY, COMPUTER_OBSERVATION_SNAPSHOT_ID_KEY
-from deerflow.config.agents_config import load_agent_config
-from deerflow.config.app_config import AppConfig, get_app_config
-from deerflow.config.database_config import resolve_checkpoint_graph_cache_max
-from deerflow.coordination_runtime import COORDINATION_WORKER_CONTEXT_KEY
-from deerflow.knowledge_scope import KNOWLEDGE_SCOPE_KEY, KNOWLEDGE_SCOPE_RUNTIME_KEY
-from deerflow.mcp_scope import (
+from harbor.agents.human_input import HumanInputResponse, extract_unanswered_human_input_request, read_human_input_response
+from harbor.agents.interaction_policy import resolve_run_interaction_policy
+from harbor.agents.language import ui_locale
+from harbor.agents.middlewares.context_usage_middleware import CONTEXT_USAGE_KEY
+from harbor.agents.middlewares.dynamic_context_middleware import _DYNAMIC_CONTEXT_REMINDER_KEY, _REMINDER_DATE_KEY
+from harbor.agents.middlewares.input_sanitization_middleware import frame_untrusted_text
+from harbor.agents.middlewares.loop_detection_middleware import LOOP_CAP_STATE_KEY
+from harbor.agents.middlewares.message_utils import _SUMMARY_MESSAGE_NAME, is_genuine_user_message, latest_genuine_user_message
+from harbor.agents.middlewares.skill_context import SKILL_CONTEXT_DENIED_KEY, SKILL_CONTEXT_ENTRY_KEY
+from harbor.agents.middlewares.skill_usage import SKILL_USAGE_KEY, SKILL_USAGES_KEY
+from harbor.agents.middlewares.tool_output_budget_middleware import TOOL_OUTPUT_BLOB_KEY
+from harbor.agents.middlewares.tool_receipt import TOOL_RECEIPT_KEY, TOOL_RECEIPT_LEDGER_KEY
+from harbor.agents.middlewares.tool_transform_meta import TOOL_TRANSFORMS_KEY
+from harbor.agents.middlewares.view_image_middleware import _IMAGE_CONTEXT_MESSAGE_MARKER_KEY
+from harbor.computer.middleware import COMPUTER_OBSERVATION_MARKER_KEY, COMPUTER_OBSERVATION_SNAPSHOT_ID_KEY
+from harbor.config.agents_config import load_agent_config
+from harbor.config.app_config import AppConfig, get_app_config
+from harbor.config.database_config import resolve_checkpoint_graph_cache_max
+from harbor.coordination_runtime import COORDINATION_WORKER_CONTEXT_KEY
+from harbor.knowledge_scope import KNOWLEDGE_SCOPE_KEY, KNOWLEDGE_SCOPE_RUNTIME_KEY
+from harbor.mcp_scope import (
     THREAD_INCARNATION_METADATA_GUARD_KEY,
     is_valid_thread_incarnation,
 )
-from deerflow.projects.context import PROJECT_CONTEXT_MESSAGE_MARKER, resolve_project_context
-from deerflow.runtime import (
+from harbor.projects.context import PROJECT_CONTEXT_MESSAGE_MARKER, resolve_project_context
+from harbor.runtime import (
     END_SENTINEL,
     HEARTBEAT_SENTINEL,
     ORPHAN_RECOVERY_STOP_REASON,
@@ -92,40 +92,40 @@ from deerflow.runtime import (
     run_agent,
     serialize_channel_values_for_api,
 )
-from deerflow.runtime.checkpoint_mode import (
+from harbor.runtime.checkpoint_mode import (
     INTERNAL_CHECKPOINT_MODE_KEY,
     CheckpointModeMismatchError,
     checkpoint_tuple_uses_delta,
     inject_checkpoint_mode,
 )
-from deerflow.runtime.checkpoint_state import CheckpointStateRead, graph_state_schema
-from deerflow.runtime.client_context import sanitize_client_context
-from deerflow.runtime.context_keys import AGENT_AUTH_CONTEXT_KEY, MCP_BROWSER_USER_CONTEXT_KEY, PROJECT_CONTEXT_KEY
-from deerflow.runtime.events.message_identity import MESSAGE_SEQ_KEY
-from deerflow.runtime.goal import goal_thread_lock
-from deerflow.runtime.journal import build_checkpoint_history_seed_events
-from deerflow.runtime.keyed_lock import KeyedLockTable
-from deerflow.runtime.run_origin import DEERFLOW_ORIGIN_KEY, make_origin
-from deerflow.runtime.runs.naming import resolve_root_run_name
-from deerflow.runtime.runs.schemas import EVIDENCE_ORIGINS
-from deerflow.runtime.secret_context import (
+from harbor.runtime.checkpoint_state import CheckpointStateRead, graph_state_schema
+from harbor.runtime.client_context import sanitize_client_context
+from harbor.runtime.context_keys import AGENT_AUTH_CONTEXT_KEY, MCP_BROWSER_USER_CONTEXT_KEY, PROJECT_CONTEXT_KEY
+from harbor.runtime.events.message_identity import MESSAGE_SEQ_KEY
+from harbor.runtime.goal import goal_thread_lock
+from harbor.runtime.journal import build_checkpoint_history_seed_events
+from harbor.runtime.keyed_lock import KeyedLockTable
+from harbor.runtime.run_origin import HARBOR_ORIGIN_KEY, make_origin
+from harbor.runtime.runs.naming import resolve_root_run_name
+from harbor.runtime.runs.schemas import EVIDENCE_ORIGINS
+from harbor.runtime.secret_context import (
     LegacyRunMetadataSecretError,
     redact_config_secrets,
     validate_run_metadata_secrets,
 )
-from deerflow.runtime.stream_modes import normalize_stream_modes
-from deerflow.runtime.user_context import get_current_user, reset_current_user, set_current_user
-from deerflow.sandbox.lease import SANDBOX_SERVER_OWNED_CONTEXT_KEYS
-from deerflow.sandbox.skill_view import SHARED_THREAD_SKILL_VIEW_REVISION_STATE_KEY, SHARED_THREAD_SKILL_VIEW_STATE_KEY
-from deerflow.scheduler.runtime import ScheduledLaunchClaim, scheduler_tools_enabled
-from deerflow.scheduler.schedules import validate_timezone
-from deerflow.subagents.status_contract import SUBAGENT_ACCEPTANCE_VERDICT_KEY, SUBAGENT_RECEIPT_VERDICT_KEY, SUBAGENT_STATUS_VALUES, SUBAGENT_STOP_REASON_VALUES, SUBAGENT_TOOL_RECEIPTS_KEY
-from deerflow.trace_context import DEERFLOW_TRACE_METADATA_KEY, ensure_trace_context, ensure_trace_id
-from deerflow.utils.assembly_io import run_assembly
-from deerflow.utils.file_io import await_drained
-from deerflow.utils.goal_objective import normalize_goal_objective
-from deerflow.utils.messages import IMPORTED_HISTORY_CHANNEL, IMPORTED_HISTORY_KEY, ORIGINAL_USER_CONTENT_KEY, UNTRUSTED_INPUT_KEY, is_synthetic_hint_metadata, message_to_text
-from deerflow.utils.thread_id import validate_thread_id
+from harbor.runtime.stream_modes import normalize_stream_modes
+from harbor.runtime.user_context import get_current_user, reset_current_user, set_current_user
+from harbor.sandbox.lease import SANDBOX_SERVER_OWNED_CONTEXT_KEYS
+from harbor.sandbox.skill_view import SHARED_THREAD_SKILL_VIEW_REVISION_STATE_KEY, SHARED_THREAD_SKILL_VIEW_STATE_KEY
+from harbor.scheduler.runtime import ScheduledLaunchClaim, scheduler_tools_enabled
+from harbor.scheduler.schedules import validate_timezone
+from harbor.subagents.status_contract import SUBAGENT_ACCEPTANCE_VERDICT_KEY, SUBAGENT_RECEIPT_VERDICT_KEY, SUBAGENT_STATUS_VALUES, SUBAGENT_STOP_REASON_VALUES, SUBAGENT_TOOL_RECEIPTS_KEY
+from harbor.trace_context import HARBOR_TRACE_METADATA_KEY, ensure_trace_context, ensure_trace_id
+from harbor.utils.assembly_io import run_assembly
+from harbor.utils.file_io import await_drained
+from harbor.utils.goal_objective import normalize_goal_objective
+from harbor.utils.messages import IMPORTED_HISTORY_CHANNEL, IMPORTED_HISTORY_KEY, ORIGINAL_USER_CONTENT_KEY, UNTRUSTED_INPUT_KEY, is_synthetic_hint_metadata, message_to_text
+from harbor.utils.thread_id import validate_thread_id
 
 if TYPE_CHECKING:
     from app.gateway.project_rules import ProjectRuleSources
@@ -194,7 +194,7 @@ _THREAD_METADATA_SETUP_TIMEOUT_SECONDS = 5.0
 # user-language parts (instructions, stop condition, notes) the run thread shows
 # instead of the launched text. A cross-language contract
 # (contracts/scheduled_goal_notes_contract.json "scheduled_origin_key").
-SCHEDULED_ORIGIN_KEY = "deerflow_scheduled_origin"
+SCHEDULED_ORIGIN_KEY = "harbor_scheduled_origin"
 
 _SERVER_OWNED_MESSAGE_METADATA_KEYS = (
     frozenset(
@@ -333,7 +333,7 @@ async def _ensure_thread_metadata_locked(
     if existing is None:
         if require_existing_thread:
             raise LookupError(f"Thread {record.thread_id} was deleted during run admission")
-        from deerflow.persistence.thread_meta import THREAD_PROJECT_METADATA_KEY
+        from harbor.persistence.thread_meta import THREAD_PROJECT_METADATA_KEY
 
         run_metadata = record.metadata or {}
         metadata = {
@@ -343,7 +343,7 @@ async def _ensure_thread_metadata_locked(
             # membership key: run admission never modifies project membership —
             # the column is written only by POST /api/threads and
             # /threads/{id}/move — so the key must not persist either.
-            if key not in (DEERFLOW_TRACE_METADATA_KEY, THREAD_PROJECT_METADATA_KEY)
+            if key not in (HARBOR_TRACE_METADATA_KEY, THREAD_PROJECT_METADATA_KEY)
         }
         # A run that names its thread in the input (a scheduled run) creates it
         # named: the worker copies the title to the thread list only when the
@@ -585,7 +585,7 @@ def _strip_external_message_metadata(message: Any) -> Any:
     additional_kwargs.pop(ORIGINAL_USER_CONTENT_KEY, None)
     for key in _SERVER_OWNED_MESSAGE_METADATA_KEYS:
         additional_kwargs.pop(key, None)
-    from deerflow.knowledge.sources import strip_source_artifact
+    from harbor.knowledge.sources import strip_source_artifact
 
     artifact = getattr(message, "artifact", None)
     clean_artifact = strip_source_artifact(artifact)
@@ -612,7 +612,7 @@ def _strip_external_metadata_from_message_like(item: Any) -> Any:
         return _strip_external_message_metadata(item)
     if not isinstance(item, dict):
         return item
-    from deerflow.knowledge.sources import strip_source_artifact
+    from harbor.knowledge.sources import strip_source_artifact
 
     artifact = item.get("artifact")
     clean_artifact = strip_source_artifact(artifact)
@@ -1101,7 +1101,7 @@ def _assign_missing_run_input_message_ids(graph_input: dict[str, Any], *, thread
             if idempotency_key is None:
                 message_id = str(uuid.uuid4())
             else:
-                name = f"deerflow:run-input:{thread_id}:{idempotency_key}:{index}:{attempt}"
+                name = f"harbor:run-input:{thread_id}:{idempotency_key}:{index}:{attempt}"
                 message_id = str(uuid.uuid5(uuid.NAMESPACE_URL, name))
             if message_id not in used_ids:
                 break
@@ -1517,7 +1517,7 @@ async def may_set_up_default_agent(request: Request, internal_owner_user: Any | 
 
 
 async def resolve_trusted_internal_owner_for_attribution(request: Request, owner_user_id: str | None) -> Any | None:
-    """Resolve the DeerFlow user used only for trusted internal attribution."""
+    """Resolve the Harbor user used only for trusted internal attribution."""
 
     if not owner_user_id:
         return None
@@ -1625,7 +1625,7 @@ def resolve_agent_factory(assistant_id: str | None):
     consumer must unwrap ``.graph``. A third-party factory that still returns a
     bare graph keeps working: the unwrap sites are type-checked, not assumed.
     """
-    from deerflow.agents.lead_agent.agent import assemble_lead_agent
+    from harbor.agents.lead_agent.agent import assemble_lead_agent
 
     return assemble_lead_agent
 
@@ -1967,7 +1967,7 @@ def _cache_state_accessor_graph(key: tuple[str | None, str, int | None], agent_f
 def _build_state_accessor_graph(agent_factory: Any, config: dict[str, Any]) -> Any:
     agent_result = agent_factory(config=config)
     try:
-        from deerflow.agents.lead_agent.agent import unwrap_agent_graph
+        from harbor.agents.lead_agent.agent import unwrap_agent_graph
 
         return unwrap_agent_graph(agent_result)
     except Exception:
@@ -2794,7 +2794,7 @@ async def start_run_reporting_reuse(
     # via check_access; only a thread already owned by another user is rejected
     # with 404, matching thread_runs.py's anti-enumeration behaviour. Internal
     # channel runs act on behalf of the connection owner carried in
-    # X-DeerFlow-Owner-User-Id, so they are scoped to that owner instead of
+    # X-Harbor-Owner-User-Id, so they are scoped to that owner instead of
     # bypassing the check -- a leaked internal token must not grant cross-user
     # thread access.
     user = getattr(request.state, "user", None)
@@ -2824,7 +2824,7 @@ async def start_run_reporting_reuse(
         raise HTTPException(status_code=404, detail=f"Thread {thread_id} not found")
 
     from app.gateway.coordination_workers import direct_worker_run, managed_task
-    from deerflow.persistence.coordination.workers import RUN_GRANT_METADATA, THREAD_PREFIX, WAKEUP_PARENT_RUN_METADATA, WORKER_CHECKPOINT_RUN
+    from harbor.persistence.coordination.workers import RUN_GRANT_METADATA, THREAD_PREFIX, WAKEUP_PARENT_RUN_METADATA, WORKER_CHECKPOINT_RUN
 
     if thread_id.startswith(THREAD_PREFIX) and not getattr(request.state, "coordination_execution_id", None):
         if task_id := await managed_task(request, thread_id):
@@ -2893,7 +2893,7 @@ async def start_run_reporting_reuse(
         queued_attachments = getattr(request.state, "queued_input_attachments", None)
         if isinstance(graph_input, dict):
             graph_input = _assign_missing_run_input_message_ids(graph_input, thread_id=thread_id, idempotency_key=input_message_idempotency_key or idempotency_key)
-        # deerflow_trace_id is server-issued, so the caller's value is replaced
+        # harbor_trace_id is server-issued, so the caller's value is replaced
         # here at the trust boundary. body.metadata forks two ways -- through
         # build_run_config into config["metadata"], which the run worker
         # restamps, and through create_or_reject into the run record, which the
@@ -2901,7 +2901,7 @@ async def start_run_reporting_reuse(
         # without this the run record is the one surface that persists a forged
         # id, disagreeing with the response header, the logs, and the
         # checkpoint. The caller's own metadata keys are preserved.
-        # deerflow_origin is server-owned as well: only a server-side launcher
+        # harbor_origin is server-owned as well: only a server-side launcher
         # (request.state.run_origin) or the internal channel caller may set it,
         # and both metadata forks drop any client copy. build_run_config merges
         # body.config["metadata"] into the live config, so the second pop below
@@ -2911,10 +2911,10 @@ async def start_run_reporting_reuse(
         run_metadata.pop(RUN_GRANT_METADATA, None)
         run_metadata.pop(WORKER_CHECKPOINT_RUN, None)
         run_metadata.pop(WAKEUP_PARENT_RUN_METADATA, None)
-        run_metadata.pop(DEERFLOW_ORIGIN_KEY, None)
+        run_metadata.pop(HARBOR_ORIGIN_KEY, None)
         if origin is not None:
-            run_metadata[DEERFLOW_ORIGIN_KEY] = origin
-        run_metadata[DEERFLOW_TRACE_METADATA_KEY] = ensure_trace_id()
+            run_metadata[HARBOR_ORIGIN_KEY] = origin
+        run_metadata[HARBOR_TRACE_METADATA_KEY] = ensure_trace_id()
 
         try:
             config = build_run_config(thread_id, body.config, run_metadata, assistant_id=body.assistant_id, app_config=app_config)
@@ -2926,17 +2926,17 @@ async def start_run_reporting_reuse(
             config["metadata"].pop(RUN_GRANT_METADATA, None)
             config["metadata"].pop(WORKER_CHECKPOINT_RUN, None)
             config["metadata"].pop(WAKEUP_PARENT_RUN_METADATA, None)
-            config["metadata"].pop(DEERFLOW_ORIGIN_KEY, None)
+            config["metadata"].pop(HARBOR_ORIGIN_KEY, None)
             if origin is not None:
-                config["metadata"][DEERFLOW_ORIGIN_KEY] = origin
+                config["metadata"][HARBOR_ORIGIN_KEY] = origin
         await apply_checkpoint_to_run_config(config, body=body, thread_id=thread_id, request=request)
 
-        # Merge DeerFlow-specific context overrides into both ``configurable`` and ``context``.
+        # Merge Harbor-specific context overrides into both ``configurable`` and ``context``.
         # The ``context`` field is a custom extension for the langgraph-compat layer
         # that carries agent configuration (model_name, thinking_enabled, etc.).
         # Only agent-relevant keys are forwarded; unknown keys (e.g. thread_id) are ignored.
         merge_run_context_overrides(config, getattr(body, "context", None), internal=is_internal_caller)
-        from deerflow.approvals.policy import resolve_mode
+        from harbor.approvals.policy import resolve_mode
 
         try:
             resolve_mode(app_config.hitl_approval, config.get("context") or {})
@@ -3051,7 +3051,7 @@ async def start_run_reporting_reuse(
             run_ctx = replace(run_ctx, mcp_browser_user=str(user.id))
 
         if agent_config is not None and getattr(run_ctx.app_config, "mcp_agent_auth", None):
-            from deerflow.mcp.agent_auth import McpAgentAuthorizationError, capture_agent_authority
+            from harbor.mcp.agent_auth import McpAgentAuthorizationError, capture_agent_authority
 
             try:
                 agent_authority = await run_assembly(
@@ -3298,7 +3298,7 @@ async def start_run_reporting_reuse(
             if artifact_imports:
                 from contextlib import AsyncExitStack
 
-                from deerflow_extension_api import AgentRunError
+                from harbor_extension_api import AgentRunError
 
                 from app.gateway.extension_artifacts import verify_imports
 
@@ -3372,7 +3372,7 @@ async def start_run_reporting_reuse(
                     await await_drained(artifact_lifetime.aclose())
             if execution_context.agent_runs is not None and run_mgr.input_store is not None:
                 from app.gateway.run_inputs import dispatch_queued_inputs, thread_awaiting_reply
-                from deerflow.runtime.runs.inputs import RunInputs
+                from harbor.runtime.runs.inputs import RunInputs
 
                 await dispatch_queued_inputs(RunInputs(run_mgr.input_store, record.run_id, record.user_id), agent_runs=execution_context.agent_runs, thread_id=thread_id, awaiting_reply=lambda: thread_awaiting_reply(request, thread_id))
 
@@ -3729,7 +3729,7 @@ def _mcp_task_notification_prompt(event: dict[str, Any]) -> str:
         "Explain the update clearly and concisely. Do not expose or ask for a remote task ID. "
         "When status is input_required, show the question but explain that this MCP integration "
         "cannot resume the remote task with user input yet. When tracking_degraded is true, explain "
-        "that DeerFlow will continue retrying at a lower frequency."
+        "that Harbor will continue retrying at a lower frequency."
     )
     return f"{instruction}\n\n{payload}"
 

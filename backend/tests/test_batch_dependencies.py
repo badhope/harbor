@@ -11,10 +11,10 @@ import pytest_asyncio
 from sqlalchemy import event, select
 from sqlalchemy.schema import DropSchema
 
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.persistence.engine import close_engine, get_engine, get_session_factory, init_engine_from_config
-from deerflow.persistence.subagent_batches import SubagentBatchRepository
-from deerflow.persistence.subagent_batches.model import SubagentBatchItemRow
+from harbor.config.database_config import DatabaseConfig
+from harbor.persistence.engine import close_engine, get_engine, get_session_factory, init_engine_from_config
+from harbor.persistence.subagent_batches import SubagentBatchRepository
+from harbor.persistence.subagent_batches.model import SubagentBatchItemRow
 
 
 @pytest_asyncio.fixture(params=["sqlite", "postgres"])
@@ -193,7 +193,7 @@ async def test_promotion_skips_locked_item_and_fills_only_free_slots(repo):
 async def test_items_and_dependencies_inserted_across_chunks_keep_order_and_edges(repo, monkeypatch):
     # Large batches are inserted in chunks so the event loop is not held for
     # the whole batch; a chunk boundary must not lose, reorder or detach rows.
-    from deerflow.persistence.subagent_batches import sql
+    from harbor.persistence.subagent_batches import sql
 
     monkeypatch.setattr(sql, "_ITEM_INSERT_CHUNK", 2)
     items = [{"key": "s0", "prompt": "Start", "acceptance_criteria": ["file:/mnt/user-data/outputs/s0.md non-empty"]}]

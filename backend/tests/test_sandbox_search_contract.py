@@ -22,8 +22,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.config.paths import VIRTUAL_PATH_PREFIX
-from deerflow.sandbox.local.local_sandbox import LocalSandbox, PathMapping
+from harbor.config.paths import VIRTUAL_PATH_PREFIX
+from harbor.sandbox.local.local_sandbox import LocalSandbox, PathMapping
 
 PROVIDERS = ("local", "aio", "e2b", "boxlite", "tenki", "opensandbox", "boxd")
 REMOTE_PROVIDERS = tuple(name for name in PROVIDERS if name != "local")
@@ -113,7 +113,7 @@ class _Transport:
     ):
         self.check(path)
         assert include_metadata is False
-        # Python's filesystem glob is independent of DeerFlow's path_matches.
+        # Python's filesystem glob is independent of Harbor's path_matches.
         # The real endpoint has been observed returning directories even when
         # the caller asked for files only, so the fake keeps both types: the
         # provider must filter files itself before applying its cap.
@@ -165,33 +165,33 @@ def provider(request, tmp_path, monkeypatch):
     if name == "local":
         sandbox = LocalSandbox("search-contract")
     elif name == "aio":
-        from deerflow.community.aio_sandbox import aio_sandbox as module
+        from harbor.community.aio_sandbox import aio_sandbox as module
 
         client = SimpleNamespace(file=transport, shell=SimpleNamespace(exec_command=transport.aio_shell))
         monkeypatch.setattr(module, "AioSandboxClient", lambda **kwargs: client)
         monkeypatch.setattr(module, "sandbox_http_trust_env", lambda _url: True)
         sandbox = module.AioSandbox("search-contract", "http://127.0.0.1:1", home_dir=str(tmp_path))
     elif name == "e2b":
-        from deerflow.community.e2b_sandbox.e2b_sandbox import E2BSandbox
+        from harbor.community.e2b_sandbox.e2b_sandbox import E2BSandbox
 
         sandbox = E2BSandbox("search-contract", SimpleNamespace(commands=SimpleNamespace(run=transport.shell)))
     elif name == "boxlite":
-        from deerflow.community.boxlite.box import BoxliteBox
+        from harbor.community.boxlite.box import BoxliteBox
 
         sandbox = BoxliteBox("search-contract", SimpleNamespace(), run=None)
         monkeypatch.setattr(sandbox, "_sh", transport.shell)
     elif name == "tenki":
-        from deerflow.community.tenki.sandbox import TenkiSandbox
+        from harbor.community.tenki.sandbox import TenkiSandbox
 
         sandbox = TenkiSandbox("search-contract", SimpleNamespace())
         monkeypatch.setattr(sandbox, "_sh", transport.shell)
     elif name == "opensandbox":
-        from deerflow.community.opensandbox.sandbox import OpenSandboxSandbox
+        from harbor.community.opensandbox.sandbox import OpenSandboxSandbox
 
         sandbox = OpenSandboxSandbox("search-contract", SimpleNamespace(), run_command_opts_cls=SimpleNamespace)
         monkeypatch.setattr(sandbox, "_run", transport.opensandbox_shell)
     elif name == "boxd":
-        from deerflow.community.boxd_sandbox.boxd_sandbox import BoxdSandbox
+        from harbor.community.boxd_sandbox.boxd_sandbox import BoxdSandbox
 
         sandbox = BoxdSandbox("search-contract", SimpleNamespace(), "machine-id")
         monkeypatch.setattr(sandbox, "run_shell", transport.shell)
@@ -475,11 +475,11 @@ def user_data_tree(provider, tmp_path, monkeypatch):
     home_str = str(tmp_path / "user-data")
     checkout_arg = str(tmp_path / "checkout")
     if name == "e2b":
-        from deerflow.community.e2b_sandbox.e2b_sandbox import E2BSandbox
+        from harbor.community.e2b_sandbox.e2b_sandbox import E2BSandbox
 
         provider.sandbox = E2BSandbox("search-contract", SimpleNamespace(commands=SimpleNamespace(run=provider.transport.shell)), home_dir=home_str)
     elif name == "tenki":
-        from deerflow.community.tenki.sandbox import TenkiSandbox
+        from harbor.community.tenki.sandbox import TenkiSandbox
 
         sandbox = TenkiSandbox("search-contract", SimpleNamespace(), home_dir=home_str)
         monkeypatch.setattr(sandbox, "_sh", provider.transport.shell)

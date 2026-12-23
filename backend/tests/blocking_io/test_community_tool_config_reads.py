@@ -32,17 +32,17 @@ import pytest
 from blockbuster import BlockingError
 
 # Import every module up front: importing on the loop is itself blocking IO.
-from deerflow.community.browser_automation import tools as browser_tools
-from deerflow.community.browserless import tools as browserless_tools
-from deerflow.community.crawl4ai import tools as crawl4ai_tools
-from deerflow.community.firecrawl import tools as firecrawl_tools
-from deerflow.community.infoquest import tools as infoquest_tools
-from deerflow.community.jina_ai import tools as jina_tools
-from deerflow.community.jsonify import tools as jsonify_tools
-from deerflow.community.lightrag import tools as lightrag_tools
-from deerflow.community.ragflow import tools as ragflow_tools
-from deerflow.community.searxng import tools as searxng_tools
-from deerflow.community.tavily import tools as tavily_tools
+from harbor.community.browser_automation import tools as browser_tools
+from harbor.community.browserless import tools as browserless_tools
+from harbor.community.crawl4ai import tools as crawl4ai_tools
+from harbor.community.firecrawl import tools as firecrawl_tools
+from harbor.community.infoquest import tools as infoquest_tools
+from harbor.community.jina_ai import tools as jina_tools
+from harbor.community.jsonify import tools as jsonify_tools
+from harbor.community.lightrag import tools as lightrag_tools
+from harbor.community.ragflow import tools as ragflow_tools
+from harbor.community.searxng import tools as searxng_tools
+from harbor.community.tavily import tools as tavily_tools
 
 pytestmark = pytest.mark.asyncio
 
@@ -188,7 +188,7 @@ async def test_async_community_tool_resolves_config_off_the_loop(module: ModuleT
 async def test_blocking_probe_inline_config_read_actually_trips_the_gate(monkeypatch: pytest.MonkeyPatch) -> None:
     """Meta-check: the loader reached from tool code on the loop is caught by the gate.
 
-    The gate only flags IO whose stack passes through ``deerflow.*``, so the
+    The gate only flags IO whose stack passes through ``harbor.*``, so the
     probe goes through a tool module's own sync config helper.
     """
     reads = _ConfigReads()

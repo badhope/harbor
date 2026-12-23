@@ -4,7 +4,7 @@ Usage:
     python -m app.gateway.auth.reset_admin
     python -m app.gateway.auth.reset_admin --email admin@example.com
 
-Writes the new password to ``.deer-flow/admin_initial_credentials.txt``
+Writes the new password to ``.harbor/admin_initial_credentials.txt``
 (mode 0600) instead of printing it, so CI / log aggregators never see
 the cleartext secret.
 """
@@ -21,12 +21,12 @@ from sqlalchemy import select
 from app.gateway.auth.credential_file import write_initial_credentials
 from app.gateway.auth.password import hash_password
 from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
-from deerflow.persistence.user.model import UserRow
+from harbor.persistence.user.model import UserRow
 
 
 async def _run(email: str | None) -> int:
-    from deerflow.config import get_app_config
-    from deerflow.persistence.engine import (
+    from harbor.config import get_app_config
+    from harbor.persistence.engine import (
         close_engine,
         get_session_factory,
         init_engine_from_config,

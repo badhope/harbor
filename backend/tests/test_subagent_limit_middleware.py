@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
-from deerflow.agents.middlewares.subagent_limit_middleware import (
+from harbor.agents.middlewares.subagent_limit_middleware import (
     DEFAULT_MAX_TOTAL_SUBAGENTS,
     MAX_CONCURRENT_SUBAGENTS,
     MAX_SUBAGENT_LIMIT,
@@ -14,7 +14,7 @@ from deerflow.agents.middlewares.subagent_limit_middleware import (
     SubagentLimitMiddleware,
     _clamp_subagent_limit,
 )
-from deerflow.agents.thread_state import DelegationEntry
+from harbor.agents.thread_state import DelegationEntry
 
 
 def _make_runtime(run_id: str = "run-1"):
@@ -228,7 +228,7 @@ class TestTruncateTaskCalls:
         msg = AIMessage(content="", tool_calls=[_task_call("t2")])
         state = {"messages": [msg], "delegations": [_delegation("t1")]}
 
-        with caplog.at_level(logging.WARNING, logger="deerflow.agents.middlewares.subagent_limit_middleware"):
+        with caplog.at_level(logging.WARNING, logger="harbor.agents.middlewares.subagent_limit_middleware"):
             result = mw._truncate_task_calls(state)
 
         assert result is not None
@@ -347,7 +347,7 @@ async def test_late_steer_releases_delegation_quota_after_extension_before_dispa
     import asyncio
     from typing import Annotated
 
-    from deerflow_extension_api import MiddlewarePlacement, Placement
+    from harbor_extension_api import MiddlewarePlacement, Placement
     from langchain.agents import create_agent
     from langchain.agents.middleware import AgentMiddleware
     from langchain_core.language_models.chat_models import BaseChatModel
@@ -358,20 +358,20 @@ async def test_late_steer_releases_delegation_quota_after_extension_before_dispa
     from langgraph.types import Command
     from pydantic import ConfigDict
 
-    from deerflow.agents.lead_agent.agent import build_middlewares
-    from deerflow.agents.thread_state import ThreadState
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.paths import Paths
-    from deerflow.config.sandbox_config import SandboxConfig
-    from deerflow.extensions.registry import ExtensionRegistry
-    from deerflow.runtime.runs.input_control import RunInputControl
-    from deerflow.runtime.runs.inputs import INPUT_CONTEXT_KEY, RunInputs
-    from deerflow.runtime.runs.store import MemoryRunStore
-    from deerflow.subagents.status_contract import make_subagent_additional_kwargs
-    from deerflow.utils.messages import message_content_to_text
+    from harbor.agents.lead_agent.agent import build_middlewares
+    from harbor.agents.thread_state import ThreadState
+    from harbor.config.app_config import AppConfig
+    from harbor.config.paths import Paths
+    from harbor.config.sandbox_config import SandboxConfig
+    from harbor.extensions.registry import ExtensionRegistry
+    from harbor.runtime.runs.input_control import RunInputControl
+    from harbor.runtime.runs.inputs import INPUT_CONTEXT_KEY, RunInputs
+    from harbor.runtime.runs.store import MemoryRunStore
+    from harbor.subagents.status_contract import make_subagent_additional_kwargs
+    from harbor.utils.messages import message_content_to_text
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", Paths(str(tmp_path)))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    monkeypatch.setattr("harbor.config.paths._paths", Paths(str(tmp_path)))
 
     store = MemoryRunStore()
     await store.put("run", thread_id="thread", user_id="owner", status="running", owner_worker_id="worker")
@@ -441,7 +441,7 @@ async def test_late_steer_releases_delegation_quota_after_extension_before_dispa
     registry = ExtensionRegistry()
     with registry.attributed_to("test:steer-delegation"):
         registry.middlewares(Contributor())
-    app_config = AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
+    app_config = AppConfig(sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"))
     app_config.title.enabled = False
     app_config.memory.enabled = False
     app_config.summarization.enabled = False

@@ -10,11 +10,11 @@ from langgraph.store.memory import InMemoryStore
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from support.scaling import LINEAR_LIMIT, growth
 
-from deerflow.persistence.thread_meta.memory import MemoryThreadMetaStore
-from deerflow.persistence.thread_meta.model import ThreadMetaRow
-from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.runs.manager import EditReplayVisibility
+from harbor.persistence.thread_meta.memory import MemoryThreadMetaStore
+from harbor.persistence.thread_meta.model import ThreadMetaRow
+from harbor.persistence.thread_meta.sql import ThreadMetaRepository
+from harbor.runtime.events.store.memory import MemoryRunEventStore
+from harbor.runtime.runs.manager import EditReplayVisibility
 
 
 @pytest.fixture(params=["memory", "sqlite"])
@@ -90,7 +90,7 @@ async def test_search_corpus_hides_internal_and_superseded_text_and_normalizes_i
 async def test_search_corpus_excludes_coordination_threads_and_keeps_ordinary_prefixed_ids(threads):
     from app.gateway.search_corpus import GatewaySearchCorpus
 
-    metadata = {"deerflow_origin": {"kind": "extension", "namespace": "native-coordination"}}
+    metadata = {"harbor_origin": {"kind": "extension", "namespace": "native-coordination"}}
     await threads.create("coord-worker-managed", user_id="alice", metadata=metadata)
     await threads.create("coord-worker-chosen", user_id="alice")
     corpus = GatewaySearchCorpus(threads, MemoryRunEventStore(), AsyncMock(), "alice")
@@ -124,7 +124,7 @@ async def test_message_window_finds_unloaded_history_and_rejects_hidden_target(t
 
 @pytest.fixture
 def search_provider():
-    from deerflow_extension_api.search import SearchPage
+    from harbor_extension_api.search import SearchPage
 
     async def search(corpus, *, query, threads, limit, cursor=None):
         hits = []
@@ -190,7 +190,7 @@ async def test_http_search_and_jump_are_owner_bound_and_keep_title_contract(sear
 
 
 def test_provider_registration_rolls_back_and_rejects_duplicates():
-    from deerflow.extensions.registry import ExtensionRegistry
+    from harbor.extensions.registry import ExtensionRegistry
 
     registry = ExtensionRegistry()
     provider = AsyncMock()
@@ -215,7 +215,7 @@ def test_snippet_preserves_unicode_expansions_and_never_returns_markup():
 @pytest.mark.anyio
 async def test_search_projection_matches_chat_control_message_exclusions():
     from app.gateway.search_corpus import GatewaySearchCorpus
-    from deerflow.utils.messages import SYNTHETIC_HINT_MESSAGE_NAMES
+    from harbor.utils.messages import SYNTHETIC_HINT_MESSAGE_NAMES
 
     threads = MemoryThreadMetaStore(InMemoryStore())
     events = MemoryRunEventStore()
@@ -281,7 +281,7 @@ async def test_route_filters_and_permission_boundary(monkeypatch, search_provide
     app.state.run_event_store = MemoryRunEventStore()
     app.state.run_manager = manager()
     app.state.extensions = SimpleNamespace(workspace_search_providers=(("test", search_provider),))
-    for tid, meta in (("active", {}), ("archived", {"deerflow_archived": True}), ("project", {"deerflow_project_id": "p"}), ("sidecar", {"deerflow_sidecar": True})):
+    for tid, meta in (("active", {}), ("archived", {"harbor_archived": True}), ("project", {"harbor_project_id": "p"}), ("sidecar", {"harbor_sidecar": True})):
         await app.state.thread_store.create(tid, user_id=str(user.id), display_name="报告", metadata=meta)
         await put(app.state.run_event_store, tid, "m", "报告正文")
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:

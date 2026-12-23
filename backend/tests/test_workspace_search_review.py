@@ -9,8 +9,8 @@ from langgraph.store.memory import InMemoryStore
 from test_workspace_search import manager, put
 
 from app.gateway.search_corpus import GatewaySearchCorpus
-from deerflow.persistence.thread_meta.memory import MemoryThreadMetaStore
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
+from harbor.persistence.thread_meta.memory import MemoryThreadMetaStore
+from harbor.runtime.events.store.memory import MemoryRunEventStore
 
 
 @pytest.mark.anyio

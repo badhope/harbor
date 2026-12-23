@@ -5,17 +5,17 @@ from __future__ import annotations
 import logging
 from types import SimpleNamespace
 
-from deerflow.config.deployment_config import (
+from harbor.config.deployment_config import (
     AUTH_DISABLED_ENV_VAR,
     is_auth_disabled,
 )
-from deerflow.config.deployment_config import (
+from harbor.config.deployment_config import (
     is_auth_disabled_requested as is_auth_disabled_requested,
 )
-from deerflow.config.deployment_config import (
+from harbor.config.deployment_config import (
     is_explicit_production_environment as is_explicit_production_environment,
 )
-from deerflow.runtime.user_context import DEFAULT_USER_ID
+from harbor.runtime.user_context import DEFAULT_USER_ID
 
 AUTH_DISABLED_USER_ID = DEFAULT_USER_ID
 AUTH_DISABLED_USER_EMAIL = "default@test.local"

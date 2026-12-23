@@ -5,20 +5,20 @@ from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
-from deerflow_extension_api import canonical_hash
+from harbor_extension_api import canonical_hash
 from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
 
-from deerflow.agents.middlewares.summarization_middleware import (
-    DeerFlowSummarizationMiddleware,
+from harbor.agents.middlewares.summarization_middleware import (
+    HarborSummarizationMiddleware,
     SummaryGenerationError,
     create_summarization_middleware,
 )
-from deerflow.agents.thread_state import ThreadState
-from deerflow.config.app_config import AppConfig
+from harbor.agents.thread_state import ThreadState
+from harbor.config.app_config import AppConfig
 
 _BRACE_TEMPLATE = 'Summarize as JSON: {"summary": "..."} {messages}'
 _INVALID_TEMPLATES = [
@@ -59,7 +59,7 @@ def _middleware(model, summary_prompt: str, **kwargs):
         "trim_tokens_to_summarize": 9999,
     }
     options.update(kwargs)
-    return DeerFlowSummarizationMiddleware(model=model, **options)
+    return HarborSummarizationMiddleware(model=model, **options)
 
 
 def _state() -> dict:
@@ -187,12 +187,12 @@ async def test_configured_agent_keeps_history_and_recovers_after_template_repair
     summary_model = _StaticChatModel(text="SUMMARY")
     chat_model = _StaticChatModel(text="ordinary reply")
     monkeypatch.setattr(
-        "deerflow.agents.middlewares.summarization_middleware.create_chat_model",
+        "harbor.agents.middlewares.summarization_middleware.create_chat_model",
         lambda **kwargs: summary_model,
     )
     app_config = AppConfig.model_validate(
         {
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
             "models": [
                 {
                     "name": "run-model",

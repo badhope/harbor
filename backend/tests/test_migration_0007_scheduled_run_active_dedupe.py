@@ -33,11 +33,11 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-import deerflow.persistence.models  # noqa: F401  -- registers ORM models
-from deerflow.persistence.base import Base
-from deerflow.persistence.bootstrap import _get_head_revision
-from deerflow.persistence.engine import close_engine, init_engine
-from deerflow.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
+import harbor.persistence.models  # noqa: F401  -- registers ORM models
+from harbor.persistence.base import Base
+from harbor.persistence.bootstrap import _get_head_revision
+from harbor.persistence.engine import close_engine, init_engine
+from harbor.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
 
 pytestmark = pytest.mark.asyncio
 

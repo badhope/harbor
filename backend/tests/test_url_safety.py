@@ -4,7 +4,7 @@ import ipaddress
 
 import pytest
 
-from deerflow.community.url_safety import is_blocked_address, validate_delegated_backend_url, validate_hosted_fetch_url, validate_public_http_url
+from harbor.community.url_safety import is_blocked_address, validate_delegated_backend_url, validate_hosted_fetch_url, validate_public_http_url
 
 
 @pytest.mark.parametrize(

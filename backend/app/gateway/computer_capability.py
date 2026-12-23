@@ -7,8 +7,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from app.gateway.auth_disabled import is_auth_disabled
-from deerflow.community.cua.mcp_detection import is_raw_cua_driver_mcp
-from deerflow.community.cua.status import computer_setup_status
+from harbor.community.cua.mcp_detection import is_raw_cua_driver_mcp
+from harbor.community.cua.status import computer_setup_status
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +54,7 @@ def warn_raw_cua_driver_mcp(servers: Mapping[str, object], *, source: str) -> li
             if is_raw_cua_driver_mcp(command=command, args=args, url=url):
                 logger.warning(
                     "MCP server %r (%s) runs raw cua-driver in a multi-user deployment: "
-                    "every user who can reach it drives the same desktop without DeerFlow's "
+                    "every user who can reach it drives the same desktop without Harbor's "
                     "consent lease, controller arbitration or screenshot isolation. "
                     "Use computer_use with a remote desktop runtime instead. See docs/guide/computer-use.md.",
                     name,

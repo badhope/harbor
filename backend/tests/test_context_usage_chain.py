@@ -8,15 +8,15 @@ from langchain.agents.middleware import AgentMiddleware
 from langchain.agents.middleware.types import ModelRequest, ModelResponse
 from langchain_core.messages import AIMessage, SystemMessage
 
-from deerflow.agents.lead_agent.agent import build_middlewares
-from deerflow.agents.middlewares.context_usage_middleware import CONTEXT_USAGE_KEY, ContextUsageMiddleware
-from deerflow.config.app_config import AppConfig
-from deerflow.config.model_config import ModelConfig
-from deerflow.config.sandbox_config import SandboxConfig
+from harbor.agents.lead_agent.agent import build_middlewares
+from harbor.agents.middlewares.context_usage_middleware import CONTEXT_USAGE_KEY, ContextUsageMiddleware
+from harbor.config.app_config import AppConfig
+from harbor.config.model_config import ModelConfig
+from harbor.config.sandbox_config import SandboxConfig
 
 
 def _stack(*, token_usage_enabled: bool = True, context_window: int | None = None):
-    config = AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
+    config = AppConfig(sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"))
     config.title.enabled = config.memory.enabled = config.summarization.enabled = False
     config.token_usage.enabled = token_usage_enabled
     config.models = [ModelConfig(name="offline", use="langchain_openai.ChatOpenAI", model="offline", context_window=context_window)]

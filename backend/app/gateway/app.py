@@ -4,15 +4,15 @@ from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import ExitStack, asynccontextmanager, suppress
 from typing import Any
 
-from deerflow_extension_api import (
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from harbor_extension_api import (
     EXTENSION_PLUGIN_AUTHZ_RESOLVER_ASYNC_KEY,
     EXTENSION_PLUGIN_AUTHZ_RESOLVER_KEY,
     EXTENSION_PRINCIPAL_RESOLVER_KEY,
     RUN_EVIDENCE_READER_RESOLVER_KEY,
     ExtensionPrincipal,
 )
-from fastapi import FastAPI, Request, Response
-from fastapi.middleware.cors import CORSMiddleware
 
 from app.gateway.auth_disabled import AUTH_SOURCE_INTERNAL, AUTH_SOURCE_PAT, warn_if_auth_disabled_enabled
 from app.gateway.auth_middleware import AuthMiddleware
@@ -70,15 +70,15 @@ from app.gateway.routers import (
     voice_input,
 )
 from app.gateway.trace_middleware import TraceMiddleware
-from deerflow.config import app_config as deerflow_app_config
-from deerflow.logging_config import DEFAULT_LOG_DATE_FORMAT, DEFAULT_LOG_FORMAT, configure_logging
-from deerflow.sandbox.sandbox_provider import get_sandbox_provider, hold_sandbox_shutdown_ownership
-from deerflow.tracing.monocle import setup_monocle_tracing_if_enabled
-from deerflow.uploads.manager import cleanup_stale_upload_staging_files
-from deerflow.utils.file_io import await_drained
+from harbor.config import app_config as harbor_app_config
+from harbor.logging_config import DEFAULT_LOG_DATE_FORMAT, DEFAULT_LOG_FORMAT, configure_logging
+from harbor.sandbox.sandbox_provider import get_sandbox_provider, hold_sandbox_shutdown_ownership
+from harbor.tracing.monocle import setup_monocle_tracing_if_enabled
+from harbor.uploads.manager import cleanup_stale_upload_staging_files
+from harbor.utils.file_io import await_drained
 
-AppConfig = deerflow_app_config.AppConfig
-get_app_config = deerflow_app_config.get_app_config
+AppConfig = harbor_app_config.AppConfig
+get_app_config = harbor_app_config.get_app_config
 
 # Default logging; lifespan overrides from config.yaml log_level.
 logging.basicConfig(
@@ -124,7 +124,7 @@ def _resolve_extension_plugin_management(request: Request, namespace: str, scope
     async endpoint must use :func:`_resolve_extension_plugin_management_async`.
     """
     from app.gateway.authz import _PluginAuthorizationUnavailable, resolve_plugin_authorization
-    from deerflow.authz.plugin_authz import PluginAuthorizationError, enforce_plugin_management
+    from harbor.authz.plugin_authz import PluginAuthorizationError, enforce_plugin_management
 
     if not _installed_plugin_namespace(request, namespace):
         return None
@@ -152,7 +152,7 @@ def _resolve_extension_plugin_management(request: Request, namespace: str, scope
 async def _resolve_extension_plugin_management_async(request: Request, namespace: str, scope: str = "read") -> bool | None:
     """Async counterpart of :func:`_resolve_extension_plugin_management`."""
     from app.gateway.authz import _PluginAuthorizationUnavailable, aresolve_plugin_authorization
-    from deerflow.authz.plugin_authz import PluginAuthorizationError, aenforce_plugin_management
+    from harbor.authz.plugin_authz import PluginAuthorizationError, aenforce_plugin_management
 
     if not _installed_plugin_namespace(request, namespace):
         return None
@@ -182,7 +182,7 @@ async def _ensure_admin_user(app: FastAPI) -> None:
 
     After admin creation, migrate orphan threads from the LangGraph
     store (metadata.user_id unset) to the admin account. This is the
-    "no-auth → with-auth" upgrade path: users who ran DeerFlow without
+    "no-auth → with-auth" upgrade path: users who ran Harbor without
     authentication have existing LangGraph thread data that needs an
     owner assigned.
         First boot (no admin exists):
@@ -201,8 +201,8 @@ async def _ensure_admin_user(app: FastAPI) -> None:
     from sqlalchemy import select
 
     from app.gateway.deps import get_local_provider
-    from deerflow.persistence.engine import get_session_factory
-    from deerflow.persistence.user.model import UserRow
+    from harbor.persistence.engine import get_session_factory
+    from harbor.persistence.user.model import UserRow
 
     try:
         provider = get_local_provider()
@@ -308,7 +308,7 @@ async def _shutdown_runs_and_memory(*, drain_runs: Callable[[], Awaitable[None]]
     # Keep observations active for finalizing runs, but not for detached
     # system-model callbacks triggered by the memory flush.
     try:
-        from deerflow.extensions.notify import suspend_extension_system_observations
+        from harbor.extensions.notify import suspend_extension_system_observations
 
         suspend_extension_system_observations()
     except Exception:
@@ -327,7 +327,7 @@ async def _shutdown_memory_backend(*, retrieval_warm_finished: bool) -> None:
     try:
         app_cfg: AppConfig = await asyncio.to_thread(get_app_config)
         if app_cfg.memory.enabled:
-            from deerflow.agents.memory import get_memory_manager
+            from harbor.agents.memory import get_memory_manager
 
             manager = await asyncio.to_thread(get_memory_manager)
             flush_timeout = app_cfg.memory.shutdown_flush_timeout_seconds
@@ -362,9 +362,9 @@ async def _run_startup_trash_sweep(app: FastAPI, startup_config) -> None:
     teardown continues.
     """
     try:
-        from deerflow.config.paths import get_paths
-        from deerflow.config.projects_config import ProjectsConfig
-        from deerflow.projects.trash import run_trash_retention_sweep
+        from harbor.config.paths import get_paths
+        from harbor.config.projects_config import ProjectsConfig
+        from harbor.projects.trash import run_trash_retention_sweep
 
         project_document_repo = getattr(app.state, "project_document_repo", None)
         if project_document_repo is None:
@@ -388,7 +388,7 @@ async def _run_startup_trash_sweep(app: FastAPI, startup_config) -> None:
 async def _run_startup_queued_upload_sweep(app: FastAPI) -> None:
     try:
         from app.gateway.run_input_cleanup import cleanup_abandoned_queued_uploads
-        from deerflow.config.paths import get_paths
+        from harbor.config.paths import get_paths
 
         store = getattr(app.state, "run_store", None)
         if store is not None:
@@ -481,7 +481,7 @@ async def _shutdown_subagent_batch_service(app: FastAPI) -> None:
     except Exception:
         logger.exception("Failed to stop subagent batch service")
     finally:
-        from deerflow.subagents.batch_runtime import set_subagent_batch_submitter
+        from harbor.subagents.batch_runtime import set_subagent_batch_submitter
 
         set_subagent_batch_submitter(None)
 
@@ -489,7 +489,7 @@ async def _shutdown_subagent_batch_service(app: FastAPI) -> None:
 async def _load_credentials_cipher(startup_config: AppConfig):
     """Load the at-rest credentials cipher when an enabled feature stores credentials, else ``None``.
 
-    Without ``DEER_FLOW_CREDENTIALS_KEY`` the first load creates
+    Without ``HARBOR_CREDENTIALS_KEY`` the first load creates
     ``{base_dir}/.credentials_key``, so it runs in a worker thread. The startup
     gate has already refused a malformed environment key; a key file that
     cannot be read or created leaves stored credentials unavailable (the
@@ -499,7 +499,7 @@ async def _load_credentials_cipher(startup_config: AppConfig):
 
     if not credentials_key_consumers(startup_config):
         return None
-    from deerflow.config import credentials_key
+    from harbor.config import credentials_key
 
     try:
         return await asyncio.to_thread(credentials_key.get_credentials_cipher)
@@ -518,9 +518,9 @@ def _scheduled_task_notification_repos(startup_config: AppConfig, credentials_ci
     if connection_config is None or not getattr(connection_config, "enabled", False):
         return None, None
 
-    from deerflow.persistence.channel_connections import ChannelConnectionRepository
-    from deerflow.persistence.engine import get_session_factory
-    from deerflow.persistence.notification_deliveries import NotificationDeliveryRepository
+    from harbor.persistence.channel_connections import ChannelConnectionRepository
+    from harbor.persistence.engine import get_session_factory
+    from harbor.persistence.notification_deliveries import NotificationDeliveryRepository
 
     session_factory = get_session_factory()
     if session_factory is None:
@@ -551,9 +551,9 @@ async def _start_scheduled_task_notification_delivery(app: FastAPI, startup_conf
 
     try:
         from app.scheduler.notification_delivery import NotificationDeliveryWorker
-        from deerflow.persistence.engine import get_session_factory
-        from deerflow.persistence.run import RunRepository
-        from deerflow.persistence.user.im_notifications import ImNotificationPreferencesRepository
+        from harbor.persistence.engine import get_session_factory
+        from harbor.persistence.run import RunRepository
+        from harbor.persistence.user.im_notifications import ImNotificationPreferencesRepository
 
         run_repo = RunRepository(get_session_factory())
 
@@ -582,8 +582,8 @@ async def _start_scheduled_task_notification_delivery(app: FastAPI, startup_conf
 
             from app.gateway.context_usage import _load_checkpoint_messages
             from app.gateway.services import build_thread_checkpoint_state_accessor
-            from deerflow.agents.human_input import extract_unanswered_human_input_request
-            from deerflow.runtime.user_context import reset_current_user, set_current_user
+            from harbor.agents.human_input import extract_unanswered_human_input_request
+            from harbor.runtime.user_context import reset_current_user, set_current_user
 
             owner_token = set_current_user(SimpleNamespace(id=owner_user_id)) if isinstance(owner_user_id, str) and owner_user_id else None
             try:
@@ -634,7 +634,7 @@ async def _start_scheduled_task_notification_delivery(app: FastAPI, startup_conf
 
 async def _close_computer_sessions() -> None:
     try:
-        from deerflow.computer import get_computer_session_manager
+        from harbor.computer import get_computer_session_manager
 
         closed = await get_computer_session_manager().close_all()
         if closed:
@@ -662,7 +662,7 @@ async def _runtime_with_mcp_pool_shutdown(app: FastAPI, startup_config: AppConfi
             # shutdown hooks, so closing the pool inside the runtime leaves fresh
             # owner tasks and transports alive after the only close pass.
             try:
-                from deerflow.mcp.session_pool import get_session_pool
+                from harbor.mcp.session_pool import get_session_pool
 
                 async def _close_mcp_sessions() -> None:
                     try:
@@ -690,7 +690,7 @@ async def _runtime_with_mcp_pool_shutdown(app: FastAPI, startup_config: AppConfi
             # provider cannot install signal handlers. Close only the existing
             # provider after runtime shutdown and MCP teardown, without allocating.
             try:
-                from deerflow.sandbox.sandbox_provider import shutdown_sandbox_provider
+                from harbor.sandbox.sandbox_provider import shutdown_sandbox_provider
 
                 await await_drained(asyncio.to_thread(shutdown_sandbox_provider))
             except Exception:
@@ -722,9 +722,9 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # snapshot on `app.state` to keep that contract enforceable.
     try:
         startup_config = get_app_config()
-        from deerflow.config.subagent_batches_config import SubagentBatchesConfig
-        from deerflow.config.subagent_runtime_config import SubagentRuntimeConfig
-        from deerflow.subagents.capacity import configure_subagent_execution_capacity
+        from harbor.config.subagent_batches_config import SubagentBatchesConfig
+        from harbor.config.subagent_runtime_config import SubagentRuntimeConfig
+        from harbor.subagents.capacity import configure_subagent_execution_capacity
 
         subagent_runtime_config = getattr(startup_config, "subagent_runtime", None)
         if not isinstance(subagent_runtime_config, SubagentRuntimeConfig):
@@ -751,7 +751,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     config = get_gateway_config()
     logger.info(f"Starting API Gateway on {config.host}:{config.port}")
 
-    from deerflow.skills.projection import ensure_public_skill_projection
+    from harbor.skills.projection import ensure_public_skill_projection
 
     public_projection_ready = await asyncio.to_thread(ensure_public_skill_projection, app_config=startup_config)
     if public_projection_ready:
@@ -759,7 +759,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     # Agent observability (Monocle). Off by default; enabled with
     # MONOCLE_TRACING. Initialized here at startup — not at import time — so a
-    # plain `import deerflow.agents` never installs a process-global tracer.
+    # plain `import harbor.agents` never installs a process-global tracer.
     # Unlike LangSmith/Langfuse, whose validation failures abort the agent run,
     # a bad Monocle config only logs: the Gateway keeps serving without tracing.
     try:
@@ -768,11 +768,11 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.exception("Monocle tracing setup failed; continuing without it")
 
     # Rebuild the derived memory retrieval index in the background. Scoped
-    # searches remain correct while this runs because DeerMem lazily rebuilds
+    # searches remain correct while this runs because HarborMem lazily rebuilds
     # the requested scope when the full warm-up has not completed yet.
     retrieval_warm_task: asyncio.Task[None] | None = None
     try:
-        from deerflow.agents.memory import get_memory_manager
+        from harbor.agents.memory import get_memory_manager
 
         if startup_config.memory.enabled:
             manager = await asyncio.to_thread(get_memory_manager)
@@ -790,14 +790,14 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Pre-warm tiktoken encoding cache so the first memory-injection request
     # never blocks on the BPE data download (which hits an OpenAI/Azure URL
     # that may be unreachable in restricted networks — see issue #3402).
-    # Warm-up runs via the manager's `warm()` tier-3 hook. DeerMem.warm re-checks
+    # Warm-up runs via the manager's `warm()` tier-3 hook. HarborMem.warm re-checks
     # token_counting=="char" and returns early, so char-mode backends never touch
     # tiktoken (avoids even the 5s probe in network-restricted deployments - see
     # issue #3429). A backend with nothing to warm (e.g. noop) returns None from
     # the base default -- log "skipping" instead of the misleading "warmed
     # successfully" so the log reflects what actually happened.
     try:
-        from deerflow.agents.memory import get_memory_manager
+        from harbor.agents.memory import get_memory_manager
 
         manager = await asyncio.to_thread(get_memory_manager)
         warmed = await asyncio.wait_for(
@@ -847,9 +847,9 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         # write routes' enqueue is a no-op otherwise. Needs the session
         # factory and paths, both ready after langgraph_runtime.
         try:
-            from deerflow.config.paths import get_paths
-            from deerflow.persistence.engine import get_session_factory
-            from deerflow.projects.summaries import init_summary_generator
+            from harbor.config.paths import get_paths
+            from harbor.persistence.engine import get_session_factory
+            from harbor.projects.summaries import init_summary_generator
 
             _summary_sf = get_session_factory()
             if _summary_sf is not None:
@@ -859,7 +859,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         except Exception:
             logger.exception("Failed to start summary generation workers")
 
-        # At-rest credentials cipher (DEER_FLOW_CREDENTIALS_KEY) shared by every
+        # At-rest credentials cipher (HARBOR_CREDENTIALS_KEY) shared by every
         # ChannelConnectionRepository this process builds; None when no enabled
         # feature stores credentials.
         credentials_cipher = await _load_credentials_cipher(startup_config)
@@ -944,15 +944,15 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
         from app.gateway.services import launch_mcp_task_notification_run
         from app.mcp_tasks import McpTaskService
-        from deerflow.config.extensions_config import ExtensionsConfig
-        from deerflow.config.mcp_tasks_config import McpTasksConfig
-        from deerflow.mcp.task_tool_caller import McpTaskToolCaller
-        from deerflow.mcp.tasks import (
+        from harbor.config.extensions_config import ExtensionsConfig
+        from harbor.config.mcp_tasks_config import McpTasksConfig
+        from harbor.mcp.task_tool_caller import McpTaskToolCaller
+        from harbor.mcp.tasks import (
             ORDINARY_MCP_TASK_DRIVER,
             McpTaskDriverRegistry,
             OrdinaryMcpTaskDriver,
         )
-        from deerflow.mcp.tasks.runtime import (
+        from harbor.mcp.tasks.runtime import (
             set_mcp_task_config_snapshot,
             set_mcp_task_submitter,
             validate_mcp_task_runtime_configuration,
@@ -1001,7 +1001,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 app.state.mcp_tasks_available = True
 
         from app.subagent_batches import SubagentBatchService
-        from deerflow.subagents.batch_runtime import set_subagent_batch_submitter
+        from harbor.subagents.batch_runtime import set_subagent_batch_submitter
 
         batch_repo = getattr(app.state, "subagent_batch_repo", None)
         app.state.subagent_batches_available = False
@@ -1030,7 +1030,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 set_subagent_batch_submitter(batch_service)
                 app.state.subagent_batches_available = True
 
-        from deerflow.coordination_runtime import set_coordination_task_runtime
+        from harbor.coordination_runtime import set_coordination_task_runtime
 
         workers = getattr(app.state, "coordination_workers", None)
         try:
@@ -1045,7 +1045,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
         await _shutdown_startup_trash_sweep(app)
         try:
-            from deerflow.projects.summaries import get_summary_generator, reset_summary_generator
+            from harbor.projects.summaries import get_summary_generator, reset_summary_generator
 
             _generator = get_summary_generator()
             if _generator is not None:
@@ -1101,10 +1101,10 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             except Exception:
                 logger.exception("Failed to stop MCP task service")
             finally:
-                from deerflow.mcp.tasks.runtime import set_mcp_task_submitter
+                from harbor.mcp.tasks.runtime import set_mcp_task_submitter
 
                 set_mcp_task_submitter(None)
-        from deerflow.mcp.tasks.runtime import set_mcp_task_config_snapshot
+        from harbor.mcp.tasks.runtime import set_mcp_task_config_snapshot
 
         set_mcp_task_config_snapshot(None)
 
@@ -1113,7 +1113,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         # Browser sessions have their own bounded teardown. MCP sessions close
         # after the runtime drains runs, since those runs may still call tools.
         try:
-            from deerflow.community.browser_automation import get_browser_session_manager
+            from harbor.community.browser_automation import get_browser_session_manager
 
             closed = await asyncio.wait_for(
                 get_browser_session_manager().close_all_sessions(),
@@ -1188,11 +1188,11 @@ def create_app() -> FastAPI:
     openapi_url = "/openapi.json" if config.enable_docs else None
 
     app = FastAPI(
-        title="DeerFlow API Gateway",
+        title="Harbor API Gateway",
         description="""
-## DeerFlow API Gateway
+## Harbor API Gateway
 
-API Gateway for DeerFlow - A LangGraph-based AI agent backend with sandbox execution capabilities.
+API Gateway for Harbor - A LangGraph-based AI agent backend with sandbox execution capabilities.
 
 ### Features
 
@@ -1240,7 +1240,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
             },
             {
                 "name": "threads",
-                "description": "Manage DeerFlow thread-local filesystem data",
+                "description": "Manage Harbor thread-local filesystem data",
             },
             {
                 "name": "agents",
@@ -1337,7 +1337,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
 
     setattr(app.state, RUN_EVIDENCE_READER_RESOLVER_KEY, _resolve_extension_run_evidence_reader)
 
-    from deerflow_extension_api.agent_runs import AGENT_RUNS_RESOLVER_KEY
+    from harbor_extension_api.agent_runs import AGENT_RUNS_RESOLVER_KEY
 
     def _resolve_extension_agent_runs(request):
         host = getattr(app.state, "agent_runs_host", None)
@@ -1375,7 +1375,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     # Python extensions load once while the Gateway app is constructed. Agent
     # middleware builders consume the same immutable set through the process
     # singleton; app.state exposes it to the Gateway runtime.
-    from deerflow.extensions import (
+    from harbor.extensions import (
         EMPTY_EXTENSIONS,
         ExtensionLoadError,
         initialize_runtime_diagnostics,
@@ -1533,7 +1533,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     # registers the GitHub channel's ChannelRunPolicy as an import side-effect.
     #
     # Fail-closed: only mount the route when a webhook secret is configured
-    # (or when the explicit DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS=1
+    # (or when the explicit HARBOR_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS=1
     # dev opt-in is set). A misconfigured deployment without a secret cannot
     # serve forged deliveries because the URL responds 404 — there is no
     # handler to reach.
@@ -1541,7 +1541,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
         app.include_router(github_webhooks.router)
         logger.info("GitHub webhooks route mounted at /api/webhooks/github")
     else:
-        logger.warning("GitHub webhooks route NOT mounted: GITHUB_WEBHOOK_SECRET unset and DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS not set. /api/webhooks/github will respond 404. Configure either env var to enable the route.")
+        logger.warning("GitHub webhooks route NOT mounted: GITHUB_WEBHOOK_SECRET unset and HARBOR_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS not set. /api/webhooks/github will respond 404. Configure either env var to enable the route.")
 
     @app.get("/health", tags=["health"])
     async def health_check() -> dict[str, str]:
@@ -1550,7 +1550,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
         Returns:
             Service health status information.
         """
-        return {"status": "healthy", "service": "deer-flow-gateway"}
+        return {"status": "healthy", "service": "harbor-gateway"}
 
     @app.get("/health/ready", tags=["health"])
     async def readiness_check(request: Request, response: Response) -> dict[str, str]:
@@ -1581,7 +1581,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     # registration order, so every host route (including conditional routes
     # and /health) keeps precedence. Definite shadows are rejected with an
     # attributed diagnostic while unrelated extension routers still mount.
-    from deerflow.extensions.gateway import include_contributed_routers
+    from harbor.extensions.gateway import include_contributed_routers
 
     record_runtime_diagnostics(include_contributed_routers(app, loaded_extensions))
 

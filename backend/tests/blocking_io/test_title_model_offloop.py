@@ -14,11 +14,11 @@ from types import SimpleNamespace
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
-from deerflow.agents.middlewares import title_middleware
-from deerflow.agents.middlewares.title_middleware import TitleMiddleware
-from deerflow.config.app_config import AppConfig
-from deerflow.models import factory
-from deerflow.models.openai_codex_provider import CodexChatModel
+from harbor.agents.middlewares import title_middleware
+from harbor.agents.middlewares.title_middleware import TitleMiddleware
+from harbor.config.app_config import AppConfig
+from harbor.models import factory
+from harbor.models.openai_codex_provider import CodexChatModel
 
 pytestmark = pytest.mark.asyncio
 
@@ -28,8 +28,8 @@ _TITLE = "Deployment plan"
 def _codex_config() -> AppConfig:
     return AppConfig.model_validate(
         {
-            "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
-            "models": [{"name": "fixture-codex", "model": "fixture-model", "use": "deerflow.models.openai_codex_provider:CodexChatModel"}],
+            "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
+            "models": [{"name": "fixture-codex", "model": "fixture-model", "use": "harbor.models.openai_codex_provider:CodexChatModel"}],
             "title": {"model_name": "fixture-codex"},
         }
     )

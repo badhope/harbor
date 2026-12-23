@@ -6,10 +6,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-from deerflow.agents.memory.backends.deermem.deermem.core.queue import MemoryUpdateQueue
+from harbor.agents.memory.backends.harbormem.harbormem.config import HarborMemConfig
+from harbor.agents.memory.backends.harbormem.harbormem.core.queue import MemoryUpdateQueue
 
-MODULE = "deerflow.agents.memory.backends.deermem.deermem.core.queue"
+MODULE = "harbor.agents.memory.backends.harbormem.harbormem.core.queue"
 
 
 @pytest.fixture
@@ -19,7 +19,7 @@ def queue_factory():
 
         def make(max_depth=0):
             updater = MagicMock(update_memory=MagicMock(return_value=True))
-            queue = MemoryUpdateQueue(DeerMemConfig(queue_max_depth=max_depth), updater)
+            queue = MemoryUpdateQueue(HarborMemConfig(queue_max_depth=max_depth), updater)
             queues.append(queue)
             return queue, updater
 

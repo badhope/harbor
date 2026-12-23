@@ -2,17 +2,17 @@ import asyncio
 import copy
 
 import pytest
-from deerflow_extension_api import ExtensionData
+from harbor_extension_api import ExtensionData
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver, empty_checkpoint, uuid6
 from langgraph.checkpoint.memory import InMemorySaver
 
-from deerflow.extensions.registry import ExtensionRegistry
-from deerflow.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph
-from deerflow.runtime.goal import GoalEvaluation, attach_goal_evaluation, build_goal_state, latest_visible_assistant_signature, read_thread_goal, write_thread_goal
-from deerflow.runtime.runs import worker
-from deerflow.runtime.runs.manager import RunRecord, RunStartOutcome
-from deerflow.runtime.runs.schemas import DisconnectMode, RunStatus
+from harbor.extensions.registry import ExtensionRegistry
+from harbor.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph
+from harbor.runtime.goal import GoalEvaluation, attach_goal_evaluation, build_goal_state, latest_visible_assistant_signature, read_thread_goal, write_thread_goal
+from harbor.runtime.runs import worker
+from harbor.runtime.runs.manager import RunRecord, RunStartOutcome
+from harbor.runtime.runs.schemas import DisconnectMode, RunStatus
 
 
 @pytest.mark.asyncio
@@ -34,7 +34,7 @@ async def test_goal_progress_uses_operation_results_instead_of_reply_wording(mon
     for turn in range(3):
         call = {"id": f"call-{turn}", "name": "write_file" if successful_work else "read_file", "args": {"path": f"/outputs/part-{turn}.txt"}}
         if turn:
-            messages.append(HumanMessage(content="Continue", additional_kwargs={"hide_from_ui": True, "deerflow_goal_continuation": True}))
+            messages.append(HumanMessage(content="Continue", additional_kwargs={"hide_from_ui": True, "harbor_goal_continuation": True}))
         messages.extend(
             [
                 AIMessage(content="", tool_calls=[call]),
@@ -316,10 +316,10 @@ async def test_goal_worker_evaluates_materialized_messages_in_delta_mode(monkeyp
 @pytest.mark.parametrize("snapshot_frequency", [10, 1], ids=["non-snapshot-step", "snapshot-step"])
 async def test_goal_worker_publishes_materialized_values_in_delta_mode(monkeypatch, snapshot_frequency):
     """All Goal SSE ``values`` writes must materialize delta-channel messages instead of omitting them or leaking ``_DeltaSnapshot`` tuples."""
-    from deerflow.runtime.goal import visible_conversation_signature
-    from deerflow.runtime.runs.manager import RunManager
-    from deerflow.runtime.runs.store.base import canonical_run_created_at
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
+    from harbor.runtime.goal import visible_conversation_signature
+    from harbor.runtime.runs.manager import RunManager
+    from harbor.runtime.runs.store.base import canonical_run_created_at
+    from harbor.runtime.runs.store.memory import MemoryRunStore
 
     checkpointer = InMemorySaver()
     thread_id = f"delta-goal-values-{snapshot_frequency}"
@@ -457,10 +457,10 @@ async def test_goal_worker_publishes_materialized_values_in_delta_mode(monkeypat
 @pytest.mark.asyncio
 async def test_goal_worker_skips_values_frame_when_materialization_fails(monkeypatch):
     """Materialization failures for the informational values frame must not fail goal writes or cleanups."""
-    from deerflow.runtime.goal import visible_conversation_signature
-    from deerflow.runtime.runs.manager import RunManager
-    from deerflow.runtime.runs.store.base import canonical_run_created_at
-    from deerflow.runtime.runs.store.memory import MemoryRunStore
+    from harbor.runtime.goal import visible_conversation_signature
+    from harbor.runtime.runs.manager import RunManager
+    from harbor.runtime.runs.store.base import canonical_run_created_at
+    from harbor.runtime.runs.store.memory import MemoryRunStore
 
     class _FailingValuesAccessor:
         def __init__(self, inner, *, fail_after_reads: int = 0) -> None:
@@ -1073,7 +1073,7 @@ async def test_goal_worker_stands_down_when_thread_changes_before_continuation(m
         [
             HumanMessage(content="Please finish this task."),
             AIMessage(content="Part one is ready."),
-            HumanMessage(content="Continue", additional_kwargs={"hide_from_ui": True, "deerflow_goal_continuation": True}),
+            HumanMessage(content="Continue", additional_kwargs={"hide_from_ui": True, "harbor_goal_continuation": True}),
             AIMessage(content="", tool_calls=[{"name": "report_status", "args": {}, "id": "status"}]),
             ToolMessage(content="Part one is ready.", tool_call_id="status", name="report_status"),
         ],
@@ -1313,7 +1313,7 @@ def test_stand_down_reason_uses_documented_default_caps_when_missing():
 
     assert worker._stand_down_reason(bare_goal, unmet, no_progress_count=0) is None
     # And the two gate functions agree on the same bare goal.
-    from deerflow.runtime.goal import should_continue_goal
+    from harbor.runtime.goal import should_continue_goal
 
     assert should_continue_goal(bare_goal, unmet, no_progress_count=0) is True
 
@@ -1793,8 +1793,8 @@ async def test_rollback_restores_the_met_goal_record_a_cancelled_run_dropped(mod
     """A rolled-back run whose input replaced the goal must not lose the earlier record."""
     from langgraph.graph import END, START, StateGraph
 
-    from deerflow.agents.thread_state import get_thread_state_schema
-    from deerflow.runtime.goal import build_goal_outcome
+    from harbor.agents.thread_state import get_thread_state_schema
+    from harbor.runtime.goal import build_goal_outcome
 
     checkpointer = InMemorySaver()
     builder = StateGraph(get_thread_state_schema(mode))

@@ -29,22 +29,22 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, StructuredTool
 from langgraph.runtime import Runtime
 
-from deerflow.community.aio_sandbox import aio_sandbox_provider as aio_mod
-from deerflow.community.aio_sandbox.backend import InstanceProbe
-from deerflow.community.aio_sandbox.local_backend import LocalContainerBackend
-from deerflow.community.aio_sandbox.sandbox_info import SandboxInfo
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.config.paths import Paths
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.config.skills_config import SkillsConfig
-from deerflow.sandbox import lease as sandbox_lease
-from deerflow.sandbox.exceptions import SandboxRuntimeError
-from deerflow.sandbox.lease import SANDBOX_LEASE_OWNER_CONTEXT_KEY, get_sandbox_lease_manager, sandbox_lease_owner
-from deerflow.sandbox.middleware import SandboxMiddleware
-from deerflow.sandbox.recovery import SandboxFailureEvidence, SandboxInstanceRef
-from deerflow.sandbox.sandbox_provider import reset_sandbox_provider, set_sandbox_provider
-from deerflow.sandbox.skill_view import SHARED_THREAD_SKILL_VIEW_STATE_KEY
-from deerflow.sandbox.tools import bash_tool, ensure_sandbox_initialized, ensure_sandbox_initialized_async
+from harbor.community.aio_sandbox import aio_sandbox_provider as aio_mod
+from harbor.community.aio_sandbox.backend import InstanceProbe
+from harbor.community.aio_sandbox.local_backend import LocalContainerBackend
+from harbor.community.aio_sandbox.sandbox_info import SandboxInfo
+from harbor.config.extensions_config import ExtensionsConfig
+from harbor.config.paths import Paths
+from harbor.config.sandbox_config import SandboxConfig
+from harbor.config.skills_config import SkillsConfig
+from harbor.sandbox import lease as sandbox_lease
+from harbor.sandbox.exceptions import SandboxRuntimeError
+from harbor.sandbox.lease import SANDBOX_LEASE_OWNER_CONTEXT_KEY, get_sandbox_lease_manager, sandbox_lease_owner
+from harbor.sandbox.middleware import SandboxMiddleware
+from harbor.sandbox.recovery import SandboxFailureEvidence, SandboxInstanceRef
+from harbor.sandbox.sandbox_provider import reset_sandbox_provider, set_sandbox_provider
+from harbor.sandbox.skill_view import SHARED_THREAD_SKILL_VIEW_STATE_KEY
+from harbor.sandbox.tools import bash_tool, ensure_sandbox_initialized, ensure_sandbox_initialized_async
 
 
 class _RecordingContainerBackend(LocalContainerBackend):
@@ -97,7 +97,7 @@ def _mock_aio_transport(monkeypatch, transport):
     def client(**kwargs):
         return AioClient(**{**kwargs, "httpx_client": httpx.Client(transport=httpx.MockTransport(transport))})
 
-    monkeypatch.setattr("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient", client)
+    monkeypatch.setattr("harbor.community.aio_sandbox.aio_sandbox.AioSandboxClient", client)
 
 
 def _record_remote_files(monkeypatch):
@@ -139,17 +139,17 @@ def lazy_aio_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     paths = Paths(base_dir=tmp_path / "state")
     skills_root = tmp_path / "skills"
     config = SimpleNamespace(
-        sandbox=SandboxConfig(use="deerflow.community.aio_sandbox:AioSandboxProvider", idle_timeout=0),
+        sandbox=SandboxConfig(use="harbor.community.aio_sandbox:AioSandboxProvider", idle_timeout=0),
         skills=SkillsConfig(path=str(skills_root)),
         stream_bridge=None,
     )
     extensions = ExtensionsConfig()
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
-    monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: paths)
+    monkeypatch.setattr("harbor.config.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.config.paths.get_paths", lambda: paths)
     monkeypatch.setattr(aio_mod, "get_paths", lambda: paths)
     monkeypatch.setattr(aio_mod, "get_app_config", lambda: config)
-    monkeypatch.setattr("deerflow.config.extensions_config.ExtensionsConfig.from_file", lambda *a, **kw: extensions)
-    monkeypatch.setattr("deerflow.config.extensions_config.get_extensions_config", lambda: extensions)
+    monkeypatch.setattr("harbor.config.extensions_config.ExtensionsConfig.from_file", lambda *a, **kw: extensions)
+    monkeypatch.setattr("harbor.config.extensions_config.get_extensions_config", lambda: extensions)
 
     for name in ("public-allowed", "public-denied"):
         _write_skill(skills_root / "public", name)
@@ -525,12 +525,12 @@ async def test_read_only_context_supports_tool_scoped_acquisition(lazy_aio_env, 
 @pytest.mark.parametrize("context", [None, MappingProxyType({"thread_id": "budget-thread"})], ids=["no-context", "read-only"])
 @pytest.mark.parametrize("producer_kind", ["sandbox-tool", "subsequent-search", "next-run-search"])
 async def test_ownerless_budgeted_output_is_readable_in_unmounted_aio(lazy_aio_env, monkeypatch, use_async, context, producer_kind):
-    from deerflow.agents.middlewares import thread_data_middleware
-    from deerflow.agents.middlewares.thread_data_middleware import ThreadDataMiddleware
-    from deerflow.agents.middlewares.tool_error_handling_middleware import build_lead_runtime_middlewares
-    from deerflow.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
-    from deerflow.config.app_config import AppConfig
-    from deerflow.sandbox.tools import read_file_tool
+    from harbor.agents.middlewares import thread_data_middleware
+    from harbor.agents.middlewares.thread_data_middleware import ThreadDataMiddleware
+    from harbor.agents.middlewares.tool_error_handling_middleware import build_lead_runtime_middlewares
+    from harbor.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
+    from harbor.config.app_config import AppConfig
+    from harbor.sandbox.tools import read_file_tool
 
     env = lazy_aio_env
     monkeypatch.setitem(env.provider._config, "thread_data_mounts", False)
@@ -581,14 +581,14 @@ async def test_ownerless_budgeted_output_is_readable_in_unmounted_aio(lazy_aio_e
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
 @pytest.mark.parametrize("with_context", [False, True], ids=["ownerless", "run-owned"])
 async def test_remote_image_reaches_the_model_after_view_image(lazy_aio_env, monkeypatch, use_async, with_context):
-    from deerflow.agents.middlewares.thread_data_middleware import ThreadDataMiddleware
-    from deerflow.agents.middlewares.view_image_middleware import ViewImageMiddleware
-    from deerflow.config.blob_storage_config import BlobStorageConfig
-    from deerflow.tools.builtins.view_image_tool import view_image_tool
+    from harbor.agents.middlewares.thread_data_middleware import ThreadDataMiddleware
+    from harbor.agents.middlewares.view_image_middleware import ViewImageMiddleware
+    from harbor.config.blob_storage_config import BlobStorageConfig
+    from harbor.tools.builtins.view_image_tool import view_image_tool
 
     env = lazy_aio_env
     monkeypatch.setitem(env.provider._config, "thread_data_mounts", False)
-    monkeypatch.setattr("deerflow.storage.manager.get_blob_storage_config", lambda: BlobStorageConfig(enabled=False))
+    monkeypatch.setattr("harbor.storage.manager.get_blob_storage_config", lambda: BlobStorageConfig(enabled=False))
     downloads = _record_remote_files(monkeypatch)
     path = "/mnt/user-data/outputs/chart.png"
     png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
@@ -1145,7 +1145,7 @@ async def test_cancelled_sync_tool_stops_only_its_own_aio_shell_command(lazy_aio
             if command.startswith("python3 -c "):
                 stopped.append(shlex.split(command)[-1])
             else:
-                owners.append(command.split("DEERFLOW_COMMAND_OWNER=", 1)[1].split(";", 1)[0])
+                owners.append(command.split("HARBOR_COMMAND_OWNER=", 1)[1].split(";", 1)[0])
             data = {"session_id": session, "command": command, "status": "running"}
         elif path == "/v1/shell/wait":
             running = commands[session].endswith("sleep 600")

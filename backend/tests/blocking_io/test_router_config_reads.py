@@ -30,18 +30,18 @@ from blockbuster import BlockingError
 from fastapi import HTTPException
 
 # Import every module up front: importing on the loop is itself blocking IO.
-import deerflow.authz.sandbox_authz as sandbox_authz
-import deerflow.community.browser_automation  # noqa: F401  (imported lazily by browser_stream)
-import deerflow.config as deerflow_config
+import harbor.authz.sandbox_authz as sandbox_authz
+import harbor.community.browser_automation  # noqa: F401  (imported lazily by browser_stream)
+import harbor.config as harbor_config
 from app.gateway import stream_auth
 from app.gateway.authz import Permissions
 from app.gateway.routers import agents, artifacts, browser, channel_connections, computer, console, memory, projects, scheduled_tasks
-from deerflow.config.agents_api_config import load_agents_api_config_from_dict
-from deerflow.config.channel_connections_config import ChannelConnectionsConfig
-from deerflow.config.memory_config import MemoryConfig
-from deerflow.config.paths import get_paths
-from deerflow.config.projects_config import ProjectsConfig
-from deerflow.runtime.user_context import get_effective_user_id
+from harbor.config.agents_api_config import load_agents_api_config_from_dict
+from harbor.config.channel_connections_config import ChannelConnectionsConfig
+from harbor.config.memory_config import MemoryConfig
+from harbor.config.paths import get_paths
+from harbor.config.projects_config import ProjectsConfig
+from harbor.runtime.user_context import get_effective_user_id
 
 pytestmark = pytest.mark.asyncio
 
@@ -105,8 +105,8 @@ async def _empty_session():
     ],
 )
 async def test_console_routes_read_model_pricing_off_the_loop(call, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    monkeypatch.setattr("harbor.config.paths._paths", None)
     reads = _ConfigRead({})
     monkeypatch.setattr(console, "_build_pricing_map", reads)
     monkeypatch.setattr(console, "_session_factory_or_503", lambda: _empty_session)
@@ -119,11 +119,11 @@ async def test_console_routes_read_model_pricing_off_the_loop(call, tmp_path: Pa
 
 @pytest.fixture
 def agents_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path))
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.app_config._legacy_config_candidates", lambda: ())
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
+    monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    monkeypatch.setattr("harbor.config.app_config._legacy_config_candidates", lambda: ())
+    monkeypatch.setattr("harbor.config.paths._paths", None)
     load_agents_api_config_from_dict({"enabled": True})
     reads = _ConfigRead(HTTPException(status_code=422, detail="Unknown model 'missing'."))
     monkeypatch.setattr(agents, "_validate_model_exists", reads)
@@ -146,7 +146,7 @@ async def test_agent_writes_check_the_model_off_the_loop(route: str, agents_api:
         if route == "create":
             await agents.create_agent_endpoint(agents.AgentCreateRequest(**fields))
         elif route == "import":
-            await agents.import_agent_package(agents.AgentPackage(format="deerflow.custom-agent", version=1, agent=agents.AgentPackageAgent(**fields)))
+            await agents.import_agent_package(agents.AgentPackage(format="harbor.custom-agent", version=1, agent=agents.AgentPackageAgent(**fields)))
         else:
             await _seed_agent("loop-agent")
             await agents.update_agent("loop-agent", agents.AgentUpdateRequest(model="missing"))
@@ -195,7 +195,7 @@ async def test_browser_stream_reads_the_session_config_off_the_loop(browser_acce
     reads = _ConfigRead(_Stop())
     monkeypatch.setattr(browser, "_browser_tools_enabled", lambda: True)
     monkeypatch.setattr(browser, "_negotiate_browser_frame_format", AsyncMock(return_value=False))
-    monkeypatch.setattr(deerflow_config, "get_app_config", reads)
+    monkeypatch.setattr(harbor_config, "get_app_config", reads)
 
     with pytest.raises(_Stop):
         await browser.browser_stream(_websocket(), "thread-1")
@@ -346,8 +346,8 @@ async def test_memory_status_reads_the_config_off_the_loop(monkeypatch: pytest.M
 
 
 async def test_artifact_update_reads_the_sandbox_policy_off_the_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    monkeypatch.setattr("harbor.config.paths._paths", None)
     vpath = "/mnt/user-data/outputs/notes.txt"
     target = await asyncio.to_thread(artifacts.resolve_outputs_confined_path, "t1", vpath, user_id=get_effective_user_id())
     await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
@@ -382,7 +382,7 @@ async def test_config_read_recorder_trips_the_gate_on_the_loop(monkeypatch: pyte
     """Meta-check: a read left on the loop inside router code fails the gate and is recorded.
 
     The gate only flags IO whose stack passes through ``app.*`` or
-    ``deerflow.*``, so the probe goes through a router's own sync helper.
+    ``harbor.*``, so the probe goes through a router's own sync helper.
     """
     reads = _ConfigRead(SimpleNamespace(projects=ProjectsConfig()))
     monkeypatch.setattr(projects, "get_app_config", reads)

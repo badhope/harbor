@@ -24,27 +24,27 @@ import pytest
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, HumanMessage
 
-from deerflow.agents.memory.backends.openviking.config import OpenVikingConfig
-from deerflow.agents.memory.backends.openviking.credentials import (
+from harbor.agents.memory.backends.openviking.config import OpenVikingConfig
+from harbor.agents.memory.backends.openviking.credentials import (
     OpenVikingCredential,
     OpenVikingCredentialProvider,
     load_credential_provider,
     normalize_resolved_credential,
     validate_provider_path,
 )
-from deerflow.agents.memory.backends.openviking.openviking_manager import (
+from harbor.agents.memory.backends.openviking.openviking_manager import (
     OpenVikingMemoryManager,
     _canonical_peer_id,
     _format_documents,
     _session_id,
 )
-from deerflow.agents.memory.manager import (
+from harbor.agents.memory.manager import (
     MemoryManagerError,
     MemoryReadError,
     _scan_backends,
     reset_memory_manager,
 )
-from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
+from harbor.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
 
 
 @pytest.fixture(autouse=True)
@@ -245,12 +245,12 @@ def test_memory_admission_redacts_call_views_before_openviking_recorder(tmp_path
     from langchain_openai.chat_models.base import _convert_dict_to_message
     from langgraph.runtime import Runtime
 
-    from deerflow.agents.memory import summarization_hook
-    from deerflow.agents.middlewares import memory_middleware
-    from deerflow.agents.middlewares.memory_middleware import MemoryMiddleware
-    from deerflow.agents.middlewares.summarization_middleware import SummarizationEvent
-    from deerflow.config.memory_config import MemoryConfig
-    from deerflow.config.pii_redaction_config import PiiRedactionConfig
+    from harbor.agents.memory import summarization_hook
+    from harbor.agents.middlewares import memory_middleware
+    from harbor.agents.middlewares.memory_middleware import MemoryMiddleware
+    from harbor.agents.middlewares.summarization_middleware import SummarizationEvent
+    from harbor.config.memory_config import MemoryConfig
+    from harbor.config.pii_redaction_config import PiiRedactionConfig
 
     config = PiiRedactionConfig(enabled=True, token_secret="openviking-regression-secret")
     raw = {"role": "assistant", "content": "Preparing lookup"}
@@ -292,11 +292,11 @@ def test_another_owner_write_is_refused_and_follows_the_write_policy(tmp_path, m
 
     from langgraph.runtime import Runtime
 
-    from deerflow.agents.memory import summarization_hook
-    from deerflow.agents.middlewares import memory_middleware
-    from deerflow.agents.middlewares.memory_middleware import MemoryMiddleware
-    from deerflow.agents.middlewares.summarization_middleware import SummarizationEvent
-    from deerflow.config.memory_config import MemoryConfig
+    from harbor.agents.memory import summarization_hook
+    from harbor.agents.middlewares import memory_middleware
+    from harbor.agents.middlewares.memory_middleware import MemoryMiddleware
+    from harbor.agents.middlewares.summarization_middleware import SummarizationEvent
+    from harbor.config.memory_config import MemoryConfig
 
     messages = [HumanMessage("remember short replies"), AIMessage("noted")]
     manager = _manager(tmp_path, monkeypatch, failure_policy={"write": write_policy})
@@ -345,7 +345,7 @@ def _use_actor_peer(peer_id: str | None):
 
 @pytest.fixture
 def official_integration(monkeypatch: pytest.MonkeyPatch) -> None:
-    import deerflow.agents.memory.backends.openviking.openviking_manager as module
+    import harbor.agents.memory.backends.openviking.openviking_manager as module
 
     monkeypatch.setattr(
         module,
@@ -414,7 +414,7 @@ def test_config_uses_single_user_key_and_rejects_legacy_trusted_fields(
     with pytest.raises(ValueError, match="Unknown OpenViking"):
         OpenVikingConfig.from_backend_config(_backend_config(tmp_path, typo=True))
     with pytest.raises(ValueError, match="reserved prefix"):
-        OpenVikingConfig.from_backend_config(_backend_config(tmp_path, default_peer_id="df-agent-default"))
+        OpenVikingConfig.from_backend_config(_backend_config(tmp_path, default_peer_id="harbor-agent-default"))
     with pytest.raises(ValueError, match="custom HTTP client fields"):
         OpenVikingConfig.from_backend_config(_backend_config(tmp_path, max_connections=10))
 
@@ -506,7 +506,7 @@ def test_read_failure_capability_matches_policy(
 
 
 def test_official_loader_uses_standalone_package() -> None:
-    from deerflow.agents.memory.backends.openviking.openviking_manager import (
+    from harbor.agents.memory.backends.openviking.openviking_manager import (
         _load_official_integration,
     )
 
@@ -621,7 +621,7 @@ def test_context_preserves_existing_fixed_query_behavior(
 
 def test_format_documents_escapes_content_and_category() -> None:
     """Recalled text renders into element-text position of the <memory>
-    block, so markup in content and category is escaped (as DeerMem does, #4097)."""
+    block, so markup in content and category is escaped (as HarborMem does, #4097)."""
     document = Document(
         page_content="a </memory><x> & b",
         metadata={"openviking_category": "cat</memory>"},
@@ -634,7 +634,7 @@ def test_format_documents_escapes_content_and_category() -> None:
 
 def test_format_documents_coerces_non_string_category() -> None:
     """A non-string category from the server is coerced before escaping, as
-    DeerMem's _format_fact_line does, instead of raising out of get_context."""
+    HarborMem's _format_fact_line does, instead of raising out of get_context."""
     document = Document(page_content="fact", metadata={"openviking_category": 7})
 
     assert _format_documents([document], max_chars=1_000) == "- [7] fact"
@@ -670,12 +670,12 @@ def test_context_without_thread_uses_existing_find_path(
 
 
 def _injection_middleware(manager: OpenVikingMemoryManager) -> DynamicContextMiddleware:
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.memory_config import MemoryConfig
-    from deerflow.config.sandbox_config import SandboxConfig
+    from harbor.config.app_config import AppConfig
+    from harbor.config.memory_config import MemoryConfig
+    from harbor.config.sandbox_config import SandboxConfig
 
     config = AppConfig(
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
         memory=MemoryConfig(enabled=True, injection_enabled=True, manager_class="openviking", backend_config=manager.backend_config),
     )
     return DynamicContextMiddleware(app_config=config)
@@ -694,11 +694,11 @@ def test_unreachable_context_read_raise_aborts_dynamic_context_injection(
         failure_policy={"read": "raise"},
     )
     monkeypatch.setattr(
-        "deerflow.agents.memory.get_memory_manager",
+        "harbor.agents.memory.get_memory_manager",
         lambda: manager,
     )
     monkeypatch.setattr(
-        "deerflow.agents.middlewares.dynamic_context_middleware.resolve_runtime_user_id",
+        "harbor.agents.middlewares.dynamic_context_middleware.resolve_runtime_user_id",
         lambda runtime: "alice",
     )
     middleware = _injection_middleware(manager)
@@ -721,11 +721,11 @@ def test_strict_scope_mismatch_uses_required_read_error(
         failure_policy={"read": "raise"},
     )
     monkeypatch.setattr(
-        "deerflow.agents.memory.get_memory_manager",
+        "harbor.agents.memory.get_memory_manager",
         lambda: manager,
     )
     monkeypatch.setattr(
-        "deerflow.agents.middlewares.dynamic_context_middleware.resolve_runtime_user_id",
+        "harbor.agents.middlewares.dynamic_context_middleware.resolve_runtime_user_id",
         lambda runtime: "bob",
     )
     middleware = _injection_middleware(manager)
@@ -755,11 +755,11 @@ def test_unreachable_context_read_fail_open_returns_no_injected_context(
         failure_policy={"read": "fail_open"},
     )
     monkeypatch.setattr(
-        "deerflow.agents.memory.get_memory_manager",
+        "harbor.agents.memory.get_memory_manager",
         lambda: manager,
     )
     monkeypatch.setattr(
-        "deerflow.agents.middlewares.dynamic_context_middleware.resolve_runtime_user_id",
+        "harbor.agents.middlewares.dynamic_context_middleware.resolve_runtime_user_id",
         lambda runtime: "alice",
     )
     middleware = _injection_middleware(manager)
@@ -809,11 +809,11 @@ async def test_unreachable_context_read_raise_aborts_async_dynamic_context_injec
         failure_policy={"read": "raise"},
     )
     monkeypatch.setattr(
-        "deerflow.agents.memory.get_memory_manager",
+        "harbor.agents.memory.get_memory_manager",
         lambda: manager,
     )
     monkeypatch.setattr(
-        "deerflow.agents.middlewares.dynamic_context_middleware.resolve_runtime_user_id",
+        "harbor.agents.middlewares.dynamic_context_middleware.resolve_runtime_user_id",
         lambda runtime: "alice",
     )
     middleware = _injection_middleware(manager)
@@ -825,7 +825,7 @@ async def test_unreachable_context_read_raise_aborts_async_dynamic_context_injec
     assert exc_info.value.__cause__ is not None
 
 
-def test_manager_refuses_to_share_single_user_key_across_deerflow_users(
+def test_manager_refuses_to_share_single_user_key_across_harbor_users(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     official_integration: None,
@@ -1098,18 +1098,18 @@ def test_corrupt_cursor_fails_closed_instead_of_replaying_history(
 
 
 def test_peer_mapping_is_stable_and_namespaces_are_disjoint() -> None:
-    assert _canonical_peer_id(None, "deerflow") == "deerflow"
-    assert _canonical_peer_id("Research", "deerflow") == "research"
-    assert _canonical_peer_id("deerflow", "deerflow").startswith("df-agent-")
-    assert _canonical_peer_id("-research", "deerflow").startswith("df-agent-")
-    assert _canonical_peer_id("df-agent-custom", "deerflow").startswith("df-agent-")
+    assert _canonical_peer_id(None, "harbor") == "harbor"
+    assert _canonical_peer_id("Research", "harbor") == "research"
+    assert _canonical_peer_id("harbor", "harbor").startswith("harbor-agent-")
+    assert _canonical_peer_id("-research", "harbor").startswith("harbor-agent-")
+    assert _canonical_peer_id("harbor-agent-custom", "harbor").startswith("harbor-agent-")
     assert (
         len(
             {
-                _canonical_peer_id(None, "deerflow"),
-                _canonical_peer_id("deerflow", "deerflow"),
-                _canonical_peer_id("-research", "deerflow"),
-                _canonical_peer_id("df-agent-custom", "deerflow"),
+                _canonical_peer_id(None, "harbor"),
+                _canonical_peer_id("harbor", "harbor"),
+                _canonical_peer_id("-research", "harbor"),
+                _canonical_peer_id("harbor-agent-custom", "harbor"),
             }
         )
         == 4
@@ -1253,7 +1253,7 @@ def _multi_user_backend_config(tmp_path: Path, **overrides: Any) -> dict[str, An
 
 
 def _track_official_integration(monkeypatch: pytest.MonkeyPatch) -> tuple[list[_Recorder], list[_Retriever]]:
-    import deerflow.agents.memory.backends.openviking.openviking_manager as module
+    import harbor.agents.memory.backends.openviking.openviking_manager as module
 
     recorders: list[_Recorder] = []
     retrievers: list[_Retriever] = []
@@ -1484,12 +1484,12 @@ def test_existing_numeric_knobs_reject_booleans(
 def test_session_id_tenant_isolation_and_v1_backward_compat() -> None:
     v1_default = _session_id("alice", "research", "thread-1")
     v1_explicit_none = _session_id("alice", "research", "thread-1", tenant_id=None)
-    expected_v1 = f"df_{hashlib.sha256(b'deerflow-openviking-adapter-v1\0alice\0research\0thread-1').hexdigest()[:48]}"
+    expected_v1 = f"df_{hashlib.sha256(b'harbor-openviking-adapter-v1\0alice\0research\0thread-1').hexdigest()[:48]}"
     assert v1_default == v1_explicit_none == expected_v1
 
     acme = _session_id("alice", "research", "thread-1", tenant_id="acme")
     globex = _session_id("alice", "research", "thread-1", tenant_id="globex")
-    expected_acme = f"df_{hashlib.sha256(b'deerflow-openviking-adapter-v2\0acme\0alice\0research\0thread-1').hexdigest()[:48]}"
+    expected_acme = f"df_{hashlib.sha256(b'harbor-openviking-adapter-v2\0acme\0alice\0research\0thread-1').hexdigest()[:48]}"
     assert acme == expected_acme
     assert len({v1_default, acme, globex}) == 3
     # Null-byte delimiter separation prevents boundary collisions
@@ -1554,8 +1554,8 @@ def test_multi_user_real_loopback_http_isolation_and_warm_health(
         bob_facts = manager.search("theme", top_k=2, user_id="bob")
         assert len(alice_facts) == 1 and len(bob_facts) == 1
 
-        alice_sid = _session_id("alice", "deerflow", shared_thread, tenant_id="acme")
-        bob_sid = _session_id("bob", "deerflow", shared_thread, tenant_id="globex")
+        alice_sid = _session_id("alice", "harbor", shared_thread, tenant_id="acme")
+        bob_sid = _session_id("bob", "harbor", shared_thread, tenant_id="globex")
         assert alice_sid != bob_sid
 
         alice_reqs = [r for r in requests[1:] if r["headers"].get("x-api-key") == "alice-acme-secret"]
@@ -1818,11 +1818,11 @@ def test_provider_memory_read_error_respects_configured_read_policy(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from deerflow.agents import memory as memory_pkg
-    from deerflow.agents.lead_agent.prompt import _get_memory_context
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.memory_config import MemoryConfig
-    from deerflow.config.sandbox_config import SandboxConfig
+    from harbor.agents import memory as memory_pkg
+    from harbor.agents.lead_agent.prompt import _get_memory_context
+    from harbor.config.app_config import AppConfig
+    from harbor.config.memory_config import MemoryConfig
+    from harbor.config.sandbox_config import SandboxConfig
 
     recorders, retrievers = _track_official_integration(monkeypatch)
 
@@ -1851,7 +1851,7 @@ def test_provider_memory_read_error_respects_configured_read_policy(
         assert "sk-vault-secret-999" not in str(search_exc.value)
 
         fail_open_app_cfg = AppConfig(
-            sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+            sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
             memory=MemoryConfig(
                 enabled=True,
                 injection_enabled=True,
@@ -1869,7 +1869,7 @@ def test_provider_memory_read_error_respects_configured_read_policy(
         assert "sk-vault-secret-999" not in str(strict_exc.value.__cause__)
 
         strict_app_cfg = AppConfig(
-            sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+            sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
             memory=MemoryConfig(
                 enabled=True,
                 injection_enabled=True,
@@ -1948,7 +1948,7 @@ def test_dynamic_credential_provider_class_callable_and_hook_paths(
             assert isinstance(cls_mgr._credential_provider, OpenVikingCredentialProvider)
             cls_mgr.add("t1", [HumanMessage("hi", id="h1")], user_id="alice")
             assert recorders[-1].connection["api_key"] == "cls-alice"
-            assert cls_mgr._state_path(_session_id("alice", "deerflow", "t1", tenant_id="acme")).exists()
+            assert cls_mgr._state_path(_session_id("alice", "harbor", "t1", tenant_id="acme")).exists()
         finally:
             assert cls_mgr.shutdown_flush(2.0) is True
             assert cls_mgr._credential_provider.closed is True
@@ -1989,7 +1989,7 @@ def test_dynamic_credential_provider_class_callable_and_hook_paths(
             assert strict_hook_mgr.read_failures_are_fatal is True
             hook_mgr.add("t2", [HumanMessage("hi", id="h1")], user_id="dave")
             assert recorders[-1].connection["api_key"] == "hook-dave"
-            assert hook_mgr._state_path(_session_id("dave", "deerflow", "t2", tenant_id="t-hook")).exists()
+            assert hook_mgr._state_path(_session_id("dave", "harbor", "t2", tenant_id="t-hook")).exists()
         finally:
             hook_mgr.close()
             strict_hook_mgr.close()
@@ -2077,9 +2077,9 @@ def test_dynamic_provider_key_rotation_revocation_and_cross_identity_rejection(
 
         # Cross-identity key-reuse rejection in runtime pool
         keys["bob"] = "alice-v3"
-        with pytest.raises(MemoryManagerError, match="cannot be shared across distinct DeerFlow scopes"):
+        with pytest.raises(MemoryManagerError, match="cannot be shared across distinct Harbor scopes"):
             manager.add("t1", [HumanMessage("leak", id="l1")], user_id="bob")
-        with pytest.raises(MemoryReadError, match="cannot be shared across distinct DeerFlow scopes"):
+        with pytest.raises(MemoryReadError, match="cannot be shared across distinct Harbor scopes"):
             manager.get_context("bob")
         assert len(recorders) == 3
         assert rec_v3.closed is False
@@ -2299,7 +2299,7 @@ def test_client_pool_concurrent_stress_and_shutdown_flush(
             uid = expected_key.removeprefix("stress-key-")
             for sid, _, _, _ in rec.calls:
                 assert sid.startswith("df_")
-                assert any(sid == _session_id(uid, "deerflow", f"thread-{idx}", tenant_id=f"tenant-{uid}") for idx in range(5))
+                assert any(sid == _session_id(uid, "harbor", f"thread-{idx}", tenant_id=f"tenant-{uid}") for idx in range(5))
     finally:
         assert manager.shutdown_flush(5.0) is True
 
@@ -2446,9 +2446,9 @@ def test_shutdown_flush_drains_admitted_write_pending_credential_resolution(
     assert recorders[0].closed is True
     assert len(manager._pool) == 0
     assert close_calls == 1
-    cursor_path = manager._state_path(_session_id("alice", "deerflow", "thread-1"))
+    cursor_path = manager._state_path(_session_id("alice", "harbor", "thread-1"))
     assert cursor_path.exists()
-    assert not manager._state_path(_session_id("bob", "deerflow", "thread-2")).exists()
+    assert not manager._state_path(_session_id("bob", "harbor", "thread-2")).exists()
 
 
 def test_shutdown_flush_bounds_provider_cleanup_within_timeout_and_closes_once(
@@ -2530,12 +2530,12 @@ def test_multi_user_lazy_client_init_error_honors_failure_policies_and_sanitizes
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    import deerflow.agents.memory.backends.openviking.openviking_manager as module
-    from deerflow.agents import memory as memory_pkg
-    from deerflow.agents.lead_agent.prompt import _get_memory_context
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.memory_config import MemoryConfig
-    from deerflow.config.sandbox_config import SandboxConfig
+    import harbor.agents.memory.backends.openviking.openviking_manager as module
+    from harbor.agents import memory as memory_pkg
+    from harbor.agents.lead_agent.prompt import _get_memory_context
+    from harbor.config.app_config import AppConfig
+    from harbor.config.memory_config import MemoryConfig
+    from harbor.config.sandbox_config import SandboxConfig
 
     class _ExplodingRecorder:
         def __init__(self, *, url: str, api_key: str, **kwargs: Any) -> None:
@@ -2570,11 +2570,11 @@ def test_multi_user_lazy_client_init_error_honors_failure_policies_and_sanitizes
     try:
         with caplog.at_level(logging.ERROR, logger=OpenVikingMemoryManager.__module__):
             assert drop_open_mgr.add("thread-1", [HumanMessage("msg", id="h1")], user_id="alice") is None
-        assert any("Failed to initialize OpenViking client for DeerFlow user 'alice' (RuntimeError)" in r.getMessage() and "Dropping the memory write" in r.getMessage() for r in caplog.records)
+        assert any("Failed to initialize OpenViking client for Harbor user 'alice' (RuntimeError)" in r.getMessage() and "Dropping the memory write" in r.getMessage() for r in caplog.records)
         assert "ov-alice-super-secret" not in caplog.text
 
         open_app_cfg = AppConfig(
-            sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+            sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
             memory=MemoryConfig(
                 enabled=True,
                 injection_enabled=True,
@@ -2647,7 +2647,7 @@ def test_gateway_memory_config_response_masks_multi_user_secrets() -> None:
 
 
 def test_memory_target_uris_supports_home_alias() -> None:
-    from deerflow.agents.memory.backends.openviking.session import _memory_target_uris
+    from harbor.agents.memory.backends.openviking.session import _memory_target_uris
 
     assert _memory_target_uris("research") == [
         "viking://user/memories",
@@ -2668,7 +2668,7 @@ def test_get_context_falls_back_to_home_alias_and_caches_for_subsequent_reads(
     monkeypatch: pytest.MonkeyPatch,
     official_integration: None,
 ) -> None:
-    import deerflow.agents.memory.backends.openviking.openviking_manager as module
+    import harbor.agents.memory.backends.openviking.openviking_manager as module
 
     class _CompatRetriever(_Retriever):
         def invoke(self, query: str) -> list[Document]:
@@ -2708,7 +2708,7 @@ def test_search_falls_back_to_home_alias_when_first_read(
     monkeypatch: pytest.MonkeyPatch,
     official_integration: None,
 ) -> None:
-    import deerflow.agents.memory.backends.openviking.openviking_manager as module
+    import harbor.agents.memory.backends.openviking.openviking_manager as module
 
     class _CompatRetriever(_Retriever):
         def invoke(self, query: str) -> list[Document]:
@@ -2730,8 +2730,8 @@ def test_search_falls_back_to_home_alias_when_first_read(
     hits = manager.search("concise", user_id="alice")
     assert len(hits) == 1
     assert [c["target_uri"] for c in manager._retriever.calls] == [
-        ["viking://user/memories", "viking://user/peers/deerflow/memories"],
-        ["viking://~/memories", "viking://~/peers/deerflow/memories"],
+        ["viking://user/memories", "viking://user/peers/harbor/memories"],
+        ["viking://~/memories", "viking://~/peers/harbor/memories"],
     ]
 
 
@@ -2748,7 +2748,7 @@ def test_non_home_alias_errors_do_not_retry_or_flip_uri_mode(
     official_integration: None,
     exc_factory: Any,
 ) -> None:
-    import deerflow.agents.memory.backends.openviking.openviking_manager as module
+    import harbor.agents.memory.backends.openviking.openviking_manager as module
 
     class _FailingRetriever(_Retriever):
         def invoke(self, query: str) -> list[Document]:
@@ -2790,7 +2790,7 @@ def test_multi_user_rejects_untrimmed_or_control_char_runtime_user_id(
         credential_provider=provider,
     )
     try:
-        with pytest.raises(MemoryManagerError, match="stripped DeerFlow user_id"):
+        with pytest.raises(MemoryManagerError, match="stripped Harbor user_id"):
             manager.add("thread-1", [HumanMessage("hi", id="h1")], user_id=bad_runtime_uid)
         with pytest.raises(MemoryReadError) as ctx_exc:
             manager.get_context(bad_runtime_uid, thread_id="thread-1")
@@ -2826,9 +2826,9 @@ def test_hybrid_mode_rejects_dynamic_reuse_of_uncached_or_evicted_static_key(
     )
     try:
         # Case A: alice has never been acquired yet (not in _pool or _inflight_entries)
-        with pytest.raises(MemoryManagerError, match="cannot be shared across distinct DeerFlow scopes"):
+        with pytest.raises(MemoryManagerError, match="cannot be shared across distinct Harbor scopes"):
             manager.add("thread-1", [HumanMessage("leak", id="l1")], user_id="bob")
-        with pytest.raises(MemoryReadError, match="cannot be shared across distinct DeerFlow scopes"):
+        with pytest.raises(MemoryReadError, match="cannot be shared across distinct Harbor scopes"):
             manager.get_context("bob")
         assert recorders == []
 
@@ -2839,7 +2839,7 @@ def test_hybrid_mode_rejects_dynamic_reuse_of_uncached_or_evicted_static_key(
         assert len(recorders) == 2
         assert recorders[0].closed is True
 
-        with pytest.raises(MemoryManagerError, match="cannot be shared across distinct DeerFlow scopes"):
+        with pytest.raises(MemoryManagerError, match="cannot be shared across distinct Harbor scopes"):
             manager.add("thread-1", [HumanMessage("leak2", id="l2")], user_id="bob")
         assert len(recorders) == 2
     finally:
@@ -2921,11 +2921,11 @@ def test_invalid_agent_name_honors_failure_policies(
     caplog: pytest.LogCaptureFixture,
     bad_agent_name: str,
 ) -> None:
-    from deerflow.agents import memory as memory_pkg
-    from deerflow.agents.lead_agent.prompt import _get_memory_context
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.memory_config import MemoryConfig
-    from deerflow.config.sandbox_config import SandboxConfig
+    from harbor.agents import memory as memory_pkg
+    from harbor.agents.lead_agent.prompt import _get_memory_context
+    from harbor.config.app_config import AppConfig
+    from harbor.config.memory_config import MemoryConfig
+    from harbor.config.sandbox_config import SandboxConfig
 
     recorders, retrievers = _track_official_integration(monkeypatch)
     monkeypatch.setenv("OPENVIKING_API_KEY", "single-secret")
@@ -2961,7 +2961,7 @@ def test_invalid_agent_name_honors_failure_policies(
                 raise_mgr.search("prefs", user_id="alice", agent_name=bad_agent_name)
 
             open_cfg = AppConfig(
-                sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+                sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
                 memory=MemoryConfig(
                     enabled=True,
                     injection_enabled=True,
@@ -2973,7 +2973,7 @@ def test_invalid_agent_name_honors_failure_policies(
             assert _get_memory_context(app_config=open_cfg, user_id="alice", agent_name=bad_agent_name) == ""
 
             raise_cfg = AppConfig(
-                sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+                sandbox=SandboxConfig(use="harbor.sandbox.local:LocalSandboxProvider"),
                 memory=MemoryConfig(
                     enabled=True,
                     injection_enabled=True,
@@ -3036,7 +3036,7 @@ def test_constructor_exceptions_sanitize_secrets_and_close_loaded_provider_on_in
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import deerflow.agents.memory.backends.openviking.openviking_manager as module
+    import harbor.agents.memory.backends.openviking.openviking_manager as module
 
     pkg = tmp_path / "dyn_ov_ctor_err"
     pkg.mkdir()
@@ -3151,7 +3151,7 @@ def test_inflight_revocation_defers_close_and_inflight_evicted_key_conflict_reje
 
             # Another user reusing alice's still-in-flight evicted key must be rejected
             keys["carol"] = "shared-secret"
-            with pytest.raises(MemoryManagerError, match="cannot be shared across distinct DeerFlow scopes"):
+            with pytest.raises(MemoryManagerError, match="cannot be shared across distinct Harbor scopes"):
                 manager.add("t-conflict", [HumanMessage("leak", id="c1")], user_id="carol")
             assert len(recorders) == 2
 
@@ -3286,7 +3286,7 @@ async def test_admitted_async_write_does_not_wait_on_slow_provider_cleanup_durin
         await asyncio.wait_for(write_task, timeout=1.0)
         assert len(recorders) == 1
         assert len(recorders[0].calls) == 1
-        assert manager._state_path(_session_id("alice", "deerflow", "thread-1")).exists()
+        assert manager._state_path(_session_id("alice", "harbor", "thread-1")).exists()
 
         # Shutdown flush owns the bounded cleanup wait and times out on schedule.
         assert await asyncio.wait_for(flush_task, timeout=1.0) is False
@@ -3429,7 +3429,7 @@ async def test_admitted_async_write_does_not_wait_on_slow_recorder_teardown(
         # Finishing write starts cleanup worker and returns promptly without waiting on slow recorder.close().
         await asyncio.wait_for(write_task, timeout=1.0)
         assert len(recorder.calls) == 1
-        assert manager._state_path(_session_id("alice", "deerflow", "thread-1")).exists()
+        assert manager._state_path(_session_id("alice", "harbor", "thread-1")).exists()
 
         # Bounded shutdown_flush returns False on schedule while recorder.close() is still pending.
         assert await asyncio.wait_for(flush_task, timeout=1.0) is False
@@ -3457,7 +3457,7 @@ def test_cleanup_worker_start_failure_marks_cleanup_done_and_sanitizes_log(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    import deerflow.agents.memory.backends.openviking.openviking_manager as module
+    import harbor.agents.memory.backends.openviking.openviking_manager as module
 
     _track_official_integration(monkeypatch)
     manager = OpenVikingMemoryManager.from_config(_multi_user_backend_config(tmp_path, user_credentials={"alice": {"api_key": "alice-secret"}}))

@@ -26,7 +26,7 @@ pytestmark = pytest.mark.asyncio
 
 
 async def test_convert_file_to_markdown_parse_and_write_do_not_block_event_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from deerflow.utils import file_conversion
+    from harbor.utils import file_conversion
 
     large_text = "x" * (2 * 1024 * 1024)  # 2 MB conversion result
     monkeypatch.setattr(file_conversion, "_do_convert", lambda path, _converter: path.read_text(encoding="utf-8") + large_text)
@@ -54,7 +54,7 @@ async def test_cancelled_conversion_cleanup_failure_preserves_cancellation(
     are now caught and logged inside the handler, and the captured
     cancellation is always re-raised.
     """
-    from deerflow.utils import file_conversion
+    from harbor.utils import file_conversion
 
     large_text = "x" * (2 * 1024 * 1024)
     monkeypatch.setattr(file_conversion, "_do_convert", lambda *_args, **_kwargs: large_text)
@@ -98,22 +98,22 @@ async def test_cancelled_conversion_cleanup_failure_preserves_cancellation(
 @pytest.mark.parametrize("pdf_converter", ["markitdown", "pymupdf4llm"])
 @pytest.mark.parametrize("warm_cache", [False, True], ids=["cold_config", "cached_config"])
 async def test_conversion_resolves_real_config_in_the_parser_worker(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pdf_converter: str, warm_cache: bool) -> None:
-    from deerflow.config.app_config import AppConfig, get_app_config, reset_app_config
-    from deerflow.config.extensions_config import reset_extensions_config
-    from deerflow.utils import file_conversion
+    from harbor.config.app_config import AppConfig, get_app_config, reset_app_config
+    from harbor.config.extensions_config import reset_extensions_config
+    from harbor.utils import file_conversion
 
     config_path = tmp_path / "config.yaml"
     extensions_path = tmp_path / "extensions_config.json"
     source = tmp_path / "document.pdf"
 
     def seed_files() -> None:
-        config_path.write_text(f"sandbox:\n  use: deerflow.sandbox.local:LocalSandboxProvider\nuploads:\n  pdf_converter: {pdf_converter}\n", encoding="utf-8")
+        config_path.write_text(f"sandbox:\n  use: harbor.sandbox.local:LocalSandboxProvider\nuploads:\n  pdf_converter: {pdf_converter}\n", encoding="utf-8")
         extensions_path.write_text('{"mcpServers": {}, "skills": {}}', encoding="utf-8")
         source.write_text("synthetic source", encoding="utf-8")
 
     await asyncio.to_thread(seed_files)
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("HARBOR_EXTENSIONS_CONFIG_PATH", str(extensions_path))
     reset_app_config()
     reset_extensions_config()
     config_threads: list[int] = []

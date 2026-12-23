@@ -3,7 +3,7 @@
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
-from deerflow.runtime.goal import build_goal_state, read_thread_goal, wake_goal_after_external_wait, write_thread_goal
+from harbor.runtime.goal import build_goal_state, read_thread_goal, wake_goal_after_external_wait, write_thread_goal
 
 
 async def waiting_goal(**changes):

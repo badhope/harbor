@@ -14,13 +14,13 @@ from app.gateway import authz
 from app.gateway.auth.models import User
 from app.gateway.conversation_reader import read_visible_message_page
 from app.gateway.deps import get_run_event_store, get_run_manager, get_thread_store
-from deerflow.agents.human_input import extract_unanswered_human_input_request, read_human_input_response
-from deerflow.agents.middlewares.message_utils import latest_genuine_user_message
-from deerflow.persistence.thread_meta import THREAD_PROJECT_METADATA_KEY
-from deerflow.projects.rules import MATCHED_RULE_IDS, RULE_VERSIONS, RuleEvidence, ordinary_project_facts, resolve_version, rule_candidates, thread_version
-from deerflow.runtime.events.message_identity import message_identity
-from deerflow.utils.assembly_io import run_assembly
-from deerflow.utils.messages import message_to_text, strip_injected_user_message_id_suffix
+from harbor.agents.human_input import extract_unanswered_human_input_request, read_human_input_response
+from harbor.agents.middlewares.message_utils import latest_genuine_user_message
+from harbor.persistence.thread_meta import THREAD_PROJECT_METADATA_KEY
+from harbor.projects.rules import MATCHED_RULE_IDS, RULE_VERSIONS, RuleEvidence, ordinary_project_facts, resolve_version, rule_candidates, thread_version
+from harbor.runtime.events.message_identity import message_identity
+from harbor.utils.assembly_io import run_assembly
+from harbor.utils.messages import message_to_text, strip_injected_user_message_id_suffix
 
 logger = logging.getLogger(__name__)
 

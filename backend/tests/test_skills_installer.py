@@ -1,4 +1,4 @@
-"""Tests for deerflow.skills.installer — shared skill installation logic."""
+"""Tests for harbor.skills.installer — shared skill installation logic."""
 
 import asyncio
 import shutil
@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.skills.installer import (
+from harbor.skills.installer import (
     SkillSecurityScanError,
     is_symlink_member,
     is_unsafe_zip_member,
@@ -18,10 +18,10 @@ from deerflow.skills.installer import (
     safe_extract_skill_archive,
     should_ignore_archive_entry,
 )
-from deerflow.skills.security_scanner import ScanResult
-from deerflow.skills.security_static_scanner import StaticScannerError
-from deerflow.skills.storage import get_or_new_skill_storage
-from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
+from harbor.skills.security_scanner import ScanResult
+from harbor.skills.security_static_scanner import StaticScannerError
+from harbor.skills.storage import get_or_new_skill_storage
+from harbor.skills.storage.local_skill_storage import LocalSkillStorage
 
 # ---------------------------------------------------------------------------
 # is_unsafe_zip_member
@@ -124,8 +124,8 @@ class TestCodeFileClassification:
         ],
     )
     def test_installer_applies_the_shared_code_file_rule(self, tmp_path, rel_path, content, expected):
-        import deerflow.skills.installer as installer_module
-        from deerflow.skills.package_files import is_code_file
+        import harbor.skills.installer as installer_module
+        from harbor.skills.package_files import is_code_file
 
         path = tmp_path / rel_path
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -388,7 +388,7 @@ class TestEntryCountCapAppliesRegardlessOfSkillScan:
         async def _scan(*args, **kwargs):
             return ScanResult(decision="allow", reason="ok")
 
-        monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _scan)
+        monkeypatch.setattr("harbor.skills.installer.scan_skill_content", _scan)
 
     def _make_many_entry_zip(self, tmp_path: Path, *, entry_count: int, skill_name: str = "test-skill") -> Path:
         """A real archive with ``entry_count`` tiny members and a small total size —
@@ -417,7 +417,7 @@ class TestEntryCountCapAppliesRegardlessOfSkillScan:
     def test_scan_archive_preflight_independently_flags_the_same_archive(self, tmp_path):
         """Cross-check tying the two protections together: the pre-existing optional
         scanner also flags this exact archive by member count when it does run."""
-        from deerflow.skills.skillscan.orchestrator import scan_archive_preflight
+        from harbor.skills.skillscan.orchestrator import scan_archive_preflight
 
         zip_path = self._make_many_entry_zip(tmp_path, entry_count=50_000)
 
@@ -450,7 +450,7 @@ class TestInstallSkillFromArchive:
         async def _scan(*args, **kwargs):
             return ScanResult(decision="allow", reason="ok")
 
-        monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _scan)
+        monkeypatch.setattr("harbor.skills.installer.scan_skill_content", _scan)
 
     def _make_skill_zip(self, tmp_path: Path, skill_name: str = "test-skill") -> Path:
         """Create a valid .skill archive."""
@@ -467,7 +467,7 @@ class TestInstallSkillFromArchive:
         skills_root = tmp_path / "skills"
         skills_root.mkdir()
         monkeypatch.setattr(
-            "deerflow.skills.storage.local_skill_storage._publication_path_limit",
+            "harbor.skills.storage.local_skill_storage._publication_path_limit",
             lambda root: 1,
         )
         with pytest.raises(ValueError, match="publication path is too long"):
@@ -487,11 +487,11 @@ class TestInstallSkillFromArchive:
         # as when the staging temp-dir name lengthens a path that fits at its
         # final location.
         monkeypatch.setattr(
-            "deerflow.skills.installer._host_path_length",
+            "harbor.skills.installer._host_path_length",
             lambda path, **kwargs: 100 if path.name == "guide.md" else 10,
         )
         monkeypatch.setattr(
-            "deerflow.skills.storage.local_skill_storage._publication_path_limit",
+            "harbor.skills.storage.local_skill_storage._publication_path_limit",
             lambda root: 50,
         )
         with pytest.raises(ValueError, match="publication path for 'references/very/deep/guide.md' is too long"):
@@ -508,7 +508,7 @@ class TestInstallSkillFromArchive:
         assert (skills_root / "custom" / "test-skill" / "SKILL.md").exists()
 
     def test_install_with_warning_findings_succeeds_and_writes_only_the_skill(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "runtime-home"))
+        monkeypatch.setenv("HARBOR_HOME", str(tmp_path / "runtime-home"))
         zip_path = tmp_path / "warning-skill.skill"
         with zipfile.ZipFile(zip_path, "w") as zf:
             zf.writestr(
@@ -555,7 +555,7 @@ class TestInstallSkillFromArchive:
             calls.append({"content": content, "executable": executable, "location": location})
             return ScanResult(decision="allow", reason="ok")
 
-        monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _scan)
+        monkeypatch.setattr("harbor.skills.installer.scan_skill_content", _scan)
 
         get_or_new_skill_storage(skills_path=skills_root).install_skill_from_archive(zip_path)
 
@@ -584,7 +584,7 @@ class TestInstallSkillFromArchive:
             calls.append({"content": content, "executable": executable, "location": location})
             return ScanResult(decision="allow", reason="ok")
 
-        monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _scan)
+        monkeypatch.setattr("harbor.skills.installer.scan_skill_content", _scan)
 
         get_or_new_skill_storage(skills_path=skills_root).install_skill_from_archive(zip_path)
 
@@ -628,7 +628,7 @@ class TestInstallSkillFromArchive:
             calls.append(content)
             return ScanResult(decision="allow", reason="ok")
 
-        monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _scan)
+        monkeypatch.setattr("harbor.skills.installer.scan_skill_content", _scan)
         skills_root = tmp_path / "skills"
         storage = _make_storage(skills_root, skill_scan_enabled=static_enabled)
         with pytest.raises(SkillSecurityScanError, match="sensitive configuration") as error:
@@ -655,7 +655,7 @@ class TestInstallSkillFromArchive:
             calls.append({"executable": executable, "location": location})
             return ScanResult(decision="allow", reason="ok")
 
-        monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _scan)
+        monkeypatch.setattr("harbor.skills.installer.scan_skill_content", _scan)
 
         get_or_new_skill_storage(skills_path=skills_root).install_skill_from_archive(zip_path)
 
@@ -680,7 +680,7 @@ class TestInstallSkillFromArchive:
             reviewed.append((location, content, executable))
             return ScanResult(decision="warn" if content == marker else "allow", reason="fixture decision")
 
-        monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _scan)
+        monkeypatch.setattr("harbor.skills.installer.scan_skill_content", _scan)
         skills_root = tmp_path / "skills"
         storage = _make_storage(skills_root, skill_scan_enabled=static_enabled)
         with pytest.raises(SkillSecurityScanError, match="fixture decision"):
@@ -694,7 +694,7 @@ class TestInstallSkillFromArchive:
         [("MAX_MODEL_FILE_BYTES", 3, ["abcd"]), ("MAX_MODEL_BYTES", 3, ["ab", "cd"]), ("MAX_MODEL_FILES", 1, ["a", "b"])],
     )
     def test_additional_text_over_review_limits_prevents_model_calls_and_install(self, tmp_path, monkeypatch, limit, cap, contents):
-        import deerflow.skills.installer as installer
+        import harbor.skills.installer as installer
 
         monkeypatch.setattr(installer, limit, cap)
         reviewed = []
@@ -718,7 +718,7 @@ class TestInstallSkillFromArchive:
 
     @pytest.mark.parametrize("ending", [b"\x00", b"\xff", b"\xc3"], ids=["nul", "invalid-utf8", "truncated-utf8"])
     def test_binary_asset_with_text_prefix_does_not_consume_text_budget(self, tmp_path, monkeypatch, ending):
-        import deerflow.skills.installer as installer
+        import harbor.skills.installer as installer
 
         monkeypatch.setattr(installer, "MAX_MODEL_FILE_BYTES", 2)
         monkeypatch.setattr(installer, "MAX_MODEL_BYTES", 2)
@@ -742,7 +742,7 @@ class TestInstallSkillFromArchive:
 
     def test_shebang_sniff_only_reads_extensionless_files(self, tmp_path, monkeypatch):
         """Suffix/scripts classification is name-based; only extensionless files are opened."""
-        import deerflow.skills.installer as installer_module
+        import harbor.skills.installer as installer_module
 
         zip_path = tmp_path / "test-skill.skill"
         with zipfile.ZipFile(zip_path, "w") as zf:
@@ -784,7 +784,7 @@ class TestInstallSkillFromArchive:
                 return ScanResult(decision="warn", reason="code needs review")
             return ScanResult(decision="allow", reason="ok")
 
-        monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _scan)
+        monkeypatch.setattr("harbor.skills.installer.scan_skill_content", _scan)
 
         with pytest.raises(SkillSecurityScanError, match="rejected executable.*code needs review"):
             get_or_new_skill_storage(skills_path=skills_root).install_skill_from_archive(zip_path)
@@ -846,7 +846,7 @@ class TestInstallSkillFromArchive:
             llm_calls.append({"args": args, "kwargs": kwargs})
             return ScanResult(decision="allow", reason="ok")
 
-        monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _scan)
+        monkeypatch.setattr("harbor.skills.installer.scan_skill_content", _scan)
 
         with pytest.raises(SkillSecurityScanError) as excinfo:
             get_or_new_skill_storage(skills_path=skills_root).install_skill_from_archive(zip_path)
@@ -914,7 +914,7 @@ class TestInstallSkillFromArchive:
                 return ScanResult(decision="warn", reason="script needs review")
             return ScanResult(decision="allow", reason="ok")
 
-        monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _scan)
+        monkeypatch.setattr("harbor.skills.installer.scan_skill_content", _scan)
 
         with pytest.raises(SkillSecurityScanError, match="rejected executable.*script needs review"):
             get_or_new_skill_storage(skills_path=skills_root).install_skill_from_archive(zip_path)
@@ -929,7 +929,7 @@ class TestInstallSkillFromArchive:
         async def _scan(*args, **kwargs):
             return ScanResult(decision="block", reason="prompt injection")
 
-        monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _scan)
+        monkeypatch.setattr("harbor.skills.installer.scan_skill_content", _scan)
 
         with pytest.raises(SkillSecurityScanError, match="Security scan blocked.*prompt injection"):
             get_or_new_skill_storage(skills_path=skills_root).install_skill_from_archive(zip_path)
@@ -951,7 +951,7 @@ class TestInstallSkillFromArchive:
             llm_calls.append({"args": args, "kwargs": kwargs})
             return ScanResult(decision="allow", reason="ok")
 
-        monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _scan)
+        monkeypatch.setattr("harbor.skills.installer.scan_skill_content", _scan)
 
         with pytest.raises(SkillSecurityScanError) as excinfo:
             get_or_new_skill_storage(skills_path=skills_root).install_skill_from_archive(zip_path)
@@ -976,8 +976,8 @@ class TestInstallSkillFromArchive:
             llm_calls.append({"args": args, "kwargs": kwargs})
             return ScanResult(decision="allow", reason="ok")
 
-        monkeypatch.setattr("deerflow.skills.installer.enforce_static_scan", _broken_static_scan)
-        monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _scan)
+        monkeypatch.setattr("harbor.skills.installer.enforce_static_scan", _broken_static_scan)
+        monkeypatch.setattr("harbor.skills.installer.scan_skill_content", _scan)
 
         with pytest.raises(SkillSecurityScanError, match="Static security scan failed.*native scanner unavailable") as excinfo:
             get_or_new_skill_storage(skills_path=skills_root).install_skill_from_archive(zip_path)
@@ -1001,8 +1001,8 @@ class TestInstallSkillFromArchive:
         async def _scan(*args, **kwargs):
             return ScanResult(decision="allow", reason="ok")
 
-        monkeypatch.setattr("deerflow.skills.installer.enforce_static_scan", _static_scan)
-        monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _scan)
+        monkeypatch.setattr("harbor.skills.installer.enforce_static_scan", _static_scan)
+        monkeypatch.setattr("harbor.skills.installer.scan_skill_content", _scan)
 
         async def _install():
             return await get_or_new_skill_storage(skills_path=skills_root).ainstall_skill_from_archive(zip_path)
@@ -1017,7 +1017,7 @@ class TestInstallSkillFromArchive:
         zip_path = self._make_skill_zip(tmp_path)
         skills_root = tmp_path / "skills"
         skills_root.mkdir()
-        monkeypatch.setattr("deerflow.skills.installer.enforce_static_scan", lambda skill_dir, *, skill_name=None, app_config=None: [])
+        monkeypatch.setattr("harbor.skills.installer.enforce_static_scan", lambda skill_dir, *, skill_name=None, app_config=None: [])
 
         def _copytree(src, dst):
             partial = Path(dst)
@@ -1025,7 +1025,7 @@ class TestInstallSkillFromArchive:
             (partial / "partial.txt").write_text("partial", encoding="utf-8")
             raise OSError("copy failed")
 
-        monkeypatch.setattr("deerflow.skills.installer.shutil.copytree", _copytree)
+        monkeypatch.setattr("harbor.skills.installer.shutil.copytree", _copytree)
 
         with pytest.raises(OSError, match="copy failed"):
             get_or_new_skill_storage(skills_path=skills_root).install_skill_from_archive(zip_path)
@@ -1040,14 +1040,14 @@ class TestInstallSkillFromArchive:
         skills_root.mkdir()
         target = skills_root / "custom" / "test-skill"
         original_copytree = shutil.copytree
-        monkeypatch.setattr("deerflow.skills.installer.enforce_static_scan", lambda skill_dir, *, skill_name=None, app_config=None: [])
+        monkeypatch.setattr("harbor.skills.installer.enforce_static_scan", lambda skill_dir, *, skill_name=None, app_config=None: [])
 
         def _copytree(src, dst):
             target.mkdir(parents=True)
             (target / "marker.txt").write_text("external", encoding="utf-8")
             return original_copytree(src, dst)
 
-        monkeypatch.setattr("deerflow.skills.installer.shutil.copytree", _copytree)
+        monkeypatch.setattr("harbor.skills.installer.shutil.copytree", _copytree)
 
         with pytest.raises(ValueError, match="already exists"):
             get_or_new_skill_storage(skills_path=skills_root).install_skill_from_archive(zip_path)
@@ -1064,7 +1064,7 @@ class TestInstallSkillFromArchive:
             Path(dst).write_text("partial", encoding="utf-8")
             raise OSError("move failed")
 
-        monkeypatch.setattr("deerflow.skills.installer.shutil.move", _move)
+        monkeypatch.setattr("harbor.skills.installer.shutil.move", _move)
 
         with pytest.raises(OSError, match="move failed"):
             get_or_new_skill_storage(skills_path=skills_root).install_skill_from_archive(zip_path)
@@ -1160,7 +1160,7 @@ def test_safe_extract_allows_explicit_directory_before_nested_file(tmp_path):
 
 
 def test_scan_archive_preflight_tolerates_empty_member_name(tmp_path):
-    from deerflow.skills.skillscan.orchestrator import scan_archive_preflight
+    from harbor.skills.skillscan.orchestrator import scan_archive_preflight
 
     zip_path = tmp_path / "empty.zip"
     with zipfile.ZipFile(zip_path, "w") as zf:
@@ -1272,7 +1272,7 @@ def test_safe_extract_rejects_paths_over_the_host_limit(tmp_path, monkeypatch):
     dest = tmp_path / "out"
     dest.mkdir()
     monkeypatch.setattr(
-        "deerflow.skills.installer._host_path_limit",
+        "harbor.skills.installer._host_path_limit",
         lambda root: len(os.fsencode(str(root))) + 5,
     )
     with zipfile.ZipFile(zip_path) as zf:
@@ -1281,7 +1281,7 @@ def test_safe_extract_rejects_paths_over_the_host_limit(tmp_path, monkeypatch):
 
 
 def test_host_path_length_counts_windows_utf16_units():
-    from deerflow.skills.installer import _host_path_length
+    from harbor.skills.installer import _host_path_length
 
     assert _host_path_length(Path("𝄞"), windows=True) == 2
     assert _host_path_length(Path("𝄞"), windows=False) == 4
@@ -1410,7 +1410,7 @@ import zipfile
 from pathlib import Path
 
 from app.gateway.routers import skills as skills_router  # noqa: F401
-from deerflow.skills import installer
+from harbor.skills import installer
 
 assert zipfile.BadZipFile in installer._ARCHIVE_EXTRACT_ERRORS
 
@@ -1438,7 +1438,7 @@ def test_safe_extract_translates_optional_zstd_error(monkeypatch, tmp_path):
     import sys
     import types
 
-    from deerflow.skills import installer
+    from harbor.skills import installer
 
     class FakeZstdError(Exception):
         pass

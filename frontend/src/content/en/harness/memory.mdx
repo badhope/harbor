@@ -1,6 +1,6 @@
 ---
 title: Memory
-description: Memory is a runtime feature of the DeerFlow Harness. It is not a simple conversation log — it is a structured store of facts and context summaries that persist across separate sessions and inform the agent's behavior in future conversations.
+description: Memory is a runtime feature of the Harbor Harness. It is not a simple conversation log — it is a structured store of facts and context summaries that persist across separate sessions and inform the agent's behavior in future conversations.
 ---
 
 import { Callout } from "nextra/components";
@@ -8,12 +8,12 @@ import { Callout } from "nextra/components";
 # Memory
 
 <Callout type="info" emoji="💾">
-  Memory lets DeerFlow carry useful information across sessions. The agent
+  Memory lets Harbor carry useful information across sessions. The agent
   remembers user preferences, project context, and recurring facts so it can
   give better responses without starting from zero every time.
 </Callout>
 
-Memory is a runtime feature of the DeerFlow Harness. It is not a simple conversation log — it is a structured store of facts and context summaries that persist across separate sessions and inform the agent's behavior in future conversations.
+Memory is a runtime feature of the Harbor Harness. It is not a simple conversation log — it is a structured store of facts and context summaries that persist across separate sessions and inform the agent's behavior in future conversations.
 
 ## What memory stores
 
@@ -33,8 +33,8 @@ Memory has two operation modes:
 
 1. **Injection in both modes**: at the start of each conversation, the agent's current memory is injected into the system prompt at a controlled token budget (`max_injection_tokens`).
 2. **Middleware mode (default)**: `MemoryMiddleware` runs after each Lead Agent turn. It filters the conversation, queues a background update, and extracts new facts automatically. Updates are debounced by `debounce_seconds` to batch rapid changes.
-3. **Tool mode (experimental)**: DeerFlow registers `memory_search`, `memory_get`, `memory_add`, `memory_update`, and `memory_delete` as agent tools and skips `MemoryMiddleware`. The model decides when to search, read, or write memory, so effectiveness depends on model tool-use behavior. These explicit CRUD tools are not the passive staleness-review path; operators who enable tool mode are opting into model-directed updates/deletes instead of the middleware staleness guardrails.
-4. **Per-agent facts**: the default DeerMem backend stores each custom agent's learned facts in its own facts directory. Agents share one memory manifest within the same user.
+3. **Tool mode (experimental)**: Harbor registers `memory_search`, `memory_get`, `memory_add`, `memory_update`, and `memory_delete` as agent tools and skips `MemoryMiddleware`. The model decides when to search, read, or write memory, so effectiveness depends on model tool-use behavior. These explicit CRUD tools are not the passive staleness-review path; operators who enable tool mode are opting into model-directed updates/deletes instead of the middleware staleness guardrails.
+4. **Per-agent facts**: the default HarborMem backend stores each custom agent's learned facts in its own facts directory. Agents share one memory manifest within the same user.
 
 In tool mode, the five `memory_*` tool names are reserved. If an MCP server or custom tool already uses `memory_search`, `memory_get`, `memory_add`, `memory_update`, or `memory_delete`, the existing tool keeps that name and the colliding memory tool is skipped with a warning.
 
@@ -42,16 +42,16 @@ In tool mode, the five `memory_*` tool names are reserved. If an MCP server or c
 
 ## Memory Manager: the pluggable memory manager
 
-At the core of the memory feature is a **backend-neutral `MemoryManager`** (defined in `backend/packages/harness/deerflow/agents/memory/manager.py`). It abstracts *what memory can do* into a stable contract, while *where memory lives and how it is extracted and retrieved* is left to swappable backends.
+At the core of the memory feature is a **backend-neutral `MemoryManager`** (defined in `backend/packages/harness/harbor/agents/memory/manager.py`). It abstracts *what memory can do* into a stable contract, while *where memory lives and how it is extracted and retrieved* is left to swappable backends.
 
 ### Design philosophy
 
-The design goal is a single sentence: **swapping the memory backend requires zero changes anywhere else in DeerFlow**.
+The design goal is a single sentence: **swapping the memory backend requires zero changes anywhere else in Harbor**.
 
 - **The contract says what, not how.** `get_context()` only has to return injection-ready text — whether that comes from a local file load or a remote retrieval call is the backend's own business. The contract does not even assume memory is a set of "facts".
 - **Tiered by implementation cost.** Only three members are mandatory: the `from_config` classmethod (assembly), `add` (write) and `get_context` (read-and-inject). Search, clear, import and fact CRUD ship with a default "unsupported" implementation, and the buffered-write helpers (`add_nowait`, `shutdown_flush`, `cancel_by_agent`) default to simple pass-throughs, so a backend exposes exactly as much capability as it implements.
 - **Fail loud, never silently.** Memory is persistent data. A misconfigured backend or a corrupted file raises directly (e.g. `ValueError` at build time, HTTP 409 on write conflicts) instead of quietly falling back to another store — which would silently write your data to the wrong place.
-- **Host and backend decoupled.** Host capabilities (Langfuse spans, the default LLM, extraction metrics) are injected as hooks that backends consume as needed, so the backend package itself never depends on a DeerFlow-specific concept and can be shipped independently.
+- **Host and backend decoupled.** Host capabilities (Langfuse spans, the default LLM, extraction metrics) are injected as hooks that backends consume as needed, so the backend package itself never depends on a Harbor-specific concept and can be shipped independently.
 
 The `MemoryManager` contract at a glance:
 
@@ -69,7 +69,7 @@ Select a backend via `memory.manager_class` in `config.yaml`; backend-private se
 memory:
   enabled: true
   mode: middleware          # middleware (default) | tool (model calls memory_* tools directly)
-  manager_class: deermem    # backend selector: deermem | mem0 | honcho | openviking | noop
+  manager_class: harbormem    # backend selector: harbormem | mem0 | honcho | openviking | noop
   backend_config: {}        # this backend's own knobs, interpreted by the backend
 ```
 
@@ -77,7 +77,7 @@ Built-in backends compared:
 
 | `manager_class` | Type | Positioning |
 | --- | --- | --- |
-| `deermem` | Local (default) | The bundled full memory implementation: Markdown fact storage, summaries, full-text retrieval, and fact lifecycle management |
+| `harbormem` | Local (default) | The bundled full memory implementation: Markdown fact storage, summaries, full-text retrieval, and fact lifecycle management |
 | `openviking` | Remote | Connects to an independent OpenViking memory server, recalling through the official `langchain-openviking` adapter |
 | `mem0` / `honcho` | Remote | Adapters for the Mem0 / Honcho memory products |
 | `noop` | Local | Empty implementation: memory call sites stay, nothing happens |
@@ -85,20 +85,20 @@ Built-in backends compared:
 Two things to know:
 
 - **Tool mode requires search support.** `mode: tool` needs the `memory_search` tool, so the backend must implement `search()`; a backend without it fails at startup rather than silently returning empty results at runtime.
-- **Custom backends are drop-in.** Create a package under `deerflow/agents/memory/backends/<name>/` exposing `MANAGER_CLASS = <your MemoryManager subclass>`, set `manager_class: <name>`, done. Dotted import paths (`pkg.mod:Cls`) also work.
+- **Custom backends are drop-in.** Create a package under `harbor/agents/memory/backends/<name>/` exposing `MANAGER_CLASS = <your MemoryManager subclass>`, set `manager_class: <name>`, done. Dotted import paths (`pkg.mod:Cls`) also work.
 
-### How deermem is integrated
+### How harbormem is integrated
 
-deermem is the default backend and implements the full contract:
+harbormem is the default backend and implements the full contract:
 
-- The factory `get_memory_manager()` reads `manager_class: deermem` and passes `backend_config` plus a set of **host hooks** (Langfuse tracing callbacks, the default extraction LLM, hidden-message filtering, extraction metrics) to `DeerMem.from_config()`, which assembles the instance.
+- The factory `get_memory_manager()` reads `manager_class: harbormem` and passes `backend_config` plus a set of **host hooks** (Langfuse tracing callbacks, the default extraction LLM, hidden-message filtering, extraction metrics) to `HarborMem.from_config()`, which assembles the instance.
 - Storage is bucketed per `(user, agent)`: `memory.json` holds only shared summaries and revision metadata, every fact is its own Markdown file (with YAML front matter), and a SQLite FTS5 full-text index backs `memory_search`.
 - Writes are queued by `MemoryMiddleware` calling `add()` after each turn (debounced and batched); summarization triggers an `add_nowait()` emergency flush to extract memories from messages about to be compacted. Each pending emergency snapshot is retained separately, even when another compaction happens before extraction finishes. A warning identifies the conversation, user, and agent at 32 pending emergency snapshots and each doubling. Emergency snapshots still bypass the queue capacity limit; these warnings make extraction backlog visible without dropping compacted messages.
 - On top of that sit fact-governance capabilities, all set under `memory.backend_config`: staleness review (`staleness_review_enabled`, on by default), plus opt-in write-side near-duplicate merging (`fact_dedup_enabled`), consolidation (`consolidation_enabled`), a capacity eviction policy (`fact_eviction_policy: hybrid-v1`; the default is `confidence`), and relevance-aware retrieval (`retrieval_relevance_enabled`).
 
 ### How openviking is integrated
 
-OpenViking is a remote memory backend with a crisp responsibility split: **DeerFlow owns capture timing, the recall query, and the transcript cursor; the `langchain-openviking` package owns transport, message conversion, batching, and Session commits.**
+OpenViking is a remote memory backend with a crisp responsibility split: **Harbor owns capture timing, the recall query, and the transcript cursor; the `langchain-openviking` package owns transport, message conversion, batching, and Session commits.**
 
 Single-user example:
 
@@ -147,23 +147,23 @@ memory:
 Integration notes:
 
 - **Single-user vs. multi-user isolation in `api_key` mode**: single-user mode binds one OpenViking USER API key (`api_key_env`) to `owner_user_id`. Multi-user mode uses `user_credentials` (`api_key_env` or `api_key`, plus optional `tenant_id`) and/or a dynamic `credential_provider` (`credential_provider` + `credential_provider_config`, or programmatic `host_hooks["credential_provider"]`) with a bounded LRU/TTL `client_pool`. Mutually exclusive with `owner_user_id` / `api_key_env`; unmapped, blank, or revoked users fail closed without falling back to another key or ambient `OPENVIKING_API_KEY`.
-- **One DeerFlow thread maps to one stable OpenViking Session** (unscoped requests keep v1 session hashes while `tenant_id` derives disjoint v2 hashes); bounded hash-only local cursors live under `{storage_path}/openviking/sessions/`.
+- **One Harbor thread maps to one stable OpenViking Session** (unscoped requests keep v1 session hashes while `tenant_id` derives disjoint v2 hashes); bounded hash-only local cursors live under `{storage_path}/openviking/sessions/`.
 - **Middleware mode only**: `auth_mode: trusted` / `account` headers remain unsupported because OpenViking derives account and user server-side from each USER API key. See `docs/OPENVIKING.md` for the full security boundary, key rotation/revocation, and startup guide.
 
 ## Implementing your own memory backend
 
-Hooking up your own memory system (a database, an internal service, or a new product) takes four steps — nothing else in DeerFlow changes.
+Hooking up your own memory system (a database, an internal service, or a new product) takes four steps — nothing else in Harbor changes.
 
 ### Step 1: Create the backend package
 
-Create a new directory named after your backend under `backend/packages/harness/deerflow/agents/memory/backends/`. As long as its `__init__.py` exposes a `MANAGER_CLASS` attribute (a `MemoryManager` subclass), the factory discovers and registers it automatically — the folder name is the `manager_class` value in config.
+Create a new directory named after your backend under `backend/packages/harness/harbor/agents/memory/backends/`. As long as its `__init__.py` exposes a `MANAGER_CLASS` attribute (a `MemoryManager` subclass), the factory discovers and registers it automatically — the folder name is the `manager_class` value in config.
 
 ### Step 2: Implement the contract
 
 Create `mybackend/manager.py`:
 
 ```python
-from deerflow.agents.memory.manager import MemoryManager
+from harbor.agents.memory.manager import MemoryManager
 
 
 class MyMemoryManager(MemoryManager):
@@ -193,14 +193,14 @@ Only `from_config` + `add` + `get_context` are mandatory. Everything else is opt
 | Capability you want | Method to override | Notes |
 | --- | --- | --- |
 | Tool mode (`memory_search` etc.) | `search()` with `supports_search = True`, plus `get_memory()` and the fact CRUD methods below | Flag/implementation consistency is enforced at instantiation. Tool mode does not install `MemoryMiddleware`, so the per-turn `add()` writes stop unless you set `requires_passive_writes_in_tool_mode = True` (the `add_nowait()` flush before summarization still runs, and by default it calls `add()`); `memory_add` reads `get_memory()` before calling `create_fact()` |
-| Inspect / clear / import memory | `get_memory()` / `clear_memory()` / `import_memory()` | Unimplemented ops raise "not supported". Return the DeerMem document shape, which the Gateway casts to `MemoryResponse` (`version`, `lastUpdated`, `user`, `history`, and `facts` whose entries carry `id` and `content`) |
+| Inspect / clear / import memory | `get_memory()` / `clear_memory()` / `import_memory()` | Unimplemented ops raise "not supported". Return the HarborMem document shape, which the Gateway casts to `MemoryResponse` (`version`, `lastUpdated`, `user`, `history`, and `facts` whose entries carry `id` and `content`) |
 | Fact-level CRUD | `create_fact()` / `update_fact()` / `delete_fact()` | Backs `memory_add` / `memory_update` / `memory_delete` in tool mode. `create_fact` returns `(memory_data, fact_id)`; raise `KeyError` for an unknown fact id (HTTP 404) |
 | Buffered writes | `add_nowait()` / `shutdown_flush()` / `cancel_by_agent()` | The defaults only call `add()`, report the flush as done, and cancel nothing; override them if your `add()` buffers |
 | Startup warm-up (indexing, encoders, …) | `warm()`, returning `True` / `False` / `None` | `None` means nothing to warm; the log says "skipped" honestly |
 | Releasing connections and other resources | `close()` | Called on graceful shutdown |
 | Cache reload | `reload_memory()` | For caching backends after out-of-band edits |
 
-`backend/packages/harness/deerflow/agents/memory/backends/README.md` explains the DeerMem return shape and common pitfalls, and `backends/noop/` is a working template to copy.
+`backend/packages/harness/harbor/agents/memory/backends/README.md` explains the HarborMem return shape and common pitfalls, and `backends/noop/` is a working template to copy.
 
 ### Step 3: Declare failure and conflict semantics
 
@@ -232,7 +232,7 @@ Consuming none of them is perfectly legal (the `noop` backend uses none).
 
 ### Testing conventions
 
-Backend-specific tests follow the naming convention `backend/tests/test_<backend>_memory_backend.py`; the existing deermem / mem0 / honcho / openviking tests are good templates.
+Backend-specific tests follow the naming convention `backend/tests/test_<backend>_memory_backend.py`; the existing harbormem / mem0 / honcho / openviking tests are good templates.
 
 ## Configuration
 
@@ -241,21 +241,21 @@ memory:
   enabled: true
   injection_enabled: true
 
-  # Backend selector: deermem (default) | noop | openviking | a dotted path to a custom
+  # Backend selector: harbormem (default) | noop | openviking | a dotted path to a custom
   # MemoryManager subclass. Swap backend = drop a backends/<name>/ folder and
   # set this (see backend/.../agents/memory/backends/).
-  manager_class: deermem
+  manager_class: harbormem
 
   # Operation mode:
   #   middleware - default; passive background extraction after each turn
   #   tool - experimental; model calls memory_* tools directly
   mode: middleware
 
-  # DeerMem-private knobs. These live under backend_config (NOT at the top
-  # level) because they are DeerMem-specific -- a different backend
+  # HarborMem-private knobs. These live under backend_config (NOT at the top
+  # level) because they are HarborMem-specific -- a different backend
   # self-interprets its own backend_config. Unknown keys are ignored.
   backend_config:
-    # Data root. Empty = deer-flow base_dir; per-user memory at
+    # Data root. Empty = harbor base_dir; per-user memory at
     # {root}/users/{user_id}/memory.json. Absolute path = that root.
     storage_path: ""
 
@@ -292,7 +292,7 @@ OpenViking server and recall its memory through the official
 `langchain-openviking` adapter. It supports `memory.mode: middleware` in both
 single-user mode (`owner_user_id` + `api_key_env`) and fail-closed multi-user
 / multi-tenant isolation (`user_credentials` or `credential_provider` with
-optional `tenant_id` and `client_pool`); DeerMem remains the default.
+optional `tenant_id` and `client_pool`); HarborMem remains the default.
 
 Single-user configuration:
 
@@ -340,7 +340,7 @@ memory:
       idle_ttl_seconds: 900.0
 ```
 
-Use `owner_user_id: default` when DeerFlow authentication is disabled in
+Use `owner_user_id: default` when Harbor authentication is disabled in
 single-user deployments. Put USER keys in the server environment (or resolve
 them through `credential_provider`), not directly in `config.yaml`.
 Trusted-mode `auth_mode` / `account` headers and root-key memory access remain
@@ -350,12 +350,12 @@ session-ID scoping, key rotation/revocation, and startup guide.
 
 ## Global vs per-agent memory
 
-DeerFlow scopes memory files per user and facts per agent:
+Harbor scopes memory files per user and facts per agent:
 
 - **Per-user memory**: `{base_dir}/users/{user_id}/memory.json` holds that user's cross-task summary. `agent_name` does not select a different memory file.
 - **Per-agent facts**: `{base_dir}/users/{user_id}/agents/{agent_name}/facts/` sits next to the same user's memory file, keeping one agent's learned facts separate from another's. The `{agent_name}` segment is lowercased, and names are restricted to `A-Z`, `a-z`, `0-9` and `-`.
 
-A caller without a `user_id` falls back to the unscoped legacy root `{base_dir}/memory.json` — see the `Legacy: no user_id` branch in `deermem/core/paths.py`.
+A caller without a `user_id` falls back to the unscoped legacy root `{base_dir}/memory.json` — see the `Legacy: no user_id` branch in `harbormem/core/paths.py`.
 
 The `MemoryMiddleware` selects which agent's facts directory to read from the active `agent_name` in the request configuration.
 
@@ -365,17 +365,17 @@ Agent names used for memory storage are validated against `AGENT_NAME_PATTERN` t
 
 By default, memory files are stored under the backend base directory:
 
-- Base directory: `backend/.deer-flow/` (the `runtime_home()` state directory, overridable with `DEER_FLOW_HOME`)
-- Per-user memory: `backend/.deer-flow/users/{user_id}/memory.json`
-- Per-agent facts: `backend/.deer-flow/users/{user_id}/agents/{agent_name}/facts/`
+- Base directory: `backend/.harbor/` (the `runtime_home()` state directory, overridable with `HARBOR_HOME`)
+- Per-user memory: `backend/.harbor/users/{user_id}/memory.json`
+- Per-agent facts: `backend/.harbor/users/{user_id}/agents/{agent_name}/facts/`
 
-You can change that root with `memory.backend_config.storage_path`, and the value must be a **directory**: an absolute path is used as the root, a relative path resolves against the state directory, and an empty value keeps the default. A file-style value (the pre-abstraction `storage_path: memory.json`) is dropped with a warning by `deerflow/config/memory_config.py`, and a value pointing at an existing file makes `DeerMemConfig` raise at construction.
+You can change that root with `memory.backend_config.storage_path`, and the value must be a **directory**: an absolute path is used as the root, a relative path resolves against the state directory, and an empty value keeps the default. A file-style value (the pre-abstraction `storage_path: memory.json`) is dropped with a warning by `harbor/config/memory_config.py`, and a value pointing at an existing file makes `HarborMemConfig` raise at construction.
 
 ## Custom storage backend
 
-> This section is about **replacing DeerMem's internal storage layer** (lighter-weight — only changes *where* data lives). To hook up a fully independent memory system, see [Implementing your own memory backend](#implementing-your-own-memory-backend) above.
+> This section is about **replacing HarborMem's internal storage layer** (lighter-weight — only changes *where* data lives). To hook up a fully independent memory system, see [Implementing your own memory backend](#implementing-your-own-memory-backend) above.
 
-The `storage_class` field allows you to replace the default file-based storage with a custom implementation. Any class that extends `MemoryStorage` (`deerflow.agents.memory.backends.deermem.deermem.core.storage`) and implements `load()`, `reload()`, and `save()` methods can be used:
+The `storage_class` field allows you to replace the default file-based storage with a custom implementation. Any class that extends `MemoryStorage` (`harbor.agents.memory.backends.harbormem.harbormem.core.storage`) and implements `load()`, `reload()`, and `save()` methods can be used:
 
 ```yaml
 memory:
@@ -391,7 +391,7 @@ If the configured class cannot be imported, is not a `MemoryStorage` subclass, o
 ValueError: backend_config.storage_class='mypackage.storage.NotThere' failed to load: No module named 'mypackage'. Refusing to silently fall back because memory is persistent state.
 ```
 
-surfaced as a pydantic `ValidationError` from `DeerMem`'s constructor, because storage is wired in `model_post_init()`.
+surfaced as a pydantic `ValidationError` from `HarborMem`'s constructor, because storage is wired in `model_post_init()`.
 
 ## Disabling memory
 

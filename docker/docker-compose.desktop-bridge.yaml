@@ -1,6 +1,6 @@
 # Optional pure-MIT desktop for `computer_use.backend: remote_cua`.
 #
-# DeerFlow publishes no desktop image. This overlay builds one locally from
+# Harbor publishes no desktop image. This overlay builds one locally from
 # docker/desktop-bridge (Firefox ESR on a virtual display, driven through MIT
 # cua-driver). Set CUA_ENV_TOKEN to 32 or more random characters in .env, then:
 #
@@ -18,7 +18,7 @@
 #       allow_insecure_http: true
 #
 # The port is not published: only services on the Compose network reach it.
-# That network also lets the desktop's browser reach the other DeerFlow
+# That network also lets the desktop's browser reach the other Harbor
 # services, so use this overlay for evaluation and the Kubernetes desktop
 # template, which enforces egress rules, for shared deployments.
 
@@ -29,8 +29,8 @@ services:
       args:
         APT_MIRROR: ${APT_MIRROR:-}
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
-    image: deer-flow/desktop-bridge:local
-    container_name: deer-flow-desktop-bridge
+    image: harbor/desktop-bridge:local
+    container_name: harbor-desktop-bridge
     environment:
       CUA_ENV_TOKEN: ${CUA_ENV_TOKEN:?Set CUA_ENV_TOKEN to 32 or more random characters}
       DESKTOP_APP_COMMAND: ${DESKTOP_APP_COMMAND:-}
@@ -45,7 +45,7 @@ services:
     security_opt:
       - no-new-privileges:true
     networks:
-      - deer-flow
+      - harbor
     restart: unless-stopped
     healthcheck:
       test:

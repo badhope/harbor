@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock
 
 import httpx
 import pytest
-from deerflow_extension_api.provenance import ContentKind, read_provenance
+from harbor_extension_api.provenance import ContentKind, read_provenance
 from langchain.agents import create_agent
 from langchain.agents.middleware.types import ModelRequest, ModelResponse
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
@@ -19,16 +19,16 @@ from langgraph.runtime import Runtime
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.gateway.coordination_workers import CoordinationWorkers
-from deerflow import coordination_runtime
-from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
-from deerflow.agents.middlewares.input_sanitization_middleware import InputSanitizationMiddleware
-from deerflow.agents.middlewares.pii_redaction_middleware import PiiRedactionMiddleware
-from deerflow.config.pii_redaction_config import PiiRedactionConfig
-from deerflow.coordination_references import assemble_worker_references_request, extract_worker_reference_ids
-from deerflow.persistence import bootstrap
-from deerflow.persistence.coordination.sql import TaskNotFound
-from deerflow.persistence.coordination.workers import CoordinationWorkerRepository
-from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY
+from harbor import coordination_runtime
+from harbor.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
+from harbor.agents.middlewares.input_sanitization_middleware import InputSanitizationMiddleware
+from harbor.agents.middlewares.pii_redaction_middleware import PiiRedactionMiddleware
+from harbor.config.pii_redaction_config import PiiRedactionConfig
+from harbor.coordination_references import assemble_worker_references_request, extract_worker_reference_ids
+from harbor.persistence import bootstrap
+from harbor.persistence.coordination.sql import TaskNotFound
+from harbor.persistence.coordination.workers import CoordinationWorkerRepository
+from harbor.utils.messages import ORIGINAL_USER_CONTENT_KEY
 
 
 def _human(*ids):
@@ -193,7 +193,7 @@ async def test_skipped_requests_do_not_resolve_workers(reason, monkeypatch):
     elif reason == "no-thread":
         context.clear()
     elif reason in ("coordination_wakeup", "schedule"):
-        runtime.config = {"metadata": {"deerflow_origin": {"kind": reason}}}
+        runtime.config = {"metadata": {"harbor_origin": {"kind": reason}}}
     elif reason == "history":
         messages.extend([AIMessage(content="done"), HumanMessage(content="hidden", additional_kwargs={"hide_from_ui": True})])
     elif reason == "no-reference":
@@ -215,7 +215,7 @@ async def test_wakeup_origin_is_available_on_graph_config(monkeypatch):
     )
     await graph.ainvoke(
         {"messages": [_human("task")]},
-        {"metadata": {"deerflow_origin": {"kind": "coordination_wakeup"}}},
+        {"metadata": {"harbor_origin": {"kind": "coordination_wakeup"}}},
         context={"thread_id": "parent", "user_id": "owner", "run_id": "run"},
     )
     service.background_view.assert_not_awaited()

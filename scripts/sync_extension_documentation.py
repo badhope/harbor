@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = runpy.run_path(
-    str(ROOT / "backend/packages/harness/deerflow/extensions/documentation.py")
+    str(ROOT / "backend/packages/harness/harbor/extensions/documentation.py")
 )
 VALIDATE = CONTRACT["validate_documentation"]
 MAX_BYTES = CONTRACT["MAX_BYTES"]
@@ -17,7 +17,7 @@ DESTINATION = ROOT / "frontend/src/core/extensions/bundled-documentation.json"
 def render():
     pages = {}
     for path in sorted(
-        (ROOT / "examples").glob("deerflow-extension-*/*/deerflow-extension.json")
+        (ROOT / "examples").glob("harbor-extension-*/*/harbor-extension.json")
     ):
         raw = path.read_bytes()
         if len(raw) > MAX_BYTES:

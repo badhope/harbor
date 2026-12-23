@@ -19,9 +19,9 @@ import threading
 import httpx
 import pytest
 
-from deerflow.typesafe.client import QUESTION_NOUL, NoulAnswer, Question, TransportFactory, TypeSafeClient
-from deerflow.typesafe.connection import resolve_connection
-from deerflow.typesafe.errors import CAUSE_DEADLINE, TypeSafeError
+from harbor.typesafe.client import QUESTION_NOUL, NoulAnswer, Question, TransportFactory, TypeSafeClient
+from harbor.typesafe.connection import resolve_connection
+from harbor.typesafe.errors import CAUSE_DEADLINE, TypeSafeError
 
 pytestmark = pytest.mark.asyncio
 

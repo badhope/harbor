@@ -26,10 +26,10 @@ from app.gateway.deps import get_config, get_local_provider, get_scheduled_task_
 from app.gateway.internal_auth import INTERNAL_SYSTEM_ROLE
 from app.gateway.scheduled_task_errors import active_occurrence_error, repository_error, scheduler_error, tool_error_payload
 from app.gateway.scheduled_task_validation import expected_schedule_for_update, prepare_resume_updates, validate_scheduled_task_create, validate_scheduled_task_update
-from deerflow.agents.interaction_policy import RunInteractionMode, RunInteractionPolicy
-from deerflow.persistence.scheduled_tasks import ActiveScheduledTaskMutationConflict
-from deerflow.scheduler import host_notes
-from deerflow.scheduler.runtime import SchedulerCapabilityMode, SchedulerRunCapability, scheduler_tools_enabled
+from harbor.agents.interaction_policy import RunInteractionMode, RunInteractionPolicy
+from harbor.persistence.scheduled_tasks import ActiveScheduledTaskMutationConflict
+from harbor.scheduler import host_notes
+from harbor.scheduler.runtime import SchedulerCapabilityMode, SchedulerRunCapability, scheduler_tools_enabled
 
 _MANAGE_PERMISSIONS = {
     "create": frozenset({"threads:write", "runs:create"}),

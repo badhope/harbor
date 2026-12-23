@@ -66,7 +66,7 @@ describe("channels api", () => {
             connection_status: "not_connected",
             credential_values: {
               bot_token: "********",
-              bot_username: "deerflow_bot",
+              bot_username: "harbor_bot",
             },
           },
         ],
@@ -81,7 +81,7 @@ describe("channels api", () => {
           display_name: "Telegram",
           credential_values: {
             bot_token: "********",
-            bot_username: "deerflow_bot",
+            bot_username: "harbor_bot",
           },
         },
       ],
@@ -118,10 +118,10 @@ describe("channels api", () => {
       jsonResponse(200, {
         provider: "telegram",
         mode: "deep_link",
-        url: "https://t.me/deerflow_bot?start=state",
+        url: "https://t.me/harbor_bot?start=state",
         code: "state",
         attempt_id: "receipt",
-        instruction: "Send /start state to the DeerFlow Telegram bot.",
+        instruction: "Send /start state to the Harbor Telegram bot.",
         expires_in: 600,
       }),
     );
@@ -129,8 +129,8 @@ describe("channels api", () => {
     await expect(connectChannelProvider("telegram")).resolves.toMatchObject({
       provider: "telegram",
       attempt_id: "receipt",
-      url: "https://t.me/deerflow_bot?start=state",
-      instruction: "Send /start state to the DeerFlow Telegram bot.",
+      url: "https://t.me/harbor_bot?start=state",
+      instruction: "Send /start state to the Harbor Telegram bot.",
     });
     expect(mockedFetch).toHaveBeenCalledWith(
       "/backend/api/channels/telegram/connect",
@@ -159,7 +159,7 @@ describe("channels api", () => {
         mode: "binding_code",
         url: null,
         code: "abc123",
-        instruction: "Send /connect abc123 to the DeerFlow Slack bot.",
+        instruction: "Send /connect abc123 to the Harbor Slack bot.",
         expires_in: 600,
       }),
     );
@@ -168,7 +168,7 @@ describe("channels api", () => {
       provider: "slack",
       url: null,
       code: "abc123",
-      instruction: "Send /connect abc123 to the DeerFlow Slack bot.",
+      instruction: "Send /connect abc123 to the Harbor Slack bot.",
     });
   });
 

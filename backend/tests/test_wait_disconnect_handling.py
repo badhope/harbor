@@ -32,10 +32,10 @@ from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 from support.run_start import reporting_reuse
 
-from deerflow.runtime import ORPHAN_RECOVERY_STOP_REASON, CancelOutcome, RunManager, RunRecord, RunStatus
-from deerflow.runtime.runs.schemas import DisconnectMode
-from deerflow.runtime.stream_bridge.base import END_SENTINEL, StreamBridge
-from deerflow.runtime.stream_bridge.memory import MemoryStreamBridge
+from harbor.runtime import ORPHAN_RECOVERY_STOP_REASON, CancelOutcome, RunManager, RunRecord, RunStatus
+from harbor.runtime.runs.schemas import DisconnectMode
+from harbor.runtime.stream_bridge.base import END_SENTINEL, StreamBridge
+from harbor.runtime.stream_bridge.memory import MemoryStreamBridge
 
 THREAD_ID = "thread-wait-3265"
 
@@ -550,7 +550,7 @@ class TestWaitForRunCompletion:
     def test_sse_consumer_preserves_tail_events_after_durable_terminal_status(self) -> None:
         """A durable terminal row must not overtake delayed error and END events."""
         from app.gateway.services import sse_consumer
-        from deerflow.runtime.runs.store.memory import MemoryRunStore
+        from harbor.runtime.runs.store.memory import MemoryRunStore
 
         async def run() -> None:
             store = MemoryRunStore()
@@ -592,7 +592,7 @@ class TestWaitForRunCompletion:
     def test_wait_preserves_tail_events_after_durable_terminal_status(self) -> None:
         """The wait path must remain blocked until the real END is published."""
         from app.gateway.services import wait_for_run_completion
-        from deerflow.runtime.runs.store.memory import MemoryRunStore
+        from harbor.runtime.runs.store.memory import MemoryRunStore
 
         async def run() -> None:
             store = MemoryRunStore()
@@ -630,7 +630,7 @@ class TestWaitForRunCompletion:
     ) -> None:
         """A recovered orphan may synthesize END when its publisher is gone."""
         from app.gateway.services import sse_consumer
-        from deerflow.runtime.runs.store.memory import MemoryRunStore
+        from harbor.runtime.runs.store.memory import MemoryRunStore
 
         async def run() -> None:
             store = MemoryRunStore()
@@ -662,7 +662,7 @@ class TestWaitForRunCompletion:
     def test_wait_uses_explicit_orphan_recovery_liveness_boundary(self) -> None:
         """The non-streaming consumer shares the recovered-orphan boundary."""
         from app.gateway.services import wait_for_run_completion
-        from deerflow.runtime.runs.store.memory import MemoryRunStore
+        from harbor.runtime.runs.store.memory import MemoryRunStore
 
         async def run() -> None:
             store = MemoryRunStore()
@@ -702,8 +702,8 @@ class TestWaitForRunCompletion:
         from datetime import UTC, datetime, timedelta
 
         from app.gateway.services import wait_for_run_completion
-        from deerflow.config.run_ownership_config import RunOwnershipConfig
-        from deerflow.runtime.runs.store.memory import MemoryRunStore
+        from harbor.config.run_ownership_config import RunOwnershipConfig
+        from harbor.runtime.runs.store.memory import MemoryRunStore
 
         async def run() -> None:
             store = MemoryRunStore()
@@ -747,12 +747,12 @@ async def test_scheduler_recovery_completes_subscribed_consumers(tmp_path, consu
     from datetime import UTC, datetime, timedelta
 
     from app.gateway.services import sse_consumer, wait_for_run_completion
-    from deerflow.config.database_config import DatabaseConfig
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-    from deerflow.persistence.run import RunRepository
-    from deerflow.persistence.scheduled_task_runs import ScheduledTaskRunRepository
-    from deerflow.persistence.scheduled_tasks import ScheduledTaskRepository
-    from deerflow.runtime import RunManager, RunStatus
+    from harbor.config.database_config import DatabaseConfig
+    from harbor.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+    from harbor.persistence.run import RunRepository
+    from harbor.persistence.scheduled_task_runs import ScheduledTaskRunRepository
+    from harbor.persistence.scheduled_tasks import ScheduledTaskRepository
+    from harbor.runtime import RunManager, RunStatus
 
     await init_engine_from_config(DatabaseConfig(backend="sqlite", sqlite_dir=str(tmp_path)))
     consumer_task = None

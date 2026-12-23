@@ -17,8 +17,8 @@ DOCKER_DIR="$PROJECT_ROOT/docker"
 # Docker Desktop does not receive a Git Bash `/c/...` path it cannot open.
 COMPOSE_FILE="docker-compose-dev.yaml"
 # Dev stack project name. `logs --prod` swaps both values for the production
-# stack started by `make up` (scripts/deploy.sh: project `deer-flow`).
-COMPOSE_PROJECT="deer-flow-dev"
+# stack started by `make up` (scripts/deploy.sh: project `harbor`).
+COMPOSE_PROJECT="harbor-dev"
 # Selected by require_compose_version: prefer the V2 plugin, else hyphenated binary.
 # Kept as an array so "docker compose" stays two words under set -u / quoting.
 COMPOSE_BIN=(docker compose)
@@ -56,7 +56,7 @@ require_compose_file() {
         return 0
     fi
     echo -e "${YELLOW}✗ ${COMPOSE_FILE} not found at ${DOCKER_DIR}/${COMPOSE_FILE}${NC}"
-    echo "Run this from the DeerFlow repository root, e.g. 'make docker-start'."
+    echo "Run this from the Harbor repository root, e.g. 'make docker-start'."
     echo "Do not run 'docker compose -f docker/${COMPOSE_FILE}' from inside docker/ — that resolves to docker/docker/${COMPOSE_FILE}."
     exit 1
 }
@@ -122,13 +122,13 @@ require_compose_version() {
     exit 1
 }
 
-# Compose interpolates ${DEER_FLOW_ROOT} into host-side paths
-# (DEER_FLOW_HOST_BASE_DIR, THREADS_HOST_PATH) that AIO/provisioner sandbox
-# modes bind-mount. Unset, those render as /backend/.deer-flow — a plausible
+# Compose interpolates ${HARBOR_ROOT} into host-side paths
+# (HARBOR_HOST_BASE_DIR, THREADS_HOST_PATH) that AIO/provisioner sandbox
+# modes bind-mount. Unset, those render as /backend/.harbor — a plausible
 # looking absolute path on the wrong root, so mounts silently miss the checkout.
-ensure_deer_flow_root() {
-    if [ -z "$DEER_FLOW_ROOT" ]; then
-        export DEER_FLOW_ROOT="$PROJECT_ROOT"
+ensure_harbor_root() {
+    if [ -z "$HARBOR_ROOT" ]; then
+        export HARBOR_ROOT="$PROJECT_ROOT"
     fi
 }
 
@@ -136,7 +136,7 @@ ensure_deer_flow_root() {
 compose_preflight() {
     require_compose_file
     require_compose_version
-    ensure_deer_flow_root
+    ensure_harbor_root
 }
 
 # Only `start` may create files. Compose env_file entries fail closed on Windows
@@ -151,7 +151,7 @@ ensure_env_files() {
 # docker-compose-dev.yaml sees the shell only, never the checkout .env. Export
 # the .env values that interpolation consumes; a value already set in the shell
 # (even empty) wins, as it does for Compose. AUTH_TRUSTED_PROXIES,
-# DEER_FLOW_CREDENTIALS_KEY and PROVISIONER_API_KEY belong here because their
+# HARBOR_CREDENTIALS_KEY and PROVISIONER_API_KEY belong here because their
 # `environment:` entries (defaulting to nginx and to empty) outrank the same keys
 # loaded through env_file and would replace the operator's values. An empty
 # PROVISIONER_API_KEY makes the provisioner reject every /api/* request.
@@ -172,7 +172,7 @@ load_proxy_env_from_dotenv() {
         return
     fi
 
-    for var in HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy AUTH_TRUSTED_PROXIES DEER_FLOW_CREDENTIALS_KEY PROVISIONER_API_KEY; do
+    for var in HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy AUTH_TRUSTED_PROXIES HARBOR_CREDENTIALS_KEY PROVISIONER_API_KEY; do
         # A dotenv entry spells out its key, so a file that never names the key
         # cannot set it, and the common case needs no Compose call.
         if [ -z "${!var+x}" ] && grep -qF -- "$var" "$env_file"; then
@@ -311,7 +311,7 @@ docker_available() {
 # Initialize: pre-pull the sandbox image so first Pod startup is fast
 init() {
     echo "=========================================="
-    echo "  DeerFlow Init — Pull Sandbox Image"
+    echo "  Harbor Init — Pull Sandbox Image"
     echo "=========================================="
     echo ""
 
@@ -383,7 +383,7 @@ start() {
     fi
 
     echo "=========================================="
-    echo "  Starting DeerFlow Docker Development"
+    echo "  Starting Harbor Docker Development"
     echo "=========================================="
     echo ""
 
@@ -403,7 +403,7 @@ start() {
     # the default (local) and provisioner modes never expose the host daemon.
     # Mounting the socket = root-equivalent host control; see SECURITY.md.
     if [ "$sandbox_mode" = "aio" ]; then
-        local docker_socket="${DEER_FLOW_DOCKER_SOCKET:-/var/run/docker.sock}"
+        local docker_socket="${HARBOR_DOCKER_SOCKET:-/var/run/docker.sock}"
         if [ ! -S "$docker_socket" ]; then
             # On Windows (Git Bash / MSYS), Docker Desktop mounts the default
             # /var/run/docker.sock into containers even though no host socket file exists.
@@ -429,7 +429,7 @@ start() {
     
     # Set by compose_preflight above; shown because the provisioner turns it into
     # host-side bind-mount paths.
-    echo -e "${BLUE}Using DEER_FLOW_ROOT=$DEER_FLOW_ROOT${NC}"
+    echo -e "${BLUE}Using HARBOR_ROOT=$HARBOR_ROOT${NC}"
     echo ""
 
     # Ensure config.yaml exists before starting.
@@ -440,7 +440,7 @@ start() {
             echo -e "${YELLOW}============================================================${NC}"
             echo -e "${YELLOW}  config.yaml has been created from config.example.yaml.${NC}"
             echo -e "${YELLOW}  Please edit config.yaml to set your API keys and model   ${NC}"
-            echo -e "${YELLOW}  configuration before starting DeerFlow.                  ${NC}"
+            echo -e "${YELLOW}  configuration before starting Harbor.                  ${NC}"
             echo -e "${YELLOW}============================================================${NC}"
             echo ""
             echo -e "${YELLOW}  Recommended: run 'make setup' before starting Docker.    ${NC}"
@@ -473,7 +473,7 @@ start() {
     cd "$DOCKER_DIR" && $COMPOSE_CMD up --build -d --remove-orphans $services
     echo ""
     echo "=========================================="
-    echo "  DeerFlow Docker is starting!"
+    echo "  Harbor Docker is starting!"
     echo "=========================================="
     echo ""
     echo "  🌐 Application: http://localhost:2026"
@@ -518,21 +518,21 @@ logs() {
         # Target the same project deploy.sh started. Relative paths: this
         # runs with cwd=$DOCKER_DIR.
         COMPOSE_FILE="docker-compose.yaml"
-        COMPOSE_PROJECT="deer-flow"
+        COMPOSE_PROJECT="harbor"
 
         # Match deploy.sh: resolve relative selectors from the checkout root
         # and let Compose use the same file for interpolation and env_file.
-        local compose_env_file="${DEER_FLOW_COMPOSE_ENV_FILE:-$PROJECT_ROOT/.env}"
+        local compose_env_file="${HARBOR_COMPOSE_ENV_FILE:-$PROJECT_ROOT/.env}"
         if command -v cygpath >/dev/null 2>&1; then
             compose_env_file="$(cd "$PROJECT_ROOT" && cygpath -au -- "$compose_env_file")"
         elif [[ "$compose_env_file" != /* ]]; then
             compose_env_file="$PROJECT_ROOT/$compose_env_file"
         fi
-        if [ -n "${DEER_FLOW_COMPOSE_ENV_FILE:-}" ] && { [ ! -f "$compose_env_file" ] || [ ! -r "$compose_env_file" ]; }; then
-            printf 'DEER_FLOW_COMPOSE_ENV_FILE must name a readable file: %s\n' "$compose_env_file" >&2
+        if [ -n "${HARBOR_COMPOSE_ENV_FILE:-}" ] && { [ ! -f "$compose_env_file" ] || [ ! -r "$compose_env_file" ]; }; then
+            printf 'HARBOR_COMPOSE_ENV_FILE must name a readable file: %s\n' "$compose_env_file" >&2
             return 1
         fi
-        export DEER_FLOW_COMPOSE_ENV_FILE="$compose_env_file"
+        export HARBOR_COMPOSE_ENV_FILE="$compose_env_file"
         if [ -f "$compose_env_file" ]; then
             env_file_args=(--env-file "$compose_env_file")
         fi
@@ -540,12 +540,12 @@ logs() {
         # deploy.sh exports these before every compose invocation so the
         # volume specs in docker-compose.yaml interpolate; without them even
         # `logs` fails to parse the file on checkouts without a .env.
-        export DEER_FLOW_HOME="${DEER_FLOW_HOME:-$PROJECT_ROOT/backend/.deer-flow}"
-        export DEER_FLOW_CONFIG_PATH="${DEER_FLOW_CONFIG_PATH:-$DEER_FLOW_HOME/config.yaml}"
-        export DEER_FLOW_EXTENSIONS_CONFIG_PATH="${DEER_FLOW_EXTENSIONS_CONFIG_PATH:-$DEER_FLOW_HOME/extensions_config.json}"
-        export DEER_FLOW_REPO_ROOT="${DEER_FLOW_REPO_ROOT:-$PROJECT_ROOT}"
+        export HARBOR_HOME="${HARBOR_HOME:-$PROJECT_ROOT/backend/.harbor}"
+        export HARBOR_CONFIG_PATH="${HARBOR_CONFIG_PATH:-$HARBOR_HOME/config.yaml}"
+        export HARBOR_EXTENSIONS_CONFIG_PATH="${HARBOR_EXTENSIONS_CONFIG_PATH:-$HARBOR_HOME/extensions_config.json}"
+        export HARBOR_REPO_ROOT="${HARBOR_REPO_ROOT:-$PROJECT_ROOT}"
         export BETTER_AUTH_SECRET="${BETTER_AUTH_SECRET:-placeholder}"
-        export DEER_FLOW_INTERNAL_AUTH_TOKEN="${DEER_FLOW_INTERNAL_AUTH_TOKEN:-placeholder}"
+        export HARBOR_INTERNAL_AUTH_TOKEN="${HARBOR_INTERNAL_AUTH_TOKEN:-placeholder}"
     elif [ -z "$service" ]; then
         # The dev and production stacks use different compose projects, so
         # `make docker-logs` after `make up` would exit with empty output;
@@ -565,7 +565,7 @@ logs() {
         if [ "$postgres_mode" = 1 ]; then
             COMPOSE_CMD="$COMPOSE_CMD -f docker-compose.postgres.yaml"
             # Logs only parse the service definitions.
-            export DEER_FLOW_POSTGRES_PASSWORD=placeholder
+            export HARBOR_POSTGRES_PASSWORD=placeholder
         fi
     elif [ "$service" = "provisioner" ] || { [ -z "$service" ] && [ "$(detect_sandbox_mode)" = "provisioner" ]; }; then
         COMPOSE_CMD="$COMPOSE_CMD --profile provisioner"
@@ -589,7 +589,7 @@ stop() {
     # Include profile-gated services so a running provisioner is removed too.
     cd "$DOCKER_DIR" && $COMPOSE_CMD --profile provisioner down
     echo "Cleaning up sandbox containers..."
-    bash "$SCRIPT_DIR/cleanup-containers.sh" deer-flow-sandbox 2>/dev/null || true
+    bash "$SCRIPT_DIR/cleanup-containers.sh" harbor-sandbox 2>/dev/null || true
     echo -e "${GREEN}✓ Docker services stopped${NC}"
 }
 
@@ -603,7 +603,7 @@ restart() {
         COMPOSE_CMD="$COMPOSE_CMD --profile provisioner"
     fi
     echo "========================================"
-    echo "  Restarting DeerFlow Docker Services"
+    echo "  Restarting Harbor Docker Services"
     echo "========================================"
     echo ""
     echo -e "${BLUE}Restarting containers...${NC}"
@@ -618,7 +618,7 @@ restart() {
 
 # Show help
 help() {
-    echo "DeerFlow Docker Management Script"
+    echo "Harbor Docker Management Script"
     echo ""
     echo "Usage: $0 <command> [options]"
     echo ""

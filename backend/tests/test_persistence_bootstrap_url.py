@@ -20,7 +20,7 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy.engine.url import make_url
 
-from deerflow.persistence.bootstrap import _alembic_safe_url, _escape_url_for_alembic, _get_alembic_config
+from harbor.persistence.bootstrap import _alembic_safe_url, _escape_url_for_alembic, _get_alembic_config
 
 
 def _fake_engine(url: str) -> SimpleNamespace:
@@ -77,20 +77,20 @@ def test_alembic_config_forwards_postgres_schema_option() -> None:
     # pin its search_path; otherwise alembic_version + migration DDL land in
     # ``public`` while the ORM tables land in the custom schema.
     engine = _fake_engine("postgresql://a:b@h/d")
-    cfg = _get_alembic_config(engine, postgres_schema="deerflow")
-    assert cfg.get_main_option("deerflow_pg_schema") == "deerflow"
+    cfg = _get_alembic_config(engine, postgres_schema="harbor")
+    assert cfg.get_main_option("harbor_pg_schema") == "harbor"
 
 
 def test_alembic_config_omits_schema_option_when_unset() -> None:
     engine = _fake_engine("postgresql://a:b@h/d")
     cfg = _get_alembic_config(engine)
-    assert cfg.get_main_option("deerflow_pg_schema") is None
+    assert cfg.get_main_option("harbor_pg_schema") is None
 
 
 @pytest.mark.parametrize("scheme", ["postgresql+asyncpg", "postgresql", "postgres"])
 def test_env_module_pins_search_path_from_schema_option(monkeypatch: pytest.MonkeyPatch, scheme: str) -> None:
     """Behavioral verification on migrations/env.py: run_migrations_online reads
-    ``deerflow_pg_schema`` from the Alembic Config and passes the pinned asyncpg
+    ``harbor_pg_schema`` from the Alembic Config and passes the pinned asyncpg
     ``search_path`` connect_args to ``create_async_engine``."""
     import asyncio
     import importlib.util
@@ -101,12 +101,12 @@ def test_env_module_pins_search_path_from_schema_option(monkeypatch: pytest.Monk
 
     from alembic.config import Config
 
-    from deerflow.persistence.postgres_schema import build_asyncpg_connect_args
+    from harbor.persistence.postgres_schema import build_asyncpg_connect_args
 
     alembic_cfg = Config()
-    dsn = f"{scheme}://deerflow:deerflow@localhost:5432/deerflow_test"
+    dsn = f"{scheme}://harbor:harbor@localhost:5432/harbor_test"
     alembic_cfg.set_main_option("sqlalchemy.url", dsn)
-    alembic_cfg.set_main_option("deerflow_pg_schema", "tenant_isolated")
+    alembic_cfg.set_main_option("harbor_pg_schema", "tenant_isolated")
 
     captured: dict[str, object] = {}
 
@@ -135,7 +135,7 @@ def test_env_module_pins_search_path_from_schema_option(monkeypatch: pytest.Monk
     fake_ctx.is_offline_mode.return_value = True  # avoid running online at import time
 
     monkeypatch.setattr("alembic.context", fake_ctx)
-    env_path = Path(__file__).resolve().parents[1] / "packages/harness/deerflow/persistence/migrations/env.py"
+    env_path = Path(__file__).resolve().parents[1] / "packages/harness/harbor/persistence/migrations/env.py"
     spec = importlib.util.spec_from_file_location("_test_migrations_env_schema", env_path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)

@@ -1,13 +1,13 @@
 from types import SimpleNamespace
 
-from deerflow.sandbox.security import is_host_bash_allowed, uses_local_sandbox_provider
-from deerflow.tools.tools import get_available_tools
+from harbor.sandbox.security import is_host_bash_allowed, uses_local_sandbox_provider
+from harbor.tools.tools import get_available_tools
 
 
-def _make_config(*, allow_host_bash: bool, sandbox_use: str = "deerflow.sandbox.local:LocalSandboxProvider", extra_tools: list[SimpleNamespace] | None = None):
+def _make_config(*, allow_host_bash: bool, sandbox_use: str = "harbor.sandbox.local:LocalSandboxProvider", extra_tools: list[SimpleNamespace] | None = None):
     return SimpleNamespace(
         tools=[
-            SimpleNamespace(name="bash", group="bash", use="deerflow.sandbox.tools:bash_tool"),
+            SimpleNamespace(name="bash", group="bash", use="harbor.sandbox.tools:bash_tool"),
             SimpleNamespace(name="ls", group="file:read", use="tests:ls_tool"),
             *(extra_tools or []),
         ],
@@ -22,9 +22,9 @@ def _make_config(*, allow_host_bash: bool, sandbox_use: str = "deerflow.sandbox.
 
 
 def test_get_available_tools_hides_bash_for_default_local_sandbox(monkeypatch):
-    monkeypatch.setattr("deerflow.tools.tools.get_app_config", lambda: _make_config(allow_host_bash=False))
+    monkeypatch.setattr("harbor.tools.tools.get_app_config", lambda: _make_config(allow_host_bash=False))
     monkeypatch.setattr(
-        "deerflow.tools.tools.resolve_variable",
+        "harbor.tools.tools.resolve_variable",
         lambda use, _: SimpleNamespace(name="bash" if "bash" in use else "ls"),
     )
 
@@ -35,9 +35,9 @@ def test_get_available_tools_hides_bash_for_default_local_sandbox(monkeypatch):
 
 
 def test_get_available_tools_hides_bash_with_legacy_local_setting(monkeypatch):
-    monkeypatch.setattr("deerflow.tools.tools.get_app_config", lambda: _make_config(allow_host_bash=True))
+    monkeypatch.setattr("harbor.tools.tools.get_app_config", lambda: _make_config(allow_host_bash=True))
     monkeypatch.setattr(
-        "deerflow.tools.tools.resolve_variable",
+        "harbor.tools.tools.resolve_variable",
         lambda use, _: SimpleNamespace(name="bash" if "bash" in use else "ls"),
     )
 
@@ -50,11 +50,11 @@ def test_get_available_tools_hides_bash_with_legacy_local_setting(monkeypatch):
 def test_get_available_tools_hides_renamed_host_bash_alias(monkeypatch):
     config = _make_config(
         allow_host_bash=False,
-        extra_tools=[SimpleNamespace(name="shell", group="bash", use="deerflow.sandbox.tools:bash_tool")],
+        extra_tools=[SimpleNamespace(name="shell", group="bash", use="harbor.sandbox.tools:bash_tool")],
     )
-    monkeypatch.setattr("deerflow.tools.tools.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.tools.tools.get_app_config", lambda: config)
     monkeypatch.setattr(
-        "deerflow.tools.tools.resolve_variable",
+        "harbor.tools.tools.resolve_variable",
         lambda use, _: SimpleNamespace(name="bash" if "bash_tool" in use else "ls"),
     )
 
@@ -68,11 +68,11 @@ def test_get_available_tools_hides_renamed_host_bash_alias(monkeypatch):
 def test_get_available_tools_keeps_bash_for_aio_sandbox(monkeypatch):
     config = _make_config(
         allow_host_bash=False,
-        sandbox_use="deerflow.community.aio_sandbox:AioSandboxProvider",
+        sandbox_use="harbor.community.aio_sandbox:AioSandboxProvider",
     )
-    monkeypatch.setattr("deerflow.tools.tools.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.tools.tools.get_app_config", lambda: config)
     monkeypatch.setattr(
-        "deerflow.tools.tools.resolve_variable",
+        "harbor.tools.tools.resolve_variable",
         lambda use, _: SimpleNamespace(name="bash" if "bash_tool" in use else "ls"),
     )
 
@@ -91,9 +91,9 @@ def test_is_host_bash_allowed_blocks_local_short_id_aliases_blank_and_unknown():
     for blocked_use in (
         "local",
         "  local  ",
-        "deerflow.sandbox.local:LocalSandboxProvider",
-        "deerflow.sandbox.local.local_sandbox_provider:LocalSandboxProvider",
-        "deerflow.sandbox.local.__init__:LocalSandboxProvider",
+        "harbor.sandbox.local:LocalSandboxProvider",
+        "harbor.sandbox.local.local_sandbox_provider:LocalSandboxProvider",
+        "harbor.sandbox.local.__init__:LocalSandboxProvider",
         "",
         "   ",
         "typo",
@@ -111,9 +111,9 @@ def test_is_host_bash_allowed_allows_isolated_short_ids():
 
 def test_get_available_tools_hides_bash_for_local_short_id(monkeypatch):
     config = _make_config(allow_host_bash=True, sandbox_use="local")
-    monkeypatch.setattr("deerflow.tools.tools.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.tools.tools.get_app_config", lambda: config)
     monkeypatch.setattr(
-        "deerflow.tools.tools.resolve_variable",
+        "harbor.tools.tools.resolve_variable",
         lambda use, _: SimpleNamespace(name="bash" if "bash_tool" in use else "ls"),
     )
 
@@ -125,9 +125,9 @@ def test_get_available_tools_hides_bash_for_local_short_id(monkeypatch):
 
 def test_get_available_tools_keeps_bash_for_aio_short_id(monkeypatch):
     config = _make_config(allow_host_bash=False, sandbox_use="aio")
-    monkeypatch.setattr("deerflow.tools.tools.get_app_config", lambda: config)
+    monkeypatch.setattr("harbor.tools.tools.get_app_config", lambda: config)
     monkeypatch.setattr(
-        "deerflow.tools.tools.resolve_variable",
+        "harbor.tools.tools.resolve_variable",
         lambda use, _: SimpleNamespace(name="bash" if "bash_tool" in use else "ls"),
     )
 
@@ -139,7 +139,7 @@ def test_get_available_tools_keeps_bash_for_aio_short_id(monkeypatch):
 
 def test_security_helpers_support_mapping_sandbox_configs():
     local_cfg = SimpleNamespace(sandbox={"use": "local"})
-    aio_cfg = SimpleNamespace(sandbox={"use": "deerflow.community.aio_sandbox:AioSandboxProvider"})
+    aio_cfg = SimpleNamespace(sandbox={"use": "harbor.community.aio_sandbox:AioSandboxProvider"})
     blank_cfg = SimpleNamespace(sandbox={"use": ""})
 
     assert uses_local_sandbox_provider(local_cfg) is True

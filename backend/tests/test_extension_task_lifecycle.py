@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from deerflow_extension_api import (
+from harbor_extension_api import (
     EXTENSION_TASK_STORE_KEY,
     ExtensionData,
     TaskInfo,
@@ -16,17 +16,17 @@ from deerflow_extension_api import (
 )
 from langgraph.checkpoint.memory import InMemorySaver
 
-from deerflow.extensions.notify import (
+from harbor.extensions.notify import (
     lead_task_id,
     lead_task_outcome,
     notify_task_start,
     notify_task_stop,
     subagent_task_outcome,
 )
-from deerflow.extensions.registry import ExtensionRegistry
-from deerflow.runtime.runs.manager import RunManager
-from deerflow.runtime.runs.schemas import RunStatus
-from deerflow.runtime.runs.worker import RunContext, run_agent
+from harbor.extensions.registry import ExtensionRegistry
+from harbor.runtime.runs.manager import RunManager
+from harbor.runtime.runs.schemas import RunStatus
+from harbor.runtime.runs.worker import RunContext, run_agent
 
 
 class _Recorder:
@@ -127,7 +127,7 @@ async def test_budget_exhaustion_mid_hook_logs_a_warning_not_a_traceback(caplog)
         async def on_task_stop(self, app_store, task_store, info, outcome):
             await asyncio.sleep(10)
 
-    with caplog.at_level(logging.WARNING, logger="deerflow.extensions.notify"):
+    with caplog.at_level(logging.WARNING, logger="harbor.extensions.notify"):
         await notify_task_stop(
             _extensions(_Hang()),
             ExtensionData("task-1"),
@@ -136,7 +136,7 @@ async def test_budget_exhaustion_mid_hook_logs_a_warning_not_a_traceback(caplog)
             timeout=0.02,
         )
 
-    records = [record for record in caplog.records if record.name == "deerflow.extensions.notify"]
+    records = [record for record in caplog.records if record.name == "harbor.extensions.notify"]
     assert [record.levelno for record in records] == [logging.WARNING]
     assert "timed out" in records[0].getMessage()
     assert "task-1" in records[0].getMessage()
@@ -184,11 +184,11 @@ async def test_budget_exhaustion_is_classified_without_a_clock_recheck(monkeypat
 
     real_loop = asyncio.get_running_loop()
     monkeypatch.setattr(
-        "deerflow.extensions.notify.asyncio",
+        "harbor.extensions.notify.asyncio",
         _AsyncioWithFrozenLoop(asyncio, _FrozenClockLoop(real_loop, real_loop.time())),
     )
 
-    with caplog.at_level(logging.WARNING, logger="deerflow.extensions.notify"):
+    with caplog.at_level(logging.WARNING, logger="harbor.extensions.notify"):
         await notify_task_stop(
             _extensions(_Hang()),
             ExtensionData("task-1"),
@@ -197,7 +197,7 @@ async def test_budget_exhaustion_is_classified_without_a_clock_recheck(monkeypat
             timeout=0.02,
         )
 
-    records = [record for record in caplog.records if record.name == "deerflow.extensions.notify"]
+    records = [record for record in caplog.records if record.name == "harbor.extensions.notify"]
     assert [record.levelno for record in records] == [logging.WARNING]
     assert "timed out" in records[0].getMessage()
     assert records[0].exc_info is None
@@ -211,7 +211,7 @@ async def test_contributor_timeout_error_before_budget_is_a_hook_failure(caplog)
         async def on_task_stop(self, app_store, task_store, info, outcome):
             raise TimeoutError("the contributor's own downstream call timed out")
 
-    with caplog.at_level(logging.WARNING, logger="deerflow.extensions.notify"):
+    with caplog.at_level(logging.WARNING, logger="harbor.extensions.notify"):
         await notify_task_stop(
             _extensions(_TimedOut()),
             ExtensionData("task-1"),
@@ -227,7 +227,7 @@ async def test_contributor_timeout_error_before_budget_is_a_hook_failure(caplog)
             TaskOutcome.COMPLETED,
         )
 
-    records = [record for record in caplog.records if record.name == "deerflow.extensions.notify"]
+    records = [record for record in caplog.records if record.name == "harbor.extensions.notify"]
     assert [record.levelno for record in records] == [logging.ERROR, logging.ERROR]
     assert all("failed" in record.getMessage() for record in records)
 
@@ -611,9 +611,9 @@ async def test_lead_stop_cancellation_is_deferred_rather_than_swallowed():
 
 
 def test_stopped_task_info_detaches_goal_verdict_and_keeps_identity():
-    from deerflow_extension_api import TaskStopDetail
+    from harbor_extension_api import TaskStopDetail
 
-    from deerflow.extensions.notify import stopped_task_info
+    from harbor.extensions.notify import stopped_task_info
 
     verdict = {"satisfied": False, "blocker": "missing_input", "stand_down_reason": "no data"}
     info = _info()
@@ -637,7 +637,7 @@ def test_task_info_with_read_only_data_survives_asdict_deepcopy_and_pickle():
     import json
     import pickle
 
-    from deerflow.extensions.notify import read_only_copy, stopped_task_info
+    from harbor.extensions.notify import read_only_copy, stopped_task_info
 
     info = dataclasses.replace(_info(), metadata=read_only_copy({"scheduled_task_id": "t1", "labels": {"team": ["a", "b"]}}))
     stopped = stopped_task_info(info, status="success", goal_verdict={"satisfied": True, "evidence": [{"k": "v"}]})
@@ -654,7 +654,7 @@ def test_task_info_with_read_only_data_survives_asdict_deepcopy_and_pickle():
 
 
 def test_read_only_copy_freezes_nested_values():
-    from deerflow.extensions.notify import read_only_copy
+    from harbor.extensions.notify import read_only_copy
 
     source = {"labels": {"team": "a"}, "items": [{"k": "v"}]}
     snapshot = read_only_copy(source)
@@ -675,7 +675,7 @@ def test_read_only_copy_freezes_nested_values():
 
 
 def test_stopped_task_info_carries_persisted_flag():
-    from deerflow.extensions.notify import stopped_task_info
+    from harbor.extensions.notify import stopped_task_info
 
     assert stopped_task_info(_info(), status="success").stop.persisted is True
     assert stopped_task_info(_info(), status="success", persisted=False).stop.persisted is False

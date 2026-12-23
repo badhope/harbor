@@ -7,18 +7,18 @@ from hashlib import sha256
 from pathlib import PurePosixPath
 from typing import Annotated, Any
 
-from deerflow_extension_api.agent_runs import AgentRunError
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
+from harbor_extension_api.agent_runs import AgentRunError
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, field_validator
 
 from app.gateway.authz import require_permission
 from app.gateway.coordination_workers import worker_context, worker_error
-from deerflow.persistence.coordination.model import TaskStatus
-from deerflow.persistence.coordination.sql import TaskConflict, TaskNotFound
-from deerflow.persistence.projects import ProjectNotAssignableError
-from deerflow.utils.file_io import await_drained, run_file_io
-from deerflow.utils.thread_id import ThreadId
+from harbor.persistence.coordination.model import TaskStatus
+from harbor.persistence.coordination.sql import TaskConflict, TaskNotFound
+from harbor.persistence.projects import ProjectNotAssignableError
+from harbor.utils.file_io import await_drained, run_file_io
+from harbor.utils.thread_id import ThreadId
 
 router = APIRouter(prefix="/api/coordination/tasks", tags=["coordination"])
 RequestId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]

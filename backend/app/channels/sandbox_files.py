@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import logging
 
-from deerflow.sandbox.lease import acquire_sandbox_client_lease
-from deerflow.uploads.manager import get_uploads_dir, upload_copy_lock
+from harbor.sandbox.lease import acquire_sandbox_client_lease
+from harbor.uploads.manager import get_uploads_dir, upload_copy_lock
 
 logger = logging.getLogger(__name__)
 

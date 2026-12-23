@@ -10,10 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.community.ddg_search import tools as ddg_search_tools
+from harbor.community.ddg_search import tools as ddg_search_tools
 
 COMMUNITY_ROOT = Path(ddg_search_tools.__file__).resolve().parent.parent
-SHARED_OWNER_MODULE = "deerflow.community.search_filters"
+SHARED_OWNER_MODULE = "harbor.community.search_filters"
 SHARED_OWNER_PROVIDERS = {"ddg_search", "serper", "serply", "youcom"}
 PUBLIC_HELPERS = {"normalize_domain", "domain_list", "matches_domain_scope"}
 REQUIRED_REFERENCES = {"domain_list", "matches_domain_scope"}
@@ -43,7 +43,7 @@ def _owner_aliases(tree: ast.AST) -> tuple[bool, dict[str, str], dict[str, str]]
                 for alias in node.names:
                     if alias.name in PUBLIC_HELPERS:
                         functions[alias.asname or alias.name] = alias.name
-            elif node.module == "deerflow.community":
+            elif node.module == "harbor.community":
                 for alias in node.names:
                     if alias.name == "search_filters":
                         found = True
@@ -140,31 +140,31 @@ def test_no_provider_tools_grows_a_local_domain_filter_copy() -> None:
 @pytest.mark.parametrize(
     "source",
     [
-        """from deerflow.community.search_filters import domain_list, matches_domain_scope
+        """from harbor.community.search_filters import domain_list, matches_domain_scope
 include = domain_list(extra, "include_domains")
 exclude = domain_list(extra, "exclude_domains")
 matches_domain_scope(url, include, exclude)
 """,
-        """from deerflow.community.search_filters import domain_list, matches_domain_scope
+        """from harbor.community.search_filters import domain_list, matches_domain_scope
 include, exclude = (domain_list(extra, name) for name in ("include_domains", "exclude_domains"))
 matches_domain_scope(url, include, exclude)
 """,
-        """from deerflow.community.search_filters import domain_list as parse_domains, matches_domain_scope as in_scope
+        """from harbor.community.search_filters import domain_list as parse_domains, matches_domain_scope as in_scope
 include = parse_domains(extra, "include_domains")
 exclude = parse_domains(extra, "exclude_domains")
 in_scope(url, include, exclude)
 """,
-        """import deerflow.community.search_filters as search_filters
+        """import harbor.community.search_filters as search_filters
 include = search_filters.domain_list(extra, "include_domains")
 exclude = search_filters.domain_list(extra, "exclude_domains")
 search_filters.matches_domain_scope(url, include, exclude)
 """,
-        """import deerflow.community.search_filters
-include = deerflow.community.search_filters.domain_list(extra, "include_domains")
-exclude = deerflow.community.search_filters.domain_list(extra, "exclude_domains")
-deerflow.community.search_filters.matches_domain_scope(url, include, exclude)
+        """import harbor.community.search_filters
+include = harbor.community.search_filters.domain_list(extra, "include_domains")
+exclude = harbor.community.search_filters.domain_list(extra, "exclude_domains")
+harbor.community.search_filters.matches_domain_scope(url, include, exclude)
 """,
-        """from deerflow.community import search_filters
+        """from harbor.community import search_filters
 include = search_filters.domain_list(extra, "include_domains")
 exclude = search_filters.domain_list(extra, "exclude_domains")
 search_filters.matches_domain_scope(url, include, exclude)

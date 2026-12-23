@@ -39,7 +39,7 @@ from typing import Any
 import httpx
 import jwt
 
-from deerflow.utils.file_io import await_drained
+from harbor.utils.file_io import await_drained
 
 logger = logging.getLogger(__name__)
 

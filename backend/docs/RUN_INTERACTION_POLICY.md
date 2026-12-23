@@ -3,7 +3,7 @@
 The harness resolves a `RunInteractionPolicy` from the run context and uses it
 as the single source for lead-agent tool visibility, clarification middleware
 behavior, sandbox network approval eligibility, and system-prompt guidance.
-The implementation lives in `../packages/harness/deerflow/agents/interaction_policy.py`.
+The implementation lives in `../packages/harness/harbor/agents/interaction_policy.py`.
 
 Interactive runs inspect available context and proceed with reversible assumptions or independent work when appropriate. Ask when essential information, consequential choices, or authorization for high-risk work is missing; a fixed clarify-plan-act sequence is not required. Clarification interrupts and trust boundaries remain unchanged.
 
@@ -77,7 +77,7 @@ so a shared id is stripped rather than answered, and the next request cannot
 carry the id twice. A pause stored by an older release with a null or duplicated
 id is **not** cleared by this: every resume, including all-reject, is still
 rejected, so continue the work in a new thread. In-place recovery is tracked in
-[#8071](https://github.com/bytedance/deer-flow/issues/8071).
+[#8071](https://github.com/badhope/harbor/issues/8071).
 
 `waiting_for_input` is not terminal success or failure. Goals, delivery checks,
 batch continuation and edit-replay rollback must preserve a native pause. New runs

@@ -8,14 +8,14 @@ import pytest
 
 @pytest.fixture(params=["local", "user"])
 def storage(request, monkeypatch, tmp_path):
-    from deerflow.config.paths import Paths
-    from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
-    from deerflow.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
+    from harbor.config.paths import Paths
+    from harbor.skills.storage.local_skill_storage import LocalSkillStorage
+    from harbor.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
 
     root = tmp_path / "skills"
     if request.param == "local":
         return LocalSkillStorage(host_path=str(root))
-    monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
+    monkeypatch.setattr("harbor.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
     return UserScopedSkillStorage("history-owner", host_path=str(root))
 
 
@@ -137,7 +137,7 @@ def _signal_blocked_history_lock(monkeypatch):
     """
     import threading
 
-    from deerflow.skills.storage import local_skill_storage
+    from harbor.skills.storage import local_skill_storage
 
     blocked = threading.Event()
     real = local_skill_storage.locked_history_file
@@ -185,7 +185,7 @@ def _thread_signalling(event, target, *args):
 
 
 def _operation(operation_id):
-    from deerflow_extension_api.skill_mutations import AssetRevision, Operation
+    from harbor_extension_api.skill_mutations import AssetRevision, Operation
 
     revision = AssetRevision("incarnation", 1, "digest")
     return Operation(operation_id, "history-owner", "demo-skill", "published", "main", revision, revision, 1)
@@ -283,7 +283,7 @@ def test_reads_share_the_history_lock(storage):
 def test_the_operation_mirror_and_appends_share_the_history_lock(storage, monkeypatch):
     import threading
 
-    from deerflow.skills.mutations.history import mirror_operations
+    from harbor.skills.mutations.history import mirror_operations
 
     storage.get_skill_history_file("demo-skill").parent.mkdir(parents=True)
     # Set when the append has to wait for the mirror's lock, or, without that

@@ -1,4 +1,4 @@
-"""Tests for deerflow.models.patched_deepseek.PatchedChatDeepSeek.
+"""Tests for harbor.models.patched_deepseek.PatchedChatDeepSeek.
 
 Covers:
 - LangChain serialization protocol: is_lc_serializable, lc_secrets, to_json
@@ -19,7 +19,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 
 def _make_model(**kwargs):
-    from deerflow.models.patched_deepseek import PatchedChatDeepSeek
+    from harbor.models.patched_deepseek import PatchedChatDeepSeek
 
     return PatchedChatDeepSeek(
         model="deepseek-v4-pro",
@@ -31,13 +31,13 @@ def _make_model(**kwargs):
 @pytest_asyncio.fixture
 async def cache_usage_model():
     """Exercise the real factory and SDK; supply only the provider HTTP response."""
-    from deerflow.config.app_config import AppConfig
-    from deerflow.models.factory import create_chat_model
+    from harbor.config.app_config import AppConfig
+    from harbor.models.factory import create_chat_model
 
     clients = []
     async_clients = []
 
-    def build(usage, *, use="deerflow.models.patched_deepseek:PatchedChatDeepSeek"):
+    def build(usage, *, use="harbor.models.patched_deepseek:PatchedChatDeepSeek"):
         requests = []
 
         def respond(request):
@@ -58,7 +58,7 @@ async def cache_usage_model():
         async_client = httpx.AsyncClient(transport=httpx.MockTransport(respond))
         clients.append(client)
         async_clients.append(async_client)
-        config = AppConfig.model_validate({"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}, "models": [{"name": "deepseek", "use": use, "model": "deepseek-chat", "api_key": "offline-test-key"}]})
+        config = AppConfig.model_validate({"sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"}, "models": [{"name": "deepseek", "use": use, "model": "deepseek-chat", "api_key": "offline-test-key"}]})
         return create_chat_model("deepseek", app_config=config, attach_tracing=False, http_client=client, http_async_client=async_client), requests
 
     try:
@@ -72,11 +72,11 @@ async def cache_usage_model():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mode", ["invoke", "ainvoke", "stream", "astream"])
-@pytest.mark.parametrize("use", ["langchain_deepseek:ChatDeepSeek", "deerflow.models.patched_deepseek:PatchedChatDeepSeek"])
+@pytest.mark.parametrize("use", ["langchain_deepseek:ChatDeepSeek", "harbor.models.patched_deepseek:PatchedChatDeepSeek"])
 async def test_native_cache_usage_survives_sdk_and_agent_accounting(cache_usage_model, mode, use):
-    from deerflow.runtime.events.store.memory import MemoryRunEventStore
-    from deerflow.runtime.journal import RunJournal
-    from deerflow.subagents.token_collector import SubagentTokenCollector
+    from harbor.runtime.events.store.memory import MemoryRunEventStore
+    from harbor.runtime.journal import RunJournal
+    from harbor.subagents.token_collector import SubagentTokenCollector
 
     model, requests = cache_usage_model({"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120, "prompt_cache_hit_tokens": 80, "prompt_cache_miss_tokens": 20}, use=use)
     journal = RunJournal("lead-run", "thread", MemoryRunEventStore(), flush_threshold=100)
@@ -145,7 +145,7 @@ async def test_cache_usage_preserves_standard_fields_and_ignores_invalid_hints(c
 
 
 def test_is_lc_serializable_returns_true():
-    from deerflow.models.patched_deepseek import PatchedChatDeepSeek
+    from harbor.models.patched_deepseek import PatchedChatDeepSeek
 
     assert PatchedChatDeepSeek.is_lc_serializable() is True
 
@@ -439,7 +439,7 @@ def test_legacy_fallback_assistant_is_removed_before_deepseek_replay():
     model = _make_model(extra_body={"thinking": {"type": "enabled"}})
     fallback = AIMessage(
         content="temporary provider error",
-        additional_kwargs={"deerflow_error_fallback": True},
+        additional_kwargs={"harbor_error_fallback": True},
     )
     human = HumanMessage(content="retry")
     base_payload = {

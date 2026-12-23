@@ -48,7 +48,7 @@ PROVISIONER_VALUES = [
 ]
 
 
-def _sandbox_config(value: str | None, provider: str = "deerflow.community.aio_sandbox:AioSandboxProvider") -> str:
+def _sandbox_config(value: str | None, provider: str = "harbor.community.aio_sandbox:AioSandboxProvider") -> str:
     config = f"sandbox:\n  use: {provider}\n"
     return config if value is None else config + f"  provisioner_url: {value}\n"
 
@@ -74,7 +74,7 @@ set -eu
 SCRIPT_DIR={shlex.quote(str(REPO_ROOT / "scripts"))}
 REPO_ROOT={shlex.quote(str(REPO_ROOT))}
 PROJECT_ROOT={shlex.quote(str(tmp_path))}
-DEER_FLOW_CONFIG_PATH={shlex.quote(str(config_path))}
+HARBOR_CONFIG_PATH={shlex.quote(str(config_path))}
 {match.group()}
 detect_sandbox_mode
 """
@@ -111,8 +111,8 @@ def test_provisioner_helper_scalar_detection(value, expected, tmp_path):
     "config",
     [
         None,
-        _sandbox_config("null", "deerflow.sandbox.local:LocalSandboxProvider"),
-        _sandbox_config("http://provisioner:8002", "deerflow.sandbox.local:LocalSandboxProvider"),
+        _sandbox_config("null", "harbor.sandbox.local:LocalSandboxProvider"),
+        _sandbox_config("http://provisioner:8002", "harbor.sandbox.local:LocalSandboxProvider"),
         _sandbox_config("http://provisioner:8002", "custom:UnknownProvider"),
     ],
 )
@@ -128,7 +128,7 @@ def test_provisioner_detection_local_fallback(script_name, config, tmp_path):
         _sandbox_config(None) + "other:\n  provisioner_url: http://ignored:8002\n",
         "other:\n  provisioner_url: http://ignored:8002\n" + _sandbox_config("null"),
         _sandbox_config("'' # empty\t").replace("\n", "\r\n"),
-        "--- # document start\n  sandbox: # sandbox config\n    use: deerflow.community.aio_sandbox:AioSandboxProvider\n",
+        "--- # document start\n  sandbox: # sandbox config\n    use: harbor.community.aio_sandbox:AioSandboxProvider\n",
     ],
     ids=["commented-key", "following-section", "preceding-section", "crlf", "indented-commented-heading"],
 )
@@ -139,7 +139,7 @@ def test_provisioner_detection_preserves_section_boundaries(script_name, config,
 @pytest.mark.parametrize("script_name", ["docker.sh", "deploy.sh"])
 @pytest.mark.parametrize(("value", "expected"), [*PROVISIONER_VALUES, pytest.param(None, "local", id="local-provider")])
 def test_provisioner_start_selects_services_and_overlay(script_name, value, expected, tmp_path):
-    config = _sandbox_config(value, "deerflow.sandbox.local:LocalSandboxProvider") if expected == "local" else _sandbox_config(value)
+    config = _sandbox_config(value, "harbor.sandbox.local:LocalSandboxProvider") if expected == "local" else _sandbox_config(value)
     _assert_launcher_selects_sandbox_services(script_name, config, expected, tmp_path)
 
 
@@ -155,12 +155,12 @@ def test_start_accepts_comment_on_sandbox_heading(script_name, value, expected, 
     ("config", "expected"),
     [
         pytest.param(
-            "custom:\n  sandbox:\n    use: deerflow.community.aio_sandbox:AioSandboxProvider\nsandbox: # actual sandbox\n  use: deerflow.sandbox.local:LocalSandboxProvider\n",
+            "custom:\n  sandbox:\n    use: harbor.community.aio_sandbox:AioSandboxProvider\nsandbox: # actual sandbox\n  use: harbor.sandbox.local:LocalSandboxProvider\n",
             "local",
             id="nested-sandbox",
         ),
         pytest.param(
-            "sandbox: # sandbox config\n  custom:\n    use: deerflow.community.aio_sandbox:AioSandboxProvider\n  use: deerflow.sandbox.local:LocalSandboxProvider\n",
+            "sandbox: # sandbox config\n  custom:\n    use: harbor.community.aio_sandbox:AioSandboxProvider\n  use: harbor.sandbox.local:LocalSandboxProvider\n",
             "local",
             id="nested-use",
         ),
@@ -180,22 +180,22 @@ def test_start_ignores_nested_sandbox_keys(script_name, config, expected, tmp_pa
     ("config", "expected"),
     [
         pytest.param(
-            "sandbox: # settings\n  use: custom:OtherProvider # deerflow.community.aio_sandbox:AioSandboxProvider\n",
+            "sandbox: # settings\n  use: custom:OtherProvider # harbor.community.aio_sandbox:AioSandboxProvider\n",
             "local",
             id="provider-in-comment",
         ),
         pytest.param(
-            "sandbox: # settings\n  use: 'custom:OtherProvider # deerflow.community.aio_sandbox:AioSandboxProvider'\n",
+            "sandbox: # settings\n  use: 'custom:OtherProvider # harbor.community.aio_sandbox:AioSandboxProvider'\n",
             "local",
             id="provider-in-quoted-text",
         ),
         pytest.param(
-            'sandbox: # settings\n    use: "deerflow.community.aio_sandbox:AioSandboxProvider" # deerflow.sandbox.local:LocalSandboxProvider\n    provisioner_url: http://provisioner:8002\n',
+            'sandbox: # settings\n    use: "harbor.community.aio_sandbox:AioSandboxProvider" # harbor.sandbox.local:LocalSandboxProvider\n    provisioner_url: http://provisioner:8002\n',
             "provisioner",
             id="four-space-quoted-provider-with-comment",
         ),
         pytest.param(
-            "sandbox: # settings\n  use: 'deerflow.community.aio_sandbox:AioSandboxProvider' # local AIO\n",
+            "sandbox: # settings\n  use: 'harbor.community.aio_sandbox:AioSandboxProvider' # local AIO\n",
             "aio",
             id="single-quoted-provider",
         ),
@@ -251,12 +251,12 @@ openssl() { return 97; }
     env.update(
         BASH_ENV=str(shell_env),
         CAPTURE_COMPOSE_ARGS=str(capture),
-        DEER_FLOW_HOME=str(tmp_path / "runtime"),
-        DEER_FLOW_CONFIG_PATH=str(selected_config),
-        DEER_FLOW_EXTENSIONS_CONFIG_PATH=str(extensions),
+        HARBOR_HOME=str(tmp_path / "runtime"),
+        HARBOR_CONFIG_PATH=str(selected_config),
+        HARBOR_EXTENSIONS_CONFIG_PATH=str(extensions),
         BETTER_AUTH_SECRET="synthetic-test-secret",
-        DEER_FLOW_INTERNAL_AUTH_TOKEN="synthetic-test-token",
-        DEER_FLOW_CREDENTIALS_KEY="synthetic-test-key",
+        HARBOR_INTERNAL_AUTH_TOKEN="synthetic-test-token",
+        HARBOR_CREDENTIALS_KEY="synthetic-test-key",
         UV_EXTRAS="redis",
     )
     result = subprocess.run([BASH_EXECUTABLE, str(checkout / "scripts" / script_name), "start"], cwd=tmp_path, env=env, capture_output=True, text=True, encoding="utf-8", timeout=15)
@@ -313,7 +313,7 @@ def test_detect_mode_local_provider():
     """Local sandbox provider should map to local mode."""
     config = """
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: harbor.sandbox.local:LocalSandboxProvider
 """.strip()
 
     assert _detect_mode_with_config(config) == "local"
@@ -323,7 +323,7 @@ def test_detect_mode_aio_without_provisioner_url():
     """AIO sandbox without provisioner_url should map to aio mode."""
     config = """
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: harbor.community.aio_sandbox:AioSandboxProvider
 """.strip()
 
     assert _detect_mode_with_config(config) == "aio"
@@ -333,7 +333,7 @@ def test_detect_mode_provisioner_with_url():
     """AIO sandbox with provisioner_url should map to provisioner mode."""
     config = """
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: harbor.community.aio_sandbox:AioSandboxProvider
   provisioner_url: http://provisioner:8002
 """.strip()
 
@@ -344,7 +344,7 @@ def test_detect_mode_ignores_commented_provisioner_url():
     """Commented provisioner_url should not activate provisioner mode."""
     config = """
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: harbor.community.aio_sandbox:AioSandboxProvider
   # provisioner_url: http://provisioner:8002
 """.strip()
 
@@ -399,7 +399,7 @@ require_compose_version() {{ :; }}
 
 
 @pytest.mark.parametrize("docker_command", ["logs --gateway", "stop", "restart"])
-def test_compose_commands_set_deer_flow_root_before_compose(docker_command):
+def test_compose_commands_set_harbor_root_before_compose(docker_command):
     """Read-only compose commands should resolve mounts from the repository root."""
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp_root = Path(tmpdir)
@@ -408,8 +408,8 @@ def test_compose_commands_set_deer_flow_root_before_compose(docker_command):
             tmp_root,
             f"""
 COMPOSE_CMD=capture_compose
-capture_compose() {{ test "${{DEER_FLOW_ROOT:-}}" = "$PROJECT_ROOT"; }}
-unset DEER_FLOW_ROOT
+capture_compose() {{ test "${{HARBOR_ROOT:-}}" = "$PROJECT_ROOT"; }}
+unset HARBOR_ROOT
 {docker_command}
 """,
         )
@@ -542,7 +542,7 @@ docker-compose() {{
   # Real wrapper ops (down/logs/...) must hit this binary, not `docker compose`.
   printf '%s\n' "$*" > '{marker}'
 }}
-unset DEER_FLOW_ROOT
+unset HARBOR_ROOT
 stop
 """
         result = subprocess.run(
@@ -589,8 +589,8 @@ require_compose_version
 def test_logs_prod_targets_production_stack(args, env_file_kind, tmp_path):
     """`logs --prod` must tail the stack deploy.sh started, not the dev project.
 
-    `make up` runs scripts/deploy.sh (project `deer-flow`, docker-compose.yaml)
-    while the dev default is project `deer-flow-dev`, so `make docker-logs`
+    `make up` runs scripts/deploy.sh (project `harbor`, docker-compose.yaml)
+    while the dev default is project `harbor-dev`, so `make docker-logs`
     after `make up` printed nothing (#5529). The production entry point must
     target the same project and interpolate the selected production env file.
 
@@ -624,9 +624,9 @@ def test_logs_prod_targets_production_stack(args, env_file_kind, tmp_path):
                 pytest.skip("Requires POSIX permissions under a non-root user")
             selected_file.chmod(0)
         selector = selected_file if env_file_kind == "absolute" else selected_file.relative_to(tmp_path)
-        env["DEER_FLOW_COMPOSE_ENV_FILE"] = str(selector)
+        env["HARBOR_COMPOSE_ENV_FILE"] = str(selector)
     elif env_file_kind == "empty-selector":
-        env["DEER_FLOW_COMPOSE_ENV_FILE"] = ""
+        env["HARBOR_COMPOSE_ENV_FILE"] = ""
     marker = tmp_path / "prod_invoke.txt"
 
     command = f"""
@@ -637,7 +637,7 @@ docker() {{
     return 0
   fi
   if [ "$1" = compose ]; then
-    printf '%s\\n' "$@" "DEER_FLOW_HOME=${{DEER_FLOW_HOME:-unset}}" "DEER_FLOW_COMPOSE_ENV_FILE=${{DEER_FLOW_COMPOSE_ENV_FILE:-unset}}" > {shlex.quote(str(marker))}
+    printf '%s\\n' "$@" "HARBOR_HOME=${{HARBOR_HOME:-unset}}" "HARBOR_COMPOSE_ENV_FILE=${{HARBOR_COMPOSE_ENV_FILE:-unset}}" > {shlex.quote(str(marker))}
     return 0
   fi
   command docker "$@"
@@ -649,7 +649,7 @@ docker() {{
     if invalid_profile:
         assert result.returncode == 1, result.stdout + result.stderr
         assert not marker.exists()
-        diagnostic = "DEER_FLOW_COMPOSE_ENV_FILE must name a readable file: "
+        diagnostic = "HARBOR_COMPOSE_ENV_FILE must name a readable file: "
         assert result.stderr.startswith(diagnostic)
         reported_path = result.stderr.removeprefix(diagnostic).strip()
         # Git Bash can report an MSYS path that native Python cannot compare.
@@ -673,7 +673,7 @@ docker() {{
     assert result.returncode == 0, result.stdout + result.stderr
 
     *compose_args, runtime_home, service_env_file = marker.read_text(encoding="utf-8").splitlines()
-    assert compose_args[:5] == ["compose", "-p", "deer-flow", "-f", "docker-compose.yaml"]
+    assert compose_args[:5] == ["compose", "-p", "harbor", "-f", "docker-compose.yaml"]
     logs_args = ["logs", "-f"] + (["gateway"] if args.endswith("--gateway") else [])
     if env_file_kind == "missing-default":
         assert compose_args[5:] == logs_args
@@ -681,7 +681,7 @@ docker() {{
         assert compose_args[5] == "--env-file"
         assert compose_args[7:] == logs_args
         env_file_arg = compose_args[6]
-        assert service_env_file == f"DEER_FLOW_COMPOSE_ENV_FILE={env_file_arg}"
+        assert service_env_file == f"HARBOR_COMPOSE_ENV_FILE={env_file_arg}"
         subprocess.run(
             [BASH_EXECUTABLE, "-c", 'test "$1" -ef "$2"', "--", env_file_arg, str(selected_file)],
             cwd=docker_dir,
@@ -690,8 +690,8 @@ docker() {{
             timeout=10,
         )
     # Without this interpolation default, Compose cannot parse the home mount.
-    assert runtime_home.startswith("DEER_FLOW_HOME=")
-    assert runtime_home != "DEER_FLOW_HOME=unset"
+    assert runtime_home.startswith("HARBOR_HOME=")
+    assert runtime_home != "HARBOR_HOME=unset"
 
 
 def test_logs_without_dev_containers_hints_at_prod_logs():
@@ -706,7 +706,7 @@ PROJECT_ROOT='{tmp_root}'
 DOCKER_DIR='{tmp_root}'
 require_compose_version() {{ :; }}
 COMPOSE_CMD=true
-unset DEER_FLOW_ROOT
+unset HARBOR_ROOT
 logs
 """
         result = subprocess.run(
@@ -727,7 +727,7 @@ def test_aio_dood_socket_preflight_allows_windows_when_docker_reachable():
         _seed_compose_file(tmp_root)
         _seed_env_examples(tmp_root)
         (tmp_root / "config.yaml").write_text(
-            "sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n",
+            "sandbox:\n  use: harbor.community.aio_sandbox:AioSandboxProvider\n",
             encoding="utf-8",
         )
         command = f"""
@@ -742,7 +742,7 @@ docker() {{
   fi
   return 0
 }}
-DEER_FLOW_DOCKER_SOCKET='/var/run/docker.sock'
+HARBOR_DOCKER_SOCKET='/var/run/docker.sock'
 COMPOSE_CMD=echo
 start
 """
@@ -764,7 +764,7 @@ def test_aio_dood_socket_preflight_rejects_missing_socket_on_posix():
         _seed_compose_file(tmp_root)
         _seed_env_examples(tmp_root)
         (tmp_root / "config.yaml").write_text(
-            "sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n",
+            "sandbox:\n  use: harbor.community.aio_sandbox:AioSandboxProvider\n",
             encoding="utf-8",
         )
         command = f"""
@@ -773,7 +773,7 @@ PROJECT_ROOT='{tmp_root}'
 DOCKER_DIR='{tmp_root}'
 require_compose_version() {{ :; }}
 uname() {{ echo 'Linux'; }}
-DEER_FLOW_DOCKER_SOCKET='/nonexistent/docker.sock'
+HARBOR_DOCKER_SOCKET='/nonexistent/docker.sock'
 COMPOSE_CMD=echo
 start
 """
@@ -791,9 +791,9 @@ start
 @pytest.mark.parametrize(
     ("sandbox_provider", "expected_profile"),
     [
-        ("deerflow.sandbox.local:LocalSandboxProvider", False),
+        ("harbor.sandbox.local:LocalSandboxProvider", False),
         (
-            "deerflow.community.aio_sandbox:AioSandboxProvider\n  provisioner_url: http://provisioner:8002",
+            "harbor.community.aio_sandbox:AioSandboxProvider\n  provisioner_url: http://provisioner:8002",
             True,
         ),
     ],
@@ -849,7 +849,7 @@ def test_aio_dood_socket_preflight_rejects_missing_custom_socket_on_windows():
         _seed_compose_file(tmp_root)
         _seed_env_examples(tmp_root)
         (tmp_root / "config.yaml").write_text(
-            "sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n",
+            "sandbox:\n  use: harbor.community.aio_sandbox:AioSandboxProvider\n",
             encoding="utf-8",
         )
         command = f"""
@@ -864,7 +864,7 @@ docker() {{
   fi
   return 0
 }}
-DEER_FLOW_DOCKER_SOCKET='/nonexistent/docker.sock'
+HARBOR_DOCKER_SOCKET='/nonexistent/docker.sock'
 COMPOSE_CMD=echo
 start
 """
@@ -890,7 +890,7 @@ def test_aio_dood_socket_preflight_rejects_windows_when_docker_unreachable():
         _seed_compose_file(tmp_root)
         _seed_env_examples(tmp_root)
         (tmp_root / "config.yaml").write_text(
-            "sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n",
+            "sandbox:\n  use: harbor.community.aio_sandbox:AioSandboxProvider\n",
             encoding="utf-8",
         )
         command = f"""
@@ -905,7 +905,7 @@ docker() {{
   fi
   return 0
 }}
-DEER_FLOW_DOCKER_SOCKET='/var/run/docker.sock'
+HARBOR_DOCKER_SOCKET='/var/run/docker.sock'
 COMPOSE_CMD=echo
 start
 """
@@ -926,7 +926,7 @@ def _setup_deploy_worktree(tmp_path: Path) -> Path:
     shutil.copytree(REPO_ROOT / "docker", worktree / "docker")
     (worktree / "backend").mkdir()
     (worktree / "config.yaml").write_text(
-        "sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n",
+        "sandbox:\n  use: harbor.community.aio_sandbox:AioSandboxProvider\n",
         encoding="utf-8",
     )
     (worktree / "extensions_config.json").write_text("{}\n", encoding="utf-8")
@@ -938,7 +938,7 @@ def _setup_deploy_worktree(tmp_path: Path) -> Path:
 @pytest.mark.parametrize("profile_kind", ["default", "empty", "relative", "absolute"])
 def test_deploy_log_hint_reuses_production_profile(tmp_path, profile_kind):
     worktree = _setup_deploy_worktree(tmp_path)
-    (worktree / "config.yaml").write_text(_sandbox_config(None, "deerflow.sandbox.local:LocalSandboxProvider"), encoding="utf-8", newline="\n")
+    (worktree / "config.yaml").write_text(_sandbox_config(None, "harbor.sandbox.local:LocalSandboxProvider"), encoding="utf-8", newline="\n")
     profile = worktree / "stage profiles" / "team's $stage.env"
     profile.parent.mkdir()
     profile.write_text("PORT=3026\n", encoding="utf-8", newline="\n")
@@ -965,19 +965,19 @@ printf '%s\\n' "$@" > "$CAPTURE_COMPOSE_ARGS"
         PATH=f"{bin_dir}{os.pathsep}{env['PATH']}",
         CAPTURE_COMPOSE_ARGS=str(capture_args),
         BETTER_AUTH_SECRET="test-secret",
-        DEER_FLOW_INTERNAL_AUTH_TOKEN="test-token",
-        DEER_FLOW_CREDENTIALS_KEY="test-key",
+        HARBOR_INTERNAL_AUTH_TOKEN="test-token",
+        HARBOR_CREDENTIALS_KEY="test-key",
         UV_EXTRAS="redis",
     )
     selectors = {"empty": "", "relative": profile.relative_to(worktree).as_posix(), "absolute": profile.as_posix()}
     if profile_kind in selectors:
-        env["DEER_FLOW_COMPOSE_ENV_FILE"] = selectors[profile_kind]
+        env["HARBOR_COMPOSE_ENV_FILE"] = selectors[profile_kind]
 
     started = subprocess.run([BASH_EXECUTABLE, "./scripts/deploy.sh", "start"], cwd=worktree, env=env, capture_output=True, text=True, check=True, timeout=10)
     startup_args = capture_args.read_text(encoding="utf-8").splitlines()
     assert "up" in startup_args
     (command,) = (line.strip() for line in started.stdout.splitlines() if "make prod-logs" in line)
-    env.pop("DEER_FLOW_COMPOSE_ENV_FILE", None)
+    env.pop("HARBOR_COMPOSE_ENV_FILE", None)
 
     # Replay the printed command in a new shell. The Makefile's prod-logs
     # recipe delegates to this script, so the test does not need GNU Make.
@@ -1007,10 +1007,10 @@ def test_aio_deploy_socket_preflight_allows_windows_when_docker_reachable(tmp_pa
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     env["BASH_ENV"] = str(bash_env)
-    env["DEER_FLOW_DOCKER_SOCKET"] = "/var/run/docker.sock"
+    env["HARBOR_DOCKER_SOCKET"] = "/var/run/docker.sock"
     env["BETTER_AUTH_SECRET"] = "test-secret"
-    env["DEER_FLOW_INTERNAL_AUTH_TOKEN"] = "test-token"
-    env["DEER_FLOW_CREDENTIALS_KEY"] = "test-credentials-key"
+    env["HARBOR_INTERNAL_AUTH_TOKEN"] = "test-token"
+    env["HARBOR_CREDENTIALS_KEY"] = "test-credentials-key"
     env["UV_EXTRAS"] = "redis"
 
     result = subprocess.run(
@@ -1033,10 +1033,10 @@ def test_aio_deploy_socket_preflight_rejects_missing_socket_on_posix(tmp_path):
 
     env = os.environ.copy()
     env["BASH_ENV"] = str(bash_env)
-    env["DEER_FLOW_DOCKER_SOCKET"] = "/nonexistent/docker.sock"
+    env["HARBOR_DOCKER_SOCKET"] = "/nonexistent/docker.sock"
     env["BETTER_AUTH_SECRET"] = "test-secret"
-    env["DEER_FLOW_INTERNAL_AUTH_TOKEN"] = "test-token"
-    env["DEER_FLOW_CREDENTIALS_KEY"] = "test-credentials-key"
+    env["HARBOR_INTERNAL_AUTH_TOKEN"] = "test-token"
+    env["HARBOR_CREDENTIALS_KEY"] = "test-credentials-key"
     env["UV_EXTRAS"] = "redis"
 
     result = subprocess.run(
@@ -1069,10 +1069,10 @@ def test_aio_deploy_socket_preflight_rejects_missing_custom_socket_on_windows(tm
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     env["BASH_ENV"] = str(bash_env)
-    env["DEER_FLOW_DOCKER_SOCKET"] = "/nonexistent/docker.sock"
+    env["HARBOR_DOCKER_SOCKET"] = "/nonexistent/docker.sock"
     env["BETTER_AUTH_SECRET"] = "test-secret"
-    env["DEER_FLOW_INTERNAL_AUTH_TOKEN"] = "test-token"
-    env["DEER_FLOW_CREDENTIALS_KEY"] = "test-credentials-key"
+    env["HARBOR_INTERNAL_AUTH_TOKEN"] = "test-token"
+    env["HARBOR_CREDENTIALS_KEY"] = "test-credentials-key"
     env["UV_EXTRAS"] = "redis"
 
     result = subprocess.run(
@@ -1106,10 +1106,10 @@ def test_aio_deploy_socket_preflight_rejects_windows_when_docker_unreachable(tmp
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     env["BASH_ENV"] = str(bash_env)
-    env["DEER_FLOW_DOCKER_SOCKET"] = "/var/run/docker.sock"
+    env["HARBOR_DOCKER_SOCKET"] = "/var/run/docker.sock"
     env["BETTER_AUTH_SECRET"] = "test-secret"
-    env["DEER_FLOW_INTERNAL_AUTH_TOKEN"] = "test-token"
-    env["DEER_FLOW_CREDENTIALS_KEY"] = "test-credentials-key"
+    env["HARBOR_INTERNAL_AUTH_TOKEN"] = "test-token"
+    env["HARBOR_CREDENTIALS_KEY"] = "test-credentials-key"
     env["UV_EXTRAS"] = "redis"
 
     result = subprocess.run(
@@ -1132,7 +1132,7 @@ def test_aio_deploy_socket_unsets_default_on_windows(tmp_path):
     capture_socket_env = tmp_path / "docker_socket_env.txt"
     docker = bin_dir / "docker"
     docker.write_text(
-        f'#!/usr/bin/env sh\nif [ "$1" = "info" ]; then exit 0; fi\nprintf "%s" "$DEER_FLOW_DOCKER_SOCKET" > "{capture_socket_env}"\nexit 0\n',
+        f'#!/usr/bin/env sh\nif [ "$1" = "info" ]; then exit 0; fi\nprintf "%s" "$HARBOR_DOCKER_SOCKET" > "{capture_socket_env}"\nexit 0\n',
         encoding="utf-8",
     )
     docker.chmod(0o755)
@@ -1143,10 +1143,10 @@ def test_aio_deploy_socket_unsets_default_on_windows(tmp_path):
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     env["BASH_ENV"] = str(bash_env)
-    env["DEER_FLOW_DOCKER_SOCKET"] = "/var/run/docker.sock"
+    env["HARBOR_DOCKER_SOCKET"] = "/var/run/docker.sock"
     env["BETTER_AUTH_SECRET"] = "test-secret"
-    env["DEER_FLOW_INTERNAL_AUTH_TOKEN"] = "test-token"
-    env["DEER_FLOW_CREDENTIALS_KEY"] = "test-credentials-key"
+    env["HARBOR_INTERNAL_AUTH_TOKEN"] = "test-token"
+    env["HARBOR_CREDENTIALS_KEY"] = "test-credentials-key"
     env["UV_EXTRAS"] = "redis"
 
     result = subprocess.run(
@@ -1169,7 +1169,7 @@ def test_aio_deploy_socket_preserves_unset_default_on_windows(tmp_path):
     capture_socket_env = tmp_path / "docker_socket_env.txt"
     docker = bin_dir / "docker"
     docker.write_text(
-        f'#!/usr/bin/env sh\nif [ "$1" = "info" ]; then exit 0; fi\nprintf "%s" "$DEER_FLOW_DOCKER_SOCKET" > "{capture_socket_env}"\nexit 0\n',
+        f'#!/usr/bin/env sh\nif [ "$1" = "info" ]; then exit 0; fi\nprintf "%s" "$HARBOR_DOCKER_SOCKET" > "{capture_socket_env}"\nexit 0\n',
         encoding="utf-8",
     )
     docker.chmod(0o755)
@@ -1180,10 +1180,10 @@ def test_aio_deploy_socket_preserves_unset_default_on_windows(tmp_path):
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     env["BASH_ENV"] = str(bash_env)
-    env.pop("DEER_FLOW_DOCKER_SOCKET", None)
+    env.pop("HARBOR_DOCKER_SOCKET", None)
     env["BETTER_AUTH_SECRET"] = "test-secret"
-    env["DEER_FLOW_INTERNAL_AUTH_TOKEN"] = "test-token"
-    env["DEER_FLOW_CREDENTIALS_KEY"] = "test-credentials-key"
+    env["HARBOR_INTERNAL_AUTH_TOKEN"] = "test-token"
+    env["HARBOR_CREDENTIALS_KEY"] = "test-credentials-key"
     env["UV_EXTRAS"] = "redis"
 
     result = subprocess.run(
@@ -1199,14 +1199,14 @@ def test_aio_deploy_socket_preserves_unset_default_on_windows(tmp_path):
 
 
 def test_aio_deploy_socket_preserves_custom_socket_on_windows(tmp_path):
-    """deploy.sh preserves and exports custom DEER_FLOW_DOCKER_SOCKET on Windows."""
+    """deploy.sh preserves and exports custom HARBOR_DOCKER_SOCKET on Windows."""
     worktree = _setup_deploy_worktree(tmp_path)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     capture_socket_env = tmp_path / "docker_socket_env.txt"
     docker = bin_dir / "docker"
     docker.write_text(
-        f'#!/usr/bin/env sh\nif [ "$1" = "info" ]; then exit 0; fi\nprintf "%s" "$DEER_FLOW_DOCKER_SOCKET" > "{capture_socket_env}"\nexit 0\n',
+        f'#!/usr/bin/env sh\nif [ "$1" = "info" ]; then exit 0; fi\nprintf "%s" "$HARBOR_DOCKER_SOCKET" > "{capture_socket_env}"\nexit 0\n',
         encoding="utf-8",
     )
     docker.chmod(0o755)
@@ -1220,10 +1220,10 @@ def test_aio_deploy_socket_preserves_custom_socket_on_windows(tmp_path):
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     env["BASH_ENV"] = str(bash_env)
-    env["DEER_FLOW_DOCKER_SOCKET"] = "/custom/docker.sock"
+    env["HARBOR_DOCKER_SOCKET"] = "/custom/docker.sock"
     env["BETTER_AUTH_SECRET"] = "test-secret"
-    env["DEER_FLOW_INTERNAL_AUTH_TOKEN"] = "test-token"
-    env["DEER_FLOW_CREDENTIALS_KEY"] = "test-credentials-key"
+    env["HARBOR_INTERNAL_AUTH_TOKEN"] = "test-token"
+    env["HARBOR_CREDENTIALS_KEY"] = "test-credentials-key"
     env["UV_EXTRAS"] = "redis"
 
     result = subprocess.run(
@@ -1239,15 +1239,15 @@ def test_aio_deploy_socket_preserves_custom_socket_on_windows(tmp_path):
 
 
 def test_aio_deploy_socket_reads_from_dotenv(tmp_path):
-    """deploy.sh resolves DEER_FLOW_DOCKER_SOCKET from .env when unset in shell environment."""
+    """deploy.sh resolves HARBOR_DOCKER_SOCKET from .env when unset in shell environment."""
     worktree = _setup_deploy_worktree(tmp_path)
-    (worktree / ".env").write_text("DEER_FLOW_DOCKER_SOCKET=/var/run/docker.sock\n", encoding="utf-8")
+    (worktree / ".env").write_text("HARBOR_DOCKER_SOCKET=/var/run/docker.sock\n", encoding="utf-8")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     capture_socket_env = tmp_path / "docker_socket_env.txt"
     docker = bin_dir / "docker"
     docker.write_text(
-        f'#!/usr/bin/env sh\nif [ "$1" = "info" ]; then exit 0; fi\nprintf "%s" "$DEER_FLOW_DOCKER_SOCKET" > "{capture_socket_env}"\nexit 0\n',
+        f'#!/usr/bin/env sh\nif [ "$1" = "info" ]; then exit 0; fi\nprintf "%s" "$HARBOR_DOCKER_SOCKET" > "{capture_socket_env}"\nexit 0\n',
         encoding="utf-8",
     )
     docker.chmod(0o755)
@@ -1258,10 +1258,10 @@ def test_aio_deploy_socket_reads_from_dotenv(tmp_path):
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     env["BASH_ENV"] = str(bash_env)
-    env.pop("DEER_FLOW_DOCKER_SOCKET", None)
+    env.pop("HARBOR_DOCKER_SOCKET", None)
     env["BETTER_AUTH_SECRET"] = "test-secret"
-    env["DEER_FLOW_INTERNAL_AUTH_TOKEN"] = "test-token"
-    env["DEER_FLOW_CREDENTIALS_KEY"] = "test-credentials-key"
+    env["HARBOR_INTERNAL_AUTH_TOKEN"] = "test-token"
+    env["HARBOR_CREDENTIALS_KEY"] = "test-credentials-key"
     env["UV_EXTRAS"] = "redis"
 
     result = subprocess.run(

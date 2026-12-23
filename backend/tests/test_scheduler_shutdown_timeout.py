@@ -62,11 +62,11 @@ async def test_lifespan_bounds_hung_scheduled_task_shutdown(monkeypatch: pytest.
         patch("app.gateway.app.auth.close_oidc_service", AsyncMock()),
         patch("app.channels.service.start_channel_service", AsyncMock(return_value=channel_service)),
         patch("app.channels.service.stop_channel_service", AsyncMock()),
-        patch("deerflow.skills.projection.ensure_public_skill_projection"),
-        patch("deerflow.agents.memory.get_memory_manager", return_value=MagicMock()),
-        patch("deerflow.mcp.session_pool.get_session_pool", return_value=MagicMock(close_all=AsyncMock())),
+        patch("harbor.skills.projection.ensure_public_skill_projection"),
+        patch("harbor.agents.memory.get_memory_manager", return_value=MagicMock()),
+        patch("harbor.mcp.session_pool.get_session_pool", return_value=MagicMock(close_all=AsyncMock())),
         patch(
-            "deerflow.community.browser_automation.get_browser_session_manager",
+            "harbor.community.browser_automation.get_browser_session_manager",
             return_value=MagicMock(close_all_sessions=AsyncMock(return_value=0)),
         ),
     ]

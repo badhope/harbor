@@ -26,5 +26,5 @@ cd backend && python -m pytest tests -q -k "nginx or compose or sigterm"
   Credential mounts stay broker-only, and hostPath mode keeps distinct volumes.
 - **Keep local temp paths relative to the checkout** and aligned with
   `scripts/serve.sh` and `scripts/nginx.sh`. Docker log and restart commands
-  resolve `DEER_FLOW_ROOT` from the checkout before they call Compose, the same
+  resolve `HARBOR_ROOT` from the checkout before they call Compose, the same
   as start and stop.

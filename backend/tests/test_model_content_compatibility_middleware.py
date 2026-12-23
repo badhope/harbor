@@ -35,7 +35,7 @@ from langchain.agents.middleware.types import ModelRequest
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 
-from deerflow.agents.middlewares.model_content_compatibility_middleware import (
+from harbor.agents.middlewares.model_content_compatibility_middleware import (
     ModelContentCompatibilityMiddleware,
 )
 
@@ -519,9 +519,9 @@ class TestChainWiring:
     ToolMessages — a subagent thread holds MCP tool results too."""
 
     def test_registered_on_the_lead_agent_chain(self):
-        from deerflow.agents.lead_agent.agent import build_middlewares
-        from deerflow.config.app_config import AppConfig
-        from deerflow.config.sandbox_config import SandboxConfig
+        from harbor.agents.lead_agent.agent import build_middlewares
+        from harbor.config.app_config import AppConfig
+        from harbor.config.sandbox_config import SandboxConfig
 
         middlewares = build_middlewares(
             config={"configurable": {}},
@@ -531,9 +531,9 @@ class TestChainWiring:
         assert ModelContentCompatibilityMiddleware in [type(m) for m in middlewares]
 
     def test_registered_on_the_subagent_runtime_chain(self):
-        from deerflow.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
-        from deerflow.config.app_config import AppConfig
-        from deerflow.config.sandbox_config import SandboxConfig
+        from harbor.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
+        from harbor.config.app_config import AppConfig
+        from harbor.config.sandbox_config import SandboxConfig
 
         middlewares = build_subagent_runtime_middlewares(
             app_config=AppConfig(sandbox=SandboxConfig(use="test")),
@@ -541,8 +541,8 @@ class TestChainWiring:
         assert ModelContentCompatibilityMiddleware in [type(m) for m in middlewares]
 
     def test_registered_on_the_sdk_factory_chain(self):
-        from deerflow.agents.factory import _assemble_from_features
-        from deerflow.agents.features import RuntimeFeatures
+        from harbor.agents.factory import _assemble_from_features
+        from harbor.agents.features import RuntimeFeatures
 
         middlewares, _ = _assemble_from_features(RuntimeFeatures())
         assert ModelContentCompatibilityMiddleware in [type(m) for m in middlewares]
@@ -636,7 +636,7 @@ def test_responses_api_replays_projected_image_history(supports_vision, image):
     ],
 )
 async def test_text_only_image_projection_is_transient_and_idempotent(block):
-    from deerflow_extension_api import collect_release_policies
+    from harbor_extension_api import collect_release_policies
 
     message = _tool_message([{"type": "text", "text": "Image description"}, block])
     request = _model_request([message])
@@ -652,7 +652,7 @@ async def test_text_only_image_projection_is_transient_and_idempotent(block):
 
 
 async def test_fallback_model_uses_its_own_vision_capability():
-    from deerflow.models.fallbacks import ModelFallback
+    from harbor.models.fallbacks import ModelFallback
 
     primary_model = FakeMessagesListChatModel(responses=[AIMessage(content="ok")])
     backup_model = FakeMessagesListChatModel(responses=[AIMessage(content="ok")])
@@ -681,11 +681,11 @@ async def test_fallback_model_uses_its_own_vision_capability():
 
 
 async def test_lead_and_subagent_chains_apply_fallback_vision_capability():
-    from deerflow.agents.lead_agent.agent import build_middlewares
-    from deerflow.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.sandbox_config import SandboxConfig
-    from deerflow.models.fallbacks import ModelFallback
+    from harbor.agents.lead_agent.agent import build_middlewares
+    from harbor.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
+    from harbor.config.app_config import AppConfig
+    from harbor.config.sandbox_config import SandboxConfig
+    from harbor.models.fallbacks import ModelFallback
 
     app_config = AppConfig(
         models=[{"name": "configured", "use": "langchain_openai:ChatOpenAI", "model": "configured", "supports_vision": True}],
@@ -718,17 +718,17 @@ def test_mcp_image_result_reaches_configured_model_as_supported_content(chain, s
     from langgraph.checkpoint.memory import InMemorySaver
     from mcp.types import CallToolResult, ImageContent, TextContent
 
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.sandbox_config import SandboxConfig
-    from deerflow.mcp.tools import _convert_call_tool_result
+    from harbor.config.app_config import AppConfig
+    from harbor.config.sandbox_config import SandboxConfig
+    from harbor.mcp.tools import _convert_call_tool_result
 
     app_config = AppConfig(models=[{"name": "configured", "use": "langchain_openai:ChatOpenAI", "model": "configured", "supports_vision": supports_vision}], sandbox=SandboxConfig(use="test"))
     if chain == "lead":
-        from deerflow.agents.lead_agent.agent import build_middlewares
+        from harbor.agents.lead_agent.agent import build_middlewares
 
         middlewares = build_middlewares(config={"configurable": {}}, model_name="configured", app_config=app_config)
     else:
-        from deerflow.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
+        from harbor.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
 
         middlewares = build_subagent_runtime_middlewares(app_config=app_config, model_name="configured")
     compatibility = next(m for m in middlewares if isinstance(m, ModelContentCompatibilityMiddleware))
@@ -796,7 +796,7 @@ def test_mcp_image_result_reaches_configured_model_as_supported_content(chain, s
 def _chat_model(kind: str):
     from langchain_openai import ChatOpenAI
 
-    from deerflow.models.patched_deepseek import PatchedChatDeepSeek
+    from harbor.models.patched_deepseek import PatchedChatDeepSeek
 
     if kind == "deepseek-family":
         return PatchedChatDeepSeek(model="doubao-seed-1-8", api_key="synthetic-test-key")
@@ -946,8 +946,8 @@ def test_sdk_middleware_that_adds_a_built_in_tool_keeps_a_file_id_image():
     from langchain_openai import ChatOpenAI
     from langgraph.checkpoint.memory import InMemorySaver
 
-    from deerflow.agents.factory import create_deerflow_agent
-    from deerflow.agents.features import Prev, RuntimeFeatures
+    from harbor.agents.factory import create_harbor_agent
+    from harbor.agents.features import Prev, RuntimeFeatures
 
     @Prev(ModelContentCompatibilityMiddleware)
     class WebSearchMiddleware(AgentMiddleware):
@@ -966,7 +966,7 @@ def test_sdk_middleware_that_adds_a_built_in_tool_keeps_a_file_id_image():
 
     with httpx.Client(transport=httpx.MockTransport(respond)) as client:
         model = ChatOpenAI(model="gpt-4.1", api_key="synthetic-test-key", http_client=client, max_retries=0)
-        graph = create_deerflow_agent(model, features=RuntimeFeatures(sandbox=False, vision=True), extra_middleware=[WebSearchMiddleware()], checkpointer=InMemorySaver())
+        graph = create_harbor_agent(model, features=RuntimeFeatures(sandbox=False, vision=True), extra_middleware=[WebSearchMiddleware()], checkpointer=InMemorySaver())
         graph.invoke({"messages": [HumanMessage(content="Capture the page"), call, result, HumanMessage(content="Describe it")]}, config={"configurable": {"thread_id": "built-in-tool"}})
 
     assert list(payloads) == ["/v1/responses"]
@@ -1022,7 +1022,7 @@ def test_tool_image_stored_as_a_file_id_is_kept_for_a_later_responses_turn():
 
 @pytest.mark.parametrize("vision", [False, True], ids=["unknown-capability", "vision-feature"])
 def test_sdk_agent_moves_tool_images_only_for_a_declared_vision_model(vision):
-    """``create_deerflow_agent`` has no model capability profile; ``features.vision`` declares one.
+    """``create_harbor_agent`` has no model capability profile; ``features.vision`` declares one.
 
     Without it, a text-only model must keep working: the DeepSeek-family
     adapter sends the tool result as one string, as it did before the move.
@@ -1034,10 +1034,10 @@ def test_sdk_agent_moves_tool_images_only_for_a_declared_vision_model(vision):
     from langgraph.checkpoint.memory import InMemorySaver
     from mcp.types import CallToolResult, ImageContent, TextContent
 
-    from deerflow.agents.factory import create_deerflow_agent
-    from deerflow.agents.features import RuntimeFeatures
-    from deerflow.mcp.tools import _convert_call_tool_result
-    from deerflow.models.patched_deepseek import PatchedChatDeepSeek
+    from harbor.agents.factory import create_harbor_agent
+    from harbor.agents.features import RuntimeFeatures
+    from harbor.mcp.tools import _convert_call_tool_result
+    from harbor.models.patched_deepseek import PatchedChatDeepSeek
 
     content, artifact = _convert_call_tool_result(CallToolResult(content=[TextContent(type="text", text="Screenshot captured"), ImageContent(type="image", data="iVBORw0KGgo=", mimeType="image/png")]))
 
@@ -1063,7 +1063,7 @@ def test_sdk_agent_moves_tool_images_only_for_a_declared_vision_model(vision):
     with httpx.Client(transport=httpx.MockTransport(respond)) as client:
         model = PatchedChatDeepSeek(model="deepseek-chat", api_key="synthetic-test-key", http_client=client, max_retries=0)
         tool = StructuredTool.from_function(capture, response_format="content_and_artifact")
-        graph = create_deerflow_agent(model, tools=[tool], features=RuntimeFeatures(sandbox=False, vision=vision), checkpointer=InMemorySaver())
+        graph = create_harbor_agent(model, tools=[tool], features=RuntimeFeatures(sandbox=False, vision=vision), checkpointer=InMemorySaver())
         config = {"configurable": {"thread_id": "sdk-tool-image"}}
         for text in ("Capture the page", "Describe it"):
             assert graph.invoke({"messages": [HumanMessage(content=text)]}, config=config)["messages"][-1].content == "Image result handled"
@@ -1120,7 +1120,7 @@ def test_empty_mcp_result_does_not_break_a_chat_completions_thread():
     from langgraph.checkpoint.memory import InMemorySaver
     from mcp.types import CallToolResult
 
-    from deerflow.mcp.tools import _convert_call_tool_result
+    from harbor.mcp.tools import _convert_call_tool_result
 
     content, artifact = _convert_call_tool_result(CallToolResult(content=[]))
     assert content == []

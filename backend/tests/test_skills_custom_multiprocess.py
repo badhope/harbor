@@ -18,7 +18,7 @@ def _content(description: str) -> str:
 
 
 def _observe_peer_lock(patch, progress):
-    from deerflow.skills import mutation_lock
+    from harbor.skills import mutation_lock
 
     local_lock = mutation_lock.custom_skill_mutation_lock
 
@@ -53,18 +53,18 @@ def _observe_peer_lock(patch, progress):
 def _mutate_in_process(base_dir, action, content, gate_phase, ready, start, progress, parked, release, done):
     # Use spawn, not fork: each worker has its own lock registry and storage.
     from app.gateway.routers import skills as router
-    from deerflow.config.paths import Paths
-    from deerflow.skills.security_scanner import ScanResult
-    from deerflow.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
+    from harbor.config.paths import Paths
+    from harbor.skills.security_scanner import ScanResult
+    from harbor.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
 
     config = SimpleNamespace(
         skills=SimpleNamespace(get_skills_path=lambda: base_dir / "skills", container_path="/mnt/skills"),
         skill_evolution=SimpleNamespace(enabled=True, moderation_model_name=None),
     )
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr("deerflow.config.get_app_config", lambda: config)
-        patch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=base_dir))
-        patch.setattr("deerflow.config.paths._paths", None)
+        patch.setattr("harbor.config.get_app_config", lambda: config)
+        patch.setattr("harbor.config.paths.get_paths", lambda: Paths(base_dir=base_dir))
+        patch.setattr("harbor.config.paths._paths", None)
         storage = UserScopedSkillStorage("default", host_path=str(base_dir / "skills"))
         patch.setattr(router, "_get_user_skill_storage", lambda cfg: storage)
         patch.setattr(router, "get_effective_user_id", lambda: "default")
@@ -83,7 +83,7 @@ def _mutate_in_process(base_dir, action, content, gate_phase, ready, start, prog
         patch.setattr(router, "refresh_user_skills_system_prompt_cache_async", refresh)
         patch.setattr(router, "_publish_skills_cache_reset", refresh)
 
-        from deerflow.tools import skill_manage_tool
+        from harbor.tools import skill_manage_tool
 
         patch.setattr(skill_manage_tool, "scan_skill_content", scan)
         patch.setattr(skill_manage_tool, "refresh_user_skills_system_prompt_cache_async", refresh)

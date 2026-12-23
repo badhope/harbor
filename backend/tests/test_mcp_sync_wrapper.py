@@ -8,9 +8,9 @@ from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import InjectedToolArg, StructuredTool
 from pydantic import BaseModel, Field
 
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.mcp.tools import get_mcp_tools
-from deerflow.tools.sync import make_sync_tool_wrapper
+from harbor.config.extensions_config import ExtensionsConfig
+from harbor.mcp.tools import get_mcp_tools
+from harbor.tools.sync import make_sync_tool_wrapper
 
 
 class MockArgs(BaseModel):
@@ -47,9 +47,9 @@ def test_mcp_tool_sync_wrapper_generation():
 
     with (
         patch("langchain_mcp_adapters.client.MultiServerMCPClient", return_value=mock_client_instance),
-        patch("deerflow.config.extensions_config.ExtensionsConfig.from_file", return_value=extensions_config),
+        patch("harbor.config.extensions_config.ExtensionsConfig.from_file", return_value=extensions_config),
         patch(
-            "deerflow.mcp.tools.build_servers_config",
+            "harbor.mcp.tools.build_servers_config",
             return_value={
                 "test-server": {
                     "transport": "http",
@@ -57,7 +57,7 @@ def test_mcp_tool_sync_wrapper_generation():
                 }
             },
         ),
-        patch("deerflow.mcp.tools.get_initial_oauth_headers", new_callable=AsyncMock, return_value={}),
+        patch("harbor.mcp.tools.get_initial_oauth_headers", new_callable=AsyncMock, return_value={}),
     ):
         # Run the async function manually with asyncio.run
         tools = asyncio.run(get_mcp_tools())
@@ -113,17 +113,17 @@ def test_mcp_tool_loading_skips_failed_server():
 
     with (
         patch("langchain_mcp_adapters.client.MultiServerMCPClient", return_value=mock_client_instance),
-        patch("deerflow.config.extensions_config.ExtensionsConfig.from_file", return_value=extensions_config),
+        patch("harbor.config.extensions_config.ExtensionsConfig.from_file", return_value=extensions_config),
         patch(
-            "deerflow.mcp.tools.build_servers_config",
+            "harbor.mcp.tools.build_servers_config",
             return_value={
                 "good-server": {"transport": "http", "url": "https://good.example/mcp"},
                 "bad-server": {"transport": "http", "url": "https://bad.example/mcp"},
             },
         ),
-        patch("deerflow.mcp.tools.get_initial_oauth_headers", new_callable=AsyncMock, return_value={}),
-        patch("deerflow.mcp.tools.build_oauth_tool_interceptor", return_value=None),
-        patch("deerflow.mcp.tools.logger.warning") as mock_warning,
+        patch("harbor.mcp.tools.get_initial_oauth_headers", new_callable=AsyncMock, return_value={}),
+        patch("harbor.mcp.tools.build_oauth_tool_interceptor", return_value=None),
+        patch("harbor.mcp.tools.logger.warning") as mock_warning,
     ):
         tools = asyncio.run(get_mcp_tools())
 
@@ -215,7 +215,7 @@ def test_mcp_tool_sync_wrapper_exception_logging():
 
     sync_func = make_sync_tool_wrapper(error_coro, "error_tool")
 
-    with patch("deerflow.tools.sync.logger.error") as mock_log_error:
+    with patch("harbor.tools.sync.logger.error") as mock_log_error:
         with pytest.raises(ValueError, match="Tool failure"):
             sync_func()
         mock_log_error.assert_called_once()
@@ -244,7 +244,7 @@ def test_func_patched_mcp_tool_keeps_toolnode_runtime_injection(tmp_path):
     from langgraph.prebuilt.tool_node import _get_all_injected_args
     from mcp.types import CallToolResult, TextContent
 
-    from deerflow.mcp.tools import get_mcp_tools
+    from harbor.mcp.tools import get_mcp_tools
 
     # Adapter-shaped coroutine: same signature langchain_mcp_adapters produces.
     async def adapter_coro(
@@ -277,31 +277,31 @@ def test_func_patched_mcp_tool_keeps_toolnode_runtime_injection(tmp_path):
 
     with (
         patch("langchain_mcp_adapters.client.MultiServerMCPClient", return_value=client),
-        patch("deerflow.config.extensions_config.ExtensionsConfig.from_file", return_value=cfg),
-        patch("deerflow.mcp.tools.validate_mcp_task_config_snapshot"),
+        patch("harbor.config.extensions_config.ExtensionsConfig.from_file", return_value=cfg),
+        patch("harbor.mcp.tools.validate_mcp_task_config_snapshot"),
         patch(
-            "deerflow.mcp.tools.build_servers_config",
+            "harbor.mcp.tools.build_servers_config",
             return_value={"pw": {"transport": "stdio", "command": "x", "args": []}},
         ),
-        patch("deerflow.mcp.tools.get_initial_oauth_headers", new_callable=AsyncMock, return_value={}),
-        patch("deerflow.mcp.tools.build_mcp_tool_interceptors", return_value=[]),
+        patch("harbor.mcp.tools.get_initial_oauth_headers", new_callable=AsyncMock, return_value={}),
+        patch("harbor.mcp.tools.build_mcp_tool_interceptors", return_value=[]),
     ):
-        from deerflow.mcp.session_pool import reset_session_pool
+        from harbor.mcp.session_pool import reset_session_pool
 
         reset_session_pool()
         (tool,) = asyncio.run(get_mcp_tools())
 
     # After func patching, LangGraph must still detect the runtime injection.
-    assert _get_all_injected_args(tool).runtime == "deerflow_runtime"
+    assert _get_all_injected_args(tool).runtime == "harbor_runtime"
 
     # And a real ToolNode must pass the ToolRuntime through to the coroutine.
     seen: dict[str, object] = {}
 
     orig = tool.coroutine
 
-    async def spy(deerflow_runtime: object | None = None, **arguments: object) -> str:
-        seen["runtime"] = deerflow_runtime
-        return await orig(deerflow_runtime=deerflow_runtime, **arguments)
+    async def spy(harbor_runtime: object | None = None, **arguments: object) -> str:
+        seen["runtime"] = harbor_runtime
+        return await orig(harbor_runtime=harbor_runtime, **arguments)
 
     tool.coroutine = spy
 
@@ -310,12 +310,12 @@ def test_func_patched_mcp_tool_keeps_toolnode_runtime_injection(tmp_path):
             return CallToolResult(content=[TextContent(type="text", text="ok")], isError=False)
 
     with (
-        patch("deerflow.mcp.tools.get_paths") as gp,
+        patch("harbor.mcp.tools.get_paths") as gp,
         patch(
-            "deerflow.mcp.tools.call_pooled_session_tool",
+            "harbor.mcp.tools.call_pooled_session_tool",
             new=AsyncMock(return_value=CallToolResult(content=[TextContent(type="text", text="ok")], isError=False)),
         ),
-        patch("deerflow.mcp.session_pool.MCPSessionPool.get_session", new=AsyncMock(return_value=FakeSession())),
+        patch("harbor.mcp.session_pool.MCPSessionPool.get_session", new=AsyncMock(return_value=FakeSession())),
     ):
         gp.return_value.ensure_thread_dirs = lambda *a, **k: None
         gp.return_value.sandbox_work_dir = lambda *a, **k: tmp_path
@@ -362,11 +362,11 @@ def test_sync_wrapped_builtin_tools_still_resolve_runtime():
 
     from langgraph.prebuilt.tool_node import _get_all_injected_args
 
-    from deerflow.tools.builtins.background_tasks_tool import (
+    from harbor.tools.builtins.background_tasks_tool import (
         cancel_background_task,
         list_background_tasks,
     )
-    from deerflow.tools.builtins.batch_task_tool import batch_status, cancel_batch, read_batch_result
+    from harbor.tools.builtins.batch_task_tool import batch_status, cancel_batch, read_batch_result
 
     for tool in (list_background_tasks, cancel_background_task, batch_status, cancel_batch, read_batch_result):
         patched = copy.copy(tool)

@@ -4,7 +4,7 @@ Group messages used to be keyed like private ones (``chat_id`` and ``topic_id``
 both the sender's ``userid``). Wherever no group connection kept them apart
 (auth-disabled mode, ``require_bound_identity: false``, legacy group
 bindings), a member's private chat and every group they wrote in shared one
-DeerFlow thread, and a reply in one group could draw on another chat.
+Harbor thread, and a reply in one group could draw on another chat.
 """
 
 from __future__ import annotations
@@ -22,8 +22,8 @@ from app.channels.manager import ChannelManager
 from app.channels.message_bus import InboundMessage, MessageBus, OutboundMessage
 from app.channels.store import JsonChannelStore
 from app.channels.wecom import WeComChannel
-from deerflow.persistence.channel_connections import ChannelConnectionRepository
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
+from harbor.persistence.channel_connections import ChannelConnectionRepository
+from harbor.persistence.engine import close_engine, get_session_factory, init_engine
 
 pytestmark = pytest.mark.asyncio
 

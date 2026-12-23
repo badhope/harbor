@@ -20,8 +20,8 @@ from starlette.responses import FileResponse
 import app.gateway.routers.artifacts as artifacts_router
 from app.gateway.artifact_archive import build_artifact_archive
 from app.gateway.internal_auth import INTERNAL_OWNER_USER_ID_HEADER_NAME, INTERNAL_SYSTEM_ROLE
-from deerflow.config.paths import Paths, make_safe_user_id
-from deerflow.sandbox.lease import get_sandbox_lease_manager
+from harbor.config.paths import Paths, make_safe_user_id
+from harbor.sandbox.lease import get_sandbox_lease_manager
 
 # Browsers render any XML MIME type as a document, so an XHTML-namespaced
 # script in a plain .xml file runs in the application origin as well.
@@ -68,7 +68,7 @@ def test_get_artifact_reads_utf8_text_file_on_windows_locale(tmp_path, monkeypat
 
 def test_get_artifact_reads_shared_viewed_image_blob_when_local_path_is_missing(tmp_path, monkeypatch) -> None:
     """A second Gateway can serve an image from its shared blob ref without the writer's disk."""
-    from deerflow.storage import BlobRef
+    from harbor.storage import BlobRef
 
     image_bytes = b"\x89PNG\r\n\x1a\nimage"
     virtual_path = "/mnt/user-data/outputs/chart.png"
@@ -110,7 +110,7 @@ def test_get_artifact_reads_shared_viewed_image_blob_when_local_path_is_missing(
             assert requested_ref == blob_ref
             return image_bytes
 
-    monkeypatch.setattr("deerflow.storage.get_blob_store_if_enabled", lambda: SharedStore())
+    monkeypatch.setattr("harbor.storage.get_blob_store_if_enabled", lambda: SharedStore())
 
     app = make_authed_test_app()
     app.include_router(artifacts_router.router)
@@ -131,7 +131,7 @@ def test_get_artifact_reads_shared_viewed_image_blob_when_local_path_is_missing(
 
 
 def test_get_artifact_rejects_checkpoint_image_blob_metadata_mismatch(tmp_path, monkeypatch) -> None:
-    from deerflow.storage import BlobRef
+    from harbor.storage import BlobRef
 
     image_bytes = b"\x89PNG\r\n\x1a\nimage"
     virtual_path = "/mnt/user-data/outputs/chart.png"
@@ -171,7 +171,7 @@ def test_get_artifact_rejects_checkpoint_image_blob_metadata_mismatch(tmp_path, 
         def get_bytes(self, _requested_ref):
             pytest.fail("checkpoint metadata must be validated before reading a blob")
 
-    monkeypatch.setattr("deerflow.storage.get_blob_store_if_enabled", lambda: MustNotReadStore())
+    monkeypatch.setattr("harbor.storage.get_blob_store_if_enabled", lambda: MustNotReadStore())
 
     app = make_authed_test_app()
     app.include_router(artifacts_router.router)
@@ -198,8 +198,8 @@ def test_shared_image_blob_requires_existing_thread_access(tmp_path, monkeypatch
     from langgraph.store.memory import InMemoryStore
 
     from app.gateway import services
-    from deerflow.persistence.thread_meta.memory import MemoryThreadMetaStore
-    from deerflow.storage import BlobRef
+    from harbor.persistence.thread_meta.memory import MemoryThreadMetaStore
+    from harbor.storage import BlobRef
 
     image_bytes = b"\x89PNG\r\n\x1a\nprivate image"
     virtual_path = "/mnt/user-data/outputs/private.png"
@@ -233,7 +233,7 @@ def test_shared_image_blob_requires_existing_thread_access(tmp_path, monkeypatch
         return SharedStore()
 
     monkeypatch.setattr(services, "build_thread_checkpoint_state_accessor", build_accessor)
-    monkeypatch.setattr("deerflow.storage.get_blob_store_if_enabled", get_store)
+    monkeypatch.setattr("harbor.storage.get_blob_store_if_enabled", get_store)
     monkeypatch.setattr(artifacts_router, "resolve_thread_virtual_path", lambda *_args, **_kwargs: tmp_path / "absent.png")
     user = SimpleNamespace(id="reader", system_role=INTERNAL_SYSTEM_ROLE if internal else "user")
     app = make_authed_test_app(user_factory=lambda: user)
@@ -258,7 +258,7 @@ def test_shared_image_blob_requires_existing_thread_access(tmp_path, monkeypatch
 @pytest.fixture
 def shared_image_blob_request(tmp_path, monkeypatch):
     from app.gateway import services
-    from deerflow.storage import BlobRef
+    from harbor.storage import BlobRef
 
     payload = b"\x89PNG\r\n\x1a\nimage"
     virtual_path = "/mnt/user-data/outputs/chart.png"
@@ -277,7 +277,7 @@ def shared_image_blob_request(tmp_path, monkeypatch):
 def test_disabled_blob_storage_skips_checkpoint_reads(shared_image_blob_request, monkeypatch):
     scenario = shared_image_blob_request
     get_store = Mock(return_value=None)
-    monkeypatch.setattr("deerflow.storage.get_blob_store_if_enabled", get_store)
+    monkeypatch.setattr("harbor.storage.get_blob_store_if_enabled", get_store)
 
     response = scenario.client.get(scenario.url)
 
@@ -290,14 +290,14 @@ def test_disabled_blob_storage_skips_checkpoint_reads(shared_image_blob_request,
 
 @pytest.mark.parametrize("failure_stage", ["initialize", "read"])
 def test_shared_image_blob_store_failures_warn_without_details(shared_image_blob_request, monkeypatch, caplog, failure_stage):
-    from deerflow.storage import BlobReadError
+    from harbor.storage import BlobReadError
 
     scenario = shared_image_blob_request
     private_detail = "sensitive-backend-detail-not-for-logs"
     error = RuntimeError(private_detail) if failure_stage == "initialize" else BlobReadError(private_detail)
     read_blob = Mock(side_effect=error)
     get_store = Mock(side_effect=error) if failure_stage == "initialize" else Mock(return_value=SimpleNamespace(get_bytes=read_blob))
-    monkeypatch.setattr("deerflow.storage.get_blob_store_if_enabled", get_store)
+    monkeypatch.setattr("harbor.storage.get_blob_store_if_enabled", get_store)
 
     with caplog.at_level(logging.WARNING, logger=artifacts_router.__name__):
         response = scenario.client.get(scenario.url)
@@ -318,7 +318,7 @@ def test_shared_image_blob_store_failures_warn_without_details(shared_image_blob
 def test_local_artifact_keeps_legacy_missing_thread_access(tmp_path, monkeypatch):
     from langgraph.store.memory import InMemoryStore
 
-    from deerflow.persistence.thread_meta.memory import MemoryThreadMetaStore
+    from harbor.persistence.thread_meta.memory import MemoryThreadMetaStore
 
     local_file = tmp_path / "legacy.txt"
     local_file.write_text("legacy local artifact", encoding="utf-8")

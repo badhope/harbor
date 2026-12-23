@@ -119,7 +119,7 @@ jobs:
             Closing this issue after 90 days without activity. Thank you for
             the report. If it is still relevant, please reopen it with an update.
           close-pr-message: >-
-            Thank you for contributing to DeerFlow. Closing this pull request
+            Thank you for contributing to Harbor. Closing this pull request
             after 90 days without activity. If you would like to continue,
             please resolve any merge conflicts and reopen it. We would be happy
             to review it again.

@@ -24,12 +24,12 @@ COMPOSE_PATHS = {
 BASH_EXECUTABLE = find_script_bash()
 
 
-LOCAL_SANDBOX_CONFIG = "sandbox:\n  use: deerflow.sandbox.local:LocalSandboxProvider\n"
+LOCAL_SANDBOX_CONFIG = "sandbox:\n  use: harbor.sandbox.local:LocalSandboxProvider\n"
 
 
 def _launcher_env(shell_var: str, shell_value: str | None) -> dict[str, str]:
     """The developer's shell without launcher state, and with ``shell_var`` exported only as given."""
-    env = {key: value for key, value in os.environ.items() if not key.startswith(("DEER_FLOW_", "COMPOSE_", "AUTH_"))}
+    env = {key: value for key, value in os.environ.items() if not key.startswith(("HARBOR_", "COMPOSE_", "AUTH_"))}
     env.pop(shell_var, None)
     if shell_value is not None:
         env[shell_var] = shell_value
@@ -110,7 +110,7 @@ def _render_credentials_key_through_docker_start(
         tmp_path,
         env_file,
         shell_value,
-        shell_var="DEER_FLOW_CREDENTIALS_KEY",
+        shell_var="HARBOR_CREDENTIALS_KEY",
     )
 
 
@@ -135,21 +135,21 @@ def _render(tmp_path: Path, variant: str, env_file: str | None, *, overlay: str 
     docker_dir = tmp_path / "docker"
     shutil.copytree(REPO_ROOT / "docker", docker_dir)
     (tmp_path / "frontend").mkdir(exist_ok=True)
-    env = {key: value for key, value in os.environ.items() if not key.startswith(("DEER_FLOW_", "COMPOSE_", "AUTH_"))}
+    env = {key: value for key, value in os.environ.items() if not key.startswith(("HARBOR_", "COMPOSE_", "AUTH_"))}
     env.update(
-        DEER_FLOW_ROOT=str(tmp_path),
-        DEER_FLOW_HOME=str(tmp_path / "home"),
-        DEER_FLOW_REPO_ROOT=str(tmp_path),
-        DEER_FLOW_CONFIG_PATH=str(tmp_path / "config.yaml"),
-        DEER_FLOW_EXTENSIONS_CONFIG_PATH=str(tmp_path / "extensions_config.json"),
+        HARBOR_ROOT=str(tmp_path),
+        HARBOR_HOME=str(tmp_path / "home"),
+        HARBOR_REPO_ROOT=str(tmp_path),
+        HARBOR_CONFIG_PATH=str(tmp_path / "config.yaml"),
+        HARBOR_EXTENSIONS_CONFIG_PATH=str(tmp_path / "extensions_config.json"),
         BETTER_AUTH_SECRET="test-secret",
-        DEER_FLOW_INTERNAL_AUTH_TOKEN="test-token",
+        HARBOR_INTERNAL_AUTH_TOKEN="test-token",
     )
     command = [DOCKER, "compose"]
     if env_file is not None:
         (tmp_path / ".env").write_text(env_file, encoding="utf-8")
         command += ["--env-file", str(tmp_path / ".env")]
-    command += ["-p", "deer-flow-compose-test", "-f", str(docker_dir / COMPOSE_PATHS[variant].name)]
+    command += ["-p", "harbor-compose-test", "-f", str(docker_dir / COMPOSE_PATHS[variant].name)]
     if overlay is not None:
         command += ["-f", str(docker_dir / overlay)]
     command += ["config", "--format", "json"]
@@ -161,11 +161,11 @@ def _render(tmp_path: Path, variant: str, env_file: str | None, *, overlay: str 
 @requires_docker_compose
 @pytest.mark.parametrize("tag", ["", "sha-0123456"])
 def test_nightly_overlay_selects_published_amd64_images(tmp_path, tag):
-    services = _render(tmp_path, "prod", f"DEER_FLOW_NIGHTLY_TAG={tag}\n", overlay="docker-compose.nightly.yaml")
+    services = _render(tmp_path, "prod", f"HARBOR_NIGHTLY_TAG={tag}\n", overlay="docker-compose.nightly.yaml")
     expected_tag = tag or "nightly"
 
     for service, component in (("gateway", "backend"), ("frontend", "frontend"), ("provisioner", "provisioner")):
-        assert services[service]["image"] == f"ghcr.io/bytedance/deer-flow-{component}:{expected_tag}"
+        assert services[service]["image"] == f"ghcr.io/badhope/harbor-{component}:{expected_tag}"
         assert services[service]["platform"] == "linux/amd64"
 
 
@@ -232,7 +232,7 @@ def test_every_gateway_location_overwrites_x_real_ip(path: str):
 
 # --- test_compose_credentials_key ---
 
-EXPECTED_CREDENTIALS_KEY_ENTRY = "DEER_FLOW_CREDENTIALS_KEY=${DEER_FLOW_CREDENTIALS_KEY:-}"
+EXPECTED_CREDENTIALS_KEY_ENTRY = "HARBOR_CREDENTIALS_KEY=${HARBOR_CREDENTIALS_KEY:-}"
 
 
 DOTENV_KEY = "u6Tp1Gk0bq8m6C2YkS9oWw7xH3fLr5eN1aZdQjVtXc4="
@@ -246,7 +246,7 @@ def test_gateway_receives_the_credentials_key(variant: str) -> None:
     services = yaml.safe_load(COMPOSE_PATHS[variant].read_text(encoding="utf-8"))["services"]
 
     assert EXPECTED_CREDENTIALS_KEY_ENTRY in services["gateway"]["environment"]
-    assert "DEER_FLOW_HOME=/app/backend/.deer-flow" in services["gateway"]["environment"], "the fallback key file lives in the runtime home"
+    assert "HARBOR_HOME=/app/backend/.harbor" in services["gateway"]["environment"], "the fallback key file lives in the runtime home"
 
 
 @pytest.mark.parametrize("variant", sorted(COMPOSE_PATHS))
@@ -257,7 +257,7 @@ def test_only_the_gateway_receives_the_credentials_key(variant: str) -> None:
             continue
         environment = service.get("environment") or []
         entries = environment if isinstance(environment, list) else [f"{key}={value}" for key, value in environment.items()]
-        assert not any(str(entry).startswith("DEER_FLOW_CREDENTIALS_KEY") for entry in entries), name
+        assert not any(str(entry).startswith("HARBOR_CREDENTIALS_KEY") for entry in entries), name
 
 
 @requires_docker_compose
@@ -266,20 +266,20 @@ def test_only_the_gateway_receives_the_credentials_key(variant: str) -> None:
     ("env_file", "shell_value", "expected"),
     [
         ("", None, ""),
-        (f"DEER_FLOW_CREDENTIALS_KEY={DOTENV_KEY}\n", None, DOTENV_KEY),
-        (f"DEER_FLOW_CREDENTIALS_KEY='{DOTENV_KEY}'\r\n", None, DOTENV_KEY),
-        (f"DEER_FLOW_CREDENTIALS_KEY={DOTENV_KEY}\n", SHELL_KEY, SHELL_KEY),
+        (f"HARBOR_CREDENTIALS_KEY={DOTENV_KEY}\n", None, DOTENV_KEY),
+        (f"HARBOR_CREDENTIALS_KEY='{DOTENV_KEY}'\r\n", None, DOTENV_KEY),
+        (f"HARBOR_CREDENTIALS_KEY={DOTENV_KEY}\n", SHELL_KEY, SHELL_KEY),
     ],
     ids=["unset", "dotenv", "quoted-crlf", "shell-export-wins"],
 )
 def test_make_docker_start_keeps_the_dotenv_credentials_key(tmp_path, env_file: str, shell_value: str | None, expected: str):
     """The dev launcher must hand the checkout .env key to interpolation; an empty override would replace it."""
-    assert _render_credentials_key_through_docker_start(tmp_path, env_file, shell_value)["DEER_FLOW_CREDENTIALS_KEY"] == expected
+    assert _render_credentials_key_through_docker_start(tmp_path, env_file, shell_value)["HARBOR_CREDENTIALS_KEY"] == expected
 
 
 # --- test_compose_provisioner_api_key ---
 
-PROVISIONER_MODE_CONFIG = "sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n  provisioner_url: http://provisioner:8002\n  provisioner_api_key: $PROVISIONER_API_KEY\n"
+PROVISIONER_MODE_CONFIG = "sandbox:\n  use: harbor.community.aio_sandbox:AioSandboxProvider\n  provisioner_url: http://provisioner:8002\n  provisioner_api_key: $PROVISIONER_API_KEY\n"
 
 
 DOTENV_PROVISIONER_KEY = "provisioner-key-from-dotenv"
@@ -340,9 +340,9 @@ def test_make_docker_start_hands_the_dotenv_provisioner_key_to_both_sides(tmp_pa
     assert _resolved(services["gateway"]["environment"]["PROVISIONER_API_KEY"]) == expected
 
     direct = subprocess.run(
-        [DOCKER, "compose", "-p", "deer-flow-dev", "-f", "docker/docker-compose-dev.yaml", "--env-file", ".env", "--profile", "provisioner", "config", "--format", "json"],
+        [DOCKER, "compose", "-p", "harbor-dev", "-f", "docker/docker-compose-dev.yaml", "--env-file", ".env", "--profile", "provisioner", "config", "--format", "json"],
         cwd=tmp_path,
-        env={**_launcher_env("PROVISIONER_API_KEY", shell_value), "DEER_FLOW_ROOT": str(tmp_path)},
+        env={**_launcher_env("PROVISIONER_API_KEY", shell_value), "HARBOR_ROOT": str(tmp_path)},
         capture_output=True,
         text=True,
         timeout=60,
@@ -513,12 +513,12 @@ def test_both_compose_files_pin_the_same_nginx_image() -> None:
 
 # --- test_compose_nginx_ipv6_guard ---
 
-HELM_NGINX_DEPLOYMENT = REPO_ROOT / "deploy" / "helm" / "deer-flow" / "templates" / "nginx-deployment.yaml"
+HELM_NGINX_DEPLOYMENT = REPO_ROOT / "deploy" / "helm" / "harbor" / "templates" / "nginx-deployment.yaml"
 
 
 NGINX_CONFS = {
     "compose": REPO_ROOT / "docker" / "nginx" / "nginx.conf",
-    "helm": REPO_ROOT / "deploy" / "helm" / "deer-flow" / "templates" / "configmap-nginx.yaml",
+    "helm": REPO_ROOT / "deploy" / "helm" / "harbor" / "templates" / "configmap-nginx.yaml",
 }
 
 

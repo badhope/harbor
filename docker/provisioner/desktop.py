@@ -1,4 +1,4 @@
-"""Unprivileged Kubernetes desktop for DeerFlow Computer Use (``remote_cua``).
+"""Unprivileged Kubernetes desktop for Harbor Computer Use (``remote_cua``).
 
 Renders the manifests for one isolated desktop runtime that the Gateway reaches
 through ``computer_use.remote.base_url``:
@@ -15,21 +15,21 @@ through ``computer_use.remote.base_url``:
   operator-supplied CIDRs such as the cluster Pod and Service ranges);
 * an ingress NetworkPolicy that admits only the Gateway on the MCP port.
 
-There is no default image. The desktop image is operator-supplied, and DeerFlow
+There is no default image. The desktop image is operator-supplied, and Harbor
 never ships or defaults to an FSL-1.1-MIT runtime image such as ``cua-spacesd``.
 
 Configuration follows the sandbox Pods in ``app.py``: every value comes from an
 environment variable and is validated before anything is rendered. The Helm
 chart renders the same objects from ``computerUse.desktop`` values
-(``deploy/helm/deer-flow/templates/computer-desktop.yaml``); keep both in step.
+(``deploy/helm/harbor/templates/computer-desktop.yaml``); keep both in step.
 
 Usage, from the provisioner image or a checkout::
 
     DESKTOP_IMAGE=registry.example.com/desktop:1.0 \\
-    DESKTOP_TOKEN_SECRET=deer-flow-desktop-token \\
+    DESKTOP_TOKEN_SECRET=harbor-desktop-token \\
     python desktop.py | kubectl apply -f -
 
-The desktop Pods never carry the ``app=deer-flow-sandbox`` label: the
+The desktop Pods never carry the ``app=harbor-sandbox`` label: the
 provisioner's orphan sweep deletes every Pod with that label that no sandbox
 Service addresses.
 """
@@ -52,8 +52,8 @@ from kubernetes import client as k8s_client
 from kubernetes.utils.quantity import parse_quantity
 
 COMPONENT = "computer-desktop"
-DEFAULT_NAME = "deer-flow-desktop"
-DEFAULT_NAMESPACE = "deer-flow"
+DEFAULT_NAME = "harbor-desktop"
+DEFAULT_NAMESPACE = "harbor"
 DEFAULT_PORT = 3211
 DEFAULT_RUN_AS_ID = 1000
 DEFAULT_WRITABLE_PATHS = ("/tmp", "/var/tmp", "/run")
@@ -65,7 +65,7 @@ DEFAULT_GATEWAY_POD_LABELS = "app.kubernetes.io/component=gateway"
 DEFAULT_DNS_NAMESPACE = "kube-system"
 DEFAULT_DNS_POD_LABELS = "k8s-app=kube-dns"
 SHM_PATH = "/dev/shm"
-SANDBOX_APP_LABEL = "deer-flow-sandbox"
+SANDBOX_APP_LABEL = "harbor-sandbox"
 
 # Destinations the desktop must never reach, whatever the operator configures.
 # Rules in a NetworkPolicy are unioned, so the DNS rule is the only way to an
@@ -161,7 +161,7 @@ class DesktopSettings:
 
         image = get("DESKTOP_IMAGE")
         if not image:
-            raise DesktopConfigError("DESKTOP_IMAGE is required: DeerFlow ships no desktop image. Supply an operator-built desktop runtime image that serves the cua MCP surface (GET /health, POST/DELETE /mcp).")
+            raise DesktopConfigError("DESKTOP_IMAGE is required: Harbor ships no desktop image. Supply an operator-built desktop runtime image that serves the cua MCP surface (GET /health, POST/DELETE /mcp).")
         token_secret = get("DESKTOP_TOKEN_SECRET")
         if not token_secret:
             raise DesktopConfigError("DESKTOP_TOKEN_SECRET is required: name the Secret that holds the bearer token the Gateway sends as computer_use.remote.token, so the desktop never runs unauthenticated.")
@@ -268,7 +268,7 @@ def _network(source: str, cidr: str) -> ipaddress.IPv4Network | ipaddress.IPv6Ne
 
 def _validate_settings(settings: DesktopSettings) -> None:
     if not settings.image.strip():
-        raise DesktopConfigError("The desktop image is required; DeerFlow ships no default desktop image")
+        raise DesktopConfigError("The desktop image is required; Harbor ships no default desktop image")
     if any(char.isspace() for char in settings.image):
         raise DesktopConfigError(f"Desktop image {settings.image!r} must not contain whitespace")
     if len(settings.name) > MAX_NAME_LENGTH or not _DNS_LABEL.fullmatch(settings.name):
@@ -347,14 +347,14 @@ def _validate_settings(settings: DesktopSettings) -> None:
 
 def selector_labels(settings: DesktopSettings) -> dict[str, str]:
     return {
-        "app.kubernetes.io/name": "deer-flow",
+        "app.kubernetes.io/name": "harbor",
         "app.kubernetes.io/instance": settings.name,
         "app.kubernetes.io/component": COMPONENT,
     }
 
 
 def _labels(settings: DesktopSettings) -> dict[str, str]:
-    return {**selector_labels(settings), "app": "deer-flow-desktop"}
+    return {**selector_labels(settings), "app": "harbor-desktop"}
 
 
 def _metadata(settings: DesktopSettings, name: str) -> k8s_client.V1ObjectMeta:

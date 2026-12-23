@@ -35,7 +35,7 @@ test("extension HTTP transport uses host auth and abort without replaying writes
       {
         method: "POST",
         body: "data",
-        headers: { "x-deerflow-plugin-viewer": "forged" },
+        headers: { "x-harbor-plugin-viewer": "forged" },
       },
       signal,
       "alice",
@@ -52,7 +52,7 @@ test("extension HTTP transport uses host auth and abort without replaying writes
   );
   expect(request).toHaveBeenCalledTimes(1);
   expect(
-    request.mock.calls[0]![1].headers.get("X-Deerflow-Plugin-Viewer"),
+    request.mock.calls[0]![1].headers.get("X-Harbor-Plugin-Viewer"),
   ).toBe("alice");
 });
 

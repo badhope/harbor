@@ -7,7 +7,7 @@ import threading
 import httpx
 import pytest
 
-from deerflow.mcp.personal_network import personal_httpx_client_factory
+from harbor.mcp.personal_network import personal_httpx_client_factory
 
 
 @pytest.mark.asyncio

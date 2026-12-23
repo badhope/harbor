@@ -13,13 +13,13 @@ from fastapi import HTTPException, Request
 
 from app.gateway.conversation_reader import project_visible_event_message, read_visible_message_page
 from app.gateway.csrf_middleware import _normalize_origin, _request_origin
-from deerflow.constants import CONVERSATION_TOOL_NAME, CONVERSATION_TOOL_USE
-from deerflow.utils.thread_id import validate_thread_id
+from harbor.constants import CONVERSATION_TOOL_NAME, CONVERSATION_TOOL_USE
+from harbor.utils.thread_id import validate_thread_id
 
 if TYPE_CHECKING:
-    from deerflow.config.app_config import AppConfig
-    from deerflow.runtime.runs.manager import RunManager
-    from deerflow.runtime.runs.worker import RunContext
+    from harbor.config.app_config import AppConfig
+    from harbor.runtime.runs.manager import RunManager
+    from harbor.runtime.runs.worker import RunContext
 
 logger = logging.getLogger(__name__)
 _MESSAGE_TEXT_LIMIT = 4000
@@ -44,7 +44,7 @@ _BUDGET_TOO_SMALL = {
 
 
 def _source_id(reference: str, request_origin: str | None) -> str:
-    """URLs are local selectors on this DeerFlow's host, never network fetch targets.
+    """URLs are local selectors on this Harbor's host, never network fetch targets.
 
     *request_origin* is the origin the client addressed, as the CSRF check
     resolves it (forwarded host and port included). Only the host and port are
@@ -57,10 +57,10 @@ def _source_id(reference: str, request_origin: str | None) -> str:
     parsed = urlsplit(reference)
     origin = _normalize_origin(f"{parsed.scheme}://{parsed.netloc}")
     if origin is None or request_origin is None or urlsplit(origin).netloc != urlsplit(request_origin).netloc or parsed.query or parsed.fragment:
-        raise ValueError("Use a thread ID or a conversation URL from this DeerFlow origin")
+        raise ValueError("Use a thread ID or a conversation URL from this Harbor origin")
     match = re.fullmatch(r"/workspace/(?:agents/[^/]+/)?chats/([^/]+)", parsed.path)
     if match is None:
-        raise ValueError("Expected a DeerFlow conversation URL")
+        raise ValueError("Expected a Harbor conversation URL")
     return validate_thread_id(match.group(1))
 
 

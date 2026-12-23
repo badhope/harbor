@@ -27,9 +27,9 @@ def test_cli_redacts_connection_failure(monkeypatch, capsys):
 
 @pytest.mark.asyncio
 async def test_cli_activation_uses_configured_schema_and_closes_engine(monkeypatch):
-    from deerflow.config.app_config import AppConfig
-    from deerflow.persistence import engine
-    from deerflow.persistence.run import producer
+    from harbor.config.app_config import AppConfig
+    from harbor.persistence import engine
+    from harbor.persistence.run import producer
     from scripts import run_producer_fencing as cli
 
     config = SimpleNamespace(database=SimpleNamespace(backend="postgres", model_copy=lambda **kw: "database-config"))
@@ -68,7 +68,7 @@ async def test_real_offline_command_bootstraps_and_activates_postgres(tmp_path):
         yaml.safe_dump(
             {
                 "database": {"backend": "postgres", "postgres_url": "$TEST_POSTGRES_URI", "postgres_schema": schema},
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
                 "run_events": {"backend": "db", "producer_fencing": "strict", "producer_cutover_id": "cli-test"},
             }
         ),

@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, ValidationError
 from app.gateway.auth.config import get_auth_config
 from app.gateway.csrf_middleware import is_secure_request
 
-OIDC_STATE_COOKIE_PREFIX = "df_oidc_state_"
+OIDC_STATE_COOKIE_PREFIX = "harbor_oidc_state_"
 OIDC_STATE_MAX_AGE = 300  # 5 minutes
 OIDC_STATE_BYTES = 32
 OIDC_NONCE_BYTES = 16
@@ -32,7 +32,7 @@ class OIDCStatePayload(BaseModel):
     nonce: str | None = Field(default=None, description="OIDC nonce, verified against the ID token nonce claim")
     code_verifier: str | None = Field(default=None, description="PKCE code verifier, sent during token exchange")
     next_path: str = Field(default="/workspace", description="Redirect target after successful auth")
-    remember_me: bool = Field(default=True, description="Whether the resulting DeerFlow session should be persistent")
+    remember_me: bool = Field(default=True, description="Whether the resulting Harbor session should be persistent")
     issued_at: float = Field(default_factory=time.time, description="Unix timestamp of cookie creation")
 
 

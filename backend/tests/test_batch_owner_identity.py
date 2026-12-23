@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.gateway.auth.models import User
 from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
 from app.subagent_batches.identity import resolve_batch_principal
-from deerflow.persistence.user.model import UserRow
+from harbor.persistence.user.model import UserRow
 
 
 @pytest_asyncio.fixture
@@ -23,7 +23,7 @@ async def accounts(tmp_path, monkeypatch):
     repo = SQLiteUserRepository(sessions)
     owner = await repo.create_user(User(email="owner@example.com", system_role="admin", oauth_provider="oidc", oauth_id="current"))
     await repo.create_user(User(email="root@example.com", system_role="admin"))
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "0")
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "0")
     try:
         yield repo, owner, sessions
     finally:
@@ -88,8 +88,8 @@ async def test_unmapped_internal_owner_keeps_default_role_without_stale_claims(a
 @pytest.mark.asyncio
 async def test_auth_disabled_only_preserves_explicit_synthetic_owner(accounts, monkeypatch):
     repo, owner, _ = accounts
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
-    monkeypatch.delenv("DEER_FLOW_ENV", raising=False)
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "1")
+    monkeypatch.delenv("HARBOR_ENV", raising=False)
     monkeypatch.delenv("ENVIRONMENT", raising=False)
     batch = _batch("default", user_role="admin")
     principal = await resolve_batch_principal(batch, load_user=repo.get_user_by_id)
@@ -97,7 +97,7 @@ async def test_auth_disabled_only_preserves_explicit_synthetic_owner(accounts, m
     await repo.set_disabled(str(owner.id), True)
     with pytest.raises(PermissionError):
         await resolve_batch_principal(_batch(str(owner.id), user_role="admin"), load_user=repo.get_user_by_id)
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "0")
+    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "0")
     with pytest.raises(PermissionError):
         await resolve_batch_principal(batch, load_user=repo.get_user_by_id)
 
@@ -112,7 +112,7 @@ async def test_unavailable_identity_fails_closed(accounts, failure, caplog):
 
     async def load_user(user_id):
         if failure == "exception":
-            raise OperationalError(statement, {"id": user_id}, RuntimeError(f"postgresql://test:{fake_password}@test-db/deerflow"))
+            raise OperationalError(statement, {"id": user_id}, RuntimeError(f"postgresql://test:{fake_password}@test-db/harbor"))
         return User(email="different@example.com", system_role="admin")
 
     with pytest.raises(PermissionError) as exc:

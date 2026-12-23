@@ -15,9 +15,9 @@ from typing import Any
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
-from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-from deerflow.agents.memory.backends.deermem.deermem.core.storage import FileMemoryStorage, MemoryStorage
-from deerflow.agents.memory.backends.deermem.deermem.core.updater import MemoryUpdater, _message_identity
+from harbor.agents.memory.backends.harbormem.harbormem.config import HarborMemConfig
+from harbor.agents.memory.backends.harbormem.harbormem.core.storage import FileMemoryStorage, MemoryStorage
+from harbor.agents.memory.backends.harbormem.harbormem.core.updater import MemoryUpdater, _message_identity
 
 
 class _FakeLLM:
@@ -64,10 +64,10 @@ class _FakeStorage(MemoryStorage):
         return True
 
 
-def _config(**overrides: Any) -> DeerMemConfig:
+def _config(**overrides: Any) -> HarborMemConfig:
     base: dict[str, Any] = {}
     base.update(overrides)
-    return DeerMemConfig(**base)
+    return HarborMemConfig(**base)
 
 
 def _msgs(*texts: str) -> list[Any]:

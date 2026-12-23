@@ -148,7 +148,7 @@ for (const source of ["default", "custom-toolbar", "custom-sidebar"]) {
         "access-control-allow-credentials": "true",
         "access-control-allow-methods": "GET, POST, OPTIONS",
         "access-control-allow-headers":
-          "content-type, x-deerflow-plugin-viewer, x-csrf-token",
+          "content-type, x-harbor-plugin-viewer, x-csrf-token",
       };
       if (route.request().method() === "OPTIONS") {
         await route.fulfill({ status: 204, headers: cors });
@@ -652,5 +652,5 @@ test("catalog remains discoverable when runtime discovery fails", async ({
     .click();
   await expect(
     page.getByRole("link", { name: "Read the guide", exact: true }),
-  ).toHaveAttribute("href", /deerflow-extension-bookmarks#readme$/);
+  ).toHaveAttribute("href", /harbor-extension-bookmarks#readme$/);
 });

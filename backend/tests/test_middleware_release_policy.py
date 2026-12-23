@@ -9,7 +9,7 @@ import importlib
 from types import SimpleNamespace
 
 import pytest
-from deerflow_extension_api import ReleasePolicyProvider, canonical_hash, canonical_json, collect_release_policies
+from harbor_extension_api import ReleasePolicyProvider, canonical_hash, canonical_json, collect_release_policies
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
@@ -119,7 +119,7 @@ class _StaticChatModel(BaseChatModel):
 
 
 def _make_loop_detection_middleware():
-    from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
+    from harbor.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
 
     return LoopDetectionMiddleware()
 
@@ -135,60 +135,60 @@ def test_loop_result_aware_policy_changes_release_identity():
 
 
 def _make_subagent_limit_middleware():
-    from deerflow.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
+    from harbor.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
 
     return SubagentLimitMiddleware(max_concurrent=2, max_total=6)
 
 
 def _make_terminal_response_middleware():
-    from deerflow.agents.middlewares.terminal_response_middleware import TerminalResponseMiddleware
+    from harbor.agents.middlewares.terminal_response_middleware import TerminalResponseMiddleware
 
     return TerminalResponseMiddleware()
 
 
 def _make_llm_error_handling_middleware():
-    from deerflow.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.sandbox_config import SandboxConfig
+    from harbor.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
+    from harbor.config.app_config import AppConfig
+    from harbor.config.sandbox_config import SandboxConfig
 
     return LLMErrorHandlingMiddleware(app_config=AppConfig(sandbox=SandboxConfig(use="test")))
 
 
 def _make_model_length_finish_reason_middleware():
-    from deerflow.agents.middlewares.model_length_finish_reason_middleware import ModelLengthFinishReasonMiddleware
+    from harbor.agents.middlewares.model_length_finish_reason_middleware import ModelLengthFinishReasonMiddleware
 
     return ModelLengthFinishReasonMiddleware()
 
 
 def _make_todo_middleware():
-    from deerflow.agents.middlewares.todo_middleware import TodoMiddleware
+    from harbor.agents.middlewares.todo_middleware import TodoMiddleware
 
     return TodoMiddleware()
 
 
 def _make_token_budget_middleware():
-    from deerflow.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
-    from deerflow.config.token_budget_config import TokenBudgetConfig
+    from harbor.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
+    from harbor.config.token_budget_config import TokenBudgetConfig
 
     return TokenBudgetMiddleware(config=TokenBudgetConfig())
 
 
 def _make_deferred_tool_filter_middleware():
-    from deerflow.agents.middlewares.deferred_tool_filter_middleware import DeferredToolFilterMiddleware
+    from harbor.agents.middlewares.deferred_tool_filter_middleware import DeferredToolFilterMiddleware
 
     return DeferredToolFilterMiddleware(deferred_names=frozenset({"tool_b", "tool_a"}), catalog_hash="catalog-1")
 
 
 def _make_safety_finish_reason_middleware():
-    from deerflow.agents.middlewares.safety_finish_reason_middleware import SafetyFinishReasonMiddleware
+    from harbor.agents.middlewares.safety_finish_reason_middleware import SafetyFinishReasonMiddleware
 
     return SafetyFinishReasonMiddleware()
 
 
 def _make_summarization_middleware():
-    from deerflow.agents.middlewares.summarization_middleware import DeerFlowSummarizationMiddleware
+    from harbor.agents.middlewares.summarization_middleware import HarborSummarizationMiddleware
 
-    return DeerFlowSummarizationMiddleware(
+    return HarborSummarizationMiddleware(
         model=_StaticChatModel(),
         trigger=("messages", 4),
         keep=("messages", 2),
@@ -197,49 +197,49 @@ def _make_summarization_middleware():
 
 
 def _make_durable_context_middleware():
-    from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
+    from harbor.agents.middlewares.durable_context_middleware import DurableContextMiddleware
 
     return DurableContextMiddleware()
 
 
 def _make_tool_output_budget_middleware():
-    from deerflow.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
+    from harbor.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
 
     return ToolOutputBudgetMiddleware()
 
 
 def _make_skill_activation_middleware():
-    from deerflow.agents.middlewares.skill_activation_middleware import SkillActivationMiddleware
+    from harbor.agents.middlewares.skill_activation_middleware import SkillActivationMiddleware
 
     return SkillActivationMiddleware(available_skills={"skill-b", "skill-a"}, slash_source_owner_token="test-owner-token")
 
 
 def _make_system_message_coalescing_middleware():
-    from deerflow.agents.middlewares.system_message_coalescing_middleware import SystemMessageCoalescingMiddleware
+    from harbor.agents.middlewares.system_message_coalescing_middleware import SystemMessageCoalescingMiddleware
 
     return SystemMessageCoalescingMiddleware()
 
 
 def _make_context_usage_middleware():
-    from deerflow.agents.middlewares.context_usage_middleware import ContextUsageMiddleware
+    from harbor.agents.middlewares.context_usage_middleware import ContextUsageMiddleware
 
     return ContextUsageMiddleware(model_name="test-model", context_window=1000)
 
 
 def _make_context_budget_middleware():
-    from deerflow.agents.middlewares.context_budget_middleware import ContextBudgetMiddleware
+    from harbor.agents.middlewares.context_budget_middleware import ContextBudgetMiddleware
 
     return ContextBudgetMiddleware(32_768, output_reserve_tokens=2_048)
 
 
 def _make_dynamic_context_middleware():
-    from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
+    from harbor.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
 
     return DynamicContextMiddleware(memory_enabled=False)
 
 
 def _make_subagent_date_context_middleware():
-    from deerflow.agents.middlewares.dynamic_context_middleware import SubagentDateContextMiddleware
+    from harbor.agents.middlewares.dynamic_context_middleware import SubagentDateContextMiddleware
 
     return SubagentDateContextMiddleware()
 
@@ -252,33 +252,33 @@ def _make_subagent_date_context_middleware():
 # entry and mark it with `pytest.param(..., marks=pytest.mark.skip(reason=...))`
 # instead of dropping it — a documented gap beats an invisible one.
 _MIDDLEWARE_DECLARATIONS = [
-    ("deerflow.agents.middlewares.loop_detection_middleware", "LoopDetectionMiddleware", _make_loop_detection_middleware),
-    ("deerflow.agents.middlewares.subagent_limit_middleware", "SubagentLimitMiddleware", _make_subagent_limit_middleware),
-    ("deerflow.agents.middlewares.terminal_response_middleware", "TerminalResponseMiddleware", _make_terminal_response_middleware),
-    ("deerflow.agents.middlewares.llm_error_handling_middleware", "LLMErrorHandlingMiddleware", _make_llm_error_handling_middleware),
-    ("deerflow.agents.middlewares.context_budget_middleware", "ContextBudgetMiddleware", _make_context_budget_middleware),
+    ("harbor.agents.middlewares.loop_detection_middleware", "LoopDetectionMiddleware", _make_loop_detection_middleware),
+    ("harbor.agents.middlewares.subagent_limit_middleware", "SubagentLimitMiddleware", _make_subagent_limit_middleware),
+    ("harbor.agents.middlewares.terminal_response_middleware", "TerminalResponseMiddleware", _make_terminal_response_middleware),
+    ("harbor.agents.middlewares.llm_error_handling_middleware", "LLMErrorHandlingMiddleware", _make_llm_error_handling_middleware),
+    ("harbor.agents.middlewares.context_budget_middleware", "ContextBudgetMiddleware", _make_context_budget_middleware),
     (
-        "deerflow.agents.middlewares.model_length_finish_reason_middleware",
+        "harbor.agents.middlewares.model_length_finish_reason_middleware",
         "ModelLengthFinishReasonMiddleware",
         _make_model_length_finish_reason_middleware,
     ),
-    # DeerFlow's own subclass, not the LangChain base class re-exported into
+    # Harbor's own subclass, not the LangChain base class re-exported into
     # this module under the same import path (TodoListMiddleware).
-    ("deerflow.agents.middlewares.todo_middleware", "TodoMiddleware", _make_todo_middleware),
-    ("deerflow.agents.middlewares.token_budget_middleware", "TokenBudgetMiddleware", _make_token_budget_middleware),
-    ("deerflow.agents.middlewares.deferred_tool_filter_middleware", "DeferredToolFilterMiddleware", _make_deferred_tool_filter_middleware),
-    ("deerflow.agents.middlewares.safety_finish_reason_middleware", "SafetyFinishReasonMiddleware", _make_safety_finish_reason_middleware),
-    ("deerflow.agents.middlewares.summarization_middleware", "DeerFlowSummarizationMiddleware", _make_summarization_middleware),
-    ("deerflow.agents.middlewares.durable_context_middleware", "DurableContextMiddleware", _make_durable_context_middleware),
-    ("deerflow.agents.middlewares.tool_output_budget_middleware", "ToolOutputBudgetMiddleware", _make_tool_output_budget_middleware),
-    ("deerflow.agents.middlewares.skill_activation_middleware", "SkillActivationMiddleware", _make_skill_activation_middleware),
-    ("deerflow.agents.middlewares.system_message_coalescing_middleware", "SystemMessageCoalescingMiddleware", _make_system_message_coalescing_middleware),
-    ("deerflow.agents.middlewares.context_usage_middleware", "ContextUsageMiddleware", _make_context_usage_middleware),
+    ("harbor.agents.middlewares.todo_middleware", "TodoMiddleware", _make_todo_middleware),
+    ("harbor.agents.middlewares.token_budget_middleware", "TokenBudgetMiddleware", _make_token_budget_middleware),
+    ("harbor.agents.middlewares.deferred_tool_filter_middleware", "DeferredToolFilterMiddleware", _make_deferred_tool_filter_middleware),
+    ("harbor.agents.middlewares.safety_finish_reason_middleware", "SafetyFinishReasonMiddleware", _make_safety_finish_reason_middleware),
+    ("harbor.agents.middlewares.summarization_middleware", "HarborSummarizationMiddleware", _make_summarization_middleware),
+    ("harbor.agents.middlewares.durable_context_middleware", "DurableContextMiddleware", _make_durable_context_middleware),
+    ("harbor.agents.middlewares.tool_output_budget_middleware", "ToolOutputBudgetMiddleware", _make_tool_output_budget_middleware),
+    ("harbor.agents.middlewares.skill_activation_middleware", "SkillActivationMiddleware", _make_skill_activation_middleware),
+    ("harbor.agents.middlewares.system_message_coalescing_middleware", "SystemMessageCoalescingMiddleware", _make_system_message_coalescing_middleware),
+    ("harbor.agents.middlewares.context_usage_middleware", "ContextUsageMiddleware", _make_context_usage_middleware),
     # The date middlewares declare the effective timezone the injected
     # <current_date> follows, so differently-anchored deployments fingerprint
     # differently.
-    ("deerflow.agents.middlewares.dynamic_context_middleware", "DynamicContextMiddleware", _make_dynamic_context_middleware),
-    ("deerflow.agents.middlewares.dynamic_context_middleware", "SubagentDateContextMiddleware", _make_subagent_date_context_middleware),
+    ("harbor.agents.middlewares.dynamic_context_middleware", "DynamicContextMiddleware", _make_dynamic_context_middleware),
+    ("harbor.agents.middlewares.dynamic_context_middleware", "SubagentDateContextMiddleware", _make_subagent_date_context_middleware),
 ]
 
 
@@ -308,7 +308,7 @@ def test_middleware_release_policy_parameters_are_canonically_serialisable(impor
 
 
 def _middleware_fingerprint(middleware):
-    from deerflow.agents.assembly_descriptor import build_assembly_descriptor
+    from harbor.agents.assembly_descriptor import build_assembly_descriptor
 
     return build_assembly_descriptor(
         namespace="test",
@@ -338,7 +338,7 @@ def test_context_trim_policy_changes_assembly_identity(factory, monkeypatch):
 
 
 def test_todo_hard_stop_policy_changes_assembly_identity(monkeypatch):
-    from deerflow.agents.middlewares.todo_middleware import TodoMiddleware
+    from harbor.agents.middlewares.todo_middleware import TodoMiddleware
 
     current = TodoMiddleware()
     previous = TodoMiddleware()
@@ -373,10 +373,10 @@ def test_todo_completion_reminder_template_changes_assembly_identity(monkeypatch
     The template is hashed with an empty item list, so per-run todo content
     stays out while a wording change still changes the descriptor.
     """
-    from deerflow_extension_api import canonical_hash
+    from harbor_extension_api import canonical_hash
 
-    from deerflow.agents.middlewares import todo_middleware
-    from deerflow.agents.middlewares.todo_middleware import TodoMiddleware
+    from harbor.agents.middlewares import todo_middleware
+    from harbor.agents.middlewares.todo_middleware import TodoMiddleware
 
     baseline_params = TodoMiddleware().release_policy_parameters()
     assert baseline_params["completion_reminder_template_hash"] == canonical_hash(todo_middleware._format_completion_reminder([]))
@@ -394,10 +394,10 @@ def test_todo_reminder_template_changes_assembly_identity(monkeypatch):
     list, so per-run todo content stays out while a wording change still
     changes the descriptor.
     """
-    from deerflow_extension_api import canonical_hash
+    from harbor_extension_api import canonical_hash
 
-    from deerflow.agents.middlewares import todo_middleware
-    from deerflow.agents.middlewares.todo_middleware import TodoMiddleware
+    from harbor.agents.middlewares import todo_middleware
+    from harbor.agents.middlewares.todo_middleware import TodoMiddleware
 
     baseline_params = TodoMiddleware().release_policy_parameters()
     assert baseline_params["todo_reminder_template_hash"] == canonical_hash(
@@ -426,14 +426,14 @@ def test_safety_text_only_stop_policy_changes_assembly_identity(monkeypatch):
 
 
 def _continuity_summarizer(config):
-    from deerflow.agents.middlewares.summarization_middleware import DeerFlowSummarizationMiddleware
+    from harbor.agents.middlewares.summarization_middleware import HarborSummarizationMiddleware
 
-    return DeerFlowSummarizationMiddleware(model=_StaticChatModel(), trigger=("messages", 4), keep=("messages", 2), task_continuity_config=config)
+    return HarborSummarizationMiddleware(model=_StaticChatModel(), trigger=("messages", 4), keep=("messages", 2), task_continuity_config=config)
 
 
 @pytest.mark.parametrize("field,value", [("enabled", False), ("max_batches", 1), ("max_records_per_batch", 1), ("max_record_chars", 1000)])
 def test_each_continuity_policy_field_changes_assembly_identity(field, value):
-    from deerflow.config.task_continuity_config import TaskContinuityConfig
+    from harbor.config.task_continuity_config import TaskContinuityConfig
 
     original = _continuity_summarizer(TaskContinuityConfig(enabled=True))
     changed = _continuity_summarizer(TaskContinuityConfig(**{"enabled": True, field: value}))
@@ -442,7 +442,7 @@ def test_each_continuity_policy_field_changes_assembly_identity(field, value):
 
 
 def test_disabled_continuity_retention_does_not_change_assembly_identity():
-    from deerflow.config.task_continuity_config import TaskContinuityConfig
+    from harbor.config.task_continuity_config import TaskContinuityConfig
 
     omitted = _continuity_summarizer(None)
     disabled = _continuity_summarizer(TaskContinuityConfig(enabled=False, max_batches=1, max_records_per_batch=1, max_record_chars=1000))
@@ -452,7 +452,7 @@ def test_disabled_continuity_retention_does_not_change_assembly_identity():
 
 @pytest.mark.parametrize("kwargs", [{"inject_tool_artifacts": False}, {"task_continuity_enabled": True}, {"skills_container_path": "/other-skills"}, {"skill_file_read_tool_names": ["custom_read"]}])
 def test_durable_context_behavior_changes_assembly_identity(kwargs):
-    from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
+    from harbor.agents.middlewares.durable_context_middleware import DurableContextMiddleware
 
     original = DurableContextMiddleware()
     changed = DurableContextMiddleware(**kwargs)
@@ -460,7 +460,7 @@ def test_durable_context_behavior_changes_assembly_identity(kwargs):
 
 
 def test_equivalent_durable_context_configuration_has_identical_identity():
-    from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
+    from harbor.agents.middlewares.durable_context_middleware import DurableContextMiddleware
 
     first = DurableContextMiddleware(skills_container_path="/skills/./", skill_file_read_tool_names=["read_b", "read_a", "read_a"])
     second = DurableContextMiddleware(skills_container_path="/skills", skill_file_read_tool_names=["read_a", "read_b"])

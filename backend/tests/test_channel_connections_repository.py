@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.schema import DropSchema
 from support.postgres import asyncpg_test_url
 
-from deerflow.persistence.channel_connections import (
+from harbor.persistence.channel_connections import (
     ChannelConnectionRepository,
     ChannelConnectionRow,
     ChannelConversationRow,
@@ -23,12 +23,12 @@ from deerflow.persistence.channel_connections import (
     ChannelCredentialRow,
     ChannelOAuthStateRow,
 )
-from deerflow.persistence.channel_connections.sql import _UPSERT_MAX_ATTEMPTS
+from harbor.persistence.channel_connections.sql import _UPSERT_MAX_ATTEMPTS
 
 
 @pytest.fixture
 async def repo(tmp_path, request):
-    from deerflow.persistence.engine import close_engine, get_engine, get_session_factory, init_engine
+    from harbor.persistence.engine import close_engine, get_engine, get_session_factory, init_engine
 
     schema = None
     if getattr(request, "param", "sqlite") == "postgres":
@@ -269,7 +269,7 @@ class TestChannelConnectionRepository:
             cipher=ChannelCredentialCipher.from_key("wrong-encryption-key"),
         )
 
-        with caplog.at_level(logging.WARNING, logger="deerflow.persistence.channel_connections.sql"):
+        with caplog.at_level(logging.WARNING, logger="harbor.persistence.channel_connections.sql"):
             credentials = await wrong_key_repo.get_credentials(connection["id"])
 
         assert credentials is None
@@ -416,7 +416,7 @@ class TestChannelConnectionRepository:
     @pytest.mark.parametrize("repo", ["sqlite", "postgres"], indirect=True)
     @pytest.mark.parametrize(("provider", "workspace_id"), [("slack", "T1"), ("feishu", "oc_group")])
     async def test_failed_confirmation_rolls_back_the_code_and_ownership_transfer(self, repo, provider, workspace_id):
-        from deerflow.persistence.engine import get_engine
+        from harbor.persistence.engine import get_engine
 
         now = datetime.now(UTC)
         expires_at = now + timedelta(minutes=5)

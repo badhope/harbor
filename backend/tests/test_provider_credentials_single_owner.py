@@ -19,7 +19,7 @@ These tests pin three things the extraction must not silently give back:
 3. a source census over ``community/``: no file there — the compatibility shim
    included — may restate the marker, the userinfo rejection, or the
    ``SecretStr`` unwrap. The single owner is
-   ``deerflow.utils.provider_credentials``; ``community/provider_credentials``
+   ``harbor.utils.provider_credentials``; ``community/provider_credentials``
    is a pure re-export shim, and the shim tests below pin that it stays one.
    The census is a source-pattern gate over provider code, not a repo-wide
    proof about arbitrary credential code. Two neighbours are out of scope on
@@ -40,12 +40,12 @@ from typing import Any
 import pytest
 from pydantic import AnyHttpUrl, SecretStr, TypeAdapter, ValidationError
 
-import deerflow.community.lightrag.client as lightrag_client
-import deerflow.community.lightrag.tools as lightrag_tools
-import deerflow.community.provider_credentials as shim
-import deerflow.community.ragflow.client as ragflow_client
-import deerflow.community.ragflow.tools as ragflow_tools
-import deerflow.utils.provider_credentials as owner
+import harbor.community.lightrag.client as lightrag_client
+import harbor.community.lightrag.tools as lightrag_tools
+import harbor.community.provider_credentials as shim
+import harbor.community.ragflow.client as ragflow_client
+import harbor.community.ragflow.tools as ragflow_tools
+import harbor.utils.provider_credentials as owner
 
 # The owner is the utils module, not the shim: the helpers read REDACTION_MARKER
 # from their defining module's globals, so monkeypatching the owner only
@@ -251,7 +251,7 @@ ENV_KEY_READERS = [
 @pytest.mark.parametrize(("provider", "env_name", "read_key"), ENV_KEY_READERS, ids=[case[0] for case in ENV_KEY_READERS])
 def test_search_and_fetch_providers_drop_the_env_template_placeholder(provider: str, env_name: str, read_key, monkeypatch: pytest.MonkeyPatch) -> None:
     """An ``.env`` made from the old template still holds ``your-...-api-key``; it must read as unset, not be sent."""
-    tools = importlib.import_module(f"deerflow.community.{provider}.tools")
+    tools = importlib.import_module(f"harbor.community.{provider}.tools")
     monkeypatch.setattr(tools, "get_app_config", lambda: _tool_config({"api_key": TEMPLATE_CONFIG_VALUE}))
 
     monkeypatch.setenv(env_name, TEMPLATE_ENV_VALUE)

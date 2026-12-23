@@ -12,11 +12,11 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from support.postgres import asyncpg_test_url
 from support.producer_process import ProducerActors, receive
 
-from deerflow.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
-from deerflow.persistence.run.model import CompletedRunSnapshotRow, RunChangeClockRow, RunProducerPolicyRow, RunRow
-from deerflow.persistence.run.sql import RunRepository
-from deerflow.runtime.events.producer import producer_authority, producer_scope
-from deerflow.runtime.events.store.db import DbRunEventStore
+from harbor.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
+from harbor.persistence.run.model import CompletedRunSnapshotRow, RunChangeClockRow, RunProducerPolicyRow, RunRow
+from harbor.persistence.run.sql import RunRepository
+from harbor.runtime.events.producer import producer_authority, producer_scope
+from harbor.runtime.events.store.db import DbRunEventStore
 
 
 @pytest_asyncio.fixture

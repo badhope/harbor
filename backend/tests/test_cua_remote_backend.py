@@ -13,11 +13,11 @@ from typing import Any
 import httpx
 import pytest
 
-from deerflow.community.cua import remote_backend as remote_backend_module
-from deerflow.community.cua.driver_calls import ALLOWED_DRIVER_TOOLS, MAX_FRAME_BYTES, REQUIRED_DRIVER_TOOLS
-from deerflow.community.cua.remote_backend import CuaRemoteBackend, normalize_remote_target_id
-from deerflow.computer.backend import ActionRequest, HumanInputEvent, ObserveRequest
-from deerflow.computer.errors import ComputerError, ComputerErrorCode
+from harbor.community.cua import remote_backend as remote_backend_module
+from harbor.community.cua.driver_calls import ALLOWED_DRIVER_TOOLS, MAX_FRAME_BYTES, REQUIRED_DRIVER_TOOLS
+from harbor.community.cua.remote_backend import CuaRemoteBackend, normalize_remote_target_id
+from harbor.computer.backend import ActionRequest, HumanInputEvent, ObserveRequest
+from harbor.computer.errors import ComputerError, ComputerErrorCode
 
 
 def _make_png_header(width: int, height: int) -> bytes:

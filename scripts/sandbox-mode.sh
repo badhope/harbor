@@ -44,7 +44,7 @@ awk '
         seen_url=1
     }
     END {
-        aio_provider = "deerflow.community.aio_sandbox:AioSandboxProvider"
+        aio_provider = "harbor.community.aio_sandbox:AioSandboxProvider"
         if (sandbox_use == aio_provider || sandbox_use == "\"" aio_provider "\"" || sandbox_use == "\047" aio_provider "\047") {
             print empty_scalar(provisioner_url) ? "aio" : "provisioner"
         } else {

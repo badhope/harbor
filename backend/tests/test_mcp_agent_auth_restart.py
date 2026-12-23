@@ -24,8 +24,8 @@ import httpx
 import pytest
 from support.mcp_agent_auth import agent_auth_env as agent_auth_env
 
-from deerflow.config.agents_config import load_agent_config
-from deerflow.mcp.agent_auth import agent_definition_digest
+from harbor.config.agents_config import load_agent_config
+from harbor.mcp.agent_auth import agent_definition_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="Verifies SIGKILL and OS-process lease recovery")
@@ -115,12 +115,12 @@ def _gateway(tmp_path, client, listener, generation):
     env = {key: os.environ[key] for key in ("PATH", "HOME", "TMPDIR", "LANG") if key in os.environ}
     env.update(
         PYTHONPATH=os.pathsep.join((str(ROOT / "backend"), str(ROOT / "backend/tests"))),
-        DEER_FLOW_HOME=str(tmp_path),
-        DEER_FLOW_PROJECT_ROOT=str(ROOT),
-        DEER_FLOW_CONFIG_PATH=str(tmp_path / "config.yaml"),
-        DEER_FLOW_EXTENSIONS_CONFIG_PATH=str(tmp_path / "extensions.json"),
-        DEER_FLOW_ENV_FILE=str(tmp_path / "empty.env"),
-        DEER_FLOW_AUTH_DISABLED="0",
+        HARBOR_HOME=str(tmp_path),
+        HARBOR_PROJECT_ROOT=str(ROOT),
+        HARBOR_CONFIG_PATH=str(tmp_path / "config.yaml"),
+        HARBOR_EXTENSIONS_CONFIG_PATH=str(tmp_path / "extensions.json"),
+        HARBOR_ENV_FILE=str(tmp_path / "empty.env"),
+        HARBOR_AUTH_DISABLED="0",
         GATEWAY_WORKERS="1",
         WEB_CONCURRENCY="1",
         AUTH_JWT_SECRET="isolated-gateway-restart-test-secret-1234567890",
@@ -224,7 +224,7 @@ def test_gateway_process_restart_keeps_task_identity_and_enforces_revocation(age
             assert first.returncode == -signal.SIGKILL
 
         # Inspect production writes only; never manufacture a recoverable row.
-        with closing(sqlite3.connect(tmp_path / "db/deerflow.db")) as connection:
+        with closing(sqlite3.connect(tmp_path / "db/harbor.db")) as connection:
             driver_data = json.loads(connection.execute("SELECT driver_data FROM mcp_tasks WHERE id = ?", (tasks[0]["task_id"],)).fetchone()[0])
         assert driver_data["agent_auth"]["definition_digest"] == original_digest
         assert "test-client-secret" not in json.dumps(driver_data)

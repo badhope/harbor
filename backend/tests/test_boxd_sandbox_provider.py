@@ -26,11 +26,11 @@ from unittest.mock import Mock
 
 import pytest
 
-from deerflow.community.boxd_sandbox.boxd_sandbox import BoxdSandbox
-from deerflow.community.boxd_sandbox.boxd_sandbox_provider import BoxdSandboxProvider, _import_client, _ShutdownIncompleteError
-from deerflow.config.paths import Paths
-from deerflow.sandbox.identity import derive_sandbox_scope_token
-from deerflow.sandbox.read_failure import ReadFailureText
+from harbor.community.boxd_sandbox.boxd_sandbox import BoxdSandbox
+from harbor.community.boxd_sandbox.boxd_sandbox_provider import BoxdSandboxProvider, _import_client, _ShutdownIncompleteError
+from harbor.config.paths import Paths
+from harbor.sandbox.identity import derive_sandbox_scope_token
+from harbor.sandbox.read_failure import ReadFailureText
 
 posix_only = pytest.mark.skipif(os.name != "posix", reason="runs generated scripts with the local bash")
 
@@ -241,7 +241,7 @@ def _stub_config(attrs: dict[str, Any] | None = None, *, skills_root: str = "/mn
 @pytest.fixture
 def paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Paths:
     result = Paths(base_dir=tmp_path / "home")
-    monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: result)
+    monkeypatch.setattr("harbor.config.paths.get_paths", lambda: result)
     return result
 
 
@@ -250,13 +250,13 @@ def no_skills(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     def fail(*args, **kwargs):
         raise RuntimeError("no skills in this test")
 
-    monkeypatch.setattr("deerflow.skills.storage.get_or_new_user_skill_storage", fail)
+    monkeypatch.setattr("harbor.skills.storage.get_or_new_user_skill_storage", fail)
 
 
 def _install(monkeypatch: pytest.MonkeyPatch, config: dict[str, Any] | None = None, *, fake: _FakeClient | None = None, skills_root: str = "/mnt/skills") -> tuple[BoxdSandboxProvider, _FakeClient]:
     fake = fake or _FakeClient()
-    monkeypatch.setattr("deerflow.community.boxd_sandbox.boxd_sandbox_provider.get_app_config", lambda: _stub_config(config, skills_root=skills_root))
-    monkeypatch.setattr("deerflow.community.boxd_sandbox.boxd_sandbox_provider._import_client", lambda: _boxd_class(fake))
+    monkeypatch.setattr("harbor.community.boxd_sandbox.boxd_sandbox_provider.get_app_config", lambda: _stub_config(config, skills_root=skills_root))
+    monkeypatch.setattr("harbor.community.boxd_sandbox.boxd_sandbox_provider._import_client", lambda: _boxd_class(fake))
     return BoxdSandboxProvider(), fake
 
 
@@ -277,12 +277,12 @@ def _box(fake: _FakeClient, *, env: dict[str, str] | None = None, on_terminal_fa
 
 def test_missing_sdk_has_actionable_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "boxd", None)
-    with pytest.raises(ImportError, match=r"deerflow-harness\[boxd\]"):
+    with pytest.raises(ImportError, match=r"harbor-harness\[boxd\]"):
         _import_client()
 
 
 def test_package_imports_without_the_sdk() -> None:
-    code = "import sys; sys.modules['boxd'] = None; import deerflow.community.boxd_sandbox as m; print(m.BoxdSandboxProvider.__name__)"
+    code = "import sys; sys.modules['boxd'] = None; import harbor.community.boxd_sandbox as m; print(m.BoxdSandboxProvider.__name__)"
     completed = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.strip() == "BoxdSandboxProvider"
@@ -307,7 +307,7 @@ def test_missing_api_key_fails_with_remedy(monkeypatch: pytest.MonkeyPatch, path
         ({"environment": {"bad-key": "1"}}, "bad-key"),
         ({"auto_suspend_timeout": -1}, "auto_suspend_timeout"),
         ({"labels": {"team": 1}}, "sandbox.labels"),
-        ({"name_prefix": "Deer_"}, "name_prefix"),
+        ({"name_prefix": "Harbor_"}, "name_prefix"),
         ({"ready_timeout": 0}, "ready_timeout"),
         ({"bash_command_timeout": 0}, "bash_command_timeout"),
     ],
@@ -337,12 +337,12 @@ def test_create_is_isolated_labelled_and_sized(monkeypatch: pytest.MonkeyPatch, 
         assert (kwargs["vcpu"], kwargs["memory"]) == (4, "16G")
         assert kwargs["from_snapshot"] == "prepared"
         assert kwargs["auto_suspend_timeout"] == 300
-        generation = kwargs["labels"].pop("deer-flow-generation")
+        generation = kwargs["labels"].pop("harbor-generation")
         assert re.fullmatch(r"[0-9a-f]{32}", generation)
         scope_id = derive_sandbox_scope_token(user_id="owner", thread_id="thread")
-        assert kwargs["labels"] == {"team": "research", "deer-flow": "sandbox", "deer-flow-scope": scope_id}
+        assert kwargs["labels"] == {"team": "research", "harbor": "sandbox", "harbor-scope": scope_id}
         assert sandbox_id == f"{scope_id}-{generation}"
-        assert re.fullmatch(rf"deer-flow-{scope_id}-[0-9a-f]{{6}}", name)
+        assert re.fullmatch(rf"harbor-{scope_id}-[0-9a-f]{{6}}", name)
         assert fake.client_kwargs == {"api_key": "test-key", "region": "fra"}
         # Every later call addresses the machine by the id create returned.
         assert {call["machine"] for call in fake.execs} == {"m-1"}
@@ -352,7 +352,7 @@ def test_create_is_isolated_labelled_and_sized(monkeypatch: pytest.MonkeyPatch, 
 
 def test_create_that_raises_after_the_machine_exists_deletes_it(installed) -> None:
     provider, fake = installed
-    fake.machines_api.create("someone-else", labels={"deer-flow": "sandbox"})  # m-1 must survive: no matching generation
+    fake.machines_api.create("someone-else", labels={"harbor": "sandbox"})  # m-1 must survive: no matching generation
     fake.create_error = BoxdError("deadline exceeded")
     fake.create_error_after_create = True
     with pytest.raises(BoxdError):
@@ -364,7 +364,7 @@ def test_create_that_raises_after_the_machine_exists_deletes_it(installed) -> No
 @pytest.mark.parametrize("retry", ["reaper", "shutdown"])
 def test_failed_create_delete_remains_tracked_until_retry(installed, retry: str) -> None:
     provider, fake = installed
-    fake.machines_api.create("someone-else", labels={"deer-flow": "sandbox"})
+    fake.machines_api.create("someone-else", labels={"harbor": "sandbox"})
     fake.create_error = BoxdError("create response lost")
     fake.create_error_after_create = True
     fake.delete_errors = [BoxdError("temporary delete failure")]
@@ -595,8 +595,8 @@ def _projection(root: Path, files: dict[str, str]) -> Any:
 
 def test_fresh_machine_gets_shared_skills_projection(monkeypatch: pytest.MonkeyPatch, paths: Paths, tmp_path: Path) -> None:
     projection = _projection(tmp_path / "proj", {"public/research/SKILL.md": "# research"})
-    monkeypatch.setattr("deerflow.skills.storage.get_or_new_user_skill_storage", lambda user_id, app_config=None: object())
-    monkeypatch.setattr("deerflow.skills.projection.ensure_skill_projections", lambda storage: projection)
+    monkeypatch.setattr("harbor.skills.storage.get_or_new_user_skill_storage", lambda user_id, app_config=None: object())
+    monkeypatch.setattr("harbor.skills.projection.ensure_skill_projections", lambda storage: projection)
     provider, fake = _install(monkeypatch)
     try:
         provider.acquire("thread", user_id="owner")
@@ -607,8 +607,8 @@ def test_fresh_machine_gets_shared_skills_projection(monkeypatch: pytest.MonkeyP
 
 def test_policy_scoped_thread_skips_shared_skills(monkeypatch: pytest.MonkeyPatch, paths: Paths, tmp_path: Path) -> None:
     projection = _projection(tmp_path / "proj", {"public/research/SKILL.md": "# research"})
-    monkeypatch.setattr("deerflow.skills.storage.get_or_new_user_skill_storage", lambda user_id, app_config=None: object())
-    monkeypatch.setattr("deerflow.skills.projection.ensure_skill_projections", lambda storage: projection)
+    monkeypatch.setattr("harbor.skills.storage.get_or_new_user_skill_storage", lambda user_id, app_config=None: object())
+    monkeypatch.setattr("harbor.skills.projection.ensure_skill_projections", lambda storage: projection)
     paths.thread_skills_view_dir("thread", user_id="owner").mkdir(parents=True)
     provider, fake = _install(monkeypatch)
     try:
@@ -822,7 +822,7 @@ def test_output_mirror_passes_remaining_deadline_to_downloads(installed, paths: 
     outputs.mkdir(parents=True, exist_ok=True)
     (outputs / "a.txt").write_bytes(b"previous")
     now = [0.0]
-    monkeypatch.setattr("deerflow.community.boxd_sandbox.boxd_sandbox_provider.time.monotonic", lambda: now[0])
+    monkeypatch.setattr("harbor.community.boxd_sandbox.boxd_sandbox_provider.time.monotonic", lambda: now[0])
 
     def transfer(machine_id, argv, env):
         if "-print0" in argv[-1]:
@@ -847,7 +847,7 @@ def test_expired_output_mirror_starts_no_download(installed, monkeypatch: pytest
     sandbox_id = provider.acquire("thread", user_id="owner")
     fake.files["m-1"]["/mnt/user-data/outputs/a.txt"] = b"a"
     now = [0.0]
-    monkeypatch.setattr("deerflow.community.boxd_sandbox.boxd_sandbox_provider.time.monotonic", lambda: now[0])
+    monkeypatch.setattr("harbor.community.boxd_sandbox.boxd_sandbox_provider.time.monotonic", lambda: now[0])
 
     def listing(machine_id, argv, env):
         if "-print0" in argv[-1]:
@@ -892,7 +892,7 @@ def test_output_mirror_rechecks_deadline_after_local_preflight(installed, monkey
     sandbox_id = provider.acquire("thread", user_id="owner")
     fake.files["m-1"]["/mnt/user-data/outputs/a.txt"] = b"a"
     now = [0.0]
-    monkeypatch.setattr("deerflow.community.boxd_sandbox.boxd_sandbox_provider.time.monotonic", lambda: now[0])
+    monkeypatch.setattr("harbor.community.boxd_sandbox.boxd_sandbox_provider.time.monotonic", lambda: now[0])
     destination = provider._output_destination
 
     def preflight(root, remote_path):
@@ -1041,7 +1041,7 @@ def test_started_machine_is_probed_before_the_call_repeats(installed, monkeypatc
     box = _box(fake)
     fake.files.setdefault(box.machine_id, {})["/mnt/user-data/workspace/a.txt"] = b"done"
     fake.machines[box.machine_id].status = "stopped"
-    monkeypatch.setattr("deerflow.community.boxd_sandbox.boxd_sandbox._START_PROBE_INTERVAL", 0)
+    monkeypatch.setattr("harbor.community.boxd_sandbox.boxd_sandbox._START_PROBE_INTERVAL", 0)
     probes = []
 
     def flaky_probe(machine_id, argv, env):
@@ -1145,7 +1145,7 @@ def test_download_is_bounded_and_confined(installed) -> None:
 
 
 def test_read_file_raises_efbig_on_oversized_file(installed, monkeypatch: pytest.MonkeyPatch) -> None:
-    import deerflow.community.boxd_sandbox.boxd_sandbox as boxd_module
+    import harbor.community.boxd_sandbox.boxd_sandbox as boxd_module
 
     _, fake = installed
     box = _box(fake)
@@ -1230,16 +1230,16 @@ def test_oversized_file_blocks_write_gate_and_preserves_file_on_str_replace(inst
     from langchain_core.messages import ToolMessage
     from langgraph.prebuilt.tool_node import ToolCallRequest
 
-    import deerflow.community.boxd_sandbox.boxd_sandbox as boxd_module
-    from deerflow.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY, ReadBeforeWriteMiddleware
-    from deerflow.sandbox.tools import str_replace_tool, write_file_tool
+    import harbor.community.boxd_sandbox.boxd_sandbox as boxd_module
+    from harbor.agents.middlewares.read_before_write_middleware import WRITE_BLOCK_KEY, ReadBeforeWriteMiddleware
+    from harbor.sandbox.tools import str_replace_tool, write_file_tool
 
     _, fake = installed
     box = _box(fake)
     monkeypatch.setattr(boxd_module, "_MAX_READ_FILE_SIZE", 1024)
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda _rt: box)
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda _rt: None)
-    monkeypatch.setattr("deerflow.sandbox.tools.is_local_sandbox", lambda _rt: False)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_sandbox_initialized", lambda _rt: box)
+    monkeypatch.setattr("harbor.sandbox.tools.ensure_thread_directories_exist", lambda _rt: None)
+    monkeypatch.setattr("harbor.sandbox.tools.is_local_sandbox", lambda _rt: False)
 
     huge_path = "/mnt/user-data/workspace/huge.log"
     original = b"File line\n" * 200
@@ -1458,7 +1458,7 @@ def test_acquire_async_returns_sandbox_id(installed) -> None:
 
 def test_real_sdk_errors_are_classified() -> None:
     errors = pytest.importorskip("boxd.errors")
-    from deerflow.community.boxd_sandbox.boxd_sandbox import is_machine_gone_error, is_missing_file_error, is_stopped_machine_error
+    from harbor.community.boxd_sandbox.boxd_sandbox import is_machine_gone_error, is_missing_file_error, is_stopped_machine_error
 
     missing_file = errors.MachineFileNotFoundError.__new__(errors.MachineFileNotFoundError)
     assert is_missing_file_error(missing_file)

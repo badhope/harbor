@@ -30,24 +30,24 @@ from app.gateway.auth.models import User
 from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
 from app.gateway.routers import scheduled_tasks, threads
 from app.scheduler.service import ScheduledTaskService
-from deerflow.config.paths import Paths
-from deerflow.persistence.base import Base
-from deerflow.persistence.channel_connections.model import ChannelConnectionRow
-from deerflow.persistence.notification_deliveries import NotificationDeliveryRepository, NotificationDeliveryRow
-from deerflow.persistence.postgres_schema import build_asyncpg_connect_args
-from deerflow.persistence.run.model import RunRow
-from deerflow.persistence.scheduled_task_events import ScheduledTaskEventRepository, ScheduledTaskEventRow
-from deerflow.persistence.scheduled_task_runs import ScheduledTaskRunRepository
-from deerflow.persistence.scheduled_task_runs.finalization import LIFECYCLE_REASONS, lifecycle_anchor, lifecycle_reason
-from deerflow.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
-from deerflow.persistence.scheduled_tasks import ScheduledTaskRepository
-from deerflow.persistence.scheduled_tasks.model import ScheduledTaskRow
-from deerflow.persistence.thread_meta.model import ThreadMetaRow
-from deerflow.persistence.user.im_notifications import ImNotificationPreferenceRow
-from deerflow.persistence.user.model import UserPreferenceRow, UserRow
-from deerflow.runtime import RunStatus
-from deerflow.runtime.runs.manager import RunRecord
-from deerflow.runtime.runs.schemas import DisconnectMode
+from harbor.config.paths import Paths
+from harbor.persistence.base import Base
+from harbor.persistence.channel_connections.model import ChannelConnectionRow
+from harbor.persistence.notification_deliveries import NotificationDeliveryRepository, NotificationDeliveryRow
+from harbor.persistence.postgres_schema import build_asyncpg_connect_args
+from harbor.persistence.run.model import RunRow
+from harbor.persistence.scheduled_task_events import ScheduledTaskEventRepository, ScheduledTaskEventRow
+from harbor.persistence.scheduled_task_runs import ScheduledTaskRunRepository
+from harbor.persistence.scheduled_task_runs.finalization import LIFECYCLE_REASONS, lifecycle_anchor, lifecycle_reason
+from harbor.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
+from harbor.persistence.scheduled_tasks import ScheduledTaskRepository
+from harbor.persistence.scheduled_tasks.model import ScheduledTaskRow
+from harbor.persistence.thread_meta.model import ThreadMetaRow
+from harbor.persistence.user.im_notifications import ImNotificationPreferenceRow
+from harbor.persistence.user.model import UserPreferenceRow, UserRow
+from harbor.runtime import RunStatus
+from harbor.runtime.runs.manager import RunRecord
+from harbor.runtime.runs.schemas import DisconnectMode
 
 NOW = datetime(2026, 10, 6, 8, tzinfo=UTC)
 _OWNER = User(id=UUID("6c1f3d0e-8a8f-4a35-9a51-0d2f5d1b7c11"), email="events@example.com", password_hash="unused", system_role="user")

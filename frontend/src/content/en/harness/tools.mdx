@@ -8,14 +8,14 @@ import { Callout, Tabs } from "nextra/components";
 # Tools
 
 <Callout type="info" emoji="🔧">
-  Tools are the actions the Lead Agent can take. DeerFlow provides built-in
+  Tools are the actions the Lead Agent can take. Harbor provides built-in
   tools, community integrations, MCP tools, and skill tools — all controlled
   through <code>config.yaml</code>.
 </Callout>
 
 The Lead Agent is a tool-calling agent. Tools are how it interacts with the world: searching the web, reading and writing files, running commands, delegating tasks, and presenting outputs to the user.
 
-DeerFlow organizes tools into four categories:
+Harbor organizes tools into four categories:
 
 1. **Built-in tools** — core runtime capabilities always available to the agent
 2. **Community tools** — integrations with external search, fetch, and image services
@@ -100,25 +100,25 @@ These are configured in `config.yaml` under `tools:`:
 tools:
   - name: ls
     group: file:read
-    use: deerflow.sandbox.tools:ls_tool
+    use: harbor.sandbox.tools:ls_tool
   - name: read_file
     group: file:read
-    use: deerflow.sandbox.tools:read_file_tool
+    use: harbor.sandbox.tools:read_file_tool
   - name: glob
     group: file:read
-    use: deerflow.sandbox.tools:glob_tool
+    use: harbor.sandbox.tools:glob_tool
   - name: grep
     group: file:read
-    use: deerflow.sandbox.tools:grep_tool
+    use: harbor.sandbox.tools:grep_tool
   - name: write_file
     group: file:write
-    use: deerflow.sandbox.tools:write_file_tool
+    use: harbor.sandbox.tools:write_file_tool
   - name: str_replace
     group: file:write
-    use: deerflow.sandbox.tools:str_replace_tool
+    use: harbor.sandbox.tools:str_replace_tool
   - name: bash
     group: bash
-    use: deerflow.sandbox.tools:bash_tool # requires host bash or container sandbox
+    use: harbor.sandbox.tools:bash_tool # requires host bash or container sandbox
 ```
 
 ## Community tools
@@ -133,7 +133,7 @@ Community tools connect the agent to external services. Each `tools:` entry in `
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.ddg_search.tools:web_search_tool
+    use: harbor.community.ddg_search.tools:web_search_tool
 ```
 No API key required. Default configuration. Suitable for development and general use.
   </Tabs.Tab>
@@ -142,7 +142,7 @@ No API key required. Default configuration. Suitable for development and general
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.tavily.tools:web_search_tool
+    use: harbor.community.tavily.tools:web_search_tool
     api_key: $TAVILY_API_KEY
 ```
 High-quality search with structured results. Requires a [Tavily](https://tavily.com) API key.
@@ -155,7 +155,7 @@ No extra dependency required.
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.brave.tools:web_search_tool
+    use: harbor.community.brave.tools:web_search_tool
     api_key: $BRAVE_SEARCH_API_KEY
 ```
 Results from Brave's independent index via the official [Brave Search API](https://brave.com/search/api/). Requires an API key. `max_results` is capped at 20.
@@ -168,7 +168,7 @@ No extra dependency required.
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.serply.tools:web_search_tool
+    use: harbor.community.serply.tools:web_search_tool
     api_key: $SERPLY_API_KEY
     # vertical: news   # or scholar; defaults to regular Google Search
 ```
@@ -182,7 +182,7 @@ No extra dependency required.
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.exa.tools:web_search_tool
+    use: harbor.community.exa.tools:web_search_tool
     api_key: $EXA_API_KEY
 ```
 Semantic search with neural retrieval. Requires an [Exa](https://exa.ai) API key. Set `base_url` (or `EXA_BASE_URL`) to use an Exa-compatible endpoint.
@@ -195,7 +195,7 @@ No extra dependency required.
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.infoquest.tools:web_search_tool
+    use: harbor.community.infoquest.tools:web_search_tool
     api_key: $INFOQUEST_API_KEY
 ```
 InfoQuest search integration.
@@ -205,7 +205,7 @@ InfoQuest search integration.
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.firecrawl.tools:web_search_tool
+    use: harbor.community.firecrawl.tools:web_search_tool
     api_key: $FIRECRAWL_API_KEY
 ```
 Firecrawl-powered search and crawl. Requires a [Firecrawl](https://firecrawl.dev) API key.
@@ -218,14 +218,14 @@ No extra dependency required.
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.groundroute.tools:web_search_tool
+    use: harbor.community.groundroute.tools:web_search_tool
     api_key: $GROUNDROUTE_API_KEY
 ```
 GroundRoute is a meta search layer: one API in front of six engines (Serper, Brave, Exa, Tavily, Firecrawl, Perplexity). Routes each query to the cheapest engine that clears a quality bar and fails over if one is down. Pricing is gain-share, you keep about half of any cache savings.
 
 Requires a [GroundRoute](https://groundroute.ai) API key. Also supports `web_fetch`.
 
-Install: `cd backend && uv add 'deerflow-harness[groundroute]'`
+Install: `cd backend && uv add 'harbor-harness[groundroute]'`
 
   </Tabs.Tab>
   <Tabs.Tab>
@@ -233,7 +233,7 @@ Install: `cd backend && uv add 'deerflow-harness[groundroute]'`
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.sofya.tools:web_search_tool
+    use: harbor.community.sofya.tools:web_search_tool
     api_key: $SOFYA_API_KEY
 ```
 Results include the content of each page, not only a snippet. Requires a [Sofya](https://sofya.co) API key. `max_results` is capped at 20, and each result's content is capped at `contents_max_characters` (default 2000, set 0 for no cap). Also supports `web_fetch`.
@@ -243,7 +243,7 @@ Results include the content of each page, not only a snippet. Requires a [Sofya]
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.specstream.tools:web_search_tool
+    use: harbor.community.specstream.tools:web_search_tool
     api_key: $SPECSTREAM_API_KEY
 ```
 Results carry a snippet and a source URL, and a direct answer when the sources agree on one. Requires a [SpecStream](https://specstream.ai) API key. Also supports `web_fetch`.
@@ -253,7 +253,7 @@ Results carry a snippet and a source URL, and a direct answer when the sources a
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.youcom.tools:web_search_tool
+    use: harbor.community.youcom.tools:web_search_tool
     # api_key: $YDC_API_KEY # optional; omit to use the keyless free tier
 ```
 Results from You.com's own index, each carrying extracted page snippets rather than a
@@ -276,7 +276,7 @@ No extra dependency required.
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.jina_ai.tools:web_fetch_tool
+    use: harbor.community.jina_ai.tools:web_fetch_tool
 ```
 Converts web pages to clean Markdown. Works without an API key at reduced rate
 limits; set `JINA_API_KEY` in `.env` for higher limits. The tool reads only that
@@ -287,7 +287,7 @@ variable, not an `api_key` field.
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.browserless.tools:web_fetch_tool
+    use: harbor.community.browserless.tools:web_fetch_tool
     base_url: http://localhost:3032
     # token: $BROWSERLESS_TOKEN # required for Browserless Cloud; omit for self-hosted (a $VAR that is unset fails startup)
 ```
@@ -298,7 +298,7 @@ Renders JavaScript-heavy pages with headless Chrome, then extracts readable Mark
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.exa.tools:web_fetch_tool
+    use: harbor.community.exa.tools:web_fetch_tool
     api_key: $EXA_API_KEY
 ```
   </Tabs.Tab>
@@ -307,7 +307,7 @@ tools:
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.infoquest.tools:web_fetch_tool
+    use: harbor.community.infoquest.tools:web_fetch_tool
     api_key: $INFOQUEST_API_KEY
 ```
   </Tabs.Tab>
@@ -316,7 +316,7 @@ tools:
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.firecrawl.tools:web_fetch_tool
+    use: harbor.community.firecrawl.tools:web_fetch_tool
     api_key: $FIRECRAWL_API_KEY
 ```
   </Tabs.Tab>
@@ -325,7 +325,7 @@ tools:
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.groundroute.tools:web_fetch_tool
+    use: harbor.community.groundroute.tools:web_fetch_tool
     api_key: $GROUNDROUTE_API_KEY
 ```
   </Tabs.Tab>
@@ -334,7 +334,7 @@ tools:
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.sofya.tools:web_fetch_tool
+    use: harbor.community.sofya.tools:web_fetch_tool
     api_key: $SOFYA_API_KEY
 ```
 Returns the page as markdown. Requires a [Sofya](https://sofya.co) API key.
@@ -344,7 +344,7 @@ Returns the page as markdown. Requires a [Sofya](https://sofya.co) API key.
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.specstream.tools:web_fetch_tool
+    use: harbor.community.specstream.tools:web_fetch_tool
     api_key: $SPECSTREAM_API_KEY
 ```
 Returns the page as markdown, including PDF, Word and Excel files. Requires a [SpecStream](https://specstream.ai) API key.
@@ -354,7 +354,7 @@ Returns the page as markdown, including PDF, Word and Excel files. Requires a [S
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.unbrowse.tools:web_fetch_tool
+    use: harbor.community.unbrowse.tools:web_fetch_tool
     api_key: $UNBROWSE_API_KEY
     # render: auto # auto | never (plain HTTP only) | always (cloud browser)
 ```
@@ -368,7 +368,7 @@ Returns the page as markdown, fetching over plain HTTP when that is enough and r
 tools:
   - name: web_capture
     group: web
-    use: deerflow.community.browserless.tools:web_capture_tool
+    use: harbor.community.browserless.tools:web_capture_tool
     base_url: http://localhost:3032
     # token: $BROWSERLESS_TOKEN # required for Browserless Cloud; omit for self-hosted (a $VAR that is unset fails startup)
     output_format: png
@@ -379,7 +379,7 @@ tools:
 ```
 
 Captures rendered web pages with Browserless `/screenshot` and presents the image
-through DeerFlow's artifact system. This is useful for visual evidence, UI checks,
+through Harbor's artifact system. This is useful for visual evidence, UI checks,
 and JavaScript-heavy pages where Markdown extraction is not enough. By default it
 refuses URLs that resolve to private, loopback, shared (`100.64.0.0/10`, used by
 CGNAT and Tailscale), other non-global, or cloud-metadata addresses;
@@ -393,7 +393,7 @@ set `allow_private_addresses: true` only when you intentionally target an intern
 tools:
   - name: image_search
     group: web
-    use: deerflow.community.image_search.tools:image_search_tool
+    use: harbor.community.image_search.tools:image_search_tool
 ```
 No API key required. Default configuration, good for development and general use.
   </Tabs.Tab>
@@ -402,7 +402,7 @@ No API key required. Default configuration, good for development and general use
 tools:
   - name: image_search
     group: web
-    use: deerflow.community.infoquest.tools:image_search_tool
+    use: harbor.community.infoquest.tools:image_search_tool
     api_key: $INFOQUEST_API_KEY
 ```
 Requires an InfoQuest API key.
@@ -412,7 +412,7 @@ Requires an InfoQuest API key.
 tools:
   - name: image_search
     group: web
-    use: deerflow.community.serper.tools:image_search_tool
+    use: harbor.community.serper.tools:image_search_tool
     api_key: $SERPER_API_KEY
 ```
 Google Images results via Serper. Requires a [Serper](https://serper.dev) API key. Reuses `SERPER_API_KEY` with the Serper `web_search` tool.
@@ -422,7 +422,7 @@ Google Images results via Serper. Requires a [Serper](https://serper.dev) API ke
 tools:
   - name: image_search
     group: web
-    use: deerflow.community.brave.tools:image_search_tool
+    use: harbor.community.brave.tools:image_search_tool
     api_key: $BRAVE_SEARCH_API_KEY
 ```
 Independent image results via Brave Image Search. Requires a [Brave Search API](https://brave.com/search/api/) key. Reuses `BRAVE_SEARCH_API_KEY` with the Brave `web_search` tool.

@@ -23,8 +23,8 @@ import { Callout } from "nextra/components";
 
 | 键 | 写入位置 | 是否上线 |
 | --- | --- | --- |
-| `INTERNAL_CHECKPOINT_MODE_KEY` = `"__deerflow_checkpoint_channel_mode"` | `config["configurable"]`，两种模式都写 | 从不。仅服务端内部。 |
-| `CHECKPOINT_MODE_METADATA_KEY` = `"deerflow_checkpoint_channel_mode"` | `config["metadata"]`，**只有** delta 模式写；full 模式移除 | 可以在响应的 `metadata` 对象中透传 |
+| `INTERNAL_CHECKPOINT_MODE_KEY` = `"__harbor_checkpoint_channel_mode"` | `config["configurable"]`，两种模式都写 | 从不。仅服务端内部。 |
+| `CHECKPOINT_MODE_METADATA_KEY` = `"harbor_checkpoint_channel_mode"` | `config["metadata"]`，**只有** delta 模式写；full 模式移除 | 可以在响应的 `metadata` 对象中透传 |
 
 由于标记只在 delta 模式写入，已落库的 delta 检查点带有它，full 检查点没有；缺省即 full。
 
@@ -106,13 +106,13 @@ redis 后端只报告 `hits` 与 `misses`；它的 `evictions` 与 `entries` 恒
 
 1. 从 `config.yaml` 读取 `database.checkpoint_channel_mode`（以及 `database.checkpoint_delta.snapshot_frequency`）。
 2. 确认进程是在最后一次改动之后启动的 —— 改配置而不重启不生效，并会在构建新图时明确报错（见[故障排查](/docs/harness/checkpoints/troubleshooting)）。
-3. 记住共享同一检查点数据库的每个进程都必须使用相同的值，且客户端传入的 `configurable.__deerflow_checkpoint_channel_mode` 无法改变进程的模式。
+3. 记住共享同一检查点数据库的每个进程都必须使用相同的值，且客户端传入的 `configurable.__harbor_checkpoint_channel_mode` 无法改变进程的模式。
 
 ### 某个线程
 
 线程的模式记录在它已落库的检查点里：
 
-- delta 检查点的 metadata 带有 `deerflow_checkpoint_channel_mode: "delta"`；full 检查点没有。
+- delta 检查点的 metadata 带有 `harbor_checkpoint_channel_mode: "delta"`；full 检查点没有。
 - LangGraph 自己的 `counters_since_delta_snapshot` metadata 是第二个 delta 信号。
 - 通过 HTTP，可从 `GET /api/threads/{thread_id}`（不存在 `threads_meta` 行时）的 `metadata` 对象，以及 `POST /api/threads/{thread_id}/history` 每条条目的 `metadata` 中读到该标记。
 - 或者在一个你认为是 `full` 的进程里打开该线程：delta 线程会以 `409` 回应。

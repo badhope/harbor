@@ -58,7 +58,7 @@ DEFAULT_REGION = "ap-southeast-1"
 API_VERSION = "2024-06-06"
 # veFaaS serves CodeUploadCallback only under its 2021 API version.
 CALLBACK_API_VERSION = "2021-03-03"
-USER_AGENT = "deerflow-website-deploy"
+USER_AGENT = "harbor-website-deploy"
 DEMO_THREAD = re.compile(rf"^{ARCHIVE_ROOT}/public/demo/threads/([0-9a-f-]+)/thread\.json$")
 STATIC_SCRIPT = re.compile(r"""["'](/_next/static/[^"'?#]+\.js)["'?#]""")
 
@@ -376,7 +376,7 @@ def main(argv: list[str] | None = None) -> int:
         if name == "release":
             sub.add_argument("--function-id", required=True)
             sub.add_argument("--region", default=os.environ.get("VEFAAS_REGION") or DEFAULT_REGION)
-            sub.add_argument("--description", default="DeerFlow website")
+            sub.add_argument("--description", default="Harbor website")
 
     args = parser.parse_args(argv)
     try:

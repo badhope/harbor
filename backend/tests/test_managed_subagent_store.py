@@ -15,19 +15,19 @@ import pytest
 from sqlalchemy import create_engine, event, select, text
 from sqlalchemy.engine import make_url
 
-from deerflow.config.subagents_config import SubagentsAppConfig
-from deerflow.persistence.base import Base
-from deerflow.persistence.managed_subagents import (
+from harbor.config.subagents_config import SubagentsAppConfig
+from harbor.persistence.base import Base
+from harbor.persistence.managed_subagents import (
     ManagedSubagentDefinition,
     ManagedSubagentExistsError,
     make_managed_subagent_store,
 )
-from deerflow.persistence.managed_subagents.base import normalize_managed_subagent_name
-from deerflow.persistence.managed_subagents.file import FileManagedSubagentStore
-from deerflow.persistence.managed_subagents.model import ManagedSubagentRow
-from deerflow.persistence.managed_subagents.sql import SqlManagedSubagentStore
-from deerflow.persistence.postgres_schema import dsn_with_search_path
-from deerflow.subagents import registry
+from harbor.persistence.managed_subagents.base import normalize_managed_subagent_name
+from harbor.persistence.managed_subagents.file import FileManagedSubagentStore
+from harbor.persistence.managed_subagents.model import ManagedSubagentRow
+from harbor.persistence.managed_subagents.sql import SqlManagedSubagentStore
+from harbor.persistence.postgres_schema import dsn_with_search_path
+from harbor.subagents import registry
 
 
 def _definition(name: str = "researcher", **changes) -> ManagedSubagentDefinition:
@@ -41,8 +41,8 @@ def _definition(name: str = "researcher", **changes) -> ManagedSubagentDefinitio
 
 @pytest.fixture()
 def file_store(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
+    monkeypatch.setattr("harbor.config.paths._paths", None)
     return FileManagedSubagentStore()
 
 
@@ -291,10 +291,10 @@ def test_sql_signature_changes_when_the_clock_does_not_advance(sql_store, monkey
         def now(cls, tz=None):
             return fixed if tz is not None else fixed.replace(tzinfo=None)
 
-    monkeypatch.setattr("deerflow.persistence.managed_subagents.model.datetime", FrozenDatetime)
+    monkeypatch.setattr("harbor.persistence.managed_subagents.model.datetime", FrozenDatetime)
     # The store's own clock only exists once the fix is in place; raising=False
     # keeps this test a behavioural check against unpatched code too.
-    monkeypatch.setattr("deerflow.persistence.managed_subagents.sql.datetime", FrozenDatetime, raising=False)
+    monkeypatch.setattr("harbor.persistence.managed_subagents.sql.datetime", FrozenDatetime, raising=False)
 
     sql_store.update(_definition().model_copy(update={"description": "second"}))
 
@@ -311,8 +311,8 @@ def test_concurrent_sql_updates_invalidate_the_registry_after_each_commit(sql_st
         def now(cls, tz=None):
             return fixed if tz is not None else fixed.replace(tzinfo=None)
 
-    monkeypatch.setattr("deerflow.persistence.managed_subagents.model.datetime", FrozenDatetime)
-    monkeypatch.setattr("deerflow.persistence.managed_subagents.sql.datetime", FrozenDatetime)
+    monkeypatch.setattr("harbor.persistence.managed_subagents.model.datetime", FrozenDatetime)
+    monkeypatch.setattr("harbor.persistence.managed_subagents.sql.datetime", FrozenDatetime)
     definition = _definition()
     sql_store.create(definition)
     original_signature = sql_store.signature()

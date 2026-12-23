@@ -15,10 +15,10 @@ from fastapi.testclient import TestClient
 from app.gateway import artifact_archive
 from app.gateway.auth.models import User
 from app.gateway.routers import thread_runs
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.runs.manager import RunManager
-from deerflow.runtime.runs.store.memory import MemoryRunStore
-from deerflow.sandbox.exceptions import SandboxAuthorizationError
+from harbor.runtime.events.store.memory import MemoryRunEventStore
+from harbor.runtime.runs.manager import RunManager
+from harbor.runtime.runs.store.memory import MemoryRunStore
+from harbor.sandbox.exceptions import SandboxAuthorizationError
 
 THREAD_ID = "thread-archive"
 RUN_ID = "run-archive"

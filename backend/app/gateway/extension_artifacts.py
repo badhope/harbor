@@ -10,14 +10,14 @@ from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Any
 
-from deerflow_extension_api import AgentRunError
 from fastapi import Request
+from harbor_extension_api import AgentRunError
 
 from app.gateway.authz import try_acquire_sandbox_for_request
 from app.gateway.path_utils import normalize_outputs_virtual_path
-from deerflow.config.paths import get_paths
-from deerflow.sandbox.sandbox import Sandbox
-from deerflow.sandbox.sandbox_provider import get_sandbox_provider
+from harbor.config.paths import get_paths
+from harbor.sandbox.sandbox import Sandbox
+from harbor.sandbox.sandbox_provider import get_sandbox_provider
 
 MAX_BYTES = 2 * 1024 * 1024
 logger = logging.getLogger(__name__)
@@ -56,8 +56,8 @@ async def snapshot_sandbox(request: Request, user_id: str, thread_id: str) -> As
     drains on cancellation; exact snapshots never fall back after a denied lease.
     """
     from app.gateway.routers.uploads import _uses_thread_data_mounts
-    from deerflow.config.app_config import get_app_config
-    from deerflow.utils.file_io import await_drained, run_file_io
+    from harbor.config.app_config import get_app_config
+    from harbor.utils.file_io import await_drained, run_file_io
 
     provider = get_sandbox_provider()
     lease = None
@@ -79,8 +79,8 @@ async def validate_capture_support(request: Request, user_id: str, thread_id: st
 
     Raise 422 for unsupported capture, retaining lease authorization failures.
     """
-    from deerflow.sandbox.artifact_snapshot import validate_snapshot_support
-    from deerflow.utils.file_io import run_file_io
+    from harbor.sandbox.artifact_snapshot import validate_snapshot_support
+    from harbor.utils.file_io import run_file_io
 
     if os.name != "posix":
         raise AgentRunError(422, "Artifact capture requires POSIX")
@@ -167,8 +167,8 @@ async def import_snapshot(request: Request, user_id: str, thread_id: str, namesp
     Retain existing edits; unsafe/changed snapshots raise 422 and lease failures
     keep their authorization/availability status. Cancellation drains file I/O.
     """
-    from deerflow.sandbox.artifact_snapshot import publish_snapshot
-    from deerflow.utils.file_io import run_file_io
+    from harbor.sandbox.artifact_snapshot import publish_snapshot
+    from harbor.utils.file_io import run_file_io
 
     validate_import(filename, content)
     async with snapshot_sandbox(request, user_id, thread_id) as sandbox:
@@ -185,8 +185,8 @@ async def read_snapshot(request: Request, user_id: str, thread_id: str, path: st
     during capture raises 409. Remote snapshot and lease errors retain their
     status. Cancellation drains I/O.
     """
-    from deerflow.sandbox.artifact_snapshot import read_snapshot as read_remote
-    from deerflow.utils.file_io import run_file_io
+    from harbor.sandbox.artifact_snapshot import read_snapshot as read_remote
+    from harbor.utils.file_io import run_file_io
 
     path = normalize_outputs_virtual_path(path)
     async with snapshot_sandbox(request, user_id, thread_id) as sandbox:
@@ -202,8 +202,8 @@ async def verify_imports(request: Request, user_id: str, thread_id: str, receipt
     ends here. Missing, changed or inaccessible copies raise an artifact-specific
     422. Cancellation drains file I/O before the enclosing lease is released.
     """
-    from deerflow.sandbox.artifact_snapshot import verify_snapshot
-    from deerflow.utils.file_io import run_file_io
+    from harbor.sandbox.artifact_snapshot import verify_snapshot
+    from harbor.utils.file_io import run_file_io
 
     try:
         async with AsyncExitStack() as temporary:

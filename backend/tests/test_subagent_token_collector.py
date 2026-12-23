@@ -15,13 +15,13 @@ from pydantic import TypeAdapter
 from support.subagent_batches import batch_repository as batch_repository
 from support.subagent_batches import create_batch, item_state
 
-from deerflow.agents.middlewares.deferred_tool_filter_middleware import (
+from harbor.agents.middlewares.deferred_tool_filter_middleware import (
     DeferredToolFilterMiddleware,
 )
-from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
-from deerflow.subagents.batch_service import _missing_usage_by_model, _usage
-from deerflow.subagents.provider_failures import is_provider_outage
-from deerflow.subagents.token_collector import SubagentTokenCollector
+from harbor.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+from harbor.subagents.batch_service import _missing_usage_by_model, _usage
+from harbor.subagents.provider_failures import is_provider_outage
+from harbor.subagents.token_collector import SubagentTokenCollector
 
 
 def _response(*messages: AIMessage) -> LLMResult:
@@ -151,8 +151,8 @@ class TestSubagentTokenCollector:
         ("message", "tokens", "missing"),
         [
             (AIMessage(content=" ", response_metadata={"finish_reason": "stop"}), 0, False),
-            (AIMessage(content="Unavailable", additional_kwargs={"deerflow_error_fallback": True}), 0, False),
-            (AIMessage(content="Unavailable", additional_kwargs={"deerflow_error_fallback": True}, usage_metadata={"input_tokens": 12, "output_tokens": 0, "total_tokens": 12}), 12, False),
+            (AIMessage(content="Unavailable", additional_kwargs={"harbor_error_fallback": True}), 0, False),
+            (AIMessage(content="Unavailable", additional_kwargs={"harbor_error_fallback": True}, usage_metadata={"input_tokens": 12, "output_tokens": 0, "total_tokens": 12}), 12, False),
             (AIMessage(content="", usage_metadata={"input_tokens": 12, "output_tokens": 0, "total_tokens": 12}), 12, False),
             (AIMessage(content="", tool_calls=[{"name": "search", "args": {}, "id": "1"}]), 0, True),
         ],
@@ -354,7 +354,7 @@ class TestToolExecutionSignal:
         model = _stub_model(write_receipt.name)
         if not valid_args:
             model.responses[0].tool_calls[0]["args"] = {}
-        model.responses[1] = AIMessage(content="502 Bad Gateway", additional_kwargs={"deerflow_error_fallback": True, "error_reason": "transient", "error_status_code": 502})
+        model.responses[1] = AIMessage(content="502 Bad Gateway", additional_kwargs={"harbor_error_fallback": True, "error_reason": "transient", "error_status_code": 502})
         agent = create_agent(model=model, tools=[write_receipt], middleware=[ToolErrorHandlingMiddleware()])
         collector = SubagentTokenCollector(caller="subagent:test")
         state = await agent.ainvoke({"messages": [HumanMessage(content="go")]}, config={"callbacks": [collector]})

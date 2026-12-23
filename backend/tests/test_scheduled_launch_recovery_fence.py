@@ -12,12 +12,12 @@ import pytest_asyncio
 from sqlalchemy import func, select, text
 from support.postgres import asyncpg_test_url
 
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.persistence.engine import close_engine, get_engine, get_session_factory, init_engine_from_config
-from deerflow.persistence.run import RunRepository
-from deerflow.persistence.scheduled_task_runs import ScheduledTaskRunRepository
-from deerflow.persistence.scheduled_tasks import ScheduledTaskRepository
-from deerflow.scheduler.runtime import ScheduledLaunchClaim
+from harbor.config.database_config import DatabaseConfig
+from harbor.persistence.engine import close_engine, get_engine, get_session_factory, init_engine_from_config
+from harbor.persistence.run import RunRepository
+from harbor.persistence.scheduled_task_runs import ScheduledTaskRunRepository
+from harbor.persistence.scheduled_tasks import ScheduledTaskRepository
+from harbor.scheduler.runtime import ScheduledLaunchClaim
 
 pytestmark = pytest.mark.asyncio
 

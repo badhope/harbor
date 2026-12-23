@@ -18,8 +18,8 @@ from app.gateway.auth.models import User
 from app.gateway.authz import AuthContext
 from app.gateway.deps import get_config
 from app.gateway.routers import features, voice_input
-from deerflow.config.app_config import AppConfig
-from deerflow.config.voice_input_config import VoiceInputConfig
+from harbor.config.app_config import AppConfig
+from harbor.config.voice_input_config import VoiceInputConfig
 
 
 def settings(*, base_url="https://speech.example/v1", **overrides):
@@ -132,7 +132,7 @@ def test_invalid_voice_key_is_hidden_in_config_errors(caplog, upstream):
     assert secret_marker not in str(direct_error.value)
 
     def load_invalid_config():
-        return AppConfig.model_validate({"config_version": 67, "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}, "voice_input": voice})
+        return AppConfig.model_validate({"config_version": 67, "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"}, "voice_input": voice})
 
     with client_for(load_config=load_invalid_config) as client:
         response = client.post("/api/voice-input/transcribe", content=b"audio", headers={"Content-Type": "audio/webm"})
@@ -221,7 +221,7 @@ def test_invalid_config_is_rejected(override):
 
 
 def test_unconfigured_and_null_sections_disable_voice_input():
-    base = {"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}}
+    base = {"sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"}}
     assert AppConfig.model_validate(base).voice_input is None
     assert AppConfig.model_validate({**base, "voice_input": None}).voice_input is None
     with pytest.raises(ValidationError):
@@ -232,7 +232,7 @@ def test_existing_config_warns_about_the_voice_input_schema(tmp_path, caplog):
     example = Path(__file__).resolve().parents[2] / "config.example.yaml"
     copyfile(example, tmp_path / example.name)
     path = tmp_path / "config.yaml"
-    path.write_text("config_version: 66\nsandbox:\n  use: deerflow.sandbox.local:LocalSandboxProvider\n", encoding="utf-8")
+    path.write_text("config_version: 66\nsandbox:\n  use: harbor.sandbox.local:LocalSandboxProvider\n", encoding="utf-8")
     assert AppConfig.from_file(str(path)).voice_input is None
     assert "Your config.yaml (version 66) is outdated" in caplog.text
 
@@ -240,7 +240,7 @@ def test_existing_config_warns_about_the_voice_input_schema(tmp_path, caplog):
 def test_config_resolves_environment_once_and_does_not_expose_secrets(monkeypatch, tmp_path):
     monkeypatch.setenv("TEST_VOICE_KEY", "$literal-dollar-key")
     path = tmp_path / "config.yaml"
-    path.write_text("config_version: 66\nsandbox:\n  use: deerflow.sandbox.local:LocalSandboxProvider\nvoice_input:\n  base_url: http://localhost:9000/v1/\n  model: stt-test\n  api_key: $TEST_VOICE_KEY\n")
+    path.write_text("config_version: 66\nsandbox:\n  use: harbor.sandbox.local:LocalSandboxProvider\nvoice_input:\n  base_url: http://localhost:9000/v1/\n  model: stt-test\n  api_key: $TEST_VOICE_KEY\n")
     config = AppConfig.from_file(str(path))
     assert config.voice_input.api_key.get_secret_value() == "$literal-dollar-key"
     assert config.voice_input.base_url == "http://localhost:9000/v1"

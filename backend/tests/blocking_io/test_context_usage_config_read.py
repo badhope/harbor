@@ -4,7 +4,7 @@
 ``app.gateway.deps.get_config``, which routes to ``get_app_config()``. That
 loader revalidates on every call — it stats and hashes the whole
 ``config.yaml``, then does the same for ``extensions_config.json`` (see
-**Config Caching** in ``deerflow/config/AGENTS.md``) — and reparses both after
+**Config Caching** in ``harbor/config/AGENTS.md``) — and reparses both after
 an edit. ``GET /threads/{thread_id}/token-usage`` builds this payload on every
 request, while runs, streams and other threads share the same Gateway loop, so
 a view requested just after a config edit made that request stall the loop for
@@ -117,13 +117,13 @@ async def test_inline_config_read_actually_trips_the_gate(tmp_path: Path, monkey
     """Meta-check: the gate is live around this module, so the anchor above is not vacuous.
 
     The strict gate only trips when the blocking read sits under an ``app`` or
-    ``deerflow`` frame, so this calls the loader ``deps.get_config`` routes to.
+    ``harbor`` frame, so this calls the loader ``deps.get_config`` routes to.
     That accessor maps every failure to 503, which would hide the
     ``BlockingError``, hence the loader itself.
     """
-    from deerflow.config.app_config import get_app_config, reset_app_config
+    from harbor.config.app_config import get_app_config, reset_app_config
 
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(tmp_path / "capacity.yaml"))
+    monkeypatch.setenv("HARBOR_CONFIG_PATH", str(tmp_path / "capacity.yaml"))
     await asyncio.to_thread(reset_app_config)
     try:
         with pytest.raises(BlockingError):

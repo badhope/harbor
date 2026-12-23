@@ -5,29 +5,29 @@ description: 从提交扩展提案、选择托管方式，到测试独立 Python
 
 # 贡献与发布扩展
 
-将扩展代码和测试放在独立仓库，在 PyPI 发布可安装的包，再向 Registry 提交目录条目。下面用[分段长文写作](https://github.com/deer-flow/deerflow-extension-report-sections)说明这几个仓库如何配合。
+将扩展代码和测试放在独立仓库，在 PyPI 发布可安装的包，再向 Registry 提交目录条目。下面用[分段长文写作](https://github.com/harbor/harbor-extension-report-sections)说明这几个仓库如何配合。
 
 ## 先讨论提案
 
-在上游提交 [Extension proposal](https://github.com/bytedance/deer-flow/issues/new?template=extension-proposal.yml)。举一个用户实际会遇到的问题，说明主要功能、解决方案、需要的 DeerFlow 接口和权限、计划支持的版本、维护者和托管意愿。已有原型时附上仓库、代码目录和可供审阅的提交。
+在上游提交 [Extension proposal](https://github.com/badhope/harbor/issues/new?template=extension-proposal.yml)。举一个用户实际会遇到的问题，说明主要功能、解决方案、需要的 Harbor 接口和权限、计划支持的版本、维护者和托管意愿。已有原型时附上仓库、代码目录和可供审阅的提交。
 
-按[贡献指南](https://github.com/bytedance/deer-flow/blob/main/CONTRIBUTING.md#propose-a-new-extension)与社区确定边界。如果缺少通用接口，在上游单独讨论和实现该接口。新扩展的业务代码、浏览器资源和测试在独立仓库开发。
+按[贡献指南](https://github.com/badhope/harbor/blob/main/CONTRIBUTING.md#propose-a-new-extension)与社区确定边界。如果缺少通用接口，在上游单独讨论和实现该接口。新扩展的业务代码、浏览器资源和测试在独立仓库开发。
 
 ## 选择托管方式
 
-- **DeerFlow 组织托管**。在提案中申请仓库，确认包名、维护者账号、许可证和版权署名。社区维护者在 [deer-flow-devops](https://github.com/deer-flow/deer-flow-devops) 提交建仓 PR。新项目可以使用 Python 模板，迁移项目需要确认源码仓库、完整提交 SHA 和子目录。建仓后接受 GitHub 邀请，审阅初始化 PR 和集成测试。社区可以协助维护 CI 和发布流程。
+- **Harbor 组织托管**。在提案中申请仓库，确认包名、维护者账号、许可证和版权署名。社区维护者在 [harbor-devops](https://github.com/harbor/harbor-devops) 提交建仓 PR。新项目可以使用 Python 模板，迁移项目需要确认源码仓库、完整提交 SHA 和子目录。建仓后接受 GitHub 邀请，审阅初始化 PR 和集成测试。社区可以协助维护 CI 和发布流程。
 - **自行托管**。你负责仓库权限、CI 和发布配置，可以沿用现有组织的流程。发布后同样可以申请收录。
 
 ## 开发和验证
 
-按[快速上手](/docs/harness/extensions/quick-start)创建包并实现 `install(registry, config)`。以分段长文写作为例，安装命令使用发行名 `deerflow-extension-report-sections`，Python 导入名为 `deerflow_extension_report_sections`，扩展管理器使用入口名 `report-sections`。
+按[快速上手](/docs/harness/extensions/quick-start)创建包并实现 `install(registry, config)`。以分段长文写作为例，安装命令使用发行名 `harbor-extension-report-sections`，Python 导入名为 `harbor_extension_report_sections`，扩展管理器使用入口名 `report-sections`。
 
 ```toml
-[project.entry-points."deerflow.extensions"]
-report-sections = "deerflow_extension_report_sections:install"
+[project.entry-points."harbor.extensions"]
+report-sections = "harbor_extension_report_sections:install"
 ```
 
-声明支持的 `deerflow-extension-api` 版本。将配置示例、外部依赖、权限和可观察的预期结果写进 README。在扩展仓库的开发环境运行测试，再从已配置好后端环境的 DeerFlow 仓库根目录检查打包结果。
+声明支持的 `harbor-extension-api` 版本。将配置示例、外部依赖、权限和可观察的预期结果写进 README。在扩展仓库的开发环境运行测试，再从已配置好后端环境的 Harbor 仓库根目录检查打包结果。
 
 ```bash
 uv run --project backend --no-sync python scripts/check_extension.py /absolute/path/to/your-extension
@@ -37,37 +37,37 @@ uv run --project backend --no-sync python scripts/check_extension.py /absolute/p
 
 ## 发布到 PyPI
 
-使用社区[发布模板](https://github.com/deer-flow/deer-flow-devops/blob/main/template/extension-release.yml)时，首次发布前请与维护者配置 [PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)。填写发行名、GitHub 组织和仓库名、工作流文件名 `release.yml` 和环境名 `release`。
+使用社区[发布模板](https://github.com/harbor/harbor-devops/blob/main/template/extension-release.yml)时，首次发布前请与维护者配置 [PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)。填写发行名、GitHub 组织和仓库名、工作流文件名 `release.yml` 和环境名 `release`。
 
 在 `pyproject.toml` 中更新版本，合并到 `main`，再为该提交推送匹配的标签。例如 `0.1.1` 对应 `v0.1.1`。模板会检查仓库名、包名、版本和提交归属，运行集成测试并发布。确认 PyPI 上可以下载 wheel，并保留对应标签下的测试供 Registry 验证。
 
 ## 向 Registry 提交收录 PR
 
-在 [deer-flow-registry](https://github.com/deer-flow/deer-flow-registry) 的分支或 Fork 中新增一个 `catalog/extensions/<扩展名>.json`。以下是 `catalog/extensions/report-sections.json` 的最小示例。提交时换成自己的仓库、包名、文档路径和问题反馈地址。
+在 [harbor-registry](https://github.com/harbor/harbor-registry) 的分支或 Fork 中新增一个 `catalog/extensions/<扩展名>.json`。以下是 `catalog/extensions/report-sections.json` 的最小示例。提交时换成自己的仓库、包名、文档路径和问题反馈地址。
 
 ```json
 {
-  "id": "deer-flow/deerflow-extension-report-sections",
+  "id": "harbor/harbor-extension-report-sections",
   "kind": "extension",
   "category": "workspace",
-  "repository_url": "https://github.com/deer-flow/deerflow-extension-report-sections",
+  "repository_url": "https://github.com/harbor/harbor-extension-report-sections",
   "documentation": {
-    "manifest_path": "deerflow_extension_report_sections/deerflow-extension.json"
+    "manifest_path": "harbor_extension_report_sections/harbor-extension.json"
   },
   "distribution": {
     "type": "pypi",
-    "package": "deerflow-extension-report-sections"
+    "package": "harbor-extension-report-sections"
   },
   "support": {
     "level": "community-listed",
-    "issue_url": "https://github.com/deer-flow/deerflow-extension-report-sections/issues"
+    "issue_url": "https://github.com/harbor/harbor-extension-report-sections/issues"
   }
 }
 ```
 
-保持 `id` 稳定，使用小写的 `owner/repository`。`documentation.manifest_path` 指向扩展仓库 `main` 中的[本地化文档](https://github.com/deer-flow/deerflow-extension-report-sections/blob/main/deerflow_extension_report_sections/deerflow-extension.json)。在 `locales` 下提供 `zh-CN` 和 `en-US` 的 `title`、`description` 和 `usage`。也可以省略 `documentation`，在条目顶层直接提供 `name`、`summary` 和 `docs_url`。
+保持 `id` 稳定，使用小写的 `owner/repository`。`documentation.manifest_path` 指向扩展仓库 `main` 中的[本地化文档](https://github.com/harbor/harbor-extension-report-sections/blob/main/harbor_extension_report_sections/harbor-extension.json)。在 `locales` 下提供 `zh-CN` 和 `en-US` 的 `title`、`description` 和 `usage`。也可以省略 `documentation`，在条目顶层直接提供 `name`、`summary` 和 `docs_url`。
 
-默认使用 `community-listed`。列出维护者前先征得同意。申请 `deerflow-community` 需与 Registry 维护者确认持续支持和验证安排。在 Registry 仓库根目录的 Python 虚拟环境中运行：
+默认使用 `community-listed`。列出维护者前先征得同意。申请 `harbor-community` 需与 Registry 维护者确认持续支持和验证安排。在 Registry 仓库根目录的 Python 虚拟环境中运行：
 
 ```bash
 python -m pip install -r requirements.txt
@@ -80,6 +80,6 @@ python -m http.server 8000 --directory dist
 
 打开 `http://localhost:8000`，搜索包名，切换中英文，检查卡片、使用步骤、安装命令和反馈链接。构建程序从 PyPI 获取最新的稳定发行版，排除预发布和已撤回的文件。
 
-在收录 PR 中附上提案和 PyPI 链接。兼容性工作流会安装已发布的 wheel，运行对应 Git 标签中的离线测试。检查 PR 评论里的测试链接。同仓 PR 通过后，机器人可补写缺少的 `compatibility` 记录；Fork 提交者可将评论建议的 `verified_hosts` 合并到对应包版本下。只有明确承诺支持某个范围时才填写 `requires_deerflow`。
+在收录 PR 中附上提案和 PyPI 链接。兼容性工作流会安装已发布的 wheel，运行对应 Git 标签中的离线测试。检查 PR 评论里的测试链接。同仓 PR 通过后，机器人可补写缺少的 `compatibility` 记录；Fork 提交者可将评论建议的 `verified_hosts` 合并到对应包版本下。只有明确承诺支持某个范围时才填写 `requires_harbor`。
 
-PR 合并并完成 Pages 部署后，在[扩展市场](https://deer-flow.github.io/deer-flow-registry/)搜索扩展并打开详情。复制地址栏里的链接分享给用户。发布新版本后重新验证兼容性，每个版本有独立的测试记录。
+PR 合并并完成 Pages 部署后，在[扩展市场](https://harbor.github.io/harbor-registry/)搜索扩展并打开详情。复制地址栏里的链接分享给用户。发布新版本后重新验证兼容性，每个版本有独立的测试记录。
