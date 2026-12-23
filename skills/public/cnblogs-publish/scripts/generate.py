@@ -1212,12 +1212,18 @@ def _extract_og_image(html: str) -> str:
     return ""
 
 
+def _normalize_public_url(url: str) -> str:
+    value = (url or "").strip().replace("&amp;", "&")
+    if value.startswith("//"):
+        value = "https:" + value
+    return value
+
+
 def _extract_cnblogs_body_images(html: str) -> list[str]:
     sources = re.findall(r"""<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']""", html, re.IGNORECASE)
     out: list[str] = []
-    for source in sources:
-        if source.startswith("//"):
-            source = "https:" + source
+    for raw in sources:
+        source = _normalize_public_url(raw)
         if "cnblogs.com/blog/" in source or "images.cnblogs.com/cnblogs_com" in source:
             if source not in out:
                 out.append(source)
@@ -1295,7 +1301,10 @@ def verify_post(
 
     check("published", bool(post.get("isPublished")) and not bool(post.get("isDraft")), "文章必须已公开发布")
     check("public_access", int(post.get("accessPermission") or 0) == 0, "访问权限必须为公开")
-    check("markdown_body", bool(str(post.get("postBody") or "").strip()), "正文不能为空")
+    body_text = str(post.get("postBody") or "")
+    title_text = _clean(post.get("title"))
+    check("markdown_body", bool(body_text.strip()), "正文不能为空")
+    check("no_leading_title", not _strip_leading_h1(body_text, title_text), "正文第一行重复了标题")
     if pt == 1 and strict:
         check("site_category", post.get("siteCategoryId") is not None, "随笔需设置网站分类")
         check("site_home_candidate", bool(post.get("inSiteCandidate")), "随笔需投稿至首页候选区")
@@ -1348,8 +1357,18 @@ def verify_post(
             check("og_image", og_image == featured, f"og:image 为 {og_image or '空'}，题图为 {featured}")
         public_images = _extract_cnblogs_body_images(html)
         check("public_body_images", not content_sources or bool(public_images), "公开页未检测到正文图片")
+        normalized_public = {_normalize_public_url(item) for item in public_images}
+        normalized_content = [_normalize_public_url(item) for item in content_sources if re.match(r"^(?:https?:)?//", item)]
+        missing_on_page = [item for item in normalized_content if item not in normalized_public]
+        check(
+            "content_images_on_page",
+            not missing_on_page,
+            "公开页缺少正文图片：" + "；".join(missing_on_page),
+            required=strict,
+        )
         failed_images: list[str] = []
-        for image_url in public_images[:20]:
+        checked_images = list(dict.fromkeys(public_images + normalized_content))
+        for image_url in checked_images[:30]:
             if not _is_cnblogs_image_url(image_url):
                 failed_images.append(f"{image_url}(非博客园图床)")
                 continue
@@ -1816,6 +1835,125 @@ def _stored_fields_summary(post: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _audit_issues(post: Mapping[str, Any], post_type: int) -> list[str]:
+    issues: list[str] = []
+    if not bool(post.get("isPublished")) or bool(post.get("isDraft")):
+        issues.append("未公开发布")
+    if int(post.get("accessPermission") or 0) != 0:
+        issues.append("访问权限不是公开")
+    title = _clean(post.get("title"))
+    body = str(post.get("postBody") or "")
+    if not body.strip():
+        issues.append("正文为空")
+    if _strip_leading_h1(body, title):
+        issues.append("正文第一行重复标题")
+    if not _clean(post.get("description")):
+        issues.append("缺少摘要")
+    slug = _clean(post.get("entryName"))
+    if not slug or not SLUG_RE.fullmatch(slug):
+        issues.append("缺少或无效 slug")
+    tags = normalize_tags(post.get("tags"))
+    if not (6 <= len(tags) <= 10):
+        issues.append(f"标签数量 {len(tags)}，SOP 要求 6-10")
+    if not post.get("collectionIds"):
+        issues.append("缺少合集")
+    featured = _clean(post.get("featuredImage"))
+    if not featured:
+        issues.append("缺少题图")
+    elif not _is_cnblogs_image_url(featured):
+        issues.append("题图不是博客园图床")
+    if not post.get("isAigc"):
+        issues.append("未开启 isAigc 声明")
+    if not post.get("displayOnHomePage"):
+        issues.append("未开启博客主页显示")
+    if not post.get("isAllowComments"):
+        issues.append("未开启评论")
+    if not post.get("includeInMainSyndication"):
+        issues.append("未开启 RSS 聚合")
+    sources = _markdown_image_sources(body)
+    if any(_forbidden_image_source(item) for item in sources):
+        issues.append("正文含代码仓库图床链接")
+    if len(sources) < 2:
+        issues.append(f"正文图片 {len(sources)} 张，SOP 要求至少 2 张")
+    if post_type == 1:
+        if not post.get("siteCategoryId"):
+            issues.append("随笔缺少网站分类")
+        if not post.get("inSiteCandidate"):
+            issues.append("随笔未投稿首页候选区")
+    return issues
+
+
+def audit_posts(
+    session: CnblogsSession,
+    post_type: int = 2,
+    limit: int = 10,
+    *,
+    fix: bool = False,
+) -> dict[str, Any]:
+    items = session.list_posts(post_type, page=1, limit=limit)
+    rows: list[dict[str, Any]] = []
+    fixed_count = 0
+    for item in items:
+        post_id = item.get("id")
+        if post_id is None:
+            continue
+        data = session.fetch_post(post_id, post_type)
+        post = data.get("blogPost") if isinstance(data, dict) else None
+        if not isinstance(post, dict):
+            continue
+        issues = _audit_issues(post, post_type)
+        fixed_fields: list[str] = []
+        if fix and issues and bool(post.get("isPublished")) and not bool(post.get("isDraft")):
+            spec = _spec_from_post(post)
+            pending_fixes: list[str] = []
+            if not post.get("includeInMainSyndication"):
+                spec["rss"] = True
+                pending_fixes.append("已开启 RSS")
+            if not post.get("displayOnHomePage"):
+                spec["display_on_home"] = True
+                pending_fixes.append("已开启博客主页显示")
+            if not post.get("isAllowComments"):
+                spec["allow_comments"] = True
+                pending_fixes.append("已开启评论")
+            if pending_fixes:
+                resolved = {
+                    "collection_ids": [int(i) for i in spec.get("collections", []) if isinstance(i, int) or str(i).isdigit()],
+                    "category_ids": [int(i) for i in spec.get("categories", []) if isinstance(i, int) or str(i).isdigit()],
+                    "site_category_id": spec.get("site_category"),
+                }
+                warnings: list[str] = []
+                payload = build_post_payload(
+                    post,
+                    spec,
+                    draft=False,
+                    resolved=resolved,
+                    warnings=warnings,
+                )
+                session.save_post(payload)
+                updated = session.fetch_post(post_id, post_type).get("blogPost") or {}
+                if isinstance(updated, dict):
+                    post = updated
+                fixed_fields = pending_fixes
+                fixed_count += 1
+        rows.append(
+            {
+                "post_id": post_id,
+                "title": post.get("title"),
+                "url": post.get("url"),
+                "issues": _audit_issues(post, post_type),
+                "fixed_fields": fixed_fields,
+            }
+        )
+    return {
+        "ok": True,
+        "post_type": "article" if post_type == 2 else "post",
+        "scanned": len(rows),
+        "posts_with_issues": sum(1 for row in rows if row["issues"]),
+        "fixed_count": fixed_count,
+        "posts": rows,
+    }
+
+
 def _login(args: argparse.Namespace, env: Mapping[str, str]) -> dict[str, Any]:
     email = _clean(args.email or env.get("CNBLOGS_LOGIN_EMAIL") or env.get("CNBLOGS_EMAIL"))
     if not email:
@@ -1918,6 +2056,13 @@ def _list(args: argparse.Namespace, env: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
+def _audit(args: argparse.Namespace, env: Mapping[str, str]) -> dict[str, Any]:
+    path = Path(args.session_file).expanduser() if getattr(args, "session_file", None) else default_session_path(env)
+    session = CnblogsSession.from_file(path)
+    post_type = parse_post_type(args.type) if getattr(args, "type", None) else 2
+    return audit_posts(session, post_type, limit=args.limit, fix=bool(args.fix))
+
+
 def _delete(args: argparse.Namespace, env: Mapping[str, str]) -> dict[str, Any]:
     path = Path(args.session_file).expanduser() if getattr(args, "session_file", None) else default_session_path(env)
     session = CnblogsSession.from_file(path)
@@ -1992,6 +2137,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_list.add_argument("--limit", type=int, default=10)
     p_list.add_argument("--page", type=int, default=1)
     p_list.set_defaults(handler=_list)
+
+    p_audit = sub.add_parser("audit", parents=[common], help="审计最近文章/随笔的 SOP 字段完整性，可安全修复 RSS/主页显示/评论")
+    p_audit.add_argument("--type", choices=["article", "post", "文章", "随笔"], default="article")
+    p_audit.add_argument("--limit", type=int, default=10)
+    p_audit.add_argument("--fix", action="store_true", help="自动开启缺失的 RSS、博客主页显示和评论")
+    p_audit.set_defaults(handler=_audit)
 
     p_upload = sub.add_parser("upload-image", parents=[common], help="上传图片到博客园图床并返回 URL")
     p_upload.add_argument("--file", required=True)

@@ -89,6 +89,8 @@ python scripts/generate.py verify --post-id 12345678 --strict
 python scripts/generate.py verify --post-id 12345678 --strict --browser   # 浏览器检查 naturalWidth（需 Playwright + Chromium）
 python scripts/generate.py upload-image --file cover.png
 python scripts/generate.py list --type article --limit 10
+python scripts/generate.py audit --type article --limit 10            # 审计最近内容的 SOP 字段完整性
+python scripts/generate.py audit --type article --limit 10 --fix      # 安全补齐 RSS、主页显示和评论开关
 python scripts/generate.py delete --post-id 12345678     # 仅清理测试内容
 ```
 
@@ -100,9 +102,12 @@ python scripts/generate.py delete --post-id 12345678     # 仅清理测试内容
 
 - `isPublished=true`、`isDraft=false`、公开访问、Markdown 正文；
 - `--strict` 时检查摘要、slug、标签数量、合集、题图、AIGC、主页显示、评论、RSS；随笔检查网站分类与首页候选；
-- 公开页（`https://www.cnblogs.com/badhope/...`）HTTP 200、标题存在；题图存在时检查 `og:image` 与 `featuredImage` 一致；
-- 正文图片在公开页出现且为博客园图床 URL，逐张 HTTP 检查可访问；禁止仓库直链；
+- 公开页（`https://www.cnblogs.com/badhope/...`）HTTP 200、标题存在，正文第一行不重复标题；题图存在时检查 `og:image` 与 `featuredImage` 一致；
+- `--strict` 时检查正文里的每张图片都出现在公开页；所有正文图片必须是博客园图床 URL，并逐张 HTTP 检查可访问；禁止仓库直链；
 - `--browser` 时用浏览器检查 `#cnblogs_post_body img` 的 `complete` 和 `naturalWidth > 0`。
+- 新文章刚发布时公开页可能短暂 404，复检会自动重试最多 4 次（约 4.5 秒）；仍失败才报失败。
+
+`audit` 会扫描最近的文章/随笔，报告缺失的 SOP 字段；带 `--fix` 时只自动补齐安全的开关类字段（RSS、博客主页显示、评论），不会改动正文、标题、摘要或分类。
 
 ## 输出与错误
 

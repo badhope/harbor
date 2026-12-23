@@ -419,3 +419,60 @@ def test_upload_image_rejects_non_image(tmp_path, capsys):
     cnblogs.save_session(session_path, [{"name": "x", "value": "y", "domain": ".cnblogs.com", "path": "/"}])
     assert cnblogs.main(["upload-image", "--file", str(target), "--session-file", str(session_path)], environ={}) == 1
     assert "不是图片文件" in capsys.readouterr().err
+
+def test_audit_reports_issues_and_fix_updates_safe_fields(monkeypatch):
+    session = FakeSession()
+    session.post.update(
+        {
+            "title": "文章标题",
+            "postBody": f"正文\n\n![a]({IMG1})\n\n![b]({IMG2})",
+            "description": "摘要",
+            "entryName": "valid-slug",
+            "tags": ["a", "b", "c", "d", "e", "f", "g", "h"],
+            "collectionIds": [45581],
+            "featuredImage": COVER,
+            "isAigc": True,
+            "displayOnHomePage": False,
+            "isAllowComments": False,
+            "includeInMainSyndication": False,
+        }
+    )
+    before = cnblogs.audit_posts(session, 2, limit=1, fix=False)
+    assert before["posts"][0]["issues"] == ["未开启博客主页显示", "未开启评论", "未开启 RSS 聚合"]
+    after = cnblogs.audit_posts(session, 2, limit=1, fix=True)
+    assert after["fixed_count"] == 1
+    assert "已开启 RSS" in after["posts"][0]["fixed_fields"]
+    assert session.saved[-1]["includeInMainSyndication"] is True
+    assert session.saved[-1]["displayOnHomePage"] is True
+    assert session.saved[-1]["isAllowComments"] is True
+
+
+def test_verify_strict_fails_when_a_body_image_is_missing_on_public_page(monkeypatch):
+    html = (
+        f'<meta property="og:image" content="{COVER}">'
+        f'<div id="cnblogs_post_body"><img src="{IMG1}"></div>'
+    )
+    monkeypatch.setattr(cnblogs, "_public_get", lambda url: (200, html, url))
+    monkeypatch.setattr(cnblogs, "_image_http_ok", lambda url: (True, ""))
+    spec = cnblogs._new_spec()
+    cnblogs.apply_article_overrides(spec, _article())
+    post = cnblogs.build_post_payload(
+        cnblogs._new_template_for(2),
+        spec,
+        draft=False,
+        resolved={"collection_ids": [45581], "category_ids": [], "site_category_id": None},
+        warnings=[],
+    )
+    post.update(
+        {
+            "id": 10,
+            "isPublished": True,
+            "isDraft": False,
+            "url": "https://www.cnblogs.com/badhope/articles/10/cnblogs-publish-api",
+        }
+    )
+    session = FakeSession(post=post)
+    result = cnblogs.verify_post(session, 10, post_type=2, strict=True)
+    assert result["ok"] is False
+    assert result["checks"]["content_images_on_page"]["ok"] is False
+    assert IMG2 in result["checks"]["content_images_on_page"]["detail"]
