@@ -71,6 +71,12 @@ _REMOTE_CONTENT_TOOL_NAMES: frozenset[str] = frozenset(
         "browser_type",
         "browser_back",
         "browser_get_text",
+        "browser_human_click",
+        "browser_press_key",
+        "browser_scroll",
+        "browser_select_tab",
+        "browser_tabs",
+        "browser_wait",
     }
 )
 

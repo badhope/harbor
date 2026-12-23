@@ -216,6 +216,7 @@ async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
             timeout_ms=_cfg_int("timeout_ms", 30000),
             viewport={"width": _cfg_int("viewport_width", 1280), "height": _cfg_int("viewport_height", 720)},
             cdp_url=_cfg_str("cdp_url"),
+            ignore_https_errors=_cfg_bool("ignore_https_errors", False),
             allow_unguarded_cdp=_cfg_bool("allow_unguarded_cdp", False),
             url_guard=validate_browser_url,
             egress_resolver=resolve_browser_egress,

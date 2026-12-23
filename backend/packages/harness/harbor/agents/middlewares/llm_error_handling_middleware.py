@@ -992,13 +992,14 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
 
     @staticmethod
     def _can_fallback(reason: str) -> bool:
-        """Only provider-availability failures may switch models.
+        """Switch on provider availability or quota exhaustion.
 
-        Context overflow, auth, quota and generic (often request-shape) errors
-        are deterministic for the payload or the deployment, not proof that the
-        provider is down; retrying another model would hide the real problem.
+        Quota switching is needed for free-model pools where each backing
+        account has a daily cap and the operator configures fallbacks across
+        accounts/models. Context overflow, auth and generic request-shape
+        errors stay model-specific and are not masked.
         """
-        return reason in {"transient", "burst_rate", "empty_response"}
+        return reason in {"transient", "burst_rate", "empty_response", "quota"}
 
     def _fallback_state(self, request: ModelRequest) -> _ModelFallbackState:
         """Return this run's fallback progress, creating it in the run context.

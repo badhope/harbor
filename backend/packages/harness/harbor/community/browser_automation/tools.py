@@ -153,6 +153,7 @@ def _resolve_session(runtime: Runtime, cfg: dict) -> _SessionLease:
         timeout_ms=timeout_ms,
         viewport={"width": width, "height": height},
         cdp_url=cdp_url,
+        ignore_https_errors=_as_bool(cfg.get("ignore_https_errors"), False),
         allow_unguarded_cdp=_as_bool(cfg.get("allow_unguarded_cdp"), False),
         url_guard=validate_browser_url,
         egress_resolver=resolve_browser_egress,
@@ -288,6 +289,7 @@ async def navigate_and_capture(*, thread_id: str | None, url: str, outputs_path:
         timeout_ms=_as_int(cfg.get("timeout_ms"), 30000),
         viewport={"width": _as_int(cfg.get("viewport_width"), 1280), "height": _as_int(cfg.get("viewport_height"), 720)},
         cdp_url=_as_str(cfg.get("cdp_url")),
+        ignore_https_errors=_as_bool(cfg.get("ignore_https_errors"), False),
         allow_unguarded_cdp=_as_bool(cfg.get("allow_unguarded_cdp"), False),
         url_guard=validate_browser_url,
         egress_resolver=resolve_browser_egress,
@@ -370,6 +372,124 @@ async def browser_click_tool(runtime: Runtime, ref: int, tool_call_id: Annotated
     except Exception as e:
         logger.error(f"browser_click failed: {e}")
         return _tool_message(f"Error: could not click element [{ref}]: {e}", tool_call_id)
+
+
+@tool("browser_human_click", parse_docstring=True)
+async def browser_human_click_tool(runtime: Runtime, ref: int, tool_call_id: Annotated[str, InjectedToolCallId]) -> Command:
+    """Click an element with human-like mouse movement and a jittered press point.
+
+    Prefer this over browser_click when a page shows CAPTCHA/risk-control
+    widgets or when the site rejects instant synthetic clicks. It scrolls the
+    element into view, moves the pointer along a curved path with small tremor
+    and natural timing, then presses slightly off-center.
+
+    Args:
+        ref: The element reference number to click.
+    """
+    try:
+        with _resolve_session(runtime, await _launch_config()) as session:
+            snapshot = await session.human_click(ref)
+            screenshot = await _capture_step_screenshot(runtime, session, "human-click")
+            return _snapshot_command(runtime, session, snapshot, tool_call_id, f"Human-like clicked element [{ref}].", screenshot)
+    except Exception as e:
+        logger.error(f"browser_human_click failed: {e}")
+        return _tool_message(f"Error: could not human-click element [{ref}]: {e}", tool_call_id)
+
+
+@tool("browser_scroll", parse_docstring=True)
+async def browser_scroll_tool(
+    runtime: Runtime,
+    tool_call_id: Annotated[str, InjectedToolCallId],
+    direction: str = "down",
+    amount: int = 600,
+) -> Command:
+    """Scroll the current page or scrollable container and return a fresh snapshot.
+
+    Args:
+        direction: One of down, up, left, right.
+        amount: Pixels to scroll, clamped between 50 and 5000.
+    """
+    try:
+        with _resolve_session(runtime, await _launch_config()) as session:
+            snapshot = await session.scroll(direction=direction, amount=amount)
+            screenshot = await _capture_step_screenshot(runtime, session, "scroll")
+            return _snapshot_command(runtime, session, snapshot, tool_call_id, f"Scrolled {direction} by {amount}px.", screenshot)
+    except Exception as e:
+        logger.error(f"browser_scroll failed: {e}")
+        return _tool_message(f"Error: could not scroll page: {e}", tool_call_id)
+
+
+@tool("browser_press_key", parse_docstring=True)
+async def browser_press_key_tool(runtime: Runtime, key: str, tool_call_id: Annotated[str, InjectedToolCallId]) -> Command:
+    """Press a keyboard key on the current page, e.g. Enter, Escape, Tab, PageDown.
+
+    Args:
+        key: Playwright key name such as Enter, Escape, Tab, ArrowDown, PageDown, Control+A.
+    """
+    try:
+        with _resolve_session(runtime, await _launch_config()) as session:
+            snapshot = await session.press_key(key)
+            screenshot = await _capture_step_screenshot(runtime, session, "key")
+            return _snapshot_command(runtime, session, snapshot, tool_call_id, f"Pressed key {key}.", screenshot)
+    except Exception as e:
+        logger.error(f"browser_press_key failed: {e}")
+        return _tool_message(f"Error: could not press key {key}: {e}", tool_call_id)
+
+
+@tool("browser_wait", parse_docstring=True)
+async def browser_wait_tool(
+    runtime: Runtime,
+    tool_call_id: Annotated[str, InjectedToolCallId],
+    text: str | None = None,
+    timeout_ms: int = 1500,
+) -> Command:
+    """Wait for page content to appear or for a bounded delay, then return a snapshot.
+
+    Args:
+        text: Optional visible text to wait for. When omitted, waits for timeout_ms.
+        timeout_ms: Maximum wait in milliseconds, clamped to 0–30000.
+    """
+    try:
+        with _resolve_session(runtime, await _launch_config()) as session:
+            snapshot = await session.wait_for(timeout_ms=timeout_ms, text=text)
+            screenshot = await _capture_step_screenshot(runtime, session, "wait")
+            prefix = f"Saw text {text!r}." if text else f"Waited {timeout_ms}ms."
+            return _snapshot_command(runtime, session, snapshot, tool_call_id, prefix, screenshot)
+    except Exception as e:
+        logger.error(f"browser_wait failed: {e}")
+        return _tool_message(f"Error: browser wait failed: {e}", tool_call_id)
+
+
+@tool("browser_tabs")
+async def browser_tabs_tool(runtime: Runtime, tool_call_id: Annotated[str, InjectedToolCallId]) -> Command:
+    """List open tabs in the current browser session with their index, title, URL and active state."""
+    try:
+        with _resolve_session(runtime, await _launch_config()) as session:
+            tabs = await session.tabs()
+        if not tabs:
+            return _tool_message("No open tabs.", tool_call_id)
+        lines = [f"{'*' if tab.active else ' '} [{tab.index}] {tab.title or '(untitled)'} — {tab.url}" for tab in tabs]
+        return _tool_message("\n".join(lines), tool_call_id)
+    except Exception as e:
+        logger.error(f"browser_tabs failed: {e}")
+        return _tool_message(f"Error: could not list browser tabs: {e}", tool_call_id)
+
+
+@tool("browser_select_tab", parse_docstring=True)
+async def browser_select_tab_tool(runtime: Runtime, index: int, tool_call_id: Annotated[str, InjectedToolCallId]) -> Command:
+    """Switch to another open tab by its index from browser_tabs and return its snapshot.
+
+    Args:
+        index: Zero-based tab index reported by browser_tabs.
+    """
+    try:
+        with _resolve_session(runtime, await _launch_config()) as session:
+            snapshot = await session.select_tab(index)
+            screenshot = await _capture_step_screenshot(runtime, session, "select-tab")
+            return _snapshot_command(runtime, session, snapshot, tool_call_id, f"Switched to tab [{index}].", screenshot)
+    except Exception as e:
+        logger.error(f"browser_select_tab failed: {e}")
+        return _tool_message(f"Error: could not select tab [{index}]: {e}", tool_call_id)
 
 
 @tool("browser_type", parse_docstring=True)

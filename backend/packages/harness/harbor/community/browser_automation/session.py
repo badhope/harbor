@@ -312,6 +312,7 @@ class BrowserSession:
         timeout_ms: int,
         viewport: dict[str, int],
         cdp_url: str | None = None,
+        ignore_https_errors: bool = False,
         url_guard: Callable[[str], str | None] | None = None,
         egress_resolver: EgressResolver | None = None,
         on_activity: Callable[[], None] | None = None,
@@ -341,6 +342,7 @@ class BrowserSession:
         # launching a private headless instance. The user watches the agent
         # drive their own visible browser, with their real login sessions.
         self._cdp_url = cdp_url
+        self._ignore_https_errors = ignore_https_errors
         self._on_activity = on_activity
         self._activity_lock = threading.Lock()
         self._active_refs = 0
@@ -465,7 +467,11 @@ class BrowserSession:
                 self._browser = await self._playwright.chromium.launch(headless=self._headless, proxy=await self._egress_proxy_settings())
             # device_scale_factor=2 renders screenshots at retina density so the
             # panel stays crisp when the image is scaled up to fill the view.
-            self._context = await self._browser.new_context(viewport=self._viewport, device_scale_factor=2)
+            self._context = await self._browser.new_context(
+                viewport=self._viewport,
+                device_scale_factor=2,
+                ignore_https_errors=self._ignore_https_errors,
+            )
             self._context.set_default_timeout(self._timeout_ms)
             await self._install_request_guard()
             self._set_active_page(await self._context.new_page())
@@ -605,6 +611,97 @@ class BrowserSession:
             if not _is_playwright_timeout_error(exc):
                 raise
 
+        return await self._snapshot_impl(page)
+
+    async def _human_click(self, ref: int) -> PageSnapshot:
+        page = await self._ensure_page()
+        selector = f'[data-harbor-ref="{ref}"]'
+        base = page.locator(selector)
+        if await base.count() == 0:
+            raise RuntimeError(f"element [{ref}] is no longer on the page; call browser_snapshot to get fresh refs")
+        locator = base.first
+        try:
+            await locator.scroll_into_view_if_needed(timeout=_CLICK_TIMEOUT_MS)
+            box = await locator.bounding_box(timeout=_CLICK_TIMEOUT_MS)
+        except Exception as exc:
+            if not _is_playwright_timeout_error(exc):
+                raise
+            raise RuntimeError(f"element [{ref}] was not visible within {_CLICK_TIMEOUT_MS // 1000}s; the page may have changed — call browser_snapshot and retry") from exc
+        if not box:
+            raise RuntimeError(f"element [{ref}] has no clickable area; call browser_snapshot and retry")
+        vw = float(self._viewport.get("width", 1280))
+        vh = float(self._viewport.get("height", 720))
+        # Aim at a slightly jittered point inside the middle of the element rather
+        # than its exact geometric center, then move there along a human-like
+        # curved, trembling path before pressing the mouse.
+        spread_x = min(float(box["width"]) * 0.22, 6.0)
+        spread_y = min(float(box["height"]) * 0.22, 5.0)
+        target_x = float(box["x"]) + float(box["width"]) / 2 + random.uniform(-spread_x, spread_x)
+        target_y = float(box["y"]) + float(box["height"]) / 2 + random.uniform(-spread_y, spread_y)
+        await self._human_move(page, max(0.0, min(vw, target_x)), max(0.0, min(vh, target_y)), vw, vh)
+        await asyncio.sleep(random.uniform(0.06, 0.14))
+        await page.mouse.down()
+        await asyncio.sleep(random.uniform(0.07, 0.13))
+        await page.mouse.up()
+        try:
+            await page.wait_for_load_state("domcontentloaded", timeout=_POST_CLICK_LOAD_TIMEOUT_MS)
+        except Exception as exc:
+            if not _is_playwright_timeout_error(exc):
+                raise
+        return await self._snapshot_impl(page)
+
+    async def _scroll(self, direction: str, amount: int) -> PageSnapshot:
+        page = await self._ensure_page()
+        vw = float(self._viewport.get("width", 1280))
+        vh = float(self._viewport.get("height", 720))
+        amount = max(50, min(int(amount), 5000))
+        deltas = {
+            "down": (0, amount),
+            "up": (0, -amount),
+            "left": (-amount, 0),
+            "right": (amount, 0),
+        }
+        key = direction.strip().lower()
+        if key not in deltas:
+            raise ValueError("direction must be one of: down, up, left, right")
+        dx, dy = deltas[key]
+        # Put the pointer near the middle so wheel events land on the page's
+        # main scroll container instead of wherever a prior hover left it.
+        await page.mouse.move(vw / 2, vh / 2)
+        await page.mouse.wheel(dx, dy)
+        await page.wait_for_timeout(180)
+        return await self._snapshot_impl(page)
+
+    async def _press_key(self, key: str) -> PageSnapshot:
+        page = await self._ensure_page()
+        key = key.strip()
+        if not key:
+            raise ValueError("key must not be empty")
+        await page.keyboard.press(key)
+        try:
+            await page.wait_for_load_state("domcontentloaded", timeout=_POST_CLICK_LOAD_TIMEOUT_MS)
+        except Exception as exc:
+            if not _is_playwright_timeout_error(exc):
+                raise
+        return await self._snapshot_impl(page)
+
+    async def _wait_for(self, *, timeout_ms: int, text: str | None = None) -> PageSnapshot:
+        page = await self._ensure_page()
+        timeout_ms = max(0, min(int(timeout_ms), 30000))
+        if text:
+            try:
+                await page.get_by_text(text, exact=False).first.wait_for(state="visible", timeout=timeout_ms)
+            except Exception as exc:
+                if _is_playwright_timeout_error(exc):
+                    raise RuntimeError(f"text {text!r} did not appear within {timeout_ms / 1000:.1f}s") from exc
+                raise
+        else:
+            await page.wait_for_timeout(timeout_ms)
+        return await self._snapshot_impl(page)
+
+    async def _select_tab(self, index: int) -> PageSnapshot:
+        await self._activate_tab(index)
+        page = await self._ensure_page()
         return await self._snapshot_impl(page)
 
     async def _type(self, ref: int, text: str, submit: bool) -> PageSnapshot:
@@ -942,6 +1039,26 @@ class BrowserSession:
         with self._activity():
             return await self._loop.run(self._click(ref))
 
+    async def human_click(self, ref: int) -> PageSnapshot:
+        with self._activity():
+            return await self._loop.run(self._human_click(ref))
+
+    async def scroll(self, direction: str = "down", amount: int = 600) -> PageSnapshot:
+        with self._activity():
+            return await self._loop.run(self._scroll(direction, amount))
+
+    async def press_key(self, key: str) -> PageSnapshot:
+        with self._activity():
+            return await self._loop.run(self._press_key(key))
+
+    async def wait_for(self, *, timeout_ms: int = 1000, text: str | None = None) -> PageSnapshot:
+        with self._activity():
+            return await self._loop.run(self._wait_for(timeout_ms=timeout_ms, text=text))
+
+    async def select_tab(self, index: int) -> PageSnapshot:
+        with self._activity():
+            return await self._loop.run(self._select_tab(index))
+
     async def type_text(self, ref: int, text: str, submit: bool = False) -> PageSnapshot:
         with self._activity():
             return await self._loop.run(self._type(ref, text, submit))
@@ -1051,6 +1168,7 @@ class BrowserSessionManager:
         timeout_ms: int = 30000,
         viewport: dict[str, int] | None = None,
         cdp_url: str | None = None,
+        ignore_https_errors: bool = False,
         allow_unguarded_cdp: bool = False,
         url_guard: Callable[[str], str | None] | None = None,
         egress_resolver: EgressResolver | None = None,
@@ -1077,6 +1195,7 @@ class BrowserSessionManager:
                     timeout_ms=timeout_ms,
                     viewport=viewport or {"width": 1280, "height": 720},
                     cdp_url=cdp_url,
+                    ignore_https_errors=ignore_https_errors,
                     url_guard=url_guard,
                     egress_resolver=egress_resolver,
                     on_activity=lambda: self._touch_session(key),

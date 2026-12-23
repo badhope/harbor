@@ -225,6 +225,44 @@ class TestBrowserTools:
             result = await tools.browser_click_tool.coroutine(runtime=_runtime(), ref=9, tool_call_id="t1")
         assert result.update["messages"][0].content.startswith("Error: could not click element [9]")
 
+    async def test_human_click_returns_updated_snapshot(self):
+        session = MagicMock()
+        session.human_click = AsyncMock(return_value=_snapshot())
+        ctx, _ = await self._patch_session(session)
+        with ctx, patch.object(tools, "_get_tool_config", return_value={}):
+            result = await tools.browser_human_click_tool.coroutine(runtime=_runtime(), ref=3, tool_call_id="t1")
+        assert "Human-like clicked element [3]." in result.update["messages"][0].content
+        session.human_click.assert_awaited_once_with(3)
+
+    async def test_scroll_and_key_and_wait_and_tabs_tools(self):
+        session = MagicMock()
+        session.scroll = AsyncMock(return_value=_snapshot())
+        session.press_key = AsyncMock(return_value=_snapshot())
+        session.wait_for = AsyncMock(return_value=_snapshot())
+        session.select_tab = AsyncMock(return_value=_snapshot())
+        session.tabs = AsyncMock(
+            return_value=[
+                SimpleNamespace(index=0, url="https://a.test/", title="A", active=False),
+                SimpleNamespace(index=1, url="https://b.test/", title="B", active=True),
+            ]
+        )
+        ctx, _ = await self._patch_session(session)
+        with ctx, patch.object(tools, "_get_tool_config", return_value={}):
+            scrolled = await tools.browser_scroll_tool.coroutine(runtime=_runtime(), direction="down", amount=400, tool_call_id="t1")
+            keyed = await tools.browser_press_key_tool.coroutine(runtime=_runtime(), key="Enter", tool_call_id="t2")
+            waited = await tools.browser_wait_tool.coroutine(runtime=_runtime(), text="Done", timeout_ms=2500, tool_call_id="t3")
+            tabs = await tools.browser_tabs_tool.coroutine(runtime=_runtime(), tool_call_id="t4")
+            selected = await tools.browser_select_tab_tool.coroutine(runtime=_runtime(), index=1, tool_call_id="t5")
+        assert "Scrolled down by 400px." in scrolled.update["messages"][0].content
+        assert "Pressed key Enter." in keyed.update["messages"][0].content
+        assert "Saw text 'Done'." in waited.update["messages"][0].content
+        assert "* [1] B — https://b.test/" in tabs.update["messages"][0].content
+        assert "Switched to tab [1]." in selected.update["messages"][0].content
+        session.scroll.assert_awaited_once_with(direction="down", amount=400)
+        session.press_key.assert_awaited_once_with("Enter")
+        session.wait_for.assert_awaited_once_with(timeout_ms=2500, text="Done")
+        session.select_tab.assert_awaited_once_with(1)
+
     async def test_type_with_submit(self):
         session = MagicMock()
         session.type_text = AsyncMock(return_value=_snapshot())
@@ -548,6 +586,67 @@ async def test_click_fast_fails_on_stale_ref_without_blocking():
         await session._click(7)
 
     page.locator.assert_called_once_with('[data-harbor-ref="7"]')
+
+
+@pytest.mark.asyncio
+async def test_human_click_moves_mouse_and_presses_off_center():
+    session = BrowserSession(
+        MagicMock(),
+        headless=True,
+        timeout_ms=30000,
+        viewport={"width": 1000, "height": 500},
+    )
+    first = MagicMock()
+    first.scroll_into_view_if_needed = AsyncMock()
+    first.bounding_box = AsyncMock(return_value={"x": 100, "y": 200, "width": 80, "height": 40})
+    locator = MagicMock()
+    locator.count = AsyncMock(return_value=1)
+    locator.first = first
+    page = MagicMock()
+    page.locator = MagicMock(return_value=locator)
+    page.wait_for_load_state = AsyncMock(side_effect=PlaywrightTimeoutError("no load"))
+    page.mouse = MagicMock()
+    page.mouse.move = AsyncMock()
+    page.mouse.down = AsyncMock()
+    page.mouse.up = AsyncMock()
+    session._ensure_page = AsyncMock(return_value=page)
+    session._snapshot_impl = AsyncMock(return_value=_snapshot())
+    session._human_move = AsyncMock()
+
+    result = await session._human_click(1)
+
+    assert result.url == "https://example.com/"
+    session._human_move.assert_awaited_once()
+    args = session._human_move.await_args.args
+    assert 100 <= args[1] <= 180 and 200 <= args[2] <= 240
+    page.mouse.down.assert_awaited_once()
+    page.mouse.up.assert_awaited_once()
+    session._snapshot_impl.assert_awaited_once_with(page)
+
+
+@pytest.mark.asyncio
+async def test_scroll_validates_direction_and_moves_pointer():
+    session = BrowserSession(
+        MagicMock(),
+        headless=True,
+        timeout_ms=30000,
+        viewport={"width": 1000, "height": 500},
+    )
+    page = MagicMock()
+    page.mouse = MagicMock()
+    page.mouse.move = AsyncMock()
+    page.mouse.wheel = AsyncMock()
+    page.wait_for_timeout = AsyncMock()
+    session._ensure_page = AsyncMock(return_value=page)
+    session._snapshot_impl = AsyncMock(return_value=_snapshot())
+
+    result = await session._scroll("down", 99999)
+
+    assert result.url == "https://example.com/"
+    page.mouse.move.assert_awaited_once_with(500.0, 250.0)
+    page.mouse.wheel.assert_awaited_once_with(0, 5000)
+    with pytest.raises(ValueError, match="direction"):
+        await session._scroll("sideways", 100)
 
 
 @pytest.mark.asyncio

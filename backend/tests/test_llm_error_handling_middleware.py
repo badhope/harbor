@@ -3960,6 +3960,25 @@ def test_async_transient_failure_switches_to_fallback(monkeypatch: pytest.Monkey
     assert events[0]["reason"] == "transient"
 
 
+def test_quota_exhaustion_switches_to_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    middleware = _fallback_middleware("backup")
+    seen: list[str] = []
+
+    async def handler(request: _FallbackRequest) -> AIMessage:
+        name = request.model.model_name
+        seen.append(name)
+        if name == "primary":
+            raise FakeError("insufficient_quota", status_code=429, code="insufficient_quota")
+        return AIMessage(content="ok")
+
+    monkeypatch.setattr("langgraph.config.get_stream_writer", lambda: lambda _payload: None)
+    result = asyncio.run(middleware.awrap_model_call(_FallbackRequest(model=_FallbackModel("primary")), handler))
+
+    assert isinstance(result, AIMessage)
+    assert result.content == "ok"
+    assert seen == ["primary", "backup"]
+
+
 def test_sync_open_circuit_uses_fallback_without_calling_primary(monkeypatch: pytest.MonkeyPatch) -> None:
     middleware = _fallback_middleware("backup")
     middleware._circuit_state = "open"
