@@ -61,13 +61,9 @@ class ReplyLocaleResolver:
 # Platform names in replies; zh-CN uses the web UI's Chinese names where it has them.
 _PROVIDER_NAMES: dict[str, dict[str, str]] = {
     "en-US": {
-        "buzz": "Buzz",
         "dingtalk": "DingTalk",
-        "discord": "Discord",
         "feishu": "Feishu",
         "qq": "QQ",
-        "slack": "Slack",
-        "telegram": "Telegram",
         "wechat": "WeChat",
         "wecom": "WeCom",
     },

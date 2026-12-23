@@ -18,7 +18,7 @@ Harbor (**D**eep **E**xploration and **E**fficient **R**esearch **Flow**) is an
 open-source **super-agent harness** built on LangGraph. A single "lead agent" orchestrates
 **sub-agents**, **persistent memory**, **sandboxed code execution**, and **extensible
 skills/tools** — all isolated per conversation thread. The frontend is a Next.js chat UI;
-external IM platforms (Feishu, Slack, Telegram, Discord, DingTalk) bridge into the *same*
+external IM platforms (Feishu, DingTalk, WeChat, WeCom, QQ) bridge into the *same*
 agent through the Gateway.
 
 ---

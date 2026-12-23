@@ -195,8 +195,8 @@ function getHeaderCopy(locale: LandingLocale, docsLang: LandingDocsLang) {
         {
           title: isZh ? "IM 渠道" : "IM Channels",
           description: isZh
-            ? "通过 Gateway 接入飞书、Slack 与 Telegram"
-            : "Connect Lark, Slack, and Telegram via Gateway",
+            ? "通过 Gateway 接入飞书、企业微信与 QQ"
+            : "Connect Lark, WeCom, and QQ via Gateway",
           href: `/${docsLang}/docs/application/configuration`,
           icon: MessageCircle,
         },

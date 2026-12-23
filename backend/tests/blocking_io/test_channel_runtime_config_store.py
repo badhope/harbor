@@ -65,7 +65,7 @@ def _make_request(tmp_path, store=None) -> Request:
     app.state.channel_connections_config = ChannelConnectionsConfig.model_validate(
         {
             "enabled": True,
-            "slack": {"enabled": True},
+            "qq": {"enabled": True},
         }
     )
     # No channel_connection_repo is set: _get_repository's isinstance gate then
@@ -83,17 +83,17 @@ async def test_configure_runtime_channel_does_not_block_event_loop(tmp_path) -> 
     request = await asyncio.to_thread(_make_request, tmp_path)
 
     response = await configure_channel_provider_runtime(
-        "slack",
-        ChannelRuntimeConfigRequest(values={"bot_token": "xoxb-ui", "app_token": "xapp-ui"}),
+        "qq",
+        ChannelRuntimeConfigRequest(values={"app_id": "ui-app", "client_secret": "ui-secret"}),
         request,
     )
 
-    assert response.provider == "slack"
+    assert response.provider == "qq"
     store = request.app.state.channel_runtime_config_store
-    assert await asyncio.to_thread(store.get_provider_config, "slack") == {
+    assert await asyncio.to_thread(store.get_provider_config, "qq") == {
         "enabled": True,
-        "bot_token": "xoxb-ui",
-        "app_token": "xapp-ui",
+        "app_id": "ui-app",
+        "client_secret": "ui-secret",
     }
 
 
@@ -102,14 +102,14 @@ async def test_disconnect_runtime_channel_does_not_block_event_loop(tmp_path) ->
     store = request.app.state.channel_runtime_config_store
     await asyncio.to_thread(
         store.set_provider_config,
-        "slack",
-        {"enabled": True, "bot_token": "xoxb-ui", "app_token": "xapp-ui"},
+        "qq",
+        {"enabled": True, "app_id": "ui-app", "client_secret": "ui-secret"},
     )
 
-    response = await disconnect_channel_provider_runtime("slack", request)
+    response = await disconnect_channel_provider_runtime("qq", request)
 
-    assert response.provider == "slack"
-    assert await asyncio.to_thread(store.get_provider_config, "slack") == {
+    assert response.provider == "qq"
+    assert await asyncio.to_thread(store.get_provider_config, "qq") == {
         "enabled": False,
         "_runtime_disabled": True,
     }
@@ -122,8 +122,8 @@ async def test_runtime_config_store_file_is_owner_only(tmp_path) -> None:
 
     await asyncio.to_thread(
         store.set_provider_config,
-        "slack",
-        {"enabled": True, "bot_token": "xoxb-ui", "app_token": "xapp-ui"},
+        "qq",
+        {"enabled": True, "app_id": "ui-app", "client_secret": "ui-secret"},
     )
 
     mode = await asyncio.to_thread(lambda: path.stat().st_mode & 0o777)
@@ -146,8 +146,8 @@ async def test_runtime_config_store_overwrites_loose_existing_file(tmp_path) -> 
     store = await asyncio.to_thread(ChannelRuntimeConfigStore, path)
     await asyncio.to_thread(
         store.set_provider_config,
-        "slack",
-        {"enabled": True, "bot_token": "xoxb-ui"},
+        "qq",
+        {"enabled": True, "app_id": "ui-app", "client_secret": "ui-secret"},
     )
 
     mode = await asyncio.to_thread(lambda: path.stat().st_mode & 0o777)
@@ -175,7 +175,7 @@ async def test_runtime_config_store_chmod_failure_is_logged_not_fatal(tmp_path, 
 
     def _save_with_failing_temp_chmod() -> None:
         with caplog.at_level(logging.DEBUG, logger="app.channels.runtime_config_store"), mock.patch.object(Path, "chmod", chmod_spy):
-            store.set_provider_config("slack", {"enabled": True, "bot_token": "xoxb-ui"})
+            store.set_provider_config("qq", {"enabled": True, "app_id": "ui-app", "client_secret": "ui-secret"})
 
     await asyncio.to_thread(_save_with_failing_temp_chmod)
 
@@ -183,7 +183,7 @@ async def test_runtime_config_store_chmod_failure_is_logged_not_fatal(tmp_path, 
     if os.name != "nt":  # chmod cannot express owner-only modes on Windows
         mode = await asyncio.to_thread(lambda: path.stat().st_mode & 0o777)
         assert mode == 0o600
-    assert await asyncio.to_thread(store.get_provider_config, "slack") == {"enabled": True, "bot_token": "xoxb-ui"}
+    assert await asyncio.to_thread(store.get_provider_config, "qq") == {"enabled": True, "app_id": "ui-app", "client_secret": "ui-secret"}
 
 
 def _make_database_store(tmp_path) -> SqlChannelRuntimeConfigStore:
@@ -198,14 +198,14 @@ async def test_database_store_configure_list_and_disconnect_do_not_block_event_l
     request = await asyncio.to_thread(_make_request, tmp_path, store)
 
     configured = await configure_channel_provider_runtime(
-        "slack",
-        ChannelRuntimeConfigRequest(values={"bot_token": "xoxb-ui", "app_token": "xapp-ui"}),
+        "qq",
+        ChannelRuntimeConfigRequest(values={"app_id": "ui-app", "client_secret": "ui-secret"}),
         request,
     )
     listed = await get_channel_providers(request)
-    disconnected = await disconnect_channel_provider_runtime("slack", request)
+    disconnected = await disconnect_channel_provider_runtime("qq", request)
 
     assert configured.configured is True
     assert [provider.configured for provider in listed.providers] == [True]
     assert disconnected.configured is False
-    assert await asyncio.to_thread(store.load_all) == {"slack": {"enabled": False, "_runtime_disabled": True}}
+    assert await asyncio.to_thread(store.load_all) == {"qq": {"enabled": False, "_runtime_disabled": True}}

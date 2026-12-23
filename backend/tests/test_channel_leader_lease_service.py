@@ -13,10 +13,10 @@ from harbor.config.channel_leader_lease_config import ChannelLeaderLeaseConfig, 
 
 
 def test_leader_lease_block_is_stripped_and_exposed():
-    service = ChannelService(channels_config={"leader_lease": {"enabled": True, "lease_seconds": 12, "grace_seconds": 3}, "telegram": {"enabled": False}})
+    service = ChannelService(channels_config={"leader_lease": {"enabled": True, "lease_seconds": 12, "grace_seconds": 3}, "qq": {"enabled": False}})
 
     assert service.leader_lease == ChannelLeaderLeaseConfig(enabled=True, lease_seconds=12, grace_seconds=3)
-    assert service._config == {"telegram": {"enabled": False}}
+    assert service._config == {"qq": {"enabled": False}}
     assert "leader_lease" not in service.get_status()["channels"]
 
 
@@ -33,11 +33,11 @@ def test_malformed_block_raises_the_config_error():
 
 def test_from_app_config_strips_the_block(monkeypatch, tmp_path):
     monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
-    app_config = SimpleNamespace(model_extra={"channels": {"leader_lease": {"enabled": "auto"}, "telegram": {"enabled": False}}})
+    app_config = SimpleNamespace(model_extra={"channels": {"leader_lease": {"enabled": "auto"}, "qq": {"enabled": False}}})
 
     service = ChannelService.from_app_config(app_config)
 
-    assert service._config == {"telegram": {"enabled": False}}
+    assert service._config == {"qq": {"enabled": False}}
     assert service.leader_lease.enabled == "auto"
 
 
@@ -49,7 +49,7 @@ def test_ensure_ready_channels_ignores_non_provider_keys(caplog):
     (before the registry guard it reached ``_start_channel`` and logged
     'Unknown channel type'; silence would hide the typo).
     """
-    service = ChannelService(channels_config={"telegram": {"enabled": False}})
+    service = ChannelService(channels_config={"qq": {"enabled": False}})
     # Simulate a later configure/overlay that put non-provider dicts back into the live config.
     service._config["leader_lease"] = {"enabled": "auto"}
     service._config["telegam"] = {"enabled": True, "bot_token": "x"}
@@ -64,7 +64,7 @@ def test_ensure_ready_channels_ignores_non_provider_keys(caplog):
     warnings = [record.message for record in caplog.records if record.levelname == "WARNING"]
     assert len(warnings) == 1, warnings
     assert warnings[0].startswith("Ignoring channels.telegam:")
-    assert "telegram" in warnings[0]  # the registry is listed so the operator sees the right spelling
+    assert "qq" in warnings[0]  # the registry is listed so the operator sees the right spelling
     assert "leader_lease" not in "\n".join(warnings)
 
 
@@ -80,24 +80,24 @@ def test_enabled_transport_providers_reads_config_yaml_channels():
         "langgraph_url": "http://gw:8001/api",
         "session": {"assistant_id": "lead_agent"},
         "leader_lease": {"enabled": "auto"},
-        "telegram": {"enabled": True, "bot_token": "x"},
-        "slack": {"enabled": False, "bot_token": "y"},
-        "discord": {"enabled": True},
+        "qq": {"enabled": True, "app_id": "x", "client_secret": "s"},
+        "wechat": {"enabled": False, "bot_token": "y"},
+        "wecom": {"enabled": True, "bot_id": "b", "bot_secret": "s"},
         "github": {"enabled": True},
     }
-    assert enabled_transport_providers(_app_config(channels=channels)) == ["discord", "telegram"]
+    assert enabled_transport_providers(_app_config(channels=channels)) == ["qq", "wecom"]
 
 
 def test_enabled_transport_providers_includes_ui_connectable_providers():
-    connections = {"enabled": True, "telegram": {"enabled": True, "bot_username": "bot"}, "feishu": {"enabled": True}, "slack": {"enabled": False}}
-    assert enabled_transport_providers(_app_config(connections=connections)) == ["feishu", "telegram"]
+    connections = {"enabled": True, "qq": {"enabled": True}, "feishu": {"enabled": True}, "wechat": {"enabled": False}}
+    assert enabled_transport_providers(_app_config(connections=connections)) == ["feishu", "qq"]
     # The master switch off: nothing can be connected from the UI.
     connections["enabled"] = False
     assert enabled_transport_providers(_app_config(connections=connections)) == []
 
 
 def test_enabled_transport_providers_merges_both_sources_and_tolerates_doubles():
-    config = _app_config(channels={"discord": {"enabled": True}}, connections={"enabled": True, "telegram": {"enabled": True}})
-    assert enabled_transport_providers(config) == ["discord", "telegram"]
+    config = _app_config(channels={"wecom": {"enabled": True}}, connections={"enabled": True, "qq": {"enabled": True}})
+    assert enabled_transport_providers(config) == ["qq", "wecom"]
     assert enabled_transport_providers(SimpleNamespace()) == []
     assert enabled_transport_providers(SimpleNamespace(model_extra=None)) == []

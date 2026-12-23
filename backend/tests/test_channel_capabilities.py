@@ -19,11 +19,11 @@ from harbor.reflection import resolve_class
 
 _BACKEND_DIR = Path(__file__).resolve().parents[1]
 # Third-party modules the channel implementations import at module level.
-_CHANNEL_SDK_MODULES = ("lark_oapi", "slack_sdk", "telegram", "discord", "dingtalk_stream", "aibot", "websockets", "cryptography", "markdown_to_mrkdwn")
+_CHANNEL_SDK_MODULES = ("lark_oapi", "dingtalk_stream", "aibot", "websockets", "cryptography")
 
 
 def test_catalog_covers_all_transports_and_preserves_the_webhook_boundary():
-    assert set(CHANNEL_DEFINITIONS) == {"buzz", "dingtalk", "discord", "feishu", "github", "qq", "slack", "telegram", "wechat", "wecom"}
+    assert set(CHANNEL_DEFINITIONS) == {"dingtalk", "feishu", "github", "qq", "wechat", "wecom"}
     github = CHANNEL_DEFINITIONS["github"]
     assert github.bind_mode is None
     assert github.uses_transport_lease is False
@@ -34,13 +34,12 @@ def test_catalog_covers_all_transports_and_preserves_the_webhook_boundary():
 
 
 def test_catalog_separates_transport_credentials_from_setup_fields():
-    telegram = CHANNEL_DEFINITIONS["telegram"]
-    assert telegram.bind_mode == "deep_link"
-    assert [field.name for field in telegram.credential_fields] == ["bot_token", "bot_username"]
-    assert [field.name for field in telegram.credential_fields if field.transport_required] == ["bot_token"]
-    buzz = CHANNEL_DEFINITIONS["buzz"]
-    assert [field.name for field in buzz.credential_fields if field.transport_required] == ["relay_url", "private_key"]
-    assert [field.name for field in buzz.credential_fields if field.counts_as_credential] == ["private_key"]
+    feishu = CHANNEL_DEFINITIONS["feishu"]
+    assert feishu.bind_mode == "binding_code"
+    assert [field.name for field in feishu.credential_fields] == ["app_id", "app_secret"]
+    assert [field.name for field in feishu.credential_fields if field.secret] == ["app_secret"]
+    dingtalk = CHANNEL_DEFINITIONS["dingtalk"]
+    assert [field.name for field in dingtalk.credential_fields] == ["client_id", "client_secret"]
     assert CHANNEL_DEFINITIONS["wechat"].setup_mode == "wechat_qr"
 
 

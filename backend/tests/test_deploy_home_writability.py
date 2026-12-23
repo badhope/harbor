@@ -176,7 +176,6 @@ def test_deploy_starts_nightly_without_building(deploy_fixture, use_provisioner)
     ("config", "uv_extras", "missing"),
     [
         ("models:\n- use: langchain_ollama:ChatOllama\n", "redis", "ollama"),
-        ("channels:\n  discord:\n    enabled: true\n", "", "discord"),
         ("", "postgres, discord", "discord"),
     ],
 )

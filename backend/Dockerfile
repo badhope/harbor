@@ -16,7 +16,7 @@ ARG UV_INDEX_URL
 ARG NPM_REGISTRY
 ARG LARK_CLI_NPM_VERSION=1.0.65
 # Optional extras to install (e.g. "postgres" for PostgreSQL support)
-# Usage: docker build --build-arg UV_EXTRAS=postgres,discord ...
+# Usage: docker build --build-arg UV_EXTRAS=postgres,browser ...
 ARG UV_EXTRAS
 
 # Optionally override apt mirror for restricted networks (e.g. APT_MIRROR=mirrors.aliyun.com)

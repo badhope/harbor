@@ -7,7 +7,7 @@ actions) except for the end-to-end failover case, which runs the real loop
 with a 3-second lease.
 
 On ``main`` before the lease existed both services started every enabled
-provider: that duplicate Telegram poller / Discord session is what
+provider: that duplicate QQ poller / WeCom session is what
 ``test_only_the_lease_holder_starts_an_arbitrated_transport`` pins.
 """
 
@@ -93,7 +93,7 @@ def _repo(engine: AsyncEngine) -> SqlChannelLeaseRepository:
     return SqlChannelLeaseRepository(async_sessionmaker(engine, expire_on_commit=False))
 
 
-CHANNELS = {"telegram": {"enabled": True, "bot_token": "t-1"}, "discord": {"enabled": True, "bot_token": "d-1"}, "github": {"enabled": True}}
+CHANNELS = {"qq": {"enabled": True, "app_id": "t-1", "client_secret": "t-secret"}, "wecom": {"enabled": True, "bot_id": "d-1", "bot_secret": "d-secret"}, "github": {"enabled": True}}
 
 
 def _service(engine, owner: str, tmp_path: Path, *, clock=None, channels=None, repo=None, lease_seconds: int = 30, grace_seconds: int = 10, supervise: bool = False) -> ChannelService:
@@ -133,21 +133,21 @@ async def test_only_the_lease_holder_starts_an_arbitrated_transport(engine, tmp_
     await a.start()
     await b.start()
     try:
-        assert _running(a) == {"telegram", "discord", "github"}
+        assert _running(a) == {"qq", "wecom", "github"}
         # GitHub is webhook-driven and stays on every instance; the rest have one transport.
         assert _running(b) == {"github"}
-        assert len([t for t in FakeTransport.started if "bot_token" in t.config]) == 2
+        assert len([t for t in FakeTransport.started if ("app_id" in t.config or "bot_id" in t.config)]) == 2
 
         await _round(a)  # A's renewal reports its transports running
         await _round(b)  # B's refused acquisitions observe A
         for service in (a, b):
             status = service.get_status()["channels"]
-            assert status["telegram"]["running"] is True
-            assert status["telegram"]["leader"] == "A"
+            assert status["qq"]["running"] is True
+            assert status["qq"]["leader"] == "A"
             assert status["github"]["running"] is True and "leader" not in status["github"]
-        assert a.get_status()["channels"]["telegram"]["leader_here"] is True
-        assert b.get_status()["channels"]["telegram"]["leader_here"] is False
-        assert b.leader_of("telegram") == "A" and b.leader_of("github") is None
+        assert a.get_status()["channels"]["qq"]["leader_here"] is True
+        assert b.get_status()["channels"]["qq"]["leader_here"] is False
+        assert b.leader_of("qq") == "A" and b.leader_of("github") is None
     finally:
         await a.stop()
         await b.stop()
@@ -159,15 +159,15 @@ async def test_a_stopping_holder_releases_and_the_peer_takes_over_on_its_next_ro
     await b.start()
     try:
         await a.stop()
-        row = await _lease(engine, "telegram")
+        row = await _lease(engine, "qq")
         assert (row.owner_id, row.lease_expires_at) == ("A", 0.0)  # released, not left to expire
 
         # The new holder starts from its freshly loaded config (credentials saved since it started).
-        b._load_channel_config = lambda name: {"enabled": True, "bot_token": f"{name}-rotated"}
+        b._load_channel_config = lambda name: {"enabled": True, "app_id": f"{name}-rotated", "client_secret": "s"}
         await _round(b)
-        assert _running(b) == {"telegram", "discord", "github"}
-        assert b._channels["telegram"].config["bot_token"] == "telegram-rotated"
-        assert (await _lease(engine, "telegram")).owner_id == "B"
+        assert _running(b) == {"qq", "wecom", "github"}
+        assert b._channels["qq"].config["app_id"] == "qq-rotated"
+        assert (await _lease(engine, "qq")).owner_id == "B"
     finally:
         await b.stop()
 
@@ -177,17 +177,17 @@ async def test_a_lost_lease_stops_the_transport(engine, tmp_path):
     await a.start()
     try:
         async with engine.begin() as conn:  # a peer took the row over (newer epoch)
-            await conn.execute(sa.update(ChannelLeaseRow).where(ChannelLeaseRow.provider == "telegram").values(owner_id="B", epoch=ChannelLeaseRow.epoch + 1))
+            await conn.execute(sa.update(ChannelLeaseRow).where(ChannelLeaseRow.provider == "qq").values(owner_id="B", epoch=ChannelLeaseRow.epoch + 1))
         await _round(a)
-        assert "telegram" not in a._channels
-        assert _running(a) == {"discord", "github"}
+        assert "qq" not in a._channels
+        assert _running(a) == {"wecom", "github"}
         # The next round only observes the peer; it does not reconnect.
         await _round(a)
-        assert "telegram" not in a._channels
-        assert a.get_status()["channels"]["telegram"]["leader"] == "B"
+        assert "qq" not in a._channels
+        assert a.get_status()["channels"]["qq"]["leader"] == "B"
     finally:
         await a.stop()
-    assert (await _lease(engine, "telegram")).owner_id == "B"  # shutdown never releases someone else's lease
+    assert (await _lease(engine, "qq")).owner_id == "B"  # shutdown never releases someone else's lease
 
 
 async def test_unconfirmed_renewals_stop_the_transport_before_a_peer_may_connect(engine, tmp_path):
@@ -203,7 +203,7 @@ async def test_unconfirmed_renewals_stop_the_transport_before_a_peer_may_connect
         repo.renew = unreachable
         clock.now += 10
         await _round(a)
-        assert _running(a) == {"telegram", "discord", "github"}  # one missed renewal is tolerated
+        assert _running(a) == {"qq", "wecom", "github"}  # one missed renewal is tolerated
 
         clock.now += 10  # the next tick would be at the local deadline (1000 + 30)
         await _round(a)
@@ -212,7 +212,7 @@ async def test_unconfirmed_renewals_stop_the_transport_before_a_peer_may_connect
         # stopping at 1020 leaves grace_seconds + one interval of margin.
         assert clock.now + a._leadership.renew_interval + a._leadership.grace_seconds <= 1000 + 30 + 10
         # The row is not released: the database may be the one that is unreachable.
-        assert (await _lease(engine, "telegram")).owner_id == "A"
+        assert (await _lease(engine, "qq")).owner_id == "A"
     finally:
         await a.stop()
 
@@ -222,32 +222,32 @@ async def test_paths_on_a_non_holder_never_start_the_transport(engine, tmp_path)
     await a.start()
     await b.start()
     try:
-        assert await b.ensure_channel_ready("telegram") is False
-        assert await b.restart_channel("telegram", reload_config=False) is False
-        assert b.leader_of("telegram") == "A"
+        assert await b.ensure_channel_ready("qq") is False
+        assert await b.restart_channel("qq", reload_config=False) is False
+        assert b.leader_of("qq") == "A"
         # Runtime config is accepted (the holder's transport serves the provider) but starts nothing here.
-        assert await b.configure_channel("telegram", {"enabled": True, "bot_token": "t-2"}) is True
-        assert b._config["telegram"]["bot_token"] == "t-2"
-        assert await b._start_channel("telegram", {"enabled": True}) is False  # the fence itself
-        assert "telegram" not in b._channels
-        assert len([t for t in FakeTransport.started if t.config.get("bot_token", "").startswith("t-")]) == 1
+        assert await b.configure_channel("qq", {"enabled": True, "app_id": "t-2", "client_secret": "s"}) is True
+        assert b._config["qq"]["app_id"] == "t-2"
+        assert await b._start_channel("qq", {"enabled": True}) is False  # the fence itself
+        assert "qq" not in b._channels
+        assert len([t for t in FakeTransport.started if t.config.get("app_id", "").startswith("t-")]) == 1
     finally:
         await a.stop()
         await b.stop()
 
 
 async def test_a_transport_that_fails_to_stop_keeps_its_lease_on_shutdown(engine, tmp_path):
-    a, b = _service(engine, "A", tmp_path, channels={"telegram": {"enabled": True}}), _service(engine, "B", tmp_path, channels={"telegram": {"enabled": True}})
+    a, b = _service(engine, "A", tmp_path, channels={"qq": {"enabled": True}}), _service(engine, "B", tmp_path, channels={"qq": {"enabled": True}})
     await a.start()
-    FakeTransport.stop_error = ChannelStopTimeout("telegram polling thread still alive")
+    FakeTransport.stop_error = ChannelStopTimeout("qq polling thread still alive")
     with pytest.raises(ExceptionGroup):
         await a.stop()
     FakeTransport.stop_error = None
-    row = await _lease(engine, "telegram")
+    row = await _lease(engine, "qq")
     assert row.owner_id == "A" and row.lease_expires_at > 0  # left to expire: the old socket may still be open
     await b.start()
     try:
-        assert "telegram" not in b._channels
+        assert "qq" not in b._channels
     finally:
         await b.stop()
 
@@ -257,10 +257,10 @@ async def test_removing_a_provider_releases_its_lease_for_a_peer(engine, tmp_pat
     await a.start()
     await b.start()
     try:
-        assert await a.remove_channel("telegram") is True
-        assert (await _lease(engine, "telegram")).lease_expires_at == 0.0
+        assert await a.remove_channel("qq") is True
+        assert (await _lease(engine, "qq")).lease_expires_at == 0.0
         await _round(b)
-        assert "telegram" in _running(b)
+        assert "qq" in _running(b)
     finally:
         await a.stop()
         await b.stop()
@@ -270,10 +270,10 @@ async def test_a_provider_disabled_on_the_holder_is_stopped_and_released_by_supe
     a = _service(engine, "A", tmp_path)
     await a.start()
     try:
-        a._config["discord"] = {"enabled": False}
+        a._config["wecom"] = {"enabled": False}
         await _round(a)
-        assert "discord" not in a._channels
-        assert (await _lease(engine, "discord")).lease_expires_at == 0.0
+        assert "wecom" not in a._channels
+        assert (await _lease(engine, "wecom")).lease_expires_at == 0.0
     finally:
         await a.stop()
 
@@ -284,7 +284,7 @@ async def test_notification_claims_are_left_to_the_holder(engine, tmp_path):
     await b.start()
     try:
         assert a.notification_excluded_providers() == frozenset()
-        assert b.notification_excluded_providers() == frozenset({"telegram", "discord"})
+        assert b.notification_excluded_providers() == frozenset({"qq", "wecom"})
     finally:
         await a.stop()
         await b.stop()
@@ -302,42 +302,42 @@ async def test_a_provider_connected_on_a_peer_is_left_to_it_although_absent_from
     await a.start()
     await b.start()
     try:
-        assert await a.configure_channel("telegram", {"enabled": True, "bot_token": "ui-token"}) is True
-        assert "telegram" in _running(a) and "telegram" not in b._config
+        assert await a.configure_channel("qq", {"enabled": True, "app_id": "ui-token", "client_secret": "s"}) is True
+        assert "qq" in _running(a) and "qq" not in b._config
         await _round(a)  # A's renewal reports its transport running
-        assert "telegram" not in b.notification_excluded_providers()  # before B has seen the lease table
+        assert "qq" not in b.notification_excluded_providers()  # before B has seen the lease table
 
         await _round(b)
-        assert b.notification_excluded_providers() == frozenset({"telegram"})
-        status = b.get_status()["channels"]["telegram"]
+        assert b.notification_excluded_providers() == frozenset({"qq"})
+        status = b.get_status()["channels"]["qq"]
         assert (status["leader"], status["leader_here"], status["running"]) == ("A", False, True)
-        assert "telegram" not in b._channels  # observing never starts anything
+        assert "qq" not in b._channels  # observing never starts anything
 
-        assert await a.remove_channel("telegram") is True  # released: no instance runs it now
+        assert await a.remove_channel("qq") is True  # released: no instance runs it now
         await _round(b)
         assert b.notification_excluded_providers() == frozenset()  # rows settle again (park / fail)
-        assert b.get_status()["channels"]["telegram"]["leader"] is None
+        assert b.get_status()["channels"]["qq"]["leader"] is None
     finally:
         await a.stop()
         await b.stop()
 
 
 async def test_a_slow_start_never_delays_another_providers_renewal(engine, tmp_path):
-    a = _service(engine, "A", tmp_path, channels={"telegram": {"enabled": True}, "discord": {"enabled": True}})
+    a = _service(engine, "A", tmp_path, channels={"qq": {"enabled": True}, "wecom": {"enabled": True}})
     await a.start()
     try:
-        a._channels.pop("discord")  # the transport died; the next round restarts it
+        a._channels.pop("wecom")  # the transport died; the next round restarts it
         gate = asyncio.Event()
         FakeTransport.start_gate = gate
-        await a._supervise_once()  # schedules the (blocked) discord start and returns
-        assert "discord" in a._lease_actions
-        before = (await _lease(engine, "telegram")).updated_at
+        await a._supervise_once()  # schedules the (blocked) wecom start and returns
+        assert "wecom" in a._lease_actions
+        before = (await _lease(engine, "qq")).updated_at
         await asyncio.sleep(0.01)
-        await a._supervise_once()  # telegram renews while discord's start is still pending
-        assert (await _lease(engine, "telegram")).updated_at > before
+        await a._supervise_once()  # qq renews while wecom's start is still pending
+        assert (await _lease(engine, "qq")).updated_at > before
         gate.set()
         await asyncio.gather(*list(a._lease_actions.values()))
-        assert "discord" in _running(a)
+        assert "wecom" in _running(a)
     finally:
         FakeTransport.start_gate = None
         await a.stop()
@@ -345,11 +345,11 @@ async def test_a_slow_start_never_delays_another_providers_renewal(engine, tmp_p
 
 async def test_a_holder_that_cannot_start_backs_off(engine, tmp_path):
     clock = Clock()
-    a = _service(engine, "A", tmp_path, clock=clock, channels={"telegram": {"enabled": True}})
+    a = _service(engine, "A", tmp_path, clock=clock, channels={"qq": {"enabled": True}})
     FakeTransport.fail_start = True
     await a.start()
     try:
-        assert "telegram" not in _running(a)
+        assert "qq" not in _running(a)
         attempts = []
         original = a.ensure_channel_ready
 
@@ -360,15 +360,15 @@ async def test_a_holder_that_cannot_start_backs_off(engine, tmp_path):
         a.ensure_channel_ready = counting
         await _round(a)
         await _round(a)  # inside the backoff window: no new attempt
-        assert attempts == ["telegram"]
+        assert attempts == ["qq"]
         clock.now += a._leadership.renew_interval * 2
         await _round(a)
-        assert attempts == ["telegram", "telegram"]
+        assert attempts == ["qq", "qq"]
         FakeTransport.fail_start = False
         clock.now += a._leadership.renew_interval * 4
         await _round(a)
-        assert "telegram" in _running(a)
-        assert "telegram" not in a._lease_start_backoff
+        assert "qq" in _running(a)
+        assert "qq" not in a._lease_start_backoff
     finally:
         await a.stop()
 
@@ -383,10 +383,10 @@ async def test_without_the_lease_every_instance_behaves_as_before(tmp_path):
     service.manager.stop = noop
     await service.start()
     try:
-        assert _running(service) == {"telegram", "discord", "github"}
-        assert service.get_status()["channels"]["telegram"] == {"enabled": True, "running": True}
+        assert _running(service) == {"qq", "wecom", "github"}
+        assert service.get_status()["channels"]["qq"] == {"enabled": True, "running": True}
         assert service.notification_excluded_providers() is None
-        assert service.lease_owner_id is None and service.leader_of("telegram") is None
+        assert service.lease_owner_id is None and service.leader_of("qq") is None
         assert service._supervisor_task is None
     finally:
         await service.stop()
@@ -480,8 +480,8 @@ async def test_a_crashed_holder_is_replaced_within_one_lease_period(engine, tmp_
         return grant
 
     monkeypatch.setattr(peer_repo, "acquire", observe_takeover)
-    a = _service(engine, "A", tmp_path, repo=repo, channels={"telegram": {"enabled": True, "bot_token": "A"}}, lease_seconds=3, grace_seconds=1, supervise=True)
-    b = _service(engine, "B", tmp_path, repo=peer_repo, channels={"telegram": {"enabled": True, "bot_token": "B"}}, lease_seconds=3, grace_seconds=1, supervise=True)
+    a = _service(engine, "A", tmp_path, repo=repo, channels={"qq": {"enabled": True, "bot_token": "A"}}, lease_seconds=3, grace_seconds=1, supervise=True)
+    b = _service(engine, "B", tmp_path, repo=peer_repo, channels={"qq": {"enabled": True, "bot_token": "B"}}, lease_seconds=3, grace_seconds=1, supervise=True)
     try:
         await a.start()
         # start() may defer an unconfirmed acquisition to the real supervisor.
@@ -490,18 +490,18 @@ async def test_a_crashed_holder_is_replaced_within_one_lease_period(engine, tmp_
         if initial_acquire_timeout is not None:
             assert acquire_cancelled.is_set()
         await b.start()
-        assert "telegram" in _running(a) and "telegram" not in b._channels
+        assert "qq" in _running(a) and "qq" not in b._channels
         await asyncio.wait_for(renewed.wait(), timeout=10)
-        assert "telegram" not in b._channels
+        assert "qq" not in b._channels
 
         # Crash A: its loop stops renewing and nothing is released.
         await a._stop_supervisor()
-        last_lease = await _lease(engine, "telegram")
+        last_lease = await _lease(engine, "qq")
         assert last_lease.owner_id == "A"
         # Lease + grace + slack for B's tick and the SQLite round trips.
         await asyncio.wait_for(started["B"].wait(), timeout=3 + 1 + 3)
-        assert "telegram" in _running(b)
-        row = await _lease(engine, "telegram")
+        assert "qq" in _running(b)
+        row = await _lease(engine, "qq")
         assert row.owner_id == "B" and row.epoch > last_lease.epoch
         # Use the grant's database timestamp, not a later read after takeover.
         assert takeover_times[0] >= last_lease.lease_expires_at + 1

@@ -3010,7 +3010,7 @@ skill_evolution:
 #                  UV_EXTRAS=postgres
 #              Multiple extras (`postgres,ollama`) supported here too — see
 #              docker/dev-entrypoint.sh.
-#   Docker img build-arg `UV_EXTRAS=postgres,discord docker compose build`
+#   Docker img build-arg `UV_EXTRAS=postgres,opensandbox docker compose build`
 #              supports comma- or whitespace-separated extras at build time
 #              (backend/Dockerfile expands them to repeated `--extra` flags).
 #
@@ -3422,8 +3422,7 @@ run_ownership:
 # - No public IP, OAuth callback URL, or provider webhook is required.
 # - Provider bot/app credentials stay under `channels.*`.
 # - `channel_connections` stores per-user bindings and one-time connect codes.
-# - Telegram uses a deep link when `bot_username` is configured.
-# - Slack, Discord, Feishu, DingTalk, WeChat, WeCom, and QQ use `/connect <code>`
+# - Feishu, DingTalk, WeChat, WeCom, and QQ use `/connect <code>`
 #   through the already-running bot/app.
 # - When enabled (and channels are running), scheduled-task updates (runs,
 #   pauses, finishes) are pushed to the owner's connected identities on apps
@@ -3442,16 +3441,6 @@ run_ownership:
 #   # owner (an invalid connect code). Restart-required.
 #   notification_locale: en-US
 #
-#   telegram:
-#     enabled: false
-#     bot_username: $TELEGRAM_BOT_USERNAME
-#
-#   slack:
-#     enabled: false
-#
-#   discord:
-#     enabled: false
-#
 #   feishu:
 #     enabled: false
 #
@@ -3462,9 +3451,6 @@ run_ownership:
 #     enabled: false
 #
 #   wecom:
-#     enabled: false
-#
-#   buzz:
 #     enabled: false
 #
 #   qq:
@@ -3494,8 +3480,8 @@ run_ownership:
 #   shutdown_grace_period_seconds: 3
 #   #
 #   # Leader lease: with more than one Gateway instance, only one instance may
-#   # hold a provider's platform connection (Telegram rejects a second poller
-#   # with 409, Discord answers every message twice). Each provider gets a row
+#   # hold a provider's platform connection (a second poller would deliver
+#   # every message twice). Each provider gets a row
 #   # in the shared channel_leases table, held by one instance and renewed on a
 #   # heartbeat; only the holder connects (GitHub webhooks stay on every
 #   # instance). A crashed holder is replaced within lease_seconds +
@@ -3549,18 +3535,6 @@ run_ownership:
 #                                            # under the console's callback-configuration tab
 #                                            # (separate from event subscriptions) and
 #                                            # publishing a new app version
-#
-#   slack:
-#     enabled: false
-#     bot_token: $SLACK_BOT_TOKEN     # xoxb-...
-#     app_token: $SLACK_APP_TOKEN     # xapp-... (Socket Mode)
-#     allowed_users: []               # Slack user IDs, e.g. U123456; empty or blank allows all; a single ID is one entry; non-empty lists with no valid ID fail closed
-#
-#   telegram:
-#     enabled: false
-#     bot_token: $TELEGRAM_BOT_TOKEN
-#     allowed_users: []               # numeric user IDs, not @usernames; empty = allow all
-#     rich_messages: false             # Bot API 10.1 Rich Messages for final Markdown responses
 #
 #   wechat:
 #     enabled: false
@@ -3629,38 +3603,6 @@ run_ownership:
 #     allowed_users: []               # staff IDs (senderStaffId); empty or blank allows all; quote IDs with leading zeros; non-empty lists with no valid ID fail closed
 #     card_template_id: ""            # Optional: AI Card template ID for streaming updates
 #
-#   # Discord joins as a bot; requires the `discord` dependency extra
-#   # (uv sync --extra discord) for discord.py.
-#   discord:
-#     enabled: false
-#     bot_token: $DISCORD_BOT_TOKEN
-#     # Allowed guild IDs: one positive numeric ID (quoted or unquoted) or a YAML list.
-#     # Unset, null, [], or a blank string allows all guilds.
-#     # Invalid entries are ignored with a warning. Any other configured value
-#     # with no valid ID denies every guild and logs an error.
-#     allowed_guilds: []
-#     mention_only: false             # If true, only respond when the bot is mentioned
-#     # Channel IDs exempt from mention_only: one ID (quoted or unquoted) or a YAML list.
-#     # Empty = no exemptions; mention_only applies to every channel when enabled.
-#     allowed_channels: []
-#     thread_mode: false               # If true, group a channel conversation into a thread
-#
-#   # Buzz (https://github.com/block/buzz) — Nostr-relay team workspace.
-#   # Harbor joins as a member identity; generate a keypair and register it as
-#   # a relay member, then @mention or DM Harbor in Buzz. Requires the `buzz`
-#   # dependency extra (uv sync --extra buzz).
-#   buzz:
-#     enabled: false
-#     relay_url: wss://buzz.example.com
-#     private_key: $BUZZ_PRIVATE_KEY        # hex or nsec1…
-#     allowed_users: []                     # pubkeys (hex or npub) allowed to trigger runs:
-#                                           # one pubkey (hex or npub) or a YAML list.
-#                                           # DENY-BY-DEFAULT (unlike other channels): empty
-#                                           # means nobody, and Harbor logs a startup warning.
-#     require_mention: true                 # @mention needed in channels
-#     mention_free_channels: []             # Channel UUIDs that respond to every message:
-#                                           # one UUID (quoted or unquoted) or a YAML list.
-
 # ============================================================================
 # Guardrails Configuration
 # ============================================================================

@@ -20,7 +20,7 @@ then accepted unverified with a WARNING log line.
 After verification the payload is fanned out by :func:`fanout_event` into
 :class:`InboundMessage` instances on the channel bus, one per matching
 custom agent binding. The :class:`GitHubChannel` (registered alongside
-Feishu/Slack/etc.) takes care of posting the agent's reply back to GitHub.
+Feishu/DingTalk/WeCom, etc.) takes care of posting the agent's reply back to GitHub.
 """
 
 from __future__ import annotations

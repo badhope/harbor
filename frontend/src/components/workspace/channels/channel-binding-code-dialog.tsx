@@ -20,8 +20,8 @@ import { useI18n } from "@/core/i18n/hooks";
 import { ChannelProviderIcon } from "./channel-provider-icon";
 
 /**
- * Connects an app whose bot links accounts with `/connect <code>` (Slack,
- * Discord, Feishu, …). The command stays on screen, copyable, until the bot
+ * Connects an app whose bot links accounts with `/connect <code>` (Feishu,
+ * DingTalk, WeCom, …). The command stays on screen, copyable, until the bot
  * reports the binding or the code expires. A code is created when the dialog
  * opens and kept until it closes.
  */

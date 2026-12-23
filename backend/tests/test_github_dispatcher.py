@@ -85,7 +85,7 @@ def deliver_signed_issue(base_dir, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_disabling_slack_keeps_other_chat_and_webhook_ingress_live(base_dir, monkeypatch, deliver_signed_issue):
+async def test_chat_and_webhook_ingress_stay_live_without_foreign_channels(base_dir, monkeypatch, deliver_signed_issue):
     import json
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
@@ -98,13 +98,11 @@ async def test_disabling_slack_keeps_other_chat_and_webhook_ingress_live(base_di
 
     config = {
         "feishu": {"enabled": True, "app_id": "fixture", "app_secret": "fixture"},
-        "slack": {"enabled": True, "bot_token": "fixture", "app_token": "fixture"},
-        "telegram": {"enabled": True, "bot_token": "fixture"},
         "qq": {"enabled": True, "app_id": "fixture", "client_secret": "fixture"},
         "github": {"enabled": True},
     }
     service = ChannelService(config, store=JsonChannelStore(base_dir / "threads.json"))
-    # Observe admitted messages on the real bus before any model run. The four
+    # Observe admitted messages on the real bus before any model run. The
     # push/poll transports use their real inbound handlers with offline SDKs.
     monkeypatch.setattr(service.manager, "start", AsyncMock())
 
@@ -112,7 +110,7 @@ async def test_disabling_slack_keeps_other_chat_and_webhook_ingress_live(base_di
         channel._running = True
         channel.bus.subscribe_outbound(channel._on_outbound)
 
-    for provider in ("feishu", "slack", "telegram", "qq"):
+    for provider in ("feishu", "qq"):
         adapter = resolve_class(CHANNEL_DEFINITIONS[provider].adapter, base_class=Channel)
         monkeypatch.setattr(adapter, "start", start_offline)
         monkeypatch.setattr(adapter, "is_running", Channel.is_running)
@@ -120,31 +118,21 @@ async def test_disabling_slack_keeps_other_chat_and_webhook_ingress_live(base_di
     await service.start()
     try:
         assert {name for name, state in service.get_status()["channels"].items() if state["running"]} == set(config)
-        slack = service.get_channel("slack")
         loop = asyncio.get_running_loop()
-        slack._loop = loop
-        slack._handle_message_event({"type": "message", "channel": "D1", "channel_type": "im", "ts": "1.0", "user": "member", "text": "hello Slack"}, team_id="team")
-        initial = await asyncio.wait_for(service.bus.get_inbound(), timeout=10)
-        service.bus.inbound_task_done()
-        assert (initial.channel_name, initial.text) == ("slack", "hello Slack")
-        assert await service.remove_channel("slack")
-        assert not slack.is_running and service.get_channel("slack") is None
-        feishu, telegram = service.get_channel("feishu"), service.get_channel("telegram")
-        feishu._main_loop = telegram._main_loop = loop
+        feishu = service.get_channel("feishu")
+        feishu._main_loop = loop
         sender = SimpleNamespace(sender_id=SimpleNamespace(open_id="member"))
         message = SimpleNamespace(chat_id="room", message_id="f1", chat_type="p2p", content=json.dumps({"text": "hello Feishu"}))
         feishu._on_message(SimpleNamespace(event=SimpleNamespace(sender=sender, message=message)))
-        update = SimpleNamespace(effective_chat=SimpleNamespace(id=42, type="private"), effective_user=SimpleNamespace(id=42), message=SimpleNamespace(message_id=7, text="hello Telegram"))
-        await telegram._on_text(update, None)
         await service.get_channel("qq")._handle_inbound({"t": "C2C_MESSAGE_CREATE", "d": {"id": "q1", "author": {"user_openid": "member"}, "content": "hello QQ"}})
 
         await deliver_signed_issue(service, "delivery-1")
         received = []
         async with asyncio.timeout(10):
-            for _ in range(5):
+            for _ in range(4):
                 received.append(await service.bus.get_inbound())
                 service.bus.inbound_task_done()
-        assert {(m.channel_name, m.text) for m in received if m.channel_name != "github"} == {("feishu", "hello Feishu"), ("telegram", "hello Telegram"), ("qq", "hello QQ")}
+        assert {(m.channel_name, m.text) for m in received if m.channel_name != "github"} == {("feishu", "hello Feishu"), ("qq", "hello QQ")}
         assert len({m.topic_id for m in received if m.channel_name == "github"}) == 2
     finally:
         await service.stop()

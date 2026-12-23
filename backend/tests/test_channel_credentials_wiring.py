@@ -239,23 +239,3 @@ async def test_a_changed_key_treats_stored_credentials_as_missing(session_factor
     assert not any("unreadable-after-key-loss" in record.getMessage() for record in caplog.records)
 
 
-@pytest.mark.anyio
-async def test_slack_falls_back_to_the_deployment_token_without_stored_credentials(session_factory) -> None:
-    from app.channels.slack import SlackChannel
-    from harbor.persistence.channel_connections import ChannelConnectionRepository
-
-    repo = ChannelConnectionRepository(session_factory, cipher=CredentialsCipher.from_keys([KEY_NEW]))
-    connection_id = await _connection(repo)
-    operator_client = MagicMock(name="operator_client")
-    factory = MagicMock(name="web_client_factory")
-    channel = SlackChannel(bus=MessageBus(), config={"connection_repo": repo, "web_client_factory": factory})
-    channel._web_client = operator_client
-    message = OutboundMessage(channel_name="slack", chat_id="C1", thread_id="t1", text="hi", connection_id=connection_id)
-
-    assert await channel._get_web_client_for_message(message) is operator_client
-    factory.assert_not_called()
-
-    await repo.store_credentials(connection_id, access_token="xoxb-connection-token")
-    connection_client = await channel._get_web_client_for_message(message)
-    factory.assert_called_once_with(token="xoxb-connection-token")
-    assert connection_client is factory.return_value

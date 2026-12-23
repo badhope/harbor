@@ -8,13 +8,11 @@ from wizard.ui import ask_multi_choice, print_header, print_info, print_success
 
 
 CHANNEL_CONNECTION_OPTIONS: tuple[tuple[str, str, str], ...] = (
-    ("telegram", "Telegram", "direct messages through your Harbor bot"),
-    ("slack", "Slack", "workspace messages and mentions"),
-    ("discord", "Discord", "server messages through your Harbor bot"),
     ("feishu", "Feishu / Lark", "messages through your Harbor app"),
     ("dingtalk", "DingTalk", "Stream Push messages through your Harbor bot"),
     ("wechat", "WeChat", "iLink messages through your Harbor bot"),
     ("wecom", "WeCom", "messages through your Harbor AI bot"),
+    ("qq", "QQ", "official QQ bot messages through your Harbor bot"),
 )
 
 

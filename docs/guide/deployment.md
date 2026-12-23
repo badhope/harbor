@@ -704,7 +704,7 @@ Replace the example SHA with a published tag. You can also set
 
 The nightly Gateway image bundles the `postgres`, `opensandbox`, and `redis`
 extras. Startup checks configuration and `UV_EXTRAS` for dependencies outside
-that set. For configurations using Ollama, Discord, or other extras, use
+that set. For configurations using Ollama, Redis, or other extras, use
 `make up` to build locally with the required dependencies. If you set
 `UV_EXTRAS` explicitly, include all the extras your configuration requires.
 

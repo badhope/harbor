@@ -188,8 +188,8 @@ def _enforce_postgres_for_multi_worker(config: AppConfig) -> None:
        adopt and idle-destroy another instance's live containers (#4206).
     8. ``channels.leader_lease.enabled`` must not be ``false`` while an IM
        channel other than GitHub is enabled: every instance would open the
-       platform connection with the same bot credentials (Telegram rejects
-       the second poller with 409, Discord answers every message twice).
+       platform connection with the same bot credentials (a second poller
+       gets 409 Conflict, and duplicate sessions answer every message twice).
        ``auto`` (the default) and ``true`` hand each provider's connection to
        the one instance holding its ``channel_leases`` row.
     9. ``computer_use.enabled`` must not be ``true``: desktop sessions and
@@ -290,8 +290,8 @@ def _enforce_postgres_for_multi_worker(config: AppConfig) -> None:
         if providers:
             raise SystemExit(
                 f"{reason} cannot run with {CHANNEL_LEADER_LEASE_FIELD}.enabled=false while IM channels {', '.join(providers)} are enabled: "
-                "every instance would open the platform connection with the same bot credentials (Telegram rejects the second poller "
-                "with 409 Conflict, Discord answers every message twice, and per-process channel state diverges). "
+                "every instance would open the platform connection with the same bot credentials (a second poller gets 409 Conflict, "
+                "duplicate sessions answer every message twice, and per-process channel state diverges). "
                 f"Set {CHANNEL_LEADER_LEASE_FIELD}.enabled to auto (the default) or true so one instance holds each provider's connection; "
                 f"alternatively {rollback[0].lower()}{rollback[1:]}, or disable those channels (channels.<provider>.enabled=false and channel_connections.<provider>.enabled=false)."
             )

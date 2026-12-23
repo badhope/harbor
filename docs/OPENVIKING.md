@@ -6,7 +6,7 @@ two complementary directions depending on which system is the host orchestrator:
 | Mode | Host / Orchestrator | What OpenViking Owns | What Harbor Owns | Guide |
 | --- | --- | --- | --- | --- |
 | **1. OpenViking as Harbor's Memory Backend** | Harbor (Gateway, Web UI, TUI, IM channels, or `HarborClient`) | Remote long-term memory storage, extraction, and semantic recall (`langchain-openviking`) | Agent harness, conversation routing, tools, skills, subagents, and sandbox | [OpenViking as Harbor's Memory Backend](#openviking-as-harbors-memory-backend) |
-| **2. Harbor as an OpenViking SuperAgent Runtime** | OpenViking SuperAgent daemon (`ovsa`) | IM channels (Feishu/Lark, WeChat, Slack, Telegram, QQ, DingTalk, email), routing, `SOUL.md` policy, and memory | Embedded `HarborClient` harness: tools, skills, optional subagents, sandbox, and per-instance SQLite checkpoints | [Harbor as an OpenViking SuperAgent Runtime](#harbor-as-an-openviking-superagent-runtime) |
+| **2. Harbor as an OpenViking SuperAgent Runtime** | OpenViking SuperAgent daemon (`ovsa`) | IM channels (Feishu/Lark, WeChat, WeCom, QQ, DingTalk, email), routing, `SOUL.md` policy, and memory | Embedded `HarborClient` harness: tools, skills, optional subagents, sandbox, and per-instance SQLite checkpoints | [Harbor as an OpenViking SuperAgent Runtime](#harbor-as-an-openviking-superagent-runtime) |
 
 > [!NOTE]
 > The two modes have separate memory ownership and do not run both memory
@@ -450,7 +450,7 @@ Harbor's Gateway, frontend, or nginx. [Upstream driver PR](https://github.com/vo
 ### Overview and architecture
 
 ```text
-IM Channels (Feishu / Lark, WeChat, Slack, Telegram, QQ, DingTalk, Email)
+IM Channels (Feishu / Lark, WeChat, WeCom, QQ, DingTalk, Email)
         │
         ▼
 OpenViking SuperAgent Daemon (`ovsa`)

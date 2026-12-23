@@ -341,8 +341,8 @@ def test_generated_config_handles_ui_channels_with_disabled_lease(tmp_path, monk
         "config_version": 1,
         "models": [],
         "sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"},
-        "channels": {"leader_lease": {"enabled": False}, "telegram": {"enabled": yaml_channel_enabled, "bot_token": "test-token"}},
-        "channel_connections": {"enabled": True, "telegram": {"enabled": True, "bot_username": "test_bot"}},
+        "channels": {"leader_lease": {"enabled": False}, "feishu": {"enabled": yaml_channel_enabled, "app_id": "test-app", "app_secret": "test-secret"}},
+        "channel_connections": {"enabled": True, "feishu": {"enabled": True}},
     }
     base_path = tmp_path / "base.yaml"
     base_path.write_text(yaml.safe_dump(base), encoding="utf-8")
@@ -355,12 +355,12 @@ def test_generated_config_handles_ui_channels_with_disabled_lease(tmp_path, monk
 
     assert config.model_extra["channels"]["leader_lease"] == {"enabled": False}
     if keep_channels:
-        assert config.channel_connections.telegram.enabled is True
-        with pytest.raises(SystemExit, match="channels.leader_lease.enabled=false while IM channels telegram"):
+        assert config.channel_connections.feishu.enabled is True
+        with pytest.raises(SystemExit, match="channels.leader_lease.enabled=false while IM channels feishu"):
             _enforce_postgres_for_multi_worker(config)
     else:
         _enforce_postgres_for_multi_worker(config)
-        assert config.channel_connections.telegram.enabled is False
+        assert config.channel_connections.feishu.enabled is False
 
 
 def test_each_process_resolves_its_own_retrieval_index(tmp_path, monkeypatch):

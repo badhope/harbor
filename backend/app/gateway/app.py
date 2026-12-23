@@ -1256,7 +1256,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
             },
             {
                 "name": "channels",
-                "description": "Manage IM channel integrations (Feishu, Slack, Telegram)",
+                "description": "Manage IM channel integrations (Feishu, DingTalk, WeChat, WeCom, QQ)",
             },
             {
                 "name": "assistants-compat",

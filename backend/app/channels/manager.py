@@ -27,7 +27,6 @@ from fastapi import HTTPException
 from harbor_extension_api.agent_runs import AgentRunError
 from langgraph_sdk.errors import APIStatusError, ConflictError
 
-from app.channels import buzz_run_policy as _buzz_run_policy  # noqa: F401
 from app.channels import feishu_run_policy as _feishu_run_policy  # noqa: F401
 from app.channels.catalog import get_channel_definition
 from app.channels.commands import FEISHU_TASK_START_SUBCOMMAND, KNOWN_CHANNEL_COMMANDS, is_feishu_task_command
@@ -278,11 +277,11 @@ FOLLOWUP_BLOCK_TAG = "followups-while-busy"
 # client_id) are not guaranteed identical across a provider's own redelivery, so
 # keying dedupe on them would miss exactly the retries we want to absorb.
 INBOUND_DEDUPE_METADATA_KEYS = ("event_id", "message_id", "msg_id")
-# Providers that persist connection.workspace_id = chat_id (telegram / feishu /
+# Providers that persist connection.workspace_id = chat_id (feishu /
 # wechat upsert_connection). Unbound inbound has no connection, so msg.workspace_id
 # is unset; chat_id is still the tenant scope and is safe for the dedupe key.
 # Slack is intentionally excluded: its channel ids are not globally unique.
-CHAT_SCOPED_WORKSPACE_CHANNELS = frozenset({"telegram", "feishu", "wechat"})
+CHAT_SCOPED_WORKSPACE_CHANNELS = frozenset({"feishu", "wechat"})
 
 
 InboundFileReader = Callable[[dict[str, Any], httpx.AsyncClient], Awaitable[bytes | None]]
@@ -2657,14 +2656,6 @@ class ChannelManager:
                         break
         if message_id is None:
             return None
-
-        if msg.channel_name == "discord":
-            # Message ids are global snowflakes. ``channel_id`` is where the
-            # message was posted, which every instance sees the same way;
-            # ``chat_id`` depends on this instance's thread tracking (a reply
-            # in an untracked thread is routed as an orphan). A direct message
-            # has no guild.
-            return ("discord", str(metadata.get("guild_id") or "dm"), str(metadata.get("channel_id") or msg.chat_id), message_id)
 
         # Fail closed: without a workspace/team/guild identifier we cannot tell two
         # workspaces apart (e.g. Slack channel ids are not globally unique), so

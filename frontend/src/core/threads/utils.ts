@@ -125,14 +125,10 @@ export function sortPinnedThreads<T extends Pick<AgentThread, "metadata">>(
  * `threads.origin.providers.*` entry (and for callers without translations).
  */
 const CHANNEL_PROVIDER_LABELS: Record<string, string> = {
-  buzz: "Buzz",
   dingtalk: "DingTalk",
-  discord: "Discord",
   feishu: "Feishu",
   github: "GitHub",
   qq: "QQ",
-  slack: "Slack",
-  telegram: "Telegram",
   wechat: "WeChat",
   wecom: "WeCom",
 };

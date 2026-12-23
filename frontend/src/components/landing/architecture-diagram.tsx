@@ -145,7 +145,7 @@ const BLUEPRINT_COPY: Record<ArchitectureLocale, BlueprintCopy> = {
         modeId: "im-bot",
         icon: MessageSquare,
         title: "IM Channels",
-        subtitle: "Lark · Slack · TG",
+        subtitle: "Lark · WeCom · QQ",
       },
       {
         id: "api",
@@ -258,7 +258,7 @@ const BLUEPRINT_COPY: Record<ArchitectureLocale, BlueprintCopy> = {
         modeId: "im-bot",
         icon: MessageSquare,
         title: "IM 渠道",
-        subtitle: "飞书 · Slack · TG",
+        subtitle: "飞书 · 企业微信 · QQ",
       },
       {
         id: "api",

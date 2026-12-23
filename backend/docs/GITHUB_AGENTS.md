@@ -1,6 +1,6 @@
 # GitHub Event-Driven Agents
 
-GitHub is a **webhook-push** channel: there is no long-polling worker. Every GitHub App / repository delivery lands at `POST /api/webhooks/github`, where it is HMAC-verified, fan-out'd to one `InboundMessage` per matching custom-agent binding, and shipped to the rest of Harbor through the same `ChannelManager` that handles Feishu/Slack/Telegram. For the high-level orientation, see [channel guidance](../app/channels/AGENTS.md#github-channel).
+GitHub is a **webhook-push** channel: there is no long-polling worker. Every GitHub App / repository delivery lands at `POST /api/webhooks/github`, where it is HMAC-verified, fan-out'd to one `InboundMessage` per matching custom-agent binding, and shipped to the rest of Harbor through the same `ChannelManager` that handles Feishu/DingTalk/WeCom. For the high-level orientation, see [channel guidance](../app/channels/AGENTS.md#github-channel).
 
 This guide covers setup and the architecture of that pipeline:
 
@@ -363,7 +363,7 @@ This is also why the GitHub channel registers `ChannelRunPolicy.fire_and_forget=
 ## Cross-references
 
 - [Channel guidance](../app/channels/AGENTS.md#github-channel)
-- [IM_CHANNEL_CONNECTIONS.md](IM_CHANNEL_CONNECTIONS.md) — interactive IM channels (Telegram/Slack/etc.) for the full `_handle_chat` and owner-scoped file storage flow
+- [IM_CHANNEL_CONNECTIONS.md](IM_CHANNEL_CONNECTIONS.md) — interactive IM channels (Feishu/WeCom/QQ/etc.) for the full `_handle_chat` and owner-scoped file storage flow
 - `app/gateway/github/dispatcher.py` — `fanout_event`, `_is_self_event`, mention precedence chain
 - `app/channels/manager.py` — `_buffer_followup`, `_drain_followups_for_thread`, `_watch_run_and_drain_followups` (follow-up buffering while busy, issue #4121)
 - `app/gateway/github/identity.py` — `resolve_thread_id` (UUID5), `extract_target`

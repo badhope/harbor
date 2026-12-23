@@ -76,11 +76,11 @@ class _Transport:
 async def test_lease_round_trip_does_not_block_loop(repo) -> None:
     holder = ChannelLeadership(repo, owner_id="A", lease_seconds=30, grace_seconds=10)
     peer = ChannelLeadership(repo, owner_id="B", lease_seconds=30, grace_seconds=10)
-    assert await holder.acquire("telegram") is True
-    assert await peer.acquire("telegram") is False  # refusal plus the observation read
-    assert await holder.renew("telegram", transport_running=True) is RenewOutcome.RENEWED
-    await holder.release("telegram")
-    assert await peer.acquire("telegram") is True
+    assert await holder.acquire("qq") is True
+    assert await peer.acquire("qq") is False  # refusal plus the observation read
+    assert await holder.renew("qq", transport_running=True) is RenewOutcome.RENEWED
+    await holder.release("qq")
+    assert await peer.acquire("qq") is True
     assert [state.owner_id for state in await repo.list_all()] == ["B"]
 
 
@@ -89,7 +89,7 @@ async def test_service_supervision_and_shutdown_do_not_block_loop(repo, tmp_path
     monkeypatch.setattr(reflection, "resolve_class", lambda *_args, **_kwargs: _Transport)
     store_path = await asyncio.to_thread(lambda: tmp_path / "store.json")
     service = ChannelService(
-        channels_config={"telegram": {"enabled": True}, "github": {"enabled": True}},
+        channels_config={"qq": {"enabled": True, "app_id": "a-1", "client_secret": "s-1"}, "github": {"enabled": True, "app_id": "a-1", "client_secret": "s-1"}},
         store=JsonChannelStore(store_path),
         leadership=ChannelLeadership(repo, owner_id="A", lease_seconds=30, grace_seconds=10),
     )
@@ -102,9 +102,9 @@ async def test_service_supervision_and_shutdown_do_not_block_loop(repo, tmp_path
     service._start_supervisor = lambda: None
     await service.start()
     await service._supervise_once()
-    assert service.get_status()["channels"]["telegram"]["leader"] == "A"
+    assert service.get_status()["channels"]["qq"]["leader"] == "A"
     await service.stop()
-    assert (await repo.get("telegram")).live is False
+    assert (await repo.get("qq")).live is False
 
 
 def _build_runtime_store(path: Path) -> SqlChannelRuntimeConfigStore:
@@ -112,17 +112,17 @@ def _build_runtime_store(path: Path) -> SqlChannelRuntimeConfigStore:
     Base.metadata.create_all(engine, tables=[ChannelRuntimeConfigRow.__table__])
     cipher = CredentialsCipher.from_keys([Fernet.generate_key()])
     store = SqlChannelRuntimeConfigStore(SqlChannelRuntimeConfigRepository(sessionmaker(engine, expire_on_commit=False)), cipher=cipher)
-    store.set_provider_config("telegram", {"enabled": True, "bot_token": "t-1"})
+    store.set_provider_config("qq", {"enabled": True, "app_id": "a-1", "client_secret": "s-1"})
     return store
 
 
 async def test_supervision_applies_a_peer_runtime_config_save_without_blocking_loop(repo, tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(reflection, "resolve_class", lambda *_args, **_kwargs: _Transport)
-    set_app_config(AppConfig.model_validate({"sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"}, "channel_connections": {"enabled": True, "telegram": {"enabled": True}}}))
+    set_app_config(AppConfig.model_validate({"sandbox": {"use": "harbor.sandbox.local:LocalSandboxProvider"}, "channel_connections": {"enabled": True, "qq": {"enabled": True, "app_id": "a-1", "client_secret": "s-1"}}}))
     runtime_store = await asyncio.to_thread(_build_runtime_store, tmp_path / "runtime.db")
     store_path = await asyncio.to_thread(lambda: tmp_path / "store.json")
     service = ChannelService(
-        channels_config={"telegram": {"enabled": True, "bot_token": "t-1"}},
+        channels_config={"qq": {"enabled": True, "app_id": "a-1", "client_secret": "s-1"}},
         store=JsonChannelStore(store_path),
         leadership=ChannelLeadership(repo, owner_id="A", lease_seconds=30, grace_seconds=10),
         runtime_config_store=runtime_store,
@@ -136,10 +136,10 @@ async def test_supervision_applies_a_peer_runtime_config_save_without_blocking_l
     service._start_supervisor = lambda: None
     try:
         await service.start()
-        await asyncio.to_thread(runtime_store.set_provider_config, "telegram", {"enabled": True, "bot_token": "t-2"})
+        await asyncio.to_thread(runtime_store.set_provider_config, "qq", {"enabled": True, "app_id": "a-2", "client_secret": "s-2"})
         await service._supervise_once()
         await asyncio.gather(*list(service._lease_actions.values()))
-        assert service.get_channel("telegram").config["bot_token"] == "t-2"
+        assert service.get_channel("qq").config["app_id"] == "a-2"
         await service.stop()
     finally:
         reset_app_config()

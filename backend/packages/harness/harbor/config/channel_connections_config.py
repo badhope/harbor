@@ -19,22 +19,6 @@ class BindingCodeChannelConnectionConfig(BaseModel):
         return True
 
 
-class SlackChannelConnectionConfig(BindingCodeChannelConnectionConfig):
-    pass
-
-
-class TelegramChannelConnectionConfig(BindingCodeChannelConnectionConfig):
-    bot_username: str = ""
-
-    @property
-    def configured(self) -> bool:
-        return bool(self.bot_username)
-
-
-class DiscordChannelConnectionConfig(BindingCodeChannelConnectionConfig):
-    pass
-
-
 class ChannelConnectionsConfig(BaseModel):
     """Top-level config for browser-connectable IM channels."""
 
@@ -50,14 +34,10 @@ class ChannelConnectionsConfig(BaseModel):
     # connect code). The owner's own preference, which the web app keeps in sync
     # with its UI language, wins.
     notification_locale: NotificationLocale = "en-US"
-    slack: SlackChannelConnectionConfig = Field(default_factory=SlackChannelConnectionConfig)
-    telegram: TelegramChannelConnectionConfig = Field(default_factory=TelegramChannelConnectionConfig)
-    discord: DiscordChannelConnectionConfig = Field(default_factory=DiscordChannelConnectionConfig)
     feishu: BindingCodeChannelConnectionConfig = Field(default_factory=BindingCodeChannelConnectionConfig)
     dingtalk: BindingCodeChannelConnectionConfig = Field(default_factory=BindingCodeChannelConnectionConfig)
     wechat: BindingCodeChannelConnectionConfig = Field(default_factory=BindingCodeChannelConnectionConfig)
     wecom: BindingCodeChannelConnectionConfig = Field(default_factory=BindingCodeChannelConnectionConfig)
-    buzz: BindingCodeChannelConnectionConfig = Field(default_factory=BindingCodeChannelConnectionConfig)
     qq: BindingCodeChannelConnectionConfig = Field(default_factory=BindingCodeChannelConnectionConfig)
 
     def provider_config(self, provider: str) -> BindingCodeChannelConnectionConfig:

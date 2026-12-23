@@ -130,30 +130,6 @@ def _human_message(call) -> dict:
 # -- Discord dedupe key --------------------------------------------------------
 
 
-async def test_discord_direct_message_gets_a_dedupe_key():
-    """A DM has no guild, so it used to get no key at all and every replica ran it."""
-    dm = _discord(chat_id="1200000000000000009", channel_id="1200000000000000009", guild_id=None)
-
-    assert ChannelManager._inbound_dedupe_key(dm) == ("discord", "dm", "1200000000000000009", "1300000000000000001")
-
-
-async def test_discord_key_does_not_depend_on_replica_local_thread_routing():
-    """A replica that tracks thread T routes a reply in T to its parent channel;
-    one that does not treats T as an orphan and routes it to T itself. Both must
-    see one message."""
-    tracked = _discord(chat_id="parent-1", channel_id="thread-T", guild_id="guild-1", topic_id="thread-T")
-    orphaned = _discord(chat_id="thread-T", channel_id="thread-T", guild_id="guild-1", topic_id="thread-new")
-
-    assert ChannelManager._inbound_dedupe_key(tracked) == ChannelManager._inbound_dedupe_key(orphaned)
-    assert ChannelManager._inbound_dedupe_key(tracked) == ("discord", "guild-1", "thread-T", "1300000000000000001")
-
-
-async def test_discord_guild_channel_key_keeps_its_shape():
-    msg = _discord(chat_id="chan-1", channel_id="chan-1", guild_id="guild-1")
-
-    assert ChannelManager._inbound_dedupe_key(msg) == ("discord", "guild-1", "chan-1", "1300000000000000001")
-
-
 async def test_worker_runs_a_message_the_adapter_already_claimed_and_drops_its_redelivery():
     """An adapter-claimed message has its key recorded already; the worker must
     not read its own claim as a duplicate, but a second delivery still is one."""
@@ -525,36 +501,3 @@ async def test_connection_bound_conversation_converges_through_the_repository(co
     assert await connection_repo.get_thread_id(connection["id"], "C1") == "thread-a"
 
 
-async def test_matching_external_accounts_keep_their_own_threads_and_files(connection_repo, tmp_path, monkeypatch):
-    from app.channels.dingtalk import DingTalkChannel
-    from app.channels.message_bus import INBOUND_FILE_CONTENT_KEY
-    from app.channels.slack import SlackChannel
-    from harbor.config.paths import Paths
-
-    paths = Paths(tmp_path)
-    monkeypatch.setenv("HARBOR_AUTH_DISABLED", "0")
-    monkeypatch.setattr("harbor.config.paths._paths", paths)
-    manager = ChannelManager(bus=MessageBus(), store=JsonChannelStore(tmp_path / "threads.json"), connection_repo=connection_repo, require_bound_identity=True)
-    adapter_config = {"connection_repo": connection_repo}
-    deliveries = [
-        (SlackChannel(manager.bus, adapter_config), "alice", {"team_id": "room"}),
-        (DingTalkChannel(manager.bus, adapter_config), "bob", {"conversation_type": "2", "conversation_id": "room"}),
-    ]
-    for channel, owner, _ in deliveries:
-        await connection_repo.upsert_connection(owner_user_id=owner, provider=channel.name, external_account_id="sender", workspace_id="room")
-    client = _client()
-    client.threads.create.side_effect = [{"thread_id": "thread-a"}, {"thread_id": "thread-b"}]
-    manager._client = client
-    for channel, owner, metadata in deliveries:
-        files = [{"filename": "report.txt", INBOUND_FILE_CONTENT_KEY: channel.name.encode()}]
-        msg = InboundMessage(channel_name=channel.name, chat_id="room", user_id="sender", text="Read the report", files=files, metadata=metadata)
-        await channel._attach_connection_identity(msg)
-        assert msg.owner_user_id == owner
-        await manager._handle_chat(msg)
-        thread_id, _ = client.runs.wait.await_args.args
-        assert client.runs.wait.await_args.kwargs["context"]["user_id"] == owner
-        assert await connection_repo.get_thread_id(msg.connection_id, "room") == thread_id
-        assert (paths.sandbox_uploads_dir(thread_id, user_id=owner) / "report.txt").read_bytes() == channel.name.encode()
-    assert {call.args[0] for call in client.runs.wait.await_args_list} == {"thread-a", "thread-b"}
-    assert not paths.sandbox_uploads_dir("thread-b", user_id="alice").exists()
-    assert not paths.sandbox_uploads_dir("thread-a", user_id="bob").exists()

@@ -137,7 +137,7 @@ def test_deploy_build_auto_detects_postgres_extra_when_other_extras_are_enabled(
         capture_output=True,
     )
 
-    assert capture.read_text(encoding="utf-8") == "discord,postgres"
+    assert capture.read_text(encoding="utf-8") == "postgres"
 
 
 def test_deploy_uses_dotenv_without_sourcing_shell_syntax(tmp_path):

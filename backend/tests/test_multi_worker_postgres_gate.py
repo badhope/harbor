@@ -1084,14 +1084,14 @@ def _channels_cluster(*, leader_lease=None, channels=None, connections=None, **o
 
 def test_multi_worker_rejects_disabled_leader_lease_with_an_enabled_channel(monkeypatch):
     monkeypatch.setenv("GATEWAY_WORKERS", "2")
-    config = _channels_cluster(leader_lease={"enabled": False}, channels={"telegram": {"enabled": True, "bot_token": "x"}, "discord": {"enabled": True}, "slack": {"enabled": False}})
+    config = _channels_cluster(leader_lease={"enabled": False}, channels={"qq": {"enabled": True, "app_id": "x", "client_secret": "s"}, "wecom": {"enabled": True}, "wechat": {"enabled": False}})
     with pytest.raises(SystemExit) as exc_info:
         _enforce_postgres_for_multi_worker(config)
     msg = str(exc_info.value)
     assert "GATEWAY_WORKERS=2" in msg
     assert "channels.leader_lease.enabled=false" in msg
-    assert "discord, telegram" in msg  # sorted, only the enabled ones
-    assert "slack" not in msg
+    assert "qq, wecom" in msg  # sorted, only the enabled ones
+    assert "wechat" not in msg
     assert "409" in msg
     assert "set GATEWAY_WORKERS=1" in msg
     _assert_lease_is_offered_as_the_remedy(msg)
@@ -1100,13 +1100,13 @@ def test_multi_worker_rejects_disabled_leader_lease_with_an_enabled_channel(monk
 @pytest.mark.parametrize("leader_lease", [None, {}, {"enabled": "auto"}, {"enabled": True}, {"enabled": True, "lease_seconds": 15, "grace_seconds": 5}])
 def test_multi_worker_accepts_auto_or_enabled_leader_lease_with_channels(monkeypatch, leader_lease):
     monkeypatch.setenv("GATEWAY_WORKERS", "2")
-    _enforce_postgres_for_multi_worker(_channels_cluster(leader_lease=leader_lease, channels={"telegram": {"enabled": True}}))
+    _enforce_postgres_for_multi_worker(_channels_cluster(leader_lease=leader_lease, channels={"qq": {"enabled": True}}))
 
 
 def test_multi_worker_accepts_disabled_leader_lease_without_enabled_channels(monkeypatch):
     monkeypatch.setenv("GATEWAY_WORKERS", "2")
     _enforce_postgres_for_multi_worker(_channels_cluster(leader_lease={"enabled": False}))
-    _enforce_postgres_for_multi_worker(_channels_cluster(leader_lease={"enabled": False}, channels={"telegram": {"enabled": False, "bot_token": "x"}, "langgraph_url": "http://gw:8001/api", "session": {"assistant_id": "lead_agent"}}))
+    _enforce_postgres_for_multi_worker(_channels_cluster(leader_lease={"enabled": False}, channels={"qq": {"enabled": False, "app_id": "x", "client_secret": "s"}, "langgraph_url": "http://gw:8001/api", "session": {"assistant_id": "lead_agent"}}))
 
 
 def test_github_is_webhook_driven_and_needs_no_leader_lease(monkeypatch):
@@ -1119,13 +1119,13 @@ def test_declared_multi_instance_rejects_disabled_leader_lease_for_ui_connectabl
     config = _channels_cluster(
         deployment_multi_instance=True,
         leader_lease={"enabled": False},
-        connections={"enabled": True, "telegram": {"enabled": True, "bot_username": "bot"}, "slack": {"enabled": False}},
+        connections={"enabled": True, "qq": {"enabled": True}, "wechat": {"enabled": False}},
     )
     with pytest.raises(SystemExit) as exc_info:
         _enforce_postgres_for_multi_worker(config)
     msg = str(exc_info.value)
     assert "deployment.multi_instance=true" in msg
-    assert "IM channels telegram are enabled" in msg
+    assert "IM channels qq are enabled" in msg
     assert "deployment.multi_instance=false and run a single Gateway instance" in msg
     assert "channel_connections.<provider>.enabled=false" in msg
     _assert_lease_is_offered_as_the_remedy(msg)
@@ -1146,30 +1146,30 @@ def _assert_lease_is_offered_as_the_remedy(msg: str) -> None:
 
 
 def test_disabled_channel_connections_master_switch_does_not_count_providers():
-    config = _channels_cluster(deployment_multi_instance=True, leader_lease={"enabled": False}, connections={"enabled": False, "telegram": {"enabled": True}})
+    config = _channels_cluster(deployment_multi_instance=True, leader_lease={"enabled": False}, connections={"enabled": False, "qq": {"enabled": True}})
     _enforce_postgres_for_multi_worker(config)
 
 
 def test_single_instance_ignores_a_disabled_leader_lease():
     """Without a multi-process signal the clause is inert, like every other clause of the gate."""
-    _enforce_postgres_for_multi_worker(_channels_cluster(leader_lease={"enabled": False}, channels={"telegram": {"enabled": True}}))
+    _enforce_postgres_for_multi_worker(_channels_cluster(leader_lease={"enabled": False}, channels={"qq": {"enabled": True}}))
 
 
 def test_single_instance_explicit_leader_lease_needs_a_sql_database():
     """``enabled: true`` turns the lease on without peers; its table needs sqlite or postgres."""
-    config = _channels_cluster(leader_lease={"enabled": True}, channels={"telegram": {"enabled": True}})
+    config = _channels_cluster(leader_lease={"enabled": True}, channels={"qq": {"enabled": True}})
     config.database = DatabaseConfig(backend="memory")
     with pytest.raises(SystemExit) as exc_info:
         _enforce_postgres_for_multi_worker(config)
     msg = str(exc_info.value)
     assert "channels.leader_lease.enabled=true" in msg
     assert "database.backend is 'memory'" in msg
-    assert "IM channels telegram are enabled" in msg
+    assert "IM channels qq are enabled" in msg
 
 
 @pytest.mark.parametrize("backend", ["sqlite", "postgres"])
 def test_single_instance_explicit_leader_lease_runs_on_a_sql_database(backend):
-    config = _channels_cluster(leader_lease={"enabled": True}, channels={"telegram": {"enabled": True}})
+    config = _channels_cluster(leader_lease={"enabled": True}, channels={"qq": {"enabled": True}})
     config.database = DatabaseConfig(backend=backend)
     _enforce_postgres_for_multi_worker(config)
 
@@ -1177,8 +1177,8 @@ def test_single_instance_explicit_leader_lease_runs_on_a_sql_database(backend):
 @pytest.mark.parametrize(
     ("leader_lease", "channels"),
     [
-        ({"enabled": "auto"}, {"telegram": {"enabled": True}}),  # auto stays off on a single instance
-        ({"enabled": True}, {"telegram": {"enabled": False}}),  # nothing for the lease to arbitrate
+        ({"enabled": "auto"}, {"qq": {"enabled": True}}),  # auto stays off on a single instance
+        ({"enabled": True}, {"qq": {"enabled": False}}),  # nothing for the lease to arbitrate
         ({"enabled": True}, {"github": {"enabled": True}}),  # webhooks are never arbitrated
     ],
 )
@@ -1198,7 +1198,7 @@ def test_malformed_leader_lease_is_refused_on_every_topology(block):
 def test_leader_lease_clause_runs_after_the_postgres_clause(monkeypatch):
     """The lease needs the shared database; a SQLite deployment is told about Postgres first."""
     monkeypatch.setenv("GATEWAY_WORKERS", "2")
-    config = _channels_cluster(leader_lease={"enabled": False}, channels={"telegram": {"enabled": True}})
+    config = _channels_cluster(leader_lease={"enabled": False}, channels={"qq": {"enabled": True}})
     config.database = DatabaseConfig(backend="sqlite")
     with pytest.raises(SystemExit) as exc_info:
         _enforce_postgres_for_multi_worker(config)

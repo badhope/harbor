@@ -743,34 +743,6 @@ wheels = [
 ]
 
 [[package]]
-name = "coincurve"
-version = "21.0.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/6f/a2/f2a38eb05b747ed3e54e1be33be339d4a14c1f5cc6a6e2b342b5e8160d51/coincurve-21.0.0.tar.gz", hash = "sha256:8b37ce4265a82bebf0e796e21a769e56fdbf8420411ccbe3fafee4ed75b6a6e5", size = 128986, upload-time = "2025-03-08T15:31:24.266Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/f3/61/a2d9e109f99b6f5e65e653ac998b0944c5b82c568ac142fcbb381a4803be/coincurve-21.0.0-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:f60ad56113f08e8c540bb89f4f35f44d434311433195ffff22893ccfa335070c", size = 1391948, upload-time = "2025-03-08T15:30:32.899Z" },
-    { url = "https://files.pythonhosted.org/packages/24/5a/2da75ee00a722ef1fa068ada3bc34c564595ead86fef573434e2f0cb0a5c/coincurve-21.0.0-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:1cb1cd19fb0be22e68ecb60ad950b41f18b9b02eebeffaac9391dc31f74f08f2", size = 1384958, upload-time = "2025-03-08T15:30:34.705Z" },
-    { url = "https://files.pythonhosted.org/packages/dc/50/6bf0bf7e8a9a9dd419ecc1e479dcb9fbfe657029276ad703806a25a2bef2/coincurve-21.0.0-cp312-cp312-manylinux_2_12_i686.manylinux2010_i686.manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:05d7e255a697b3475d7ae7640d3bdef3d5bc98ce9ce08dd387f780696606c33b", size = 1606576, upload-time = "2025-03-08T15:30:36.796Z" },
-    { url = "https://files.pythonhosted.org/packages/bd/ab/9e89908fdd09ad522938085587aaa821b022f4def16c286c5580cfc85811/coincurve-21.0.0-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:5a366c314df7217e3357bb8c7d2cda540b0bce180705f7a0ce2d1d9e28f62ad4", size = 1613642, upload-time = "2025-03-08T15:30:38.416Z" },
-    { url = "https://files.pythonhosted.org/packages/b7/75/050b6fd08978de85a7b480f0f220ab6a30967c0910119f3096a8dd40befc/coincurve-21.0.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:1b04778b75339c6e46deb9ae3bcfc2250fbe48d1324153e4310fc4996e135715", size = 1616974, upload-time = "2025-03-08T15:30:39.939Z" },
-    { url = "https://files.pythonhosted.org/packages/d7/62/2740ba0cafebf45708633635fecadcbe582d7a3ed1ce8b4637921feceaf8/coincurve-21.0.0-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:8efcbdcd50cc219989a2662e6c6552f455efc000a15dd6ab3ebf4f9b187f41a3", size = 1644133, upload-time = "2025-03-08T15:30:41.733Z" },
-    { url = "https://files.pythonhosted.org/packages/94/14/1f27c3048c4084fa85ef65f42a4ca631f2b184336e6d9446fecec20e0a7f/coincurve-21.0.0-cp312-cp312-musllinux_1_2_i686.whl", hash = "sha256:6df44b4e3b7acdc1453ade52a52e3f8a5b53ecdd5a06bd200f1ec4b4e250f7d9", size = 1619918, upload-time = "2025-03-08T15:30:43.284Z" },
-    { url = "https://files.pythonhosted.org/packages/ca/22/7ec3ec4c8e7764daa25767d6674cb5741ea2d9b39ff758e9918d22a4b49b/coincurve-21.0.0-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:bcc0831f07cb75b91c35c13b1362e7b9dc76c376b27d01ff577bec52005e22a8", size = 1645797, upload-time = "2025-03-08T15:30:44.974Z" },
-    { url = "https://files.pythonhosted.org/packages/fb/60/87982b7499943ab12605df7b14f6001fff331aca0881b260682461e2309d/coincurve-21.0.0-cp312-cp312-win_amd64.whl", hash = "sha256:5dd7b66b83b143f3ad3861a68fc0279167a0bae44fe3931547400b7a200e90b1", size = 1329255, upload-time = "2025-03-08T15:30:46.4Z" },
-    { url = "https://files.pythonhosted.org/packages/62/c0/65b60b371579570931daca8a3f67debfc1482908b8ed03432297274a27da/coincurve-21.0.0-cp312-cp312-win_arm64.whl", hash = "sha256:78dbe439e8cb22389956a4f2f2312813b4bd0531a0b691d4f8e868c7b366555d", size = 1325973, upload-time = "2025-03-08T15:30:48.056Z" },
-    { url = "https://files.pythonhosted.org/packages/b3/40/cce55adaec37a588eb24b67da8eb68926546458e12ed2c4c2a21deb93d4c/coincurve-21.0.0-cp313-cp313-macosx_10_13_x86_64.whl", hash = "sha256:9df5ceb5de603b9caf270629996710cf5ed1d43346887bc3895a11258644b65b", size = 1391762, upload-time = "2025-03-08T15:30:49.586Z" },
-    { url = "https://files.pythonhosted.org/packages/ca/7a/628a30281d246ce98aea56592e0c8e79b03a93ee8b85d688db3388130c2d/coincurve-21.0.0-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:154467858d23c48f9e5ab380433bc2625027b50617400e2984cc16f5799ab601", size = 1384921, upload-time = "2025-03-08T15:30:51.103Z" },
-    { url = "https://files.pythonhosted.org/packages/61/cc/719c5da31e6ba07e438abcf962f7a365eb69a06a0621ca4f2a484f344e09/coincurve-21.0.0-cp313-cp313-manylinux_2_12_i686.manylinux2010_i686.manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:f57f07c44d14d939bed289cdeaba4acb986bba9f729a796b6a341eab1661eedc", size = 1606559, upload-time = "2025-03-08T15:30:53.218Z" },
-    { url = "https://files.pythonhosted.org/packages/b2/ee/dd14237013d732e7fc3248c0c33a1d36b88b5378dfa3e624a50a23fb6f19/coincurve-21.0.0-cp313-cp313-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:3fb03e3a388a93d31ed56a442bdec7983ea404490e21e12af76fb1dbf097082a", size = 1613684, upload-time = "2025-03-08T15:30:55.087Z" },
-    { url = "https://files.pythonhosted.org/packages/f0/05/eaa7f36a03376ced1c19e0cb563341cc83fe48f5734b2effe8f16d0ee0ab/coincurve-21.0.0-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:d09ba4fd9d26b00b06645fcd768c5ad44832a1fa847ebe8fb44970d3204c3cb7", size = 1617001, upload-time = "2025-03-08T15:30:57.036Z" },
-    { url = "https://files.pythonhosted.org/packages/39/32/fc75f1dd914ac95eb2704425c7ca1a9f509f982e15d05e0ca895b9e6ea9c/coincurve-21.0.0-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:1a1e7ee73bc1b3bcf14c7b0d1f44e6485785d3b53ef7b16173c36d3cefa57f93", size = 1643924, upload-time = "2025-03-08T15:30:58.737Z" },
-    { url = "https://files.pythonhosted.org/packages/1a/4b/8c6e65b5755e26fc02077803879747615c1c327047328d1784bccb4ff4c3/coincurve-21.0.0-cp313-cp313-musllinux_1_2_i686.whl", hash = "sha256:ad05952b6edc593a874df61f1bc79db99d716ec48ba4302d699e14a419fe6f51", size = 1619964, upload-time = "2025-03-08T15:31:00.275Z" },
-    { url = "https://files.pythonhosted.org/packages/64/bc/d0a743305ff9fa26e72b4c77b534d5958ec8030b3772555a7172a0c134e5/coincurve-21.0.0-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:4d2bf350ced38b73db9efa1ff8fd16a67a1cb35abb2dda50d89661b531f03fd3", size = 1645526, upload-time = "2025-03-08T15:31:01.952Z" },
-    { url = "https://files.pythonhosted.org/packages/9d/44/ab082e2dc8c9a45774f1bb9961f58b43c0882b866f5c469ead932d45a35d/coincurve-21.0.0-cp313-cp313-win_amd64.whl", hash = "sha256:54d9500c56d5499375e579c3917472ffcf804c3584dd79052a79974280985c74", size = 1329285, upload-time = "2025-03-08T15:31:03.591Z" },
-    { url = "https://files.pythonhosted.org/packages/f3/94/407f6fc811310f15b1fc7255f436f6a9040854213beeb10093f56b5b7fd3/coincurve-21.0.0-cp313-cp313-win_arm64.whl", hash = "sha256:773917f075ec4b94a7a742637d303a3a082616a115c36568eb6c873a8d950d18", size = 1326027, upload-time = "2025-03-08T15:31:05.318Z" },
-]
-
-[[package]]
 name = "colorama"
 version = "0.4.6"
 source = { registry = "https://pypi.org/simple" }
@@ -881,305 +853,6 @@ wheels = [
 ]
 
 [[package]]
-name = "harbor"
-version = "2.3.0.dev0"
-source = { virtual = "." }
-default-groups = ["dev", "extensions"]
-dependencies = [
-    { name = "bcrypt" },
-    { name = "harbor-extension-api" },
-    { name = "harbor-harness" },
-    { name = "dingtalk-stream" },
-    { name = "e2b-code-interpreter" },
-    { name = "email-validator" },
-    { name = "fastapi" },
-    { name = "httpx" },
-    { name = "langgraph-sdk" },
-    { name = "lark-oapi" },
-    { name = "markdown-to-mrkdwn" },
-    { name = "pyjwt" },
-    { name = "python-multipart" },
-    { name = "python-telegram-bot" },
-    { name = "slack-sdk" },
-    { name = "sse-starlette" },
-    { name = "starlette" },
-    { name = "uvicorn", extra = ["standard"] },
-    { name = "websockets" },
-    { name = "wecom-aibot-python-sdk" },
-]
-
-[package.optional-dependencies]
-boxd = [
-    { name = "harbor-harness", extra = ["boxd"] },
-]
-browser = [
-    { name = "harbor-harness", extra = ["browser"] },
-]
-buzz = [
-    { name = "coincurve" },
-]
-discord = [
-    { name = "discord-py" },
-]
-memory-zh = [
-    { name = "harbor-harness", extra = ["memory-zh"] },
-]
-monocle = [
-    { name = "harbor-harness", extra = ["monocle"] },
-]
-ollama = [
-    { name = "harbor-harness", extra = ["ollama"] },
-]
-opensandbox = [
-    { name = "harbor-harness", extra = ["opensandbox"] },
-]
-postgres = [
-    { name = "harbor-harness", extra = ["postgres"] },
-]
-redis = [
-    { name = "harbor-harness", extra = ["redis"] },
-]
-tenki = [
-    { name = "harbor-harness", extra = ["tenki"] },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "anthropic" },
-    { name = "blockbuster" },
-    { name = "hypothesis" },
-    { name = "jsonschema" },
-    { name = "kubernetes" },
-    { name = "monocle-apptrace" },
-    { name = "prompt-toolkit" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "pytest-split" },
-    { name = "quickjs", marker = "sys_platform != 'win32'" },
-    { name = "redis" },
-    { name = "ruff" },
-    { name = "textual" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "bcrypt", specifier = ">=4.0.0" },
-    { name = "coincurve", marker = "extra == 'buzz'", specifier = ">=20.0.0" },
-    { name = "harbor-extension-api", editable = "packages/extension-api" },
-    { name = "harbor-harness", editable = "packages/harness" },
-    { name = "harbor-harness", extras = ["boxd"], marker = "extra == 'boxd'", editable = "packages/harness" },
-    { name = "harbor-harness", extras = ["browser"], marker = "extra == 'browser'", editable = "packages/harness" },
-    { name = "harbor-harness", extras = ["memory-zh"], marker = "extra == 'memory-zh'", editable = "packages/harness" },
-    { name = "harbor-harness", extras = ["monocle"], marker = "extra == 'monocle'", editable = "packages/harness" },
-    { name = "harbor-harness", extras = ["ollama"], marker = "extra == 'ollama'", editable = "packages/harness" },
-    { name = "harbor-harness", extras = ["opensandbox"], marker = "extra == 'opensandbox'", editable = "packages/harness" },
-    { name = "harbor-harness", extras = ["postgres"], marker = "extra == 'postgres'", editable = "packages/harness" },
-    { name = "harbor-harness", extras = ["redis"], marker = "extra == 'redis'", editable = "packages/harness" },
-    { name = "harbor-harness", extras = ["tenki"], marker = "extra == 'tenki'", editable = "packages/harness" },
-    { name = "dingtalk-stream", specifier = ">=0.24.3" },
-    { name = "discord-py", marker = "extra == 'discord'", specifier = ">=2.7.0" },
-    { name = "e2b-code-interpreter", specifier = ">=2.8.1" },
-    { name = "email-validator", specifier = ">=2.0.0" },
-    { name = "fastapi", specifier = ">=0.115.0" },
-    { name = "httpx", specifier = ">=0.28.0" },
-    { name = "langgraph-sdk", specifier = ">=0.1.51" },
-    { name = "lark-oapi", specifier = ">=1.4.0" },
-    { name = "markdown-to-mrkdwn", specifier = ">=0.3.1" },
-    { name = "pyjwt", specifier = ">=2.13.0" },
-    { name = "python-multipart", specifier = ">=0.0.31" },
-    { name = "python-telegram-bot", specifier = ">=21.0" },
-    { name = "slack-sdk", specifier = ">=3.33.0" },
-    { name = "sse-starlette", specifier = ">=2.1.0" },
-    { name = "starlette", specifier = ">=1.3.1,<2" },
-    { name = "uvicorn", extras = ["standard"], specifier = ">=0.34.0" },
-    { name = "websockets", specifier = ">=16.0,<17" },
-    { name = "wecom-aibot-python-sdk", specifier = ">=0.1.6" },
-]
-provides-extras = ["postgres", "redis", "discord", "buzz", "monocle", "ollama", "browser", "memory-zh", "opensandbox", "boxd", "tenki"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "anthropic", specifier = ">=0.97.0" },
-    { name = "blockbuster", specifier = ">=1.5.26,<1.6" },
-    { name = "hypothesis", specifier = ">=6.100,<7" },
-    { name = "jsonschema", specifier = ">=4.26.0" },
-    { name = "kubernetes", specifier = ">=30.0.0" },
-    { name = "monocle-apptrace", specifier = ">=0.8.8" },
-    { name = "prompt-toolkit", specifier = ">=3.0.0" },
-    { name = "pytest", specifier = ">=9.0.3" },
-    { name = "pytest-asyncio", specifier = ">=1.3.0" },
-    { name = "pytest-split", specifier = ">=0.11.0" },
-    { name = "quickjs", marker = "sys_platform != 'win32'", specifier = "==1.19.4" },
-    { name = "redis", specifier = ">=5.0.0" },
-    { name = "ruff", specifier = ">=0.14.11" },
-    { name = "textual", specifier = ">=0.80" },
-]
-extensions = []
-
-[[package]]
-name = "harbor-extension-api"
-version = "0.2.16"
-source = { editable = "packages/extension-api" }
-
-[[package]]
-name = "harbor-harness"
-version = "2.3.0.dev0"
-source = { editable = "packages/harness" }
-dependencies = [
-    { name = "agent-client-protocol" },
-    { name = "agent-sandbox" },
-    { name = "aiosqlite" },
-    { name = "alembic" },
-    { name = "beautifulsoup4" },
-    { name = "croniter" },
-    { name = "cryptography" },
-    { name = "ddgs" },
-    { name = "harbor-extension-api" },
-    { name = "dotenv" },
-    { name = "duckdb" },
-    { name = "e2b-code-interpreter" },
-    { name = "exa-py" },
-    { name = "firecrawl-py" },
-    { name = "html5lib" },
-    { name = "httpx" },
-    { name = "idna" },
-    { name = "jsonschema" },
-    { name = "langchain" },
-    { name = "langchain-anthropic" },
-    { name = "langchain-deepseek" },
-    { name = "langchain-google-genai" },
-    { name = "langchain-mcp-adapters" },
-    { name = "langchain-openai" },
-    { name = "langchain-openviking" },
-    { name = "langfuse" },
-    { name = "langgraph" },
-    { name = "langgraph-api" },
-    { name = "langgraph-checkpoint" },
-    { name = "langgraph-checkpoint-sqlite" },
-    { name = "langgraph-cli" },
-    { name = "langgraph-runtime-inmem" },
-    { name = "langgraph-sdk" },
-    { name = "markdown-it-py" },
-    { name = "markdownify" },
-    { name = "markitdown", extra = ["all", "xlsx"] },
-    { name = "packaging" },
-    { name = "pydantic" },
-    { name = "pyyaml" },
-    { name = "readabilipy" },
-    { name = "regex" },
-    { name = "sqlalchemy", extra = ["asyncio"] },
-    { name = "tavily-python" },
-    { name = "tiktoken" },
-    { name = "tzdata" },
-]
-
-[package.optional-dependencies]
-boxd = [
-    { name = "boxd" },
-]
-boxlite = [
-    { name = "boxlite" },
-]
-browser = [
-    { name = "playwright" },
-]
-memory-zh = [
-    { name = "jieba" },
-]
-monocle = [
-    { name = "monocle-apptrace" },
-]
-ollama = [
-    { name = "langchain-ollama" },
-]
-opensandbox = [
-    { name = "opensandbox" },
-]
-postgres = [
-    { name = "asyncpg" },
-    { name = "langgraph-checkpoint-postgres" },
-    { name = "psycopg", extra = ["binary"] },
-    { name = "psycopg-pool" },
-]
-pymupdf = [
-    { name = "pymupdf4llm" },
-]
-redis = [
-    { name = "redis" },
-]
-tenki = [
-    { name = "tenki" },
-]
-tui = [
-    { name = "textual" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "agent-client-protocol", specifier = ">=0.4.0" },
-    { name = "agent-sandbox", specifier = ">=0.0.30" },
-    { name = "aiosqlite", specifier = ">=0.19" },
-    { name = "alembic", specifier = ">=1.13" },
-    { name = "asyncpg", marker = "extra == 'postgres'", specifier = ">=0.29" },
-    { name = "beautifulsoup4", specifier = ">=4.12" },
-    { name = "boxd", marker = "extra == 'boxd'", specifier = ">=0.3.2" },
-    { name = "boxlite", marker = "extra == 'boxlite'", specifier = ">=0.9.7" },
-    { name = "croniter", specifier = ">=6.0.0" },
-    { name = "cryptography", specifier = ">=50.0.0" },
-    { name = "ddgs", specifier = ">=9.10.0" },
-    { name = "harbor-extension-api", editable = "packages/extension-api" },
-    { name = "dotenv", specifier = ">=0.9.9" },
-    { name = "duckdb", specifier = ">=1.4.4" },
-    { name = "e2b-code-interpreter", specifier = ">=2.8.0" },
-    { name = "exa-py", specifier = ">=1.0.0" },
-    { name = "firecrawl-py", specifier = ">=1.15.0" },
-    { name = "html5lib", specifier = ">=1.1" },
-    { name = "httpx", specifier = ">=0.28.0" },
-    { name = "idna", specifier = ">=3.0" },
-    { name = "jieba", marker = "extra == 'memory-zh'", specifier = ">=0.42.1" },
-    { name = "jsonschema", specifier = ">=4.26.0" },
-    { name = "langchain", specifier = ">=1.3" },
-    { name = "langchain-anthropic", specifier = ">=1.4.1" },
-    { name = "langchain-deepseek", specifier = ">=1.0.1" },
-    { name = "langchain-google-genai", specifier = ">=4.2.4" },
-    { name = "langchain-mcp-adapters", specifier = ">=0.2.2" },
-    { name = "langchain-ollama", marker = "extra == 'ollama'", specifier = ">=0.3.0" },
-    { name = "langchain-openai", specifier = ">=1.2.1" },
-    { name = "langchain-openviking", specifier = "==0.1.0" },
-    { name = "langfuse", specifier = ">=3.4.1" },
-    { name = "langgraph", specifier = ">=1.2.9,<1.3" },
-    { name = "langgraph-api", specifier = ">=0.8.1" },
-    { name = "langgraph-checkpoint", specifier = ">=4.3.0,<5.0" },
-    { name = "langgraph-checkpoint-postgres", marker = "extra == 'postgres'", specifier = ">=3.1.3,<3.2" },
-    { name = "langgraph-checkpoint-sqlite", specifier = ">=3.1.2,<3.2" },
-    { name = "langgraph-cli", specifier = ">=0.4.24" },
-    { name = "langgraph-runtime-inmem", specifier = ">=0.30.0" },
-    { name = "langgraph-sdk", specifier = ">=0.1.51" },
-    { name = "markdown-it-py", specifier = ">=4.2.0" },
-    { name = "markdownify", specifier = ">=1.2.2" },
-    { name = "markitdown", extras = ["all", "xlsx"], specifier = ">=0.0.1a2" },
-    { name = "monocle-apptrace", marker = "extra == 'monocle'", specifier = ">=0.8.8" },
-    { name = "opensandbox", marker = "extra == 'opensandbox'", specifier = ">=1.1.0,<2.0.0" },
-    { name = "packaging", specifier = ">=24.2" },
-    { name = "playwright", marker = "extra == 'browser'", specifier = ">=1.40" },
-    { name = "psycopg", extras = ["binary"], marker = "extra == 'postgres'", specifier = ">=3.3.3" },
-    { name = "psycopg-pool", marker = "extra == 'postgres'", specifier = ">=3.3.0" },
-    { name = "pydantic", specifier = ">=2.12.5" },
-    { name = "pymupdf4llm", marker = "extra == 'pymupdf'", specifier = ">=0.0.17" },
-    { name = "pyyaml", specifier = ">=6.0.3" },
-    { name = "readabilipy", specifier = ">=0.3.0" },
-    { name = "redis", marker = "extra == 'redis'", specifier = ">=5.0.0" },
-    { name = "regex", specifier = ">=2026.4.4" },
-    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0,<3.0" },
-    { name = "tavily-python", specifier = ">=0.7.17" },
-    { name = "tenki", marker = "extra == 'tenki'", specifier = ">=1.4.0" },
-    { name = "textual", marker = "extra == 'tui'", specifier = ">=0.80" },
-    { name = "tiktoken", specifier = ">=0.8.0" },
-    { name = "tzdata", specifier = ">=2025.1" },
-]
-provides-extras = ["tui", "groundroute", "ollama", "postgres", "redis", "pymupdf", "boxlite", "tenki", "opensandbox", "boxd", "monocle", "browser", "memory-zh"]
-
-[[package]]
 name = "defusedxml"
 version = "0.7.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1199,19 +872,6 @@ dependencies = [
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/4c/44/102dede3f371277598df6aa9725b82e3add068c729333c7a5dbc12764579/dingtalk_stream-0.24.3-py3-none-any.whl", hash = "sha256:2160403656985962878bf60cdf5adf41619f21067348e06f07a7c7eebf5943ad", size = 27813, upload-time = "2025-10-24T09:36:57.497Z" },
-]
-
-[[package]]
-name = "discord-py"
-version = "2.7.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "aiohttp" },
-    { name = "audioop-lts", marker = "python_full_version >= '3.13'" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/ef/57/9a2d9abdabdc9db8ef28ce0cf4129669e1c8717ba28d607b5ba357c4de3b/discord_py-2.7.1.tar.gz", hash = "sha256:24d5e6a45535152e4b98148a9dd6b550d25dc2c9fb41b6d670319411641249da", size = 1106326, upload-time = "2026-03-03T18:40:46.24Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/f7/a7/17208c3b3f92319e7fad259f1c6d5a5baf8fd0654c54846ced329f83c3eb/discord_py-2.7.1-py3-none-any.whl", hash = "sha256:849dca2c63b171146f3a7f3f8acc04248098e9e6203412ce3cf2745f284f7439", size = 1227550, upload-time = "2026-03-03T18:40:44.492Z" },
 ]
 
 [[package]]
@@ -1738,6 +1398,291 @@ sdist = { url = "https://files.pythonhosted.org/packages/e7/85/7c366e69d84c17bb7
 wheels = [
     { url = "https://files.pythonhosted.org/packages/7e/22/e85faf23bd72a92d1921e37d674ca56eb298a3c8be31fdecef0ff2b3aaac/h2-4.4.1-py3-none-any.whl", hash = "sha256:0e25f1462b23c9cb82d9eb02e28bc706dac2a68cb457c6a0d74d63c8a2a5d0e6", size = 62636, upload-time = "2026-08-03T11:44:59.164Z" },
 ]
+
+[[package]]
+name = "harbor"
+version = "0.0.1"
+source = { virtual = "." }
+default-groups = ["dev", "extensions"]
+dependencies = [
+    { name = "bcrypt" },
+    { name = "dingtalk-stream" },
+    { name = "e2b-code-interpreter" },
+    { name = "email-validator" },
+    { name = "fastapi" },
+    { name = "harbor-extension-api" },
+    { name = "harbor-harness" },
+    { name = "httpx" },
+    { name = "langgraph-sdk" },
+    { name = "lark-oapi" },
+    { name = "pyjwt" },
+    { name = "python-multipart" },
+    { name = "sse-starlette" },
+    { name = "starlette" },
+    { name = "uvicorn", extra = ["standard"] },
+    { name = "websockets" },
+    { name = "wecom-aibot-python-sdk" },
+]
+
+[package.optional-dependencies]
+boxd = [
+    { name = "harbor-harness", extra = ["boxd"] },
+]
+browser = [
+    { name = "harbor-harness", extra = ["browser"] },
+]
+memory-zh = [
+    { name = "harbor-harness", extra = ["memory-zh"] },
+]
+monocle = [
+    { name = "harbor-harness", extra = ["monocle"] },
+]
+ollama = [
+    { name = "harbor-harness", extra = ["ollama"] },
+]
+opensandbox = [
+    { name = "harbor-harness", extra = ["opensandbox"] },
+]
+postgres = [
+    { name = "harbor-harness", extra = ["postgres"] },
+]
+redis = [
+    { name = "harbor-harness", extra = ["redis"] },
+]
+tenki = [
+    { name = "harbor-harness", extra = ["tenki"] },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "anthropic" },
+    { name = "blockbuster" },
+    { name = "hypothesis" },
+    { name = "jsonschema" },
+    { name = "kubernetes" },
+    { name = "monocle-apptrace" },
+    { name = "prompt-toolkit" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-split" },
+    { name = "quickjs", marker = "sys_platform != 'win32'" },
+    { name = "redis" },
+    { name = "ruff" },
+    { name = "textual" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "bcrypt", specifier = ">=4.0.0" },
+    { name = "dingtalk-stream", specifier = ">=0.24.3" },
+    { name = "e2b-code-interpreter", specifier = ">=2.8.1" },
+    { name = "email-validator", specifier = ">=2.0.0" },
+    { name = "fastapi", specifier = ">=0.115.0" },
+    { name = "harbor-extension-api", editable = "packages/extension-api" },
+    { name = "harbor-harness", editable = "packages/harness" },
+    { name = "harbor-harness", extras = ["boxd"], marker = "extra == 'boxd'", editable = "packages/harness" },
+    { name = "harbor-harness", extras = ["browser"], marker = "extra == 'browser'", editable = "packages/harness" },
+    { name = "harbor-harness", extras = ["memory-zh"], marker = "extra == 'memory-zh'", editable = "packages/harness" },
+    { name = "harbor-harness", extras = ["monocle"], marker = "extra == 'monocle'", editable = "packages/harness" },
+    { name = "harbor-harness", extras = ["ollama"], marker = "extra == 'ollama'", editable = "packages/harness" },
+    { name = "harbor-harness", extras = ["opensandbox"], marker = "extra == 'opensandbox'", editable = "packages/harness" },
+    { name = "harbor-harness", extras = ["postgres"], marker = "extra == 'postgres'", editable = "packages/harness" },
+    { name = "harbor-harness", extras = ["redis"], marker = "extra == 'redis'", editable = "packages/harness" },
+    { name = "harbor-harness", extras = ["tenki"], marker = "extra == 'tenki'", editable = "packages/harness" },
+    { name = "httpx", specifier = ">=0.28.0" },
+    { name = "langgraph-sdk", specifier = ">=0.1.51" },
+    { name = "lark-oapi", specifier = ">=1.4.0" },
+    { name = "pyjwt", specifier = ">=2.13.0" },
+    { name = "python-multipart", specifier = ">=0.0.31" },
+    { name = "sse-starlette", specifier = ">=2.1.0" },
+    { name = "starlette", specifier = ">=1.3.1,<2" },
+    { name = "uvicorn", extras = ["standard"], specifier = ">=0.34.0" },
+    { name = "websockets", specifier = ">=16.0,<17" },
+    { name = "wecom-aibot-python-sdk", specifier = ">=0.1.6" },
+]
+provides-extras = ["postgres", "redis", "monocle", "ollama", "browser", "memory-zh", "opensandbox", "boxd", "tenki"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "anthropic", specifier = ">=0.97.0" },
+    { name = "blockbuster", specifier = ">=1.5.26,<1.6" },
+    { name = "hypothesis", specifier = ">=6.100,<7" },
+    { name = "jsonschema", specifier = ">=4.26.0" },
+    { name = "kubernetes", specifier = ">=30.0.0" },
+    { name = "monocle-apptrace", specifier = ">=0.8.8" },
+    { name = "prompt-toolkit", specifier = ">=3.0.0" },
+    { name = "pytest", specifier = ">=9.0.3" },
+    { name = "pytest-asyncio", specifier = ">=1.3.0" },
+    { name = "pytest-split", specifier = ">=0.11.0" },
+    { name = "quickjs", marker = "sys_platform != 'win32'", specifier = "==1.19.4" },
+    { name = "redis", specifier = ">=5.0.0" },
+    { name = "ruff", specifier = ">=0.14.11" },
+    { name = "textual", specifier = ">=0.80" },
+]
+extensions = []
+
+[[package]]
+name = "harbor-extension-api"
+version = "0.2.16"
+source = { editable = "packages/extension-api" }
+
+[[package]]
+name = "harbor-harness"
+version = "0.0.1"
+source = { editable = "packages/harness" }
+dependencies = [
+    { name = "agent-client-protocol" },
+    { name = "agent-sandbox" },
+    { name = "aiosqlite" },
+    { name = "alembic" },
+    { name = "beautifulsoup4" },
+    { name = "croniter" },
+    { name = "cryptography" },
+    { name = "ddgs" },
+    { name = "dotenv" },
+    { name = "duckdb" },
+    { name = "e2b-code-interpreter" },
+    { name = "exa-py" },
+    { name = "firecrawl-py" },
+    { name = "harbor-extension-api" },
+    { name = "html5lib" },
+    { name = "httpx" },
+    { name = "idna" },
+    { name = "jsonschema" },
+    { name = "langchain" },
+    { name = "langchain-anthropic" },
+    { name = "langchain-deepseek" },
+    { name = "langchain-google-genai" },
+    { name = "langchain-mcp-adapters" },
+    { name = "langchain-openai" },
+    { name = "langchain-openviking" },
+    { name = "langfuse" },
+    { name = "langgraph" },
+    { name = "langgraph-api" },
+    { name = "langgraph-checkpoint" },
+    { name = "langgraph-checkpoint-sqlite" },
+    { name = "langgraph-cli" },
+    { name = "langgraph-runtime-inmem" },
+    { name = "langgraph-sdk" },
+    { name = "markdown-it-py" },
+    { name = "markdownify" },
+    { name = "markitdown", extra = ["all", "xlsx"] },
+    { name = "packaging" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
+    { name = "readabilipy" },
+    { name = "regex" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+    { name = "tavily-python" },
+    { name = "tiktoken" },
+    { name = "tzdata" },
+]
+
+[package.optional-dependencies]
+boxd = [
+    { name = "boxd" },
+]
+boxlite = [
+    { name = "boxlite" },
+]
+browser = [
+    { name = "playwright" },
+]
+memory-zh = [
+    { name = "jieba" },
+]
+monocle = [
+    { name = "monocle-apptrace" },
+]
+ollama = [
+    { name = "langchain-ollama" },
+]
+opensandbox = [
+    { name = "opensandbox" },
+]
+postgres = [
+    { name = "asyncpg" },
+    { name = "langgraph-checkpoint-postgres" },
+    { name = "psycopg", extra = ["binary"] },
+    { name = "psycopg-pool" },
+]
+pymupdf = [
+    { name = "pymupdf4llm" },
+]
+redis = [
+    { name = "redis" },
+]
+tenki = [
+    { name = "tenki" },
+]
+tui = [
+    { name = "textual" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "agent-client-protocol", specifier = ">=0.4.0" },
+    { name = "agent-sandbox", specifier = ">=0.0.30" },
+    { name = "aiosqlite", specifier = ">=0.19" },
+    { name = "alembic", specifier = ">=1.13" },
+    { name = "asyncpg", marker = "extra == 'postgres'", specifier = ">=0.29" },
+    { name = "beautifulsoup4", specifier = ">=4.12" },
+    { name = "boxd", marker = "extra == 'boxd'", specifier = ">=0.3.2" },
+    { name = "boxlite", marker = "extra == 'boxlite'", specifier = ">=0.9.7" },
+    { name = "croniter", specifier = ">=6.0.0" },
+    { name = "cryptography", specifier = ">=50.0.0" },
+    { name = "ddgs", specifier = ">=9.10.0" },
+    { name = "dotenv", specifier = ">=0.9.9" },
+    { name = "duckdb", specifier = ">=1.4.4" },
+    { name = "e2b-code-interpreter", specifier = ">=2.8.0" },
+    { name = "exa-py", specifier = ">=1.0.0" },
+    { name = "firecrawl-py", specifier = ">=1.15.0" },
+    { name = "harbor-extension-api", editable = "packages/extension-api" },
+    { name = "html5lib", specifier = ">=1.1" },
+    { name = "httpx", specifier = ">=0.28.0" },
+    { name = "idna", specifier = ">=3.0" },
+    { name = "jieba", marker = "extra == 'memory-zh'", specifier = ">=0.42.1" },
+    { name = "jsonschema", specifier = ">=4.26.0" },
+    { name = "langchain", specifier = ">=1.3" },
+    { name = "langchain-anthropic", specifier = ">=1.4.1" },
+    { name = "langchain-deepseek", specifier = ">=1.0.1" },
+    { name = "langchain-google-genai", specifier = ">=4.2.4" },
+    { name = "langchain-mcp-adapters", specifier = ">=0.2.2" },
+    { name = "langchain-ollama", marker = "extra == 'ollama'", specifier = ">=0.3.0" },
+    { name = "langchain-openai", specifier = ">=1.2.1" },
+    { name = "langchain-openviking", specifier = "==0.1.0" },
+    { name = "langfuse", specifier = ">=3.4.1" },
+    { name = "langgraph", specifier = ">=1.2.9,<1.3" },
+    { name = "langgraph-api", specifier = ">=0.8.1" },
+    { name = "langgraph-checkpoint", specifier = ">=4.3.0,<5.0" },
+    { name = "langgraph-checkpoint-postgres", marker = "extra == 'postgres'", specifier = ">=3.1.3,<3.2" },
+    { name = "langgraph-checkpoint-sqlite", specifier = ">=3.1.2,<3.2" },
+    { name = "langgraph-cli", specifier = ">=0.4.24" },
+    { name = "langgraph-runtime-inmem", specifier = ">=0.30.0" },
+    { name = "langgraph-sdk", specifier = ">=0.1.51" },
+    { name = "markdown-it-py", specifier = ">=4.2.0" },
+    { name = "markdownify", specifier = ">=1.2.2" },
+    { name = "markitdown", extras = ["all", "xlsx"], specifier = ">=0.0.1a2" },
+    { name = "monocle-apptrace", marker = "extra == 'monocle'", specifier = ">=0.8.8" },
+    { name = "opensandbox", marker = "extra == 'opensandbox'", specifier = ">=1.1.0,<2.0.0" },
+    { name = "packaging", specifier = ">=24.2" },
+    { name = "playwright", marker = "extra == 'browser'", specifier = ">=1.40" },
+    { name = "psycopg", extras = ["binary"], marker = "extra == 'postgres'", specifier = ">=3.3.3" },
+    { name = "psycopg-pool", marker = "extra == 'postgres'", specifier = ">=3.3.0" },
+    { name = "pydantic", specifier = ">=2.12.5" },
+    { name = "pymupdf4llm", marker = "extra == 'pymupdf'", specifier = ">=0.0.17" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
+    { name = "readabilipy", specifier = ">=0.3.0" },
+    { name = "redis", marker = "extra == 'redis'", specifier = ">=5.0.0" },
+    { name = "regex", specifier = ">=2026.4.4" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0,<3.0" },
+    { name = "tavily-python", specifier = ">=0.7.17" },
+    { name = "tenki", marker = "extra == 'tenki'", specifier = ">=1.4.0" },
+    { name = "textual", marker = "extra == 'tui'", specifier = ">=0.80" },
+    { name = "tiktoken", specifier = ">=0.8.0" },
+    { name = "tzdata", specifier = ">=2025.1" },
+]
+provides-extras = ["tui", "groundroute", "ollama", "postgres", "redis", "pymupdf", "boxlite", "tenki", "opensandbox", "boxd", "monocle", "browser", "memory-zh"]
 
 [[package]]
 name = "hpack"
@@ -2629,15 +2574,6 @@ wheels = [
 [package.optional-dependencies]
 linkify = [
     { name = "linkify-it-py" },
-]
-
-[[package]]
-name = "markdown-to-mrkdwn"
-version = "0.3.2"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/8f/ab/be87702b4ccb9554b4d4fea399c046fb504942a6ddc4e88b2d83f975cf50/markdown_to_mrkdwn-0.3.2.tar.gz", hash = "sha256:70df595bd51020b4bc8fc20692488bb9031b0f70a682a14fe3b593a82bcc8c79", size = 14221, upload-time = "2026-03-10T11:03:31.027Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/99/04/31a8d2a1662cdf61f3fcfa6e219bc52f176cb00dfc30e21cef5f869ec905/markdown_to_mrkdwn-0.3.2-py3-none-any.whl", hash = "sha256:50c523594a70ef2891c3871074059539f596041d6eab767335e60ddcdc91e94f", size = 13646, upload-time = "2026-03-10T11:03:29.905Z" },
 ]
 
 [[package]]
@@ -4350,19 +4286,6 @@ wheels = [
 ]
 
 [[package]]
-name = "python-telegram-bot"
-version = "22.7"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "httpcore", marker = "python_full_version >= '3.14'" },
-    { name = "httpx" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/e4/25/2258161b1069e66d6c39c0a602dbe57461d4767dc0012539970ea40bc9d6/python_telegram_bot-22.7.tar.gz", hash = "sha256:784b59ea3852fe4616ad63b4a0264c755637f5d725e87755ecdee28300febf61", size = 1516454, upload-time = "2026-03-16T09:36:03.174Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/94/f7/0e2f89dd62f45d46d4ea0d8aec5893ce5b37389638db010c117f46f11450/python_telegram_bot-22.7-py3-none-any.whl", hash = "sha256:d72eed532cf763758cd9331b57a6d790aff0bb4d37d8f4e92149436fe21c6475", size = 745365, upload-time = "2026-03-16T09:36:01.498Z" },
-]
-
-[[package]]
 name = "pywin32"
 version = "311"
 source = { registry = "https://pypi.org/simple" }
@@ -4745,15 +4668,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/94/e7/b2c673351809dca68a0e064b6af791aa332cf192da575fd474ed7d6f16a2/six-1.17.0.tar.gz", hash = "sha256:ff70335d468e7eb6ec65b95b99d3a2836546063f63acc5171de367e834932a81", size = 34031, upload-time = "2024-12-04T17:35:28.174Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl", hash = "sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274", size = 11050, upload-time = "2024-12-04T17:35:26.475Z" },
-]
-
-[[package]]
-name = "slack-sdk"
-version = "3.41.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/22/35/fc009118a13187dd9731657c60138e5a7c2dea88681a7f04dc406af5da7d/slack_sdk-3.41.0.tar.gz", hash = "sha256:eb61eb12a65bebeca9cb5d36b3f799e836ed2be21b456d15df2627cfe34076ca", size = 250568, upload-time = "2026-03-12T16:10:11.381Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/a1/df/2e4be347ff98281b505cc0ccf141408cdd25eb5ca9f3830deb361b2472d3/slack_sdk-3.41.0-py2.py3-none-any.whl", hash = "sha256:bb18dcdfff1413ec448e759cf807ec3324090993d8ab9111c74081623b692a89", size = 313885, upload-time = "2026-03-12T16:10:09.811Z" },
 ]
 
 [[package]]

@@ -1692,14 +1692,10 @@ export interface Translations {
       extension: string;
       /** Localized IM provider names, keyed by provider id. */
       providers: {
-        buzz: string;
         dingtalk: string;
-        discord: string;
         feishu: string;
         github: string;
         qq: string;
-        slack: string;
-        telegram: string;
         wechat: string;
         wecom: string;
       };

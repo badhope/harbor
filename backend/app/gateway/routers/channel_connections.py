@@ -16,7 +16,6 @@ from pydantic import BaseModel, Field
 from app.channels.catalog import CHANNEL_DEFINITIONS, ChannelDefinition, get_channel_definition
 from app.channels.runtime_config_store import (
     RuntimeConfigStore,
-    apply_runtime_connection_config,
     merge_runtime_channel_configs,
     resolve_runtime_config_store,
 )
@@ -149,15 +148,11 @@ async def _get_runtime_config_store(request: Request) -> RuntimeConfigStore:
 
 async def _get_channel_connections_config(request: Request) -> ChannelConnectionsConfig:
     # Re-read on every request, never cached on app.state: another Gateway
-    # instance may have saved the runtime config (e.g. the Telegram username)
-    # since the last one.
+    # instance may have saved runtime channel configuration since the last one.
     config = getattr(request.app.state, "channel_connections_config", None)
     if not isinstance(config, ChannelConnectionsConfig):
         config = (await asyncio.to_thread(_get_app_config)).channel_connections
-    if not (config.enabled and config.telegram.enabled):
-        # Only the Telegram deep-link username comes from the runtime store.
-        return config
-    return await asyncio.to_thread(apply_runtime_connection_config, config, store=await _get_runtime_config_store(request))
+    return config
 
 
 async def _get_channels_config(request: Request) -> dict[str, Any]:
@@ -337,8 +332,6 @@ def _connect_instruction(provider: str, code: str) -> str:
 
 def _connect_url(config: ChannelConnectionsConfig, provider: str, code: str) -> str | None:
     _binding_definition(provider)
-    if provider == "telegram":
-        return f"https://t.me/{config.telegram.bot_username}?start={code}"
     return None
 
 
@@ -381,10 +374,6 @@ def _provider_response(
         # directly to the default user as soon as the runtime is ready.
         connection_status = "connected"
     credential_values = _credential_values(provider, channels_config)
-    if provider == "telegram" and not credential_values.get("bot_username"):
-        bot_username = str(config.telegram.bot_username or "").strip()
-        if bot_username:
-            credential_values["bot_username"] = bot_username
     return ChannelProviderResponse(
         provider=provider,
         display_name=definition.display_name,

@@ -303,7 +303,7 @@ OIDC 细节见 [SSO.md](SSO.md)。IM 绑定细节见 [IM_CHANNEL_CONNECTIONS.md]
 | 平台凭证 | `channels.*` 机器人配置 + Gateway 内部调用 | 部署级 `HARBOR_INTERNAL_AUTH_TOKEN` |
 | Harbor 用户来源 | 必须绑定到 `users` 表中的真实账号 | **不创建** `users` 行；使用合成 `system_role=internal` 用户 |
 | 外部身份登记 | `channel_connections` + `channel_conversations`（可审计、可撤销） | 请求头 `X-Harbor-Owner-User-Id`（平台自声明，如 `feishu_ou_alice`） |
-| 典型调用方 | Harbor 内置 IM worker（飞书 / 企业微信 / Slack / Telegram …） | 合作方后端（如飞书或企业微信自建应用网关） |
+| 典型调用方 | Harbor 内置 IM worker（飞书 / 企业微信 / QQ …） | 合作方后端（如飞书或企业微信自建应用网关） |
 | 身份可信度 | Connect code 一次性绑定，DB 唯一约束保证单 owner | 完全信任平台对 `Owner-User-Id` 的正确性 |
 | 用户 / thread 隔离 | 有（按绑定的 `owner_user_id`） | 有（按 header 中的 owner 字符串） |
 | 本地文件布局 | `.harbor/users/{owner}/threads/{thread_id}/...` | 同上 |

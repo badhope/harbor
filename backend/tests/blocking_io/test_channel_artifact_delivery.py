@@ -96,7 +96,7 @@ async def test_wait_reply_resolves_artifacts_off_the_loop(home: Path) -> None:
     client = _client()
     client.runs.wait = AsyncMock(return_value=_final_state())
 
-    reply = await _deliver(home, "slack", client)
+    reply = await _deliver(home, "qq", client)
 
     assert [attachment.filename for attachment in reply.attachments] == ["report.txt"]
     assert reply.attachments[0].size == len("report")
@@ -109,7 +109,7 @@ async def test_streamed_reply_resolves_artifacts_off_the_loop(home: Path) -> Non
     client = _client()
     client.runs.stream = MagicMock(side_effect=stream)
 
-    reply = await _deliver(home, "telegram", client)
+    reply = await _deliver(home, "feishu", client)
 
     assert [attachment.filename for attachment in reply.attachments] == ["report.txt"]
     assert reply.attachments[0].size == len("report")

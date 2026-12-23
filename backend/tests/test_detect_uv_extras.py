@@ -261,132 +261,16 @@ def test_detect_browser_stops_at_following_section(tmp_path, indent):
     assert detect.detect_from_config(cfg) == []
 
 
-def test_detect_from_config_buzz_via_channels_enabled(tmp_path):
+def test_detect_from_config_domestic_channels_need_no_extra(tmp_path):
     cfg = tmp_path / "config.yaml"
-    cfg.write_text(
-        "channels:\n  buzz:\n    enabled: true\n    relay_url: wss://buzz.example.com\n",
-    )
-    assert detect.detect_from_config(cfg) == ["buzz"]
-
-
-def test_detect_from_config_buzz_disabled_returns_no_extras(tmp_path):
-    cfg = tmp_path / "config.yaml"
-    cfg.write_text("channels:\n  buzz:\n    enabled: false\n")
+    cfg.write_text("channels:\n  qq:\n    enabled: true\n  wecom:\n    enabled: true\n", encoding="utf-8")
     assert detect.detect_from_config(cfg) == []
 
 
-def test_detect_from_config_no_channels_section_returns_no_buzz_extra(tmp_path):
+def test_detect_from_config_channel_connections_without_extra_provider_returns_empty(tmp_path):
     cfg = tmp_path / "config.yaml"
-    cfg.write_text("database:\n  backend: sqlite\n")
+    cfg.write_text("channel_connections:\n  enabled: true\n  qq:\n    enabled: true\n  wechat:\n    enabled: true\n", encoding="utf-8")
     assert detect.detect_from_config(cfg) == []
-
-
-def test_detect_from_config_ignores_commented_buzz_block(tmp_path):
-    """Mirrors the fully-commented example block shipped in config.example.yaml."""
-    cfg = tmp_path / "config.yaml"
-    cfg.write_text(
-        "# channels:\n#   buzz:\n#     enabled: true\n#     relay_url: wss://buzz.example.com\ndatabase:\n  backend: sqlite\n",
-    )
-    assert detect.detect_from_config(cfg) == []
-
-
-def test_detect_from_config_discord_via_channels_enabled(tmp_path):
-    cfg = tmp_path / "config.yaml"
-    cfg.write_text(
-        "channels:\n  discord:\n    enabled: true\n    bot_token: $DISCORD_BOT_TOKEN\n",
-    )
-    assert detect.detect_from_config(cfg) == ["discord"]
-
-
-def test_detect_from_config_discord_disabled_returns_no_extras(tmp_path):
-    cfg = tmp_path / "config.yaml"
-    cfg.write_text("channels:\n  discord:\n    enabled: false\n")
-    assert detect.detect_from_config(cfg) == []
-
-
-def test_detect_from_config_ignores_commented_discord_block(tmp_path):
-    """Mirrors the commented example block shipped in config.example.yaml."""
-    cfg = tmp_path / "config.yaml"
-    cfg.write_text(
-        "# channels:\n#   discord:\n#     enabled: false\n#     bot_token: $DISCORD_BOT_TOKEN\ndatabase:\n  backend: sqlite\n",
-    )
-    assert detect.detect_from_config(cfg) == []
-
-
-def test_detect_from_config_combines_discord_with_postgres(tmp_path):
-    cfg = tmp_path / "config.yaml"
-    cfg.write_text("database:\n  backend: postgres\nchannels:\n  discord:\n    enabled: true\n")
-    assert detect.detect_from_config(cfg) == ["discord", "postgres"]
-
-
-@pytest.mark.parametrize("provider", ["discord", "buzz"])
-@pytest.mark.parametrize(
-    ("global_enabled", "provider_enabled", "expected"),
-    [("true", "true", True), ("false", "true", False), (None, "true", False), ("true", "false", False), ("true", None, False)],
-)
-def test_detect_from_config_channel_connections_requires_both_flags(tmp_path, provider, global_enabled, provider_enabled, expected):
-    cfg = tmp_path / "config.yaml"
-    content = "channel_connections:\n"
-    if global_enabled is not None:
-        content += f"  enabled: {global_enabled}\n"
-    content += f"  {provider}:\n    enabled: {provider_enabled}\n" if provider_enabled is not None else f"  {provider}: {{}}\n"
-    cfg.write_text(content, encoding="utf-8")
-
-    assert detect.detect_from_config(cfg) == ([provider] if expected else [])
-
-
-@pytest.mark.parametrize("provider", ["discord", "buzz"])
-@pytest.mark.parametrize("connections_enabled", ["true", "false"])
-def test_detect_from_config_preserves_and_deduplicates_legacy_channels(tmp_path, provider, connections_enabled):
-    cfg = tmp_path / "config.yaml"
-    cfg.write_text(
-        f"channels:\n  {provider}:\n    enabled: true\nchannel_connections:\n  enabled: {connections_enabled}\n  {provider}:\n    enabled: true\n",
-        encoding="utf-8",
-    )
-
-    assert detect.detect_from_config(cfg) == [provider]
-
-
-def test_detect_from_config_combines_channel_connections_with_other_extras(tmp_path):
-    cfg = tmp_path / "config.yaml"
-    cfg.write_text(
-        "database:\n  backend: postgres\nchannels:\n  discord:\n    enabled: false\n  buzz:\n    enabled: false\nchannel_connections:\n  enabled: true\n  discord:\n    enabled: true\n  buzz:\n    enabled: true\n",
-        encoding="utf-8",
-    )
-
-    assert detect.detect_from_config(cfg) == ["buzz", "discord", "postgres"]
-
-
-@pytest.mark.parametrize("provider", ["discord", "buzz"])
-def test_detect_from_config_ignores_commented_channel_connections(tmp_path, provider):
-    cfg = tmp_path / "config.yaml"
-    cfg.write_text(
-        f"channel_connections:\n  enabled: true\n  # {provider}:\n  #   enabled: true\n",
-        encoding="utf-8",
-    )
-
-    assert detect.detect_from_config(cfg) == []
-
-
-def test_detect_discord_in_setup_wizard_output_without_site_packages(isolated_cwd):
-    from wizard.writer import build_minimal_config
-
-    cfg = isolated_cwd / "config.yaml"
-    cfg.write_text(
-        build_minimal_config(
-            provider_use="langchain_openai:ChatOpenAI",
-            model_name="test-model",
-            display_name="Test model",
-            api_key_field="api_key",
-            env_var=None,
-            channel_connection_providers=["discord"],
-        ),
-        encoding="utf-8",
-    )
-
-    assert detect.detect_from_config(cfg) == ["discord"]
-    result = subprocess.run([sys.executable, "-S", str(DETECT_SCRIPT_PATH)], capture_output=True, text=True, check=True)
-    assert result.stdout == "--extra discord"
 
 
 def test_detect_from_config_memory_stream_bridge_returns_no_extras(tmp_path):
@@ -503,13 +387,6 @@ def test_detect_from_config_dedupes_when_both_present(tmp_path):
     cfg.write_text("checkpointer:\n  type: postgres\ndatabase:\n  backend: postgres\n")
     # Sorted unique extras, no double-counting.
     assert detect.detect_from_config(cfg) == ["postgres"]
-
-
-def test_detect_from_config_combines_buzz_with_postgres(tmp_path):
-    cfg = tmp_path / "config.yaml"
-    cfg.write_text("database:\n  backend: postgres\nchannels:\n  buzz:\n    enabled: true\n")
-    # Existing postgres/redis/browser detection is unaffected by the new rule.
-    assert detect.detect_from_config(cfg) == ["buzz", "postgres"]
 
 
 def test_detect_from_config_missing_file_returns_empty(tmp_path):
@@ -635,9 +512,9 @@ def test_resolve_extras_project_without_config_keeps_legacy_fallback(isolated_cw
         ('database: {"backend":"postgres", "note":"a, #b"}\n', ["postgres"]),
         ("sandbox: {ownership: {type: redis}}\n", ["redis"]),
         ("sandbox:\n  ownership: {type: redis}\n", ["redis"]),
-        ("channels:\n  discord: {enabled: true}\n", ["discord"]),
-        ("channel_connections: {enabled: true, discord: {enabled: true}}\n", ["discord"]),
-        ("channel_connections: {enabled: false, discord: {enabled: true}}\n", []),
+        ("channels:\n  qq: {enabled: true}\n", []),
+        ("channel_connections: {enabled: true, wecom: {enabled: true}}\n", []),
+        ("channel_connections: {enabled: false, wecom: {enabled: true}}\n", []),
         ("database: {nested: {backend: postgres}}\n", []),
         ("other:\n  database: {backend: postgres}\n", []),
         ("database: {backend: {nested: postgres}}\n", []),
@@ -663,8 +540,8 @@ def test_resolve_extras_project_without_config_keeps_legacy_fallback(isolated_cw
         "compact-quoted-json-keys",
         "nested-flow-sandbox",
         "block-parent-flow-child-sandbox",
-        "block-parent-flow-child-discord",
-        "nested-flow-channel-connections-enabled",
+        "block-parent-flow-child-domestic-channel",
+        "nested-flow-channel-connections-enabled-no-extra",
         "nested-flow-channel-connections-disabled",
         "ignores-deeper-nested-key",
         "ignores-indented-top-level-flow-section",

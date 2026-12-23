@@ -50,7 +50,7 @@ const COMMUNITY_COPY: Record<Locale, CommunityCopy> = {
       },
       {
         label: "Channels",
-        value: "Web · Lark · Slack · Telegram",
+        value: "Web · Lark · WeCom · QQ",
         detail: "One Gateway serving browser workspaces and IM workflows.",
       },
     ],
@@ -77,7 +77,7 @@ const COMMUNITY_COPY: Record<Locale, CommunityCopy> = {
       },
       {
         label: "接入渠道",
-        value: "Web · Lark · Slack · Telegram",
+        value: "Web · Lark · WeCom · QQ",
         detail: "统一 Gateway 同时支撑 Web 工作台与多端 IM 协作。",
       },
     ],

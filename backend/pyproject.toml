@@ -30,10 +30,7 @@ dependencies = [
     "starlette>=1.3.1,<2",
     "uvicorn[standard]>=0.34.0",
     "lark-oapi>=1.4.0",
-    "slack-sdk>=3.33.0",
-    "python-telegram-bot>=21.0",
     "langgraph-sdk>=0.1.51",
-    "markdown-to-mrkdwn>=0.3.1",
     "wecom-aibot-python-sdk>=0.1.6",
     "dingtalk-stream>=0.24.3",
     "bcrypt>=4.0.0",
@@ -45,8 +42,6 @@ dependencies = [
 [project.optional-dependencies]
 postgres = ["harbor-harness[postgres]"]
 redis = ["harbor-harness[redis]"]
-discord = ["discord.py>=2.7.0"]
-buzz = ["coincurve>=20.0.0"]
 monocle = ["harbor-harness[monocle]"]
 ollama = ["harbor-harness[ollama]"]
 browser = ["harbor-harness[browser]"]
@@ -112,15 +107,9 @@ default-groups = ["dev", "extensions"]
 # breaking change is requiring Python >=3.10 (we require >=3.12), the sdk
 # only imports `websockets.asyncio.client`/`websockets.exceptions` (both
 # 16-compatible), and Harbor never uses the sdk's WebSocket transport
-# (httpx/SSE only). Harbor does have one direct consumer of its own: the Buzz
-# channel (`app/channels/buzz.py`) imports the top-level `websockets` package and
-# calls `websockets.connect()`, which in 16.0 is the same asyncio client the sdk
-# uses, re-exported at the package root -- so it is covered by the same
-# compatibility argument. Pin the exact pre-upgrade 16.0 for that plus the IM
-# channel integrations (dingtalk-stream, python-telegram-bot, etc.) that ran on
-# it before. Remove once langgraph-sdk relaxes the pin upstream. Note: enabling
-# the `openai[realtime]` or `slack-sdk[optional]` extras would conflict (they
-# also cap websockets<16).
+# (httpx/SSE only). Keep the pre-upgrade 16.0 pin for the remaining IM channel
+# integrations (dingtalk-stream, wecom-aibot, etc.) until langgraph-sdk relaxes
+# the pin upstream.
 override-dependencies = ["websockets==16.0"]
 
 [tool.uv.workspace]
