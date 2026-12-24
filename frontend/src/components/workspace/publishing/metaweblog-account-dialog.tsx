@@ -21,6 +21,9 @@ import {
 } from "@/core/publishing/api";
 import type { PublishingAccount } from "@/core/publishing/types";
 
+const INPUT_CLASS =
+  "h-11 rounded-xl border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3.5 text-[15px] shadow-none md:text-[15px]";
+
 export function PublishingMetaweblogDialog({
   open,
   account,
@@ -128,17 +131,22 @@ export function PublishingMetaweblogDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
-          <DialogHeader>
-            <DialogTitle>{pt.metaweblogDialogTitle}</DialogTitle>
-            <DialogDescription>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[24px] p-6 sm:max-w-xl">
+        <form onSubmit={(event) => void handleSubmit(event)} className="space-y-5">
+          <DialogHeader className="space-y-2">
+            <DialogTitle className="font-landing-serif text-[24px] font-medium">
+              {pt.metaweblogDialogTitle}
+            </DialogTitle>
+            <DialogDescription className="text-[14px] leading-6">
               {pt.metaweblogDialogDescription}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="metaweblog-endpoint">
+          <div className="space-y-2">
+            <label
+              className="text-[15px] font-medium text-[var(--harbor-ink)]"
+              htmlFor="metaweblog-endpoint"
+            >
               {pt.metaweblogEndpoint}
             </label>
             <Input
@@ -150,11 +158,15 @@ export function PublishingMetaweblogDialog({
               autoComplete="off"
               disabled={busy}
               required
+              className={INPUT_CLASS}
             />
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="metaweblog-username">
+          <div className="space-y-2">
+            <label
+              className="text-[15px] font-medium text-[var(--harbor-ink)]"
+              htmlFor="metaweblog-username"
+            >
               {pt.metaweblogUsername}
             </label>
             <Input
@@ -164,11 +176,15 @@ export function PublishingMetaweblogDialog({
               autoComplete="username"
               disabled={busy}
               required
+              className={INPUT_CLASS}
             />
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="metaweblog-password">
+          <div className="space-y-2">
+            <label
+              className="text-[15px] font-medium text-[var(--harbor-ink)]"
+              htmlFor="metaweblog-password"
+            >
               {pt.metaweblogPassword}
             </label>
             <Input
@@ -179,27 +195,34 @@ export function PublishingMetaweblogDialog({
               autoComplete="new-password"
               disabled={busy}
               required
+              className={INPUT_CLASS}
             />
-            <p className="text-muted-foreground text-xs">
+            <p className="text-[13px] leading-5 text-[var(--harbor-muted-fg)]">
               {pt.metaweblogPasswordHint}
             </p>
           </div>
 
           {error ? (
-            <Alert variant="destructive">
-              <AlertDescription className="break-words">{error}</AlertDescription>
+            <Alert variant="destructive" className="rounded-xl p-4">
+              <AlertDescription className="text-[14px] leading-6 break-words">
+                {error}
+              </AlertDescription>
             </Alert>
           ) : null}
 
-          <DialogFooter className="sm:justify-between">
+          <DialogFooter className="gap-3 pt-1 sm:justify-between">
             <div>
               {configured ? (
                 <Button
                   type="button"
                   variant={confirmingDelete ? "destructive" : "outline"}
-                  size="sm"
                   onClick={() => void handleDelete()}
                   disabled={busy}
+                  className={
+                    confirmingDelete
+                      ? "h-10 rounded-full px-4 text-[13px]"
+                      : "h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[13px] shadow-none hover:bg-destructive/5 hover:text-destructive"
+                  }
                 >
                   {deleting
                     ? pt.deleting
@@ -215,10 +238,15 @@ export function PublishingMetaweblogDialog({
                 variant="outline"
                 onClick={() => onOpenChange(false)}
                 disabled={busy}
+                className="h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-5 text-[14px] shadow-none"
               >
                 {pt.cancel}
               </Button>
-              <Button type="submit" disabled={!canSubmit}>
+              <Button
+                type="submit"
+                disabled={!canSubmit}
+                className="h-10 rounded-full bg-[var(--harbor-cta)] px-5 text-[14px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)]"
+              >
                 {saving ? pt.metaweblogSaving : pt.metaweblogSave}
               </Button>
             </div>

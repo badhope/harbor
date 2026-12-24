@@ -29,6 +29,11 @@ function splitLines(value: string): string[] {
     .filter(Boolean);
 }
 
+const TEXTAREA_CLASS =
+  "rounded-xl border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3.5 py-3 text-[15px] leading-6 shadow-none";
+const INPUT_CLASS =
+  "h-11 rounded-xl border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3.5 text-[15px] shadow-none md:text-[15px]";
+
 export function PublishingProfileDialog({
   open,
   onOpenChange,
@@ -97,16 +102,20 @@ export function PublishingProfileDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
-        <form onSubmit={(event) => void handleSave(event)} className="space-y-4">
-          <DialogHeader>
-            <DialogTitle>{pt.contentProfile}</DialogTitle>
-            <DialogDescription>{pt.contentProfileDescription}</DialogDescription>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[24px] p-6 sm:max-w-2xl">
+        <form onSubmit={(event) => void handleSave(event)} className="space-y-5">
+          <DialogHeader className="space-y-2">
+            <DialogTitle className="font-landing-serif text-[24px] font-medium">
+              {pt.contentProfile}
+            </DialogTitle>
+            <DialogDescription className="text-[14px] leading-6">
+              {pt.contentProfileDescription}
+            </DialogDescription>
           </DialogHeader>
 
           {profileQuery.isError ? (
-            <Alert variant="destructive">
-              <AlertDescription>
+            <Alert variant="destructive" className="rounded-xl p-4">
+              <AlertDescription className="text-[14px] leading-6">
                 {pt.profileLoadFailed}{" "}
                 {profileQuery.error instanceof Error
                   ? profileQuery.error.message
@@ -116,13 +125,18 @@ export function PublishingProfileDialog({
           ) : null}
 
           {error ? (
-            <Alert variant="destructive">
-              <AlertDescription className="break-words">{error}</AlertDescription>
+            <Alert variant="destructive" className="rounded-xl p-4">
+              <AlertDescription className="text-[14px] leading-6 break-words">
+                {error}
+              </AlertDescription>
             </Alert>
           ) : null}
 
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="publishing-profile-voice">
+          <div className="space-y-2">
+            <label
+              className="text-[15px] font-medium text-[var(--harbor-ink)]"
+              htmlFor="publishing-profile-voice"
+            >
               {pt.profileVoice}
             </label>
             <Textarea
@@ -132,62 +146,86 @@ export function PublishingProfileDialog({
               placeholder={pt.profileVoicePlaceholder}
               rows={2}
               disabled={!hydrated || saving}
+              className={TEXTAREA_CLASS}
             />
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="publishing-profile-taboos">
-              {pt.profileTaboos}
-            </label>
-            <Textarea
-              id="publishing-profile-taboos"
-              value={taboosText}
-              onChange={(event) => setTaboosText(event.target.value)}
-              placeholder={pt.profileTaboosPlaceholder}
-              rows={3}
-              disabled={!hydrated || saving}
-            />
+          <div className="grid gap-5 md:grid-cols-2">
+            <div className="space-y-2">
+              <label
+                className="text-[15px] font-medium text-[var(--harbor-ink)]"
+                htmlFor="publishing-profile-taboos"
+              >
+                {pt.profileTaboos}
+              </label>
+              <Textarea
+                id="publishing-profile-taboos"
+                value={taboosText}
+                onChange={(event) => setTaboosText(event.target.value)}
+                placeholder={pt.profileTaboosPlaceholder}
+                rows={4}
+                disabled={!hydrated || saving}
+                className={TEXTAREA_CLASS}
+              />
+            </div>
+
+            <div className="space-y-5">
+              <div className="space-y-2">
+                <label
+                  className="text-[15px] font-medium text-[var(--harbor-ink)]"
+                  htmlFor="publishing-profile-tags"
+                >
+                  {pt.profileSignatureTags}
+                </label>
+                <Input
+                  id="publishing-profile-tags"
+                  value={tagsText}
+                  onChange={(event) => setTagsText(event.target.value)}
+                  placeholder={pt.profileSignatureTagsPlaceholder}
+                  disabled={!hydrated || saving}
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label
+                  className="text-[15px] font-medium text-[var(--harbor-ink)]"
+                  htmlFor="publishing-profile-rules"
+                >
+                  {pt.profileExtraRules}
+                </label>
+                <Textarea
+                  id="publishing-profile-rules"
+                  value={extraRules}
+                  onChange={(event) => setExtraRules(event.target.value)}
+                  placeholder={pt.profileExtraRulesPlaceholder}
+                  rows={3}
+                  disabled={!hydrated || saving}
+                  className={TEXTAREA_CLASS}
+                />
+              </div>
+            </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="publishing-profile-tags">
-              {pt.profileSignatureTags}
-            </label>
-            <Input
-              id="publishing-profile-tags"
-              value={tagsText}
-              onChange={(event) => setTagsText(event.target.value)}
-              placeholder={pt.profileSignatureTagsPlaceholder}
-              disabled={!hydrated || saving}
-            />
-          </div>
+          <p className="rounded-xl bg-[var(--harbor-accent-soft)] px-4 py-3 text-[13px] leading-5 text-[var(--harbor-accent-strong)]">
+            {pt.profileCheckHint}
+          </p>
 
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="publishing-profile-rules">
-              {pt.profileExtraRules}
-            </label>
-            <Textarea
-              id="publishing-profile-rules"
-              value={extraRules}
-              onChange={(event) => setExtraRules(event.target.value)}
-              placeholder={pt.profileExtraRulesPlaceholder}
-              rows={3}
-              disabled={!hydrated || saving}
-            />
-          </div>
-
-          <p className="text-muted-foreground text-xs">{pt.profileCheckHint}</p>
-
-          <DialogFooter>
+          <DialogFooter className="gap-3">
             <Button
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
               disabled={saving}
+              className="h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-5 text-[14px] shadow-none"
             >
               {pt.cancel}
             </Button>
-            <Button type="submit" disabled={!canSave}>
+            <Button
+              type="submit"
+              disabled={!canSave}
+              className="h-10 rounded-full bg-[var(--harbor-cta)] px-5 text-[14px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)]"
+            >
               {saving ? pt.profileSaving : pt.profileSave}
             </Button>
           </DialogFooter>

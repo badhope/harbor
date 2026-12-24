@@ -1,14 +1,20 @@
 "use client";
 
-import { ExternalLink, KeyRound, RefreshCw } from "lucide-react";
+import { BookOpen, ExternalLink, Globe2, KeyRound, RefreshCw } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/core/i18n/hooks";
 import type {
   PublishingAccount,
   PublishingPlatform,
 } from "@/core/publishing/types";
+
+function PlatformIcon({ platformId }: { platformId: string }) {
+  if (platformId === "metaweblog") {
+    return <Globe2 className="size-5" />;
+  }
+  return <BookOpen className="size-5" />;
+}
 
 export function PublishingAccountCard({
   accounts,
@@ -29,18 +35,22 @@ export function PublishingAccountCard({
   const pt = t.publishing;
 
   return (
-    <section className="bg-card rounded-lg border p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-medium">{pt.accountSection}</h2>
-          <p className="text-muted-foreground mt-1 text-sm">{pt.accountHint}</p>
+    <section className="rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-5 shadow-[0_24px_60px_-48px_var(--harbor-shadow)] md:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="max-w-3xl">
+          <h2 className="font-landing-serif text-[22px] font-medium text-[var(--harbor-ink)]">
+            {pt.accountSection}
+          </h2>
+          <p className="mt-1.5 text-[14px] leading-6 text-[var(--harbor-muted-fg)]">
+            {pt.accountHint}
+          </p>
         </div>
         <Button
           type="button"
           variant="outline"
-          size="sm"
           onClick={onRefresh}
           disabled={refreshing}
+          className="h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-5 text-[14px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
         >
           <RefreshCw
             className={refreshing ? "size-4 animate-spin" : "size-4"}
@@ -48,8 +58,9 @@ export function PublishingAccountCard({
           {refreshing ? pt.checkingAccounts : pt.refreshAccounts}
         </Button>
       </div>
-      <div className="mt-4 grid gap-3 md:grid-cols-2">
-        {(platforms.length > 0 ? platforms : []).map((platform) => {
+
+      <div className="mt-5 grid gap-4 xl:grid-cols-2">
+        {platforms.map((platform) => {
           const account = accounts.find(
             (item) => item.platform === platform.id,
           );
@@ -57,51 +68,114 @@ export function PublishingAccountCard({
             return (
               <div
                 key={platform.id}
-                className="text-muted-foreground rounded-md border p-3 text-sm"
+                className="flex min-h-[172px] items-center justify-center rounded-2xl border border-[var(--harbor-border-soft)] bg-[var(--harbor-bg)] p-5 text-[14px] text-[var(--harbor-muted-fg)]"
               >
                 {pt.checkingAccounts}
               </div>
             );
           }
           const ready = Boolean(account?.authenticated);
+          const needsLogin = Boolean(account?.configured) && !ready;
+          const statusLabel = ready
+            ? pt.accountReady
+            : needsLogin
+              ? pt.accountNeedsLogin
+              : pt.accountNotConfigured;
+          const statusClass = ready
+            ? "bg-[var(--harbor-accent-soft)] text-[var(--harbor-accent-strong)]"
+            : needsLogin
+              ? "bg-destructive/10 text-destructive"
+              : "bg-[var(--harbor-muted)] text-[var(--harbor-muted-fg)]";
+
           return (
-            <div key={platform.id} className="rounded-md border p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium">{platform.name}</span>
-                    <Badge variant={ready ? "secondary" : "destructive"}>
-                      {ready
-                        ? pt.accountReady
-                        : account?.configured
-                          ? pt.accountNeedsLogin
-                          : pt.accountNotConfigured}
-                    </Badge>
+            <article
+              key={platform.id}
+              className="flex min-h-[172px] flex-col rounded-2xl border border-[var(--harbor-border-soft)] bg-[var(--harbor-bg)] p-5"
+            >
+              <div className="flex items-start gap-4">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--harbor-accent-soft)] text-[var(--harbor-accent-strong)]">
+                  <PlatformIcon platformId={platform.id} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <h3 className="text-[17px] font-semibold text-[var(--harbor-ink)]">
+                      {platform.name}
+                    </h3>
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium ${statusClass}`}
+                    >
+                      <span className="size-1.5 rounded-full bg-current" />
+                      {statusLabel}
+                    </span>
                   </div>
-                  <p className="text-muted-foreground mt-1 line-clamp-2 text-sm">
+                  <p className="mt-1.5 text-[14px] leading-6 text-[var(--harbor-muted-fg)]">
                     {platform.description}
                   </p>
                 </div>
+              </div>
+
+              <div className="mt-4 flex flex-1 flex-wrap items-end justify-between gap-3 border-t border-[var(--harbor-border-soft)] pt-4">
+                <div className="min-w-0 flex-1 text-[14px] leading-6 text-[var(--harbor-text-soft)]">
+                  {ready ? (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      {account?.display_name ? (
+                        <span className="font-medium">
+                          {account.display_name}
+                        </span>
+                      ) : null}
+                      {account?.username &&
+                      account.username !== account.display_name ? (
+                        <span className="font-mono text-[13px]">
+                          {account.username}
+                        </span>
+                      ) : null}
+                      {account?.alias ? (
+                        <span className="font-mono text-[13px] text-[var(--harbor-muted-fg)]">
+                          @{account.alias}
+                        </span>
+                      ) : null}
+                      {account?.endpoint ? (
+                        <span
+                          className="w-full truncate font-mono text-[13px] text-[var(--harbor-muted-fg)]"
+                          title={account.endpoint}
+                        >
+                          {account.endpoint}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : account?.error ? (
+                    <p className="rounded-lg bg-destructive/5 px-3 py-2 text-[13px] leading-5 break-words text-destructive">
+                      {account.error}
+                    </p>
+                  ) : (
+                    <p className="text-[13px] leading-5 text-[var(--harbor-muted-fg)]">
+                      {platform.account_mode === "credentials"
+                        ? pt.metaweblogAccountHint
+                        : pt.accountHint}
+                    </p>
+                  )}
+                </div>
+
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   {account?.blog_url ? (
                     <a
                       href={account.blog_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-primary inline-flex items-center gap-1 text-sm hover:underline"
+                      className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[14px] text-[var(--harbor-accent-strong)] transition-colors hover:bg-[var(--harbor-accent-soft)]"
                     >
                       {pt.openBlog}
-                      <ExternalLink className="size-3.5" />
+                      <ExternalLink className="size-4" />
                     </a>
                   ) : null}
                   {platform.account_mode === "credentials" && onConfigure ? (
                     <Button
                       type="button"
                       variant="outline"
-                      size="sm"
                       onClick={() => onConfigure(platform)}
+                      className="h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
                     >
-                      <KeyRound className="size-3.5" />
+                      <KeyRound className="size-4" />
                       {account?.configured
                         ? pt.updateCredentials
                         : pt.configureAccount}
@@ -109,30 +183,7 @@ export function PublishingAccountCard({
                   ) : null}
                 </div>
               </div>
-              {account?.authenticated ? (
-                <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                  {account.display_name ? (
-                    <span>{account.display_name}</span>
-                  ) : null}
-                  {account.username &&
-                  account.username !== account.display_name ? (
-                    <span className="font-mono">{account.username}</span>
-                  ) : null}
-                  {account.alias ? (
-                    <span className="font-mono">@{account.alias}</span>
-                  ) : null}
-                  {account.endpoint ? (
-                    <span className="max-w-full truncate" title={account.endpoint}>
-                      {account.endpoint}
-                    </span>
-                  ) : null}
-                </div>
-              ) : account?.error ? (
-                <p className="text-destructive mt-2 text-xs break-words">
-                  {account.error}
-                </p>
-              ) : null}
-            </div>
+            </article>
           );
         })}
       </div>

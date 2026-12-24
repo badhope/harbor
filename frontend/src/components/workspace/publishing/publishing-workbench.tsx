@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Send, SlidersHorizontal } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -51,6 +51,7 @@ import { PublishingMediaLibraryDialog } from "./media-library-dialog";
 import { PublishingMetaweblogDialog } from "./metaweblog-account-dialog";
 import { PublishingProfileDialog } from "./profile-dialog";
 import { PublishingHistory } from "./publication-history";
+import { PublishingOverview } from "./publishing-overview";
 import { PublishingVersionHistoryDialog } from "./version-history-dialog";
 
 function updatedLabel(value: string): string {
@@ -115,6 +116,9 @@ export function PublishingWorkbench() {
 
   const drafts = draftsQuery.data ?? [];
   const publications = publicationsQuery.data ?? [];
+  const latestPublication = selectedId
+    ? (publications.find((item) => item.draft_id === selectedId) ?? null)
+    : null;
 
   const firstDraftId = draftsQuery.data?.[0]?.id;
   useEffect(() => {
@@ -426,27 +430,16 @@ export function PublishingWorkbench() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] space-y-5 px-4 py-6 md:px-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Send className="size-5" />
-            <h1 className="text-xl font-semibold">{pt.title}</h1>
-          </div>
-          <p className="text-muted-foreground max-w-3xl text-sm">
-            {pt.description}
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setProfileOpen(true)}
-        >
-          <SlidersHorizontal className="size-4" />
-          {pt.contentProfile}
-        </Button>
-      </header>
+    <div className="mx-auto w-full max-w-[1280px] space-y-6 px-4 py-6 md:px-8 md:py-8">
+      <PublishingOverview
+        drafts={drafts}
+        publications={publications}
+        accounts={accountsQuery.data ?? []}
+        platforms={platformsQuery.data ?? []}
+        creating={creating}
+        onNewDraft={() => void handleCreate()}
+        onOpenProfile={() => setProfileOpen(true)}
+      />
 
       <PublishingAccountCard
         accounts={accountsQuery.data ?? []}
@@ -459,90 +452,99 @@ export function PublishingWorkbench() {
         onConfigure={(platform) => setCredentialPlatform(platform)}
       />
 
-      <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <aside className="bg-card min-w-0 rounded-lg border">
-          <div className="flex items-center justify-between border-b p-3">
-            <h2 className="text-sm font-medium">{pt.drafts}</h2>
+      <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+        <aside className="h-fit min-w-0 rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] shadow-[0_24px_60px_-48px_var(--harbor-shadow)] lg:sticky lg:top-4">
+          <div className="flex items-start justify-between gap-3 border-b border-[var(--harbor-border-soft)] px-4 py-4">
+            <div className="min-w-0">
+              <h2 className="font-landing-serif text-[20px] leading-tight font-medium text-[var(--harbor-ink)]">
+                {pt.drafts}
+              </h2>
+              <p className="mt-1 text-[13px] leading-5 text-[var(--harbor-muted-fg)]">
+                {pt.draftLibraryHint}
+              </p>
+            </div>
             <Button
               type="button"
-              size="sm"
               variant="outline"
               onClick={() => void handleCreate()}
               disabled={creating}
+              className="h-10 shrink-0 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
             >
-              <Plus className="size-3.5" />
+              <Plus className="size-4" />
               {pt.newDraft}
             </Button>
           </div>
-          <div className="max-h-[640px] overflow-y-auto p-2">
+          <div className="max-h-[680px] space-y-2 overflow-y-auto p-3">
             {draftsQuery.isLoading ? (
               <div className="space-y-2 p-1">
                 {[0, 1, 2].map((item) => (
-                  <Skeleton key={item} className="h-20 w-full" />
+                  <Skeleton key={item} className="h-24 w-full rounded-2xl" />
                 ))}
               </div>
             ) : drafts.length === 0 ? (
-              <div className="p-3 text-center">
-                <p className="text-sm font-medium">{pt.noDraftsTitle}</p>
-                <p className="text-muted-foreground mt-1 text-xs">
+              <div className="px-3 py-8 text-center">
+                <p className="text-[15px] font-medium text-[var(--harbor-ink)]">
+                  {pt.noDraftsTitle}
+                </p>
+                <p className="mt-2 text-[13px] leading-5 text-[var(--harbor-muted-fg)]">
                   {pt.noDraftsDescription}
                 </p>
               </div>
             ) : (
-              <div className="space-y-1">
-                {drafts.map((draft) => {
-                  const active = draft.id === selectedId;
-                  return (
-                    <button
-                      key={draft.id}
-                      type="button"
-                      onClick={() => void handleSelect(draft)}
-                      className={
-                        active
-                          ? "bg-accent w-full rounded-md border px-3 py-2 text-left"
-                          : "hover:bg-accent/60 w-full rounded-md border border-transparent px-3 py-2 text-left"
-                      }
-                    >
-                      <p className="truncate text-sm font-medium">
-                        {draft.title || pt.untitled}
+              drafts.map((draft) => {
+                const active = draft.id === selectedId;
+                return (
+                  <button
+                    key={draft.id}
+                    type="button"
+                    onClick={() => void handleSelect(draft)}
+                    className={
+                      active
+                        ? "w-full rounded-2xl border border-[var(--harbor-accent)]/35 bg-[var(--harbor-accent-soft)]/65 px-4 py-3.5 text-left shadow-sm"
+                        : "w-full rounded-2xl border border-transparent px-4 py-3.5 text-left transition-colors hover:border-[var(--harbor-border-soft)] hover:bg-[var(--harbor-bg)]"
+                    }
+                  >
+                    <p className="line-clamp-2 text-[15px] leading-snug font-medium text-[var(--harbor-ink)]">
+                      {draft.title || pt.untitled}
+                    </p>
+                    {draft.summary ? (
+                      <p className="mt-1.5 line-clamp-2 text-[13px] leading-5 text-[var(--harbor-muted-fg)]">
+                        {draft.summary}
                       </p>
-                      {draft.summary ? (
-                        <p className="text-muted-foreground mt-1 line-clamp-2 text-xs">
-                          {draft.summary}
-                        </p>
+                    ) : null}
+                    <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-[var(--harbor-muted-fg)]">
+                      <span className="font-medium text-[var(--harbor-text-soft)]">
+                        {platformLabel(draft.platform)}
+                      </span>
+                      {draft.platform === "cnblogs" ? (
+                        <span>
+                          {draft.type === "post" ? pt.post : pt.article}
+                        </span>
                       ) : null}
-                      <div className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
-                        <span>{platformLabel(draft.platform)}</span>
-                        {draft.platform === "cnblogs" ? (
-                          <span>
-                            {draft.type === "post" ? pt.post : pt.article}
+                      <span>{updatedLabel(draft.updated_at)}</span>
+                    </div>
+                    {draft.tags.length > 0 ? (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {draft.tags.slice(0, 3).map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded-full border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)] px-2 py-0.5 text-[12px] text-[var(--harbor-muted-fg)]"
+                          >
+                            {tag}
                           </span>
-                        ) : null}
-                        <span>{updatedLabel(draft.updated_at)}</span>
+                        ))}
                       </div>
-                      {draft.tags.length > 0 ? (
-                        <div className="mt-1.5 flex flex-wrap gap-1">
-                          {draft.tags.slice(0, 3).map((tag) => (
-                            <span
-                              key={tag}
-                              className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-[10px]"
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
+                    ) : null}
+                  </button>
+                );
+              })
             )}
           </div>
         </aside>
 
         <div className="min-w-0">
           {draftQuery.isError ? (
-            <div className="text-destructive mb-3 rounded-md border p-3 text-sm">
+            <div className="text-destructive mb-3 rounded-xl border p-4 text-[14px]">
               {pt.loadDraftError}
             </div>
           ) : null}
@@ -561,6 +563,7 @@ export function PublishingWorkbench() {
             platforms={platformsQuery.data ?? []}
             options={options}
             loadingOptions={loadingOptions}
+            latestPublication={latestPublication}
             onChange={handleChange}
             onSave={() => void saveCurrent()}
             onPublish={() => void handlePublish()}
@@ -617,17 +620,22 @@ export function PublishingWorkbench() {
       />
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent>
+        <DialogContent className="rounded-[24px] p-6">
           <DialogHeader>
-            <DialogTitle>{pt.deleteConfirmTitle}</DialogTitle>
-            <DialogDescription>{pt.deleteConfirmDescription}</DialogDescription>
+            <DialogTitle className="font-landing-serif text-[24px] font-medium">
+              {pt.deleteConfirmTitle}
+            </DialogTitle>
+            <DialogDescription className="text-[14px] leading-6">
+              {pt.deleteConfirmDescription}
+            </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
+          <DialogFooter className="gap-3">
             <Button
               type="button"
               variant="outline"
               onClick={() => setDeleteOpen(false)}
               disabled={deleting}
+              className="h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-5 text-[14px] shadow-none"
             >
               {pt.cancel}
             </Button>
@@ -636,6 +644,7 @@ export function PublishingWorkbench() {
               variant="destructive"
               onClick={() => void handleDelete()}
               disabled={deleting}
+              className="h-10 rounded-full px-5 text-[14px] shadow-none"
             >
               {deleting ? pt.deleting : pt.confirmDelete}
             </Button>

@@ -2584,6 +2584,24 @@ export interface Translations {
   publishing: {
     title: string;
     accountSection: string;
+    studioEyebrow: string;
+    overviewDrafts: string;
+    overviewDraftsHint: string;
+    overviewPublished: string;
+    overviewPublishedHint: string;
+    overviewVerified: string;
+    overviewVerifiedHint: string;
+    overviewPlatforms: string;
+    overviewPlatformsHint: string;
+    overviewArticles: string;
+    overviewPosts: string;
+    workflowTitle: string;
+    workflowHint: string;
+    workflowDraft: string;
+    workflowPreflight: string;
+    workflowPublish: string;
+    workflowVerify: string;
+    draftLibraryHint: string;
     description: string;
     refreshAccounts: string;
     checkingAccounts: string;
@@ -2596,6 +2614,7 @@ export interface Translations {
     updateCredentials: string;
     platformLabel: string;
     metaweblogDialogTitle: string;
+    metaweblogAccountHint: string;
     metaweblogDialogDescription: string;
     metaweblogEndpoint: string;
     metaweblogEndpointPlaceholder: string;

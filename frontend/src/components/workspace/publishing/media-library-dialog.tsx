@@ -102,37 +102,37 @@ export function PublishingMediaLibraryDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-3xl">
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-[24px] p-6 sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Images className="size-4" />
+          <DialogTitle className="flex items-center gap-2 font-landing-serif text-[24px] font-medium">
+            <Images className="size-5" />
             {pt.mediaLibrary}
           </DialogTitle>
-          <DialogDescription>{pt.mediaLibraryDescription}</DialogDescription>
+          <DialogDescription className="text-[14px] leading-6">{pt.mediaLibraryDescription}</DialogDescription>
         </DialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
           {mediaQuery.isLoading ? (
-            <p className="text-muted-foreground p-4 text-sm">
+            <p className="text-muted-foreground p-6 text-center text-[15px]">
               {pt.checkingAccounts}
             </p>
           ) : mediaQuery.isError ? (
-            <p className="text-destructive p-4 text-sm">{pt.mediaLoadFailed}</p>
+            <p className="text-destructive p-6 text-center text-[15px]">{pt.mediaLoadFailed}</p>
           ) : media.length === 0 ? (
-            <div className="rounded-md border border-dashed p-8 text-center">
-              <p className="text-sm font-medium">{pt.mediaEmptyTitle}</p>
-              <p className="text-muted-foreground mt-1 text-sm">
+            <div className="rounded-2xl border border-dashed border-[var(--harbor-border-strong)] bg-[var(--harbor-bg)] p-10 text-center">
+              <p className="text-[17px] font-medium">{pt.mediaEmptyTitle}</p>
+              <p className="text-muted-foreground mt-2 text-[14px] leading-6">
                 {pt.mediaEmptyHint}
               </p>
             </div>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
               {media.map((item) => (
                 <article
                   key={item.id}
-                  className="bg-card flex min-w-0 flex-col gap-2 rounded-md border p-3"
+                  className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[var(--harbor-border-soft)] bg-[var(--harbor-bg)] p-4"
                 >
-                  <div className="bg-muted/40 flex h-40 items-center justify-center overflow-hidden rounded">
+                  <div className="bg-[var(--harbor-muted)] flex h-44 items-center justify-center overflow-hidden rounded-xl">
                     <img
                       src={item.url}
                       alt={item.original_name || item.name}
@@ -141,10 +141,10 @@ export function PublishingMediaLibraryDialog({
                     />
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium" title={item.name}>
+                    <p className="truncate text-[15px] font-medium" title={item.name}>
                       {item.original_name || item.name}
                     </p>
-                    <p className="text-muted-foreground mt-1 text-xs">
+                    <p className="text-muted-foreground mt-1.5 text-[13px] leading-5">
                       {item.width && item.height
                         ? `${item.width} × ${item.height}`
                         : null}
@@ -153,36 +153,35 @@ export function PublishingMediaLibraryDialog({
                       {item.created_at ? ` · ${formatTime(item.created_at)}` : ""}
                     </p>
                     <p
-                      className="text-muted-foreground mt-1 truncate text-[11px]"
+                      className="text-muted-foreground mt-1 truncate text-[12px]"
                       title={item.url}
                     >
                       {item.url}
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2 border-t border-[var(--harbor-border-soft)] pt-3">
                     <Button
                       type="button"
-                      size="sm"
                       variant="outline"
                       onClick={() => onUseCover(item.url)}
+                      className="h-9 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3.5 text-[13px] shadow-none"
                     >
                       <ImagePlus className="size-3.5" />
                       {pt.mediaUseCover}
                     </Button>
                     <Button
                       type="button"
-                      size="sm"
                       variant="outline"
                       onClick={() => onInsertBody(item)}
+                      className="h-9 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3.5 text-[13px] shadow-none"
                     >
                       <Upload className="size-3.5 rotate-90" />
                       {pt.mediaInsert}
                     </Button>
                     <Button
                       type="button"
-                      size="sm"
                       variant="ghost"
-                      className="text-destructive hover:text-destructive"
+                      className="text-destructive hover:text-destructive h-9 rounded-full px-3 text-[13px]"
                       onClick={() => void handleDelete(item.id)}
                       disabled={deletingId === item.id}
                       title={pt.mediaDeleteHint}
@@ -197,7 +196,7 @@ export function PublishingMediaLibraryDialog({
           )}
         </div>
 
-        <DialogFooter className="sm:justify-between">
+        <DialogFooter className="gap-3 sm:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             <input
               ref={inputRef}
@@ -208,27 +207,27 @@ export function PublishingMediaLibraryDialog({
             />
             <Button
               type="button"
-              size="sm"
               onClick={() => inputRef.current?.click()}
               disabled={uploading}
+              className="h-10 rounded-full bg-[var(--harbor-cta)] px-5 text-[14px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)]"
             >
               <Upload className="size-3.5" />
               {uploading ? pt.mediaUploading : pt.mediaUpload}
             </Button>
-            <span className="text-muted-foreground text-xs">
+            <span className="text-muted-foreground text-[13px] leading-5">
               {pt.mediaLimitHint}
             </span>
           </div>
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={() => onOpenChange(false)}
+            className="h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-5 text-[14px] shadow-none"
           >
             {pt.close}
           </Button>
         </DialogFooter>
-        <p className="text-muted-foreground text-xs">{pt.mediaDeleteHint}</p>
+        <p className="text-[13px] leading-5 text-[var(--harbor-muted-fg)]">{pt.mediaDeleteHint}</p>
       </DialogContent>
     </Dialog>
   );

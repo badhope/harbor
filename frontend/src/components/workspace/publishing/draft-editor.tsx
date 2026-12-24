@@ -1,6 +1,14 @@
 "use client";
 
-import { History, Images, Save, Send, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  History,
+  Images,
+  Save,
+  Send,
+  ShieldCheck,
+  Sprout,
+  Trash2,
+} from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -12,11 +20,14 @@ import type {
   DraftAccess,
   DraftType,
   PlatformOptions,
+  Publication,
   PublishingDraft,
   PublishingDraftInput,
   PublishingPlatform,
   PublishingPreflight,
 } from "@/core/publishing/types";
+
+import { PublishingFlow } from "./publishing-overview";
 
 export type DraftEditorState = Omit<
   PublishingDraft,
@@ -80,11 +91,15 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="block space-y-1.5">
-      <span className="text-sm font-medium">{label}</span>
+    <label className="block space-y-2">
+      <span className="block text-[15px] font-medium text-[var(--harbor-ink)]">
+        {label}
+      </span>
       {children}
       {hint ? (
-        <span className="text-muted-foreground block text-xs">{hint}</span>
+        <span className="block text-[13px] leading-5 text-[var(--harbor-muted-fg)]">
+          {hint}
+        </span>
       ) : null}
     </label>
   );
@@ -102,8 +117,10 @@ function ToggleRow({
   disabled?: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-1.5">
-      <span className="text-sm">{label}</span>
+    <div className="flex items-center justify-between gap-4 py-2.5">
+      <span className="text-[15px] leading-6 text-[var(--harbor-text-soft)]">
+        {label}
+      </span>
       <Switch
         checked={checked}
         onCheckedChange={onCheckedChange}
@@ -113,6 +130,12 @@ function ToggleRow({
     </div>
   );
 }
+
+const INPUT_CLASS =
+  "h-11 rounded-xl border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3.5 text-[15px] shadow-none md:text-[15px]";
+
+const SELECT_CLASS =
+  "h-11 w-full rounded-xl border border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3.5 text-[15px] text-[var(--harbor-ink)]";
 
 export function PublishingDraftEditor({
   state,
@@ -129,6 +152,7 @@ export function PublishingDraftEditor({
   platforms,
   options,
   loadingOptions,
+  latestPublication,
   onChange,
   onSave,
   onPublish,
@@ -153,6 +177,7 @@ export function PublishingDraftEditor({
   platforms: PublishingPlatform[];
   options: PlatformOptions | null;
   loadingOptions: boolean;
+  latestPublication: Publication | null;
   onChange: (patch: Partial<DraftEditorState>) => void;
   onSave: () => void;
   onPublish: () => void;
@@ -168,118 +193,154 @@ export function PublishingDraftEditor({
 
   if (!state) {
     return (
-      <div className="bg-card flex min-h-[420px] flex-col items-center justify-center rounded-lg border border-dashed p-8 text-center">
-        <p className="text-muted-foreground text-sm">{pt.editorEmpty}</p>
+      <div className="flex min-h-[520px] flex-col items-center justify-center gap-3 rounded-[24px] border border-dashed border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] p-10 text-center">
+        <span className="flex size-14 items-center justify-center rounded-full bg-[var(--harbor-accent-soft)] text-[var(--harbor-accent-strong)]">
+          <Sprout className="size-6" />
+        </span>
+        <h2 className="font-landing-serif text-[24px] font-medium text-[var(--harbor-ink)]">
+          {pt.editorNew}
+        </h2>
+        <p className="max-w-md text-[15px] leading-7 text-[var(--harbor-muted-fg)]">
+          {pt.editorEmpty}
+        </p>
       </div>
     );
   }
 
   const busy = saving || publishing || deleting;
-  const isPost = state.type === "post";
   const isCNBlogs = state.platform === "cnblogs";
+  const isPost = isCNBlogs && state.type === "post";
   const platformName =
     platforms.find((item) => item.id === state.platform)?.name ??
     state.platform;
+  const categoryOptions = options
+    ? isPost
+      ? options.post_categories
+      : options.article_categories
+    : [];
 
   return (
-    <section className="bg-card min-w-0 rounded-lg border">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b p-4">
-        <div className="min-w-0">
-          <p className="text-muted-foreground text-xs">
-            {platformName}
-            {isCNBlogs
-              ? ` · ${state.type === "post" ? pt.post : pt.article}`
-              : ""}
-            {revision ? ` · v${revision}` : ""}
-            {updatedAt ? ` · ${new Date(updatedAt).toLocaleString()}` : ""}
-          </p>
-          <h2 className="mt-1 truncate text-lg font-semibold">
-            {state.title || pt.untitled}
-          </h2>
-          {dirty ? (
-            <p className="text-muted-foreground mt-1 text-xs">
-              {pt.unsavedChanges}
-            </p>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onDelete}
-            disabled={busy}
-          >
-            <Trash2 className="size-4" />
-            {deleting ? pt.deleting : pt.delete}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onOpenHistory}
-            disabled={busy}
-          >
-            <History className="size-4" />
-            {pt.versionHistory}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onOpenMedia}
-            disabled={busy}
-          >
-            <Images className="size-4" />
-            {pt.mediaLibrary}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onPreflight}
-            disabled={busy || checkingPreflight}
-          >
-            <ShieldCheck className="size-4" />
-            {checkingPreflight ? pt.checkingPreflight : pt.preflight}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onSave}
-            disabled={busy || !dirty}
-          >
-            <Save className="size-4" />
-            {saving ? pt.saving : pt.save}
-          </Button>
-          <Button type="button" size="sm" onClick={onPublish} disabled={busy}>
-            <Send className="size-4" />
-            {publishing ? pt.publishing : pt.publish}
-          </Button>
+    <section className="min-w-0 overflow-hidden rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] shadow-[0_24px_60px_-48px_var(--harbor-shadow)]">
+      <div className="border-b border-[var(--harbor-border-soft)] px-5 py-5 md:px-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--harbor-accent-soft)] px-3 py-1 text-[12px] font-medium tracking-[0.08em] text-[var(--harbor-accent-strong)] uppercase">
+                <Sprout className="size-3.5" />
+                {platformName}
+                {isCNBlogs
+                  ? ` · ${state.type === "post" ? pt.post : pt.article}`
+                  : ""}
+              </span>
+              {revision ? (
+                <span className="text-[13px] text-[var(--harbor-muted-fg)]">
+                  v{revision}
+                </span>
+              ) : null}
+              {dirty ? (
+                <span className="rounded-full bg-[#c7a86a]/15 px-2.5 py-1 text-[12px] font-medium text-[#8a6a2c]">
+                  {pt.unsavedChanges}
+                </span>
+              ) : null}
+            </div>
+            <h2 className="mt-2 truncate font-landing-serif text-[26px] leading-tight font-medium text-[var(--harbor-ink)] md:text-[28px]">
+              {state.title || pt.untitled}
+            </h2>
+            {updatedAt ? (
+              <p className="mt-1.5 text-[13px] text-[var(--harbor-muted-fg)]">
+                {new Date(updatedAt).toLocaleString()}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onDelete}
+              disabled={busy}
+              className="h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none hover:bg-destructive/5 hover:text-destructive"
+            >
+              <Trash2 className="size-4" />
+              {deleting ? pt.deleting : pt.delete}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onOpenHistory}
+              disabled={busy}
+              className="h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
+            >
+              <History className="size-4" />
+              {pt.versionHistory}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onOpenMedia}
+              disabled={busy}
+              className="h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
+            >
+              <Images className="size-4" />
+              {pt.mediaLibrary}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onPreflight}
+              disabled={busy || checkingPreflight}
+              className="h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
+            >
+              <ShieldCheck className="size-4" />
+              {checkingPreflight ? pt.checkingPreflight : pt.preflight}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onSave}
+              disabled={busy || !dirty}
+              className="h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
+            >
+              <Save className="size-4" />
+              {saving ? pt.saving : pt.save}
+            </Button>
+            <Button
+              type="button"
+              onClick={onPublish}
+              disabled={busy}
+              className="h-10 rounded-full bg-[var(--harbor-cta)] px-5 text-[14px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)]"
+            >
+              <Send className="size-4" />
+              {publishing ? pt.publishing : pt.publish}
+            </Button>
+          </div>
         </div>
       </div>
 
-      {publishError ? (
-        <div className="px-4 pt-4">
-          <Alert variant="destructive">
-            <AlertDescription className="break-words">
+      <div className="space-y-4 border-b border-[var(--harbor-border-soft)] px-5 py-5 md:px-6">
+        <PublishingFlow
+          hasDraft
+          preflight={preflight}
+          latestPublication={latestPublication}
+        />
+
+        {publishError ? (
+          <Alert variant="destructive" className="rounded-xl p-4">
+            <AlertDescription className="text-[14px] leading-6 break-words">
               {publishError}
             </AlertDescription>
           </Alert>
-        </div>
-      ) : null}
+        ) : null}
 
-      {preflight ? (
-        <div className="px-4 pt-4">
-          {preflight.ok ? (
-            <Alert>
-              <AlertDescription className="space-y-1">
-                <p>{pt.preflightPassed}</p>
+        {preflight ? (
+          preflight.ok ? (
+            <Alert className="rounded-xl border-[var(--harbor-accent)]/30 bg-[var(--harbor-accent-soft)] p-4">
+              <AlertDescription className="space-y-1.5 text-[14px] leading-6 text-[var(--harbor-accent-strong)]">
+                <p className="font-medium">{pt.preflightPassed}</p>
                 {preflight.warnings.length > 0 ? (
                   <div>
                     <p className="font-medium">{pt.preflightWarnings}</p>
-                    <ul className="list-disc pl-5 text-sm">
+                    <ul className="list-disc space-y-1 pl-5">
                       {preflight.warnings.map((item) => (
                         <li key={item}>{item}</li>
                       ))}
@@ -289,10 +350,10 @@ export function PublishingDraftEditor({
               </AlertDescription>
             </Alert>
           ) : (
-            <Alert variant="destructive">
-              <AlertDescription className="space-y-1">
+            <Alert variant="destructive" className="rounded-xl p-4">
+              <AlertDescription className="space-y-2 text-[14px] leading-6">
                 <p className="font-medium">{pt.preflightFailedTitle}</p>
-                <ul className="list-disc space-y-0.5 pl-5 text-sm">
+                <ul className="list-disc space-y-1 pl-5">
                   {preflight.errors.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
@@ -300,7 +361,7 @@ export function PublishingDraftEditor({
                 {preflight.warnings.length > 0 ? (
                   <div className="pt-1">
                     <p className="font-medium">{pt.preflightWarnings}</p>
-                    <ul className="list-disc pl-5 text-sm">
+                    <ul className="list-disc space-y-1 pl-5">
                       {preflight.warnings.map((item) => (
                         <li key={item}>{item}</li>
                       ))}
@@ -309,18 +370,19 @@ export function PublishingDraftEditor({
                 ) : null}
               </AlertDescription>
             </Alert>
-          )}
-        </div>
-      ) : null}
+          )
+        ) : null}
+      </div>
 
-      <div className="grid gap-5 p-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0 space-y-4">
+      <div className="grid gap-7 p-5 md:p-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-5">
           <Field label={pt.fieldTitle}>
             <Input
               value={state.title}
               onChange={(event) => onChange({ title: event.target.value })}
               placeholder={pt.titlePlaceholder}
               maxLength={200}
+              className={`${INPUT_CLASS} h-12 text-[16px] md:text-[16px]`}
             />
           </Field>
           <Field label={pt.fieldSummary}>
@@ -328,8 +390,9 @@ export function PublishingDraftEditor({
               value={state.summary}
               onChange={(event) => onChange({ summary: event.target.value })}
               placeholder={pt.summaryPlaceholder}
-              rows={2}
+              rows={3}
               maxLength={2000}
+              className="min-h-[104px] rounded-xl border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3.5 py-3 text-[15px] leading-6 shadow-none"
             />
           </Field>
           <Field label={pt.fieldSlug}>
@@ -338,6 +401,7 @@ export function PublishingDraftEditor({
               onChange={(event) => onChange({ slug: event.target.value })}
               placeholder={pt.slugPlaceholder}
               maxLength={150}
+              className={INPUT_CLASS}
             />
           </Field>
           <Field label={pt.fieldContent} hint={pt.contentHint}>
@@ -345,19 +409,21 @@ export function PublishingDraftEditor({
               value={state.content_md}
               onChange={(event) => onChange({ content_md: event.target.value })}
               placeholder={pt.contentPlaceholder}
-              className="min-h-[360px] font-mono text-sm leading-6"
+              className="min-h-[440px] rounded-xl border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] p-4 font-mono text-[14px] leading-7 shadow-none"
               spellCheck={false}
             />
           </Field>
         </div>
 
         <div className="space-y-5">
-          <div>
-            <h3 className="mb-2 text-sm font-medium">{pt.publishingOptions}</h3>
-            <div className="space-y-3">
+          <div className="rounded-2xl border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)]/70 p-5">
+            <h3 className="mb-4 text-[15px] font-semibold text-[var(--harbor-ink)]">
+              {pt.publishingOptions}
+            </h3>
+            <div className="space-y-4">
               <Field label={pt.platformLabel}>
                 <select
-                  className="bg-background h-9 w-full rounded-md border px-3 text-sm"
+                  className={SELECT_CLASS}
                   value={state.platform}
                   onChange={(event) =>
                     onChange({ platform: event.target.value })
@@ -374,7 +440,7 @@ export function PublishingDraftEditor({
               {isCNBlogs ? (
                 <Field label={pt.typeLabel}>
                   <select
-                    className="bg-background h-9 w-full rounded-md border px-3 text-sm"
+                    className={SELECT_CLASS}
                     value={state.type}
                     onChange={(event) =>
                       onChange({ type: event.target.value as DraftType })
@@ -387,7 +453,7 @@ export function PublishingDraftEditor({
               ) : null}
               <Field label={pt.accessLabel}>
                 <select
-                  className="bg-background h-9 w-full rounded-md border px-3 text-sm"
+                  className={SELECT_CLASS}
                   value={state.access}
                   onChange={(event) =>
                     onChange({ access: event.target.value as DraftAccess })
@@ -399,67 +465,73 @@ export function PublishingDraftEditor({
                 </select>
               </Field>
               {isCNBlogs ? (
-                <>
-                    <ToggleRow
-                      label={pt.aigc}
-                      checked={state.is_aigc}
-                      onCheckedChange={(value) => onChange({ is_aigc: value })}
-                    />
-                    <ToggleRow
-                      label={pt.displayOnHome}
-                      checked={state.display_on_home}
-                      onCheckedChange={(value) =>
-                        onChange({ display_on_home: value })
-                      }
-                    />
-                    <ToggleRow
-                      label={pt.allowComments}
-                      checked={state.allow_comments}
-                      onCheckedChange={(value) => onChange({ allow_comments: value })}
-                    />
-                    <ToggleRow
-                      label={pt.rss}
-                      checked={state.rss}
-                      onCheckedChange={(value) => onChange({ rss: value })}
-                    />
-                    <ToggleRow
-                      label={pt.pinned}
-                      checked={state.pinned}
-                      onCheckedChange={(value) => onChange({ pinned: value })}
-                    />
-                    <ToggleRow
-                      label={pt.inSiteCandidate}
-                      checked={state.in_site_candidate}
-                      onCheckedChange={(value) =>
-                        onChange({ in_site_candidate: value })
-                      }
-                      disabled={!isPost}
-                    />
-                    <ToggleRow
-                      label={pt.inSiteHome}
-                      checked={state.in_site_home}
-                      onCheckedChange={(value) => onChange({ in_site_home: value })}
-                      disabled={!isPost}
-                    />
-                </>
+                <div className="divide-y divide-[var(--harbor-border-soft)] border-t border-[var(--harbor-border-soft)] pt-2">
+                  <ToggleRow
+                    label={pt.aigc}
+                    checked={state.is_aigc}
+                    onCheckedChange={(value) => onChange({ is_aigc: value })}
+                  />
+                  <ToggleRow
+                    label={pt.displayOnHome}
+                    checked={state.display_on_home}
+                    onCheckedChange={(value) =>
+                      onChange({ display_on_home: value })
+                    }
+                  />
+                  <ToggleRow
+                    label={pt.allowComments}
+                    checked={state.allow_comments}
+                    onCheckedChange={(value) =>
+                      onChange({ allow_comments: value })
+                    }
+                  />
+                  <ToggleRow
+                    label={pt.rss}
+                    checked={state.rss}
+                    onCheckedChange={(value) => onChange({ rss: value })}
+                  />
+                  <ToggleRow
+                    label={pt.pinned}
+                    checked={state.pinned}
+                    onCheckedChange={(value) => onChange({ pinned: value })}
+                  />
+                  <ToggleRow
+                    label={pt.inSiteCandidate}
+                    checked={state.in_site_candidate}
+                    onCheckedChange={(value) =>
+                      onChange({ in_site_candidate: value })
+                    }
+                    disabled={!isPost}
+                  />
+                  <ToggleRow
+                    label={pt.inSiteHome}
+                    checked={state.in_site_home}
+                    onCheckedChange={(value) =>
+                      onChange({ in_site_home: value })
+                    }
+                    disabled={!isPost}
+                  />
+                </div>
               ) : null}
             </div>
           </div>
 
-          <div>
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="text-sm font-medium">{pt.metadata}</h3>
+          <div className="rounded-2xl border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)]/70 p-5">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h3 className="text-[15px] font-semibold text-[var(--harbor-ink)]">
+                {pt.metadata}
+              </h3>
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
                 onClick={onLoadOptions}
                 disabled={loadingOptions}
+                className="h-9 rounded-full px-3 text-[13px] text-[var(--harbor-accent-strong)] hover:bg-[var(--harbor-accent-soft)]"
               >
                 {loadingOptions ? pt.loadingOptions : pt.loadOptions}
               </Button>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-4">
               <Field label={pt.fieldTags}>
                 <Input
                   value={state.tagsText}
@@ -467,29 +539,31 @@ export function PublishingDraftEditor({
                     onChange({ tagsText: event.target.value })
                   }
                   placeholder={pt.tagsPlaceholder}
+                  className={INPUT_CLASS}
                 />
               </Field>
               {isCNBlogs ? (
-                  <Field label={pt.fieldCollections}>
-                    <Input
-                      list="publishing-collections"
-                      value={state.collectionsText}
-                      onChange={(event) =>
-                        onChange({ collectionsText: event.target.value })
-                      }
-                      placeholder={pt.collectionsPlaceholder}
-                    />
-                    {options?.collections.length ? (
-                      <datalist id="publishing-collections">
-                        {options.collections.map((item) => (
-                          <option
-                            key={`collection-${item.id ?? item.title}`}
-                            value={item.title}
-                          />
-                        ))}
-                      </datalist>
-                    ) : null}
-                  </Field>
+                <Field label={pt.fieldCollections}>
+                  <Input
+                    list="publishing-collections"
+                    value={state.collectionsText}
+                    onChange={(event) =>
+                      onChange({ collectionsText: event.target.value })
+                    }
+                    placeholder={pt.collectionsPlaceholder}
+                    className={INPUT_CLASS}
+                  />
+                  {options?.collections.length ? (
+                    <datalist id="publishing-collections">
+                      {options.collections.map((item) => (
+                        <option
+                          key={`collection-${item.id ?? item.title}`}
+                          value={item.title}
+                        />
+                      ))}
+                    </datalist>
+                  ) : null}
+                </Field>
               ) : null}
               <Field label={pt.fieldCategories}>
                 <Input
@@ -499,15 +573,11 @@ export function PublishingDraftEditor({
                     onChange({ categoriesText: event.target.value })
                   }
                   placeholder={pt.categoriesPlaceholder}
+                  className={INPUT_CLASS}
                 />
-                {options &&
-                (isPost ? options.post_categories : options.article_categories)
-                  .length ? (
+                {categoryOptions.length ? (
                   <datalist id="publishing-categories">
-                    {(isPost
-                      ? options.post_categories
-                      : options.article_categories
-                    ).map((item) => (
+                    {categoryOptions.map((item) => (
                       <option
                         key={`category-${item.id ?? item.title}`}
                         value={item.title}
@@ -518,46 +588,50 @@ export function PublishingDraftEditor({
               </Field>
               {isCNBlogs ? (
                 <>
-                    <Field label={pt.fieldSiteCategory}>
-                      <Input
-                        list="publishing-site-categories"
-                        value={state.site_category}
-                        onChange={(event) =>
-                          onChange({ site_category: event.target.value })
-                        }
-                        placeholder={pt.siteCategoryPlaceholder}
-                        disabled={!isPost}
-                      />
-                      {options?.site_categories.length ? (
-                        <datalist id="publishing-site-categories">
-                          {options.site_categories.map((item) => (
-                            <option
-                              key={`site-${item.id ?? item.title}`}
-                              value={item.title}
-                            />
-                          ))}
-                        </datalist>
-                      ) : null}
-                    </Field>
-                    <Field label={pt.fieldFeaturedImage}>
-                      <Input
-                        value={state.featured_image}
-                        onChange={(event) =>
-                          onChange({ featured_image: event.target.value })
-                        }
-                        placeholder={pt.featuredImagePlaceholder}
-                      />
-                    </Field>
+                  <Field label={pt.fieldSiteCategory}>
+                    <Input
+                      list="publishing-site-categories"
+                      value={state.site_category}
+                      onChange={(event) =>
+                        onChange({ site_category: event.target.value })
+                      }
+                      placeholder={pt.siteCategoryPlaceholder}
+                      disabled={!isPost}
+                      className={INPUT_CLASS}
+                    />
+                    {options?.site_categories.length ? (
+                      <datalist id="publishing-site-categories">
+                        {options.site_categories.map((item) => (
+                          <option
+                            key={`site-${item.id ?? item.title}`}
+                            value={item.title}
+                          />
+                        ))}
+                      </datalist>
+                    ) : null}
+                  </Field>
+                  <Field label={pt.fieldFeaturedImage}>
+                    <Input
+                      value={state.featured_image}
+                      onChange={(event) =>
+                        onChange({ featured_image: event.target.value })
+                      }
+                      placeholder={pt.featuredImagePlaceholder}
+                      className={INPUT_CLASS}
+                    />
+                  </Field>
                 </>
               ) : null}
             </div>
           </div>
 
-          <div className="rounded-md border p-3">
-            <div className="flex items-start justify-between gap-3">
+          <div className="rounded-2xl border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)] p-4">
+            <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-sm font-medium">{pt.strictLabel}</p>
-                <p className="text-muted-foreground mt-1 text-xs">
+                <p className="text-[15px] font-semibold text-[var(--harbor-ink)]">
+                  {pt.strictLabel}
+                </p>
+                <p className="mt-1.5 text-[13px] leading-5 text-[var(--harbor-muted-fg)]">
                   {pt.strictHint}
                 </p>
               </div>

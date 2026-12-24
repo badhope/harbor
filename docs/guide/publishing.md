@@ -6,6 +6,20 @@ The page is the publishing-domain UI on top of the existing agent harness:
 writing can still happen in chat with an agent or skill, scheduled runs still
 use Scheduled tasks, and browser work still uses the browser tools.
 
+## Page layout and visual flow
+
+The workbench opens with a serif hero and four overview cards: draft count and
+article/post split, recent publication activity, read-back verification rate,
+and platform readiness. Below it, each platform account is a full card with a
+plain-language status and a single next action.
+
+The editor shows a **From draft to live** strip (Draft → Preflight → Publish →
+Verify) that follows the current draft's preflight result and latest
+publication record. Drafts, publication records, dialogs, and inputs use
+16px-class body text, generous spacing, rounded surfaces, and a restrained
+botanical motif in Harbor's paper-and-pine-green palette. All dialogs are
+scrollable on short viewports and stack cleanly on mobile.
+
 ## Platforms and accounts
 
 Two platforms are registered, and both implement account checks, options,

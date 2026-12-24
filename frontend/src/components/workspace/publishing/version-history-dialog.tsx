@@ -82,29 +82,29 @@ export function PublishingVersionHistoryDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-4xl">
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-[24px] p-6 sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <History className="size-4" />
+          <DialogTitle className="flex items-center gap-2 font-landing-serif text-[24px] font-medium">
+            <History className="size-5" />
             {pt.versionHistory}
           </DialogTitle>
-          <DialogDescription>{pt.versionHistoryDescription}</DialogDescription>
+          <DialogDescription className="text-[14px] leading-6">{pt.versionHistoryDescription}</DialogDescription>
         </DialogHeader>
 
-        <div className="grid min-h-0 flex-1 gap-4 overflow-hidden md:grid-cols-[220px_minmax(0,1fr)]">
-          <div className="min-h-[160px] overflow-y-auto rounded-md border p-2">
+        <div className="grid min-h-0 flex-1 gap-5 overflow-hidden md:grid-cols-[240px_minmax(0,1fr)]">
+          <div className="min-h-[180px] overflow-y-auto rounded-xl border border-[var(--harbor-border-soft)] bg-[var(--harbor-bg)] p-2">
             {versionsQuery.isLoading ? (
-              <p className="text-muted-foreground p-2 text-sm">
+              <p className="text-muted-foreground p-3 text-[15px]">
                 {pt.versionLoading}
               </p>
             ) : versionsQuery.isError ? (
-              <p className="text-destructive p-2 text-sm">
+              <p className="text-destructive p-3 text-[15px]">
                 {pt.versionLoadFailed}
               </p>
             ) : versions.length === 0 ? (
-              <div className="p-2 text-center">
-                <p className="text-sm font-medium">{pt.versionEmptyTitle}</p>
-                <p className="text-muted-foreground mt-1 text-xs">
+              <div className="p-3 text-center">
+                <p className="text-[15px] font-medium">{pt.versionEmptyTitle}</p>
+                <p className="text-muted-foreground mt-1.5 text-[13px] leading-5">
                   {pt.versionEmptyHint}
                 </p>
               </div>
@@ -119,24 +119,24 @@ export function PublishingVersionHistoryDialog({
                       onClick={() => setSelectedRevision(version.revision)}
                       className={
                         active
-                          ? "bg-accent w-full rounded-md border px-2.5 py-2 text-left"
-                          : "hover:bg-accent/60 w-full rounded-md border border-transparent px-2.5 py-2 text-left"
+                          ? "border-[var(--harbor-accent)]/30 w-full rounded-xl border bg-[var(--harbor-accent-soft)] px-3 py-2.5 text-left"
+                          : "hover:bg-[var(--harbor-bg)] w-full rounded-xl border border-transparent px-3 py-2.5 text-left transition-colors"
                       }
                     >
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium">
+                        <span className="text-[15px] font-medium">
                           v{version.revision}
                         </span>
                         {version.revision === currentRevision ? (
-                          <Badge variant="secondary" className="text-[10px]">
+                          <Badge variant="secondary" className="text-[12px]">
                             {pt.versionCurrent}
                           </Badge>
                         ) : null}
                       </div>
-                      <p className="mt-1 truncate text-xs">
+                      <p className="mt-1 truncate text-[13px]">
                         {version.title || pt.untitled}
                       </p>
-                      <p className="text-muted-foreground mt-1 text-[11px]">
+                      <p className="text-muted-foreground mt-1 text-[13px] leading-5">
                         {formatTime(version.updated_at)} ·{" "}
                         {pt.versionChars(version.chars)}
                       </p>
@@ -147,38 +147,38 @@ export function PublishingVersionHistoryDialog({
             )}
           </div>
 
-          <div className="min-h-[220px] overflow-y-auto rounded-md border p-3">
+          <div className="min-h-[260px] overflow-y-auto rounded-xl border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)] p-4">
             {selectedRevision === null ? (
-              <p className="text-muted-foreground text-sm">
+              <p className="text-muted-foreground text-[15px]">
                 {pt.versionSelectHint}
               </p>
             ) : detailQuery.isLoading ? (
-              <p className="text-muted-foreground text-sm">
+              <p className="text-muted-foreground text-[15px]">
                 {pt.checkingAccounts}
               </p>
             ) : detailQuery.isError || !selected ? (
-              <p className="text-destructive text-sm">
+              <p className="text-destructive text-[15px]">
                 {pt.versionDetailFailed}
               </p>
             ) : (
               <div className="space-y-3">
                 <div>
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-[13px] text-[var(--harbor-muted-fg)]">
                     {pt.versionDetailTitle}
                   </p>
-                  <h3 className="mt-1 font-medium">
+                  <h3 className="mt-1.5 text-[18px] font-semibold text-[var(--harbor-ink)]">
                     {selected.title || pt.untitled}
                   </h3>
                   {selected.summary ? (
-                    <p className="text-muted-foreground mt-1 text-sm">
+                    <p className="text-muted-foreground mt-1.5 text-[14px] leading-6">
                       {selected.summary}
                     </p>
                   ) : null}
                 </div>
-                <pre className="bg-muted/40 max-h-[300px] overflow-auto rounded-md p-3 font-mono text-xs leading-5 whitespace-pre-wrap">
+                <pre className="bg-[var(--harbor-surface)] max-h-[320px] overflow-auto rounded-xl p-4 font-mono text-[13px] leading-6 whitespace-pre-wrap">
                   {selected.content_md || "—"}
                 </pre>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-[13px] leading-5 text-[var(--harbor-muted-fg)]">
                   {pt.versionRestoreHint}
                 </p>
               </div>
@@ -186,12 +186,13 @@ export function PublishingVersionHistoryDialog({
           </div>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="gap-3">
           <Button
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
             disabled={restoring}
+            className="h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-5 text-[14px] shadow-none"
           >
             {pt.close}
           </Button>
@@ -207,6 +208,7 @@ export function PublishingVersionHistoryDialog({
               detailQuery.isLoading ||
               detailQuery.isError
             }
+            className="h-10 rounded-full bg-[var(--harbor-cta)] px-5 text-[14px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)]"
           >
             <RotateCcw className="size-4" />
             {restoring ? pt.versionRestoring : pt.versionRestore}

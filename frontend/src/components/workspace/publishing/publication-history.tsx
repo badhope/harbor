@@ -1,8 +1,14 @@
 "use client";
 
-import { ExternalLink, RefreshCw } from "lucide-react";
+import {
+  CheckCircle2,
+  CircleAlert,
+  Clock3,
+  ExternalLink,
+  Newspaper,
+  RefreshCw,
+} from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/core/i18n/hooks";
 import type { Publication, PublicationStatus } from "@/core/publishing/types";
@@ -27,6 +33,32 @@ function statusLabel(
   return pt.statusFailed;
 }
 
+function statusTone(status: PublicationStatus): {
+  badge: string;
+  dot: string;
+  icon: React.ReactNode;
+} {
+  if (status === "verified") {
+    return {
+      badge: "bg-[var(--harbor-accent-soft)] text-[var(--harbor-accent-strong)]",
+      dot: "bg-[var(--harbor-accent)]",
+      icon: <CheckCircle2 className="size-4" />,
+    };
+  }
+  if (status === "published") {
+    return {
+      badge: "bg-[#c7a86a]/20 text-[#846425]",
+      dot: "bg-[#c7a86a]",
+      icon: <Clock3 className="size-4" />,
+    };
+  }
+  return {
+    badge: "bg-destructive/10 text-destructive",
+    dot: "bg-destructive",
+    icon: <CircleAlert className="size-4" />,
+  };
+}
+
 export function PublishingHistory({
   publications,
   loading,
@@ -42,104 +74,129 @@ export function PublishingHistory({
   const pt = t.publishing;
 
   return (
-    <section className="bg-card rounded-lg border">
-      <div className="border-b p-4">
-        <h2 className="text-sm font-medium">{pt.publicationRecords}</h2>
-      </div>
-      {loading ? (
-        <div className="text-muted-foreground p-6 text-sm">
-          {pt.checkingAccounts}
+    <section className="rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-5 shadow-[0_24px_60px_-48px_var(--harbor-shadow)] md:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="font-landing-serif text-[22px] font-medium text-[var(--harbor-ink)]">
+            {pt.publicationRecords}
+          </h2>
+          {publications.length > 0 ? (
+            <p className="mt-1.5 text-[14px] leading-6 text-[var(--harbor-muted-fg)]">
+              {pt.noPublicationsDescription}
+            </p>
+          ) : null}
         </div>
+        {publications.length > 0 ? (
+          <span className="rounded-full bg-[var(--harbor-accent-soft)] px-3 py-1.5 text-[13px] font-medium text-[var(--harbor-accent-strong)]">
+            {publications.length}
+          </span>
+        ) : null}
+      </div>
+
+      {loading ? (
+        <p className="py-8 text-center text-[15px] text-[var(--harbor-muted-fg)]">
+          {pt.checkingAccounts}
+        </p>
       ) : publications.length === 0 ? (
-        <div className="p-6 text-center">
-          <p className="text-sm font-medium">{pt.noPublicationsTitle}</p>
-          <p className="text-muted-foreground mt-1 text-sm">
+        <div className="mt-5 flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[var(--harbor-border-strong)] bg-[var(--harbor-bg)] px-6 py-10 text-center">
+          <span className="flex size-14 items-center justify-center rounded-full bg-[var(--harbor-accent-soft)] text-[var(--harbor-accent-strong)]">
+            <Newspaper className="size-6" />
+          </span>
+          <p className="text-[17px] font-medium text-[var(--harbor-ink)]">
+            {pt.noPublicationsTitle}
+          </p>
+          <p className="max-w-md text-[14px] leading-6 text-[var(--harbor-muted-fg)]">
             {pt.noPublicationsDescription}
           </p>
         </div>
       ) : (
-        <div className="divide-y">
+        <div className="relative mt-6 space-y-4 before:absolute before:top-3 before:bottom-3 before:left-[7px] before:w-px before:bg-[var(--harbor-border)]">
           {publications.map((record) => {
             const failures = verificationFailures(record);
             const canRecheck = Boolean(record.post_id);
+            const tone = statusTone(record.status);
             return (
-              <article key={record.id} className="space-y-2 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="truncate font-medium">
-                        {record.title || pt.untitled}
-                      </h3>
-                      <Badge
-                        variant={
-                          record.status === "verified"
-                            ? "secondary"
-                            : record.status === "failed" ||
-                                record.status === "verification_failed"
-                              ? "destructive"
-                              : "outline"
-                        }
-                      >
-                        {statusLabel(record.status, pt)}
-                      </Badge>
+              <article key={record.id} className="relative pl-8">
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-6 left-0 flex size-4 items-center justify-center rounded-full border-[3px] border-[var(--harbor-panel)] ${tone.dot}`}
+                />
+                <div className="rounded-2xl border border-[var(--harbor-border-soft)] bg-[var(--harbor-bg)] p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <h3 className="text-[17px] leading-snug font-semibold text-[var(--harbor-ink)]">
+                          {record.title || pt.untitled}
+                        </h3>
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium ${tone.badge}`}
+                        >
+                          {tone.icon}
+                          {statusLabel(record.status, pt)}
+                        </span>
+                      </div>
+                      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-[var(--harbor-muted-fg)]">
+                        <span className="font-medium text-[var(--harbor-text-soft)]">
+                          {record.platform_name}
+                        </span>
+                        {record.post_id ? (
+                          <span>
+                            {pt.postId} {record.post_id}
+                          </span>
+                        ) : null}
+                        <span>{new Date(record.created_at).toLocaleString()}</span>
+                      </p>
                     </div>
-                    <p className="text-muted-foreground mt-1 text-xs">
-                      {record.platform_name}
-                      {record.post_id
-                        ? ` · ${pt.postId} ${record.post_id}`
-                        : ""}
-                      {` · ${new Date(record.created_at).toLocaleString()}`}
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      {record.url ? (
+                        <a
+                          href={record.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[14px] text-[var(--harbor-accent-strong)] transition-colors hover:bg-[var(--harbor-accent-soft)]"
+                        >
+                          {pt.viewPublished}
+                          <ExternalLink className="size-4" />
+                        </a>
+                      ) : null}
+                      {canRecheck ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={verifyingId === record.id}
+                          onClick={() => onVerify(record.id)}
+                          className="h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
+                        >
+                          <RefreshCw
+                            className={
+                              verifyingId === record.id
+                                ? "size-4 animate-spin"
+                                : "size-4"
+                            }
+                          />
+                          {verifyingId === record.id ? pt.rechecking : pt.recheck}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                  {record.error ? (
+                    <p className="mt-3 rounded-lg bg-destructive/5 px-3 py-2 text-[14px] leading-6 break-words text-destructive">
+                      {record.error}
                     </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    {record.url ? (
-                      <a
-                        href={record.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary inline-flex items-center gap-1 text-sm hover:underline"
-                      >
-                        {pt.viewPublished}
-                        <ExternalLink className="size-3.5" />
-                      </a>
-                    ) : null}
-                    {canRecheck ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={verifyingId === record.id}
-                        onClick={() => onVerify(record.id)}
-                      >
-                        <RefreshCw
-                          className={
-                            verifyingId === record.id
-                              ? "size-3.5 animate-spin"
-                              : "size-3.5"
-                          }
-                        />
-                        {verifyingId === record.id ? pt.rechecking : pt.recheck}
-                      </Button>
-                    ) : null}
-                  </div>
+                  ) : null}
+                  {failures.length > 0 ? (
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-[14px] leading-6 text-destructive">
+                      {failures.map((failure, index) => (
+                        <li
+                          key={`${record.id}-failure-${index}`}
+                          className="break-words"
+                        >
+                          {failure}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </div>
-                {record.error ? (
-                  <p className="text-destructive text-xs break-words">
-                    {record.error}
-                  </p>
-                ) : null}
-                {failures.length > 0 ? (
-                  <ul className="text-destructive list-disc space-y-0.5 pl-5 text-xs">
-                    {failures.map((failure, index) => (
-                      <li
-                        key={`${record.id}-failure-${index}`}
-                        className="break-words"
-                      >
-                        {failure}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
               </article>
             );
           })}
