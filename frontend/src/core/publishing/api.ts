@@ -8,6 +8,9 @@ import type {
   PublishingDraft,
   PublishingDraftInput,
   PublishingDraftSummary,
+  PublishingDraftVersionSummary,
+  PublishingMedia,
+  PublishingPreflight,
   PublishingPlatform,
   PlatformOptions,
 } from "./types";
@@ -146,4 +149,94 @@ export async function fetchPublishingOptions(
     publishingUrl(`/platforms/${encodeURIComponent(platformId)}/options`),
   );
   return parseOrThrow(response, "加载平台选项失败");
+}
+
+
+export async function fetchPublishingDraftVersions(
+  draftId: string,
+): Promise<PublishingDraftVersionSummary[]> {
+  const response = await fetch(
+    publishingUrl(`/drafts/${encodeURIComponent(draftId)}/versions`),
+  );
+  return parseOrThrow(response, "加载版本历史失败");
+}
+
+export async function fetchPublishingDraftVersion(
+  draftId: string,
+  revision: number,
+): Promise<PublishingDraft> {
+  const response = await fetch(
+    publishingUrl(
+      `/drafts/${encodeURIComponent(draftId)}/versions/${revision}`,
+    ),
+  );
+  return parseOrThrow(response, "加载版本内容失败");
+}
+
+export async function restorePublishingDraftVersion(
+  draftId: string,
+  revision: number,
+  expectedRevision?: number,
+): Promise<PublishingDraft> {
+  const response = await fetch(
+    publishingUrl(
+      `/drafts/${encodeURIComponent(draftId)}/versions/${revision}/restore`,
+    ),
+    {
+      method: "POST",
+      headers: JSON_HEADERS,
+      body: JSON.stringify(
+        expectedRevision === undefined ? {} : { expected_revision: expectedRevision },
+      ),
+    },
+  );
+  return parseOrThrow(response, "恢复版本失败");
+}
+
+export async function preflightPublishingDraft(
+  draftId: string,
+  strict: boolean,
+): Promise<PublishingPreflight> {
+  const response = await fetch(
+    publishingUrl(`/drafts/${encodeURIComponent(draftId)}/preflight`),
+    {
+      method: "POST",
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ strict }),
+    },
+  );
+  return parseOrThrow(response, "发布前检查失败");
+}
+
+export async function fetchPublishingMedia(
+  limit = 100,
+): Promise<PublishingMedia[]> {
+  const response = await fetch(
+    publishingUrl(`/media?${new URLSearchParams({ limit: String(limit) })}`),
+  );
+  const data = await parseOrThrow<{ media: PublishingMedia[] }>(
+    response,
+    "加载媒体库失败",
+  );
+  return data.media;
+}
+
+export async function uploadPublishingMedia(
+  file: File,
+): Promise<PublishingMedia> {
+  const body = new FormData();
+  body.append("file", file);
+  const response = await fetch(publishingUrl("/media"), {
+    method: "POST",
+    body,
+  });
+  return parseOrThrow(response, "上传图片失败");
+}
+
+export async function deletePublishingMedia(mediaId: string): Promise<void> {
+  const response = await fetch(
+    publishingUrl(`/media/${encodeURIComponent(mediaId)}`),
+    { method: "DELETE" },
+  );
+  await parseOrThrow(response, "删除媒体记录失败");
 }

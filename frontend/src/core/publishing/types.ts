@@ -151,3 +151,34 @@ export interface PlatformOptions {
   post_categories: PlatformOptionItem[];
   site_categories: PlatformOptionItem[];
 }
+
+
+export interface PublishingDraftVersionSummary {
+  revision: number;
+  title: string;
+  type: DraftType;
+  chars: number;
+  updated_at: string;
+}
+
+export interface PublishingPreflight {
+  ok: boolean;
+  errors: string[];
+  warnings: string[];
+  error: string | null;
+}
+
+export interface PublishingMedia {
+  id: string;
+  platform: string;
+  platform_name: string;
+  url: string;
+  image_id: string | number | null;
+  width: number | null;
+  height: number | null;
+  bytes: number;
+  name: string;
+  mime: string;
+  original_name: string;
+  created_at: string;
+}

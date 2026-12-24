@@ -1,6 +1,6 @@
 "use client";
 
-import { Save, Send, Trash2 } from "lucide-react";
+import { History, Images, Save, Send, ShieldCheck, Trash2 } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import type {
   PlatformOptions,
   PublishingDraft,
   PublishingDraftInput,
+  PublishingPreflight,
 } from "@/core/publishing/types";
 
 export type DraftEditorState = Omit<
@@ -121,12 +122,17 @@ export function PublishingDraftEditor({
   deleting,
   strict,
   publishError,
+  preflight,
+  checkingPreflight,
   options,
   loadingOptions,
   onChange,
   onSave,
   onPublish,
   onDelete,
+  onPreflight,
+  onOpenHistory,
+  onOpenMedia,
   onStrictChange,
   onLoadOptions,
 }: {
@@ -139,12 +145,17 @@ export function PublishingDraftEditor({
   deleting: boolean;
   strict: boolean;
   publishError: string | null;
+  preflight: PublishingPreflight | null;
+  checkingPreflight: boolean;
   options: PlatformOptions | null;
   loadingOptions: boolean;
   onChange: (patch: Partial<DraftEditorState>) => void;
   onSave: () => void;
   onPublish: () => void;
   onDelete: () => void;
+  onPreflight: () => void;
+  onOpenHistory: () => void;
+  onOpenMedia: () => void;
   onStrictChange: (value: boolean) => void;
   onLoadOptions: () => void;
 }) {
@@ -195,6 +206,36 @@ export function PublishingDraftEditor({
             type="button"
             variant="outline"
             size="sm"
+            onClick={onOpenHistory}
+            disabled={busy}
+          >
+            <History className="size-4" />
+            {pt.versionHistory}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onOpenMedia}
+            disabled={busy}
+          >
+            <Images className="size-4" />
+            {pt.mediaLibrary}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onPreflight}
+            disabled={busy || checkingPreflight}
+          >
+            <ShieldCheck className="size-4" />
+            {checkingPreflight ? pt.checkingPreflight : pt.preflight}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             onClick={onSave}
             disabled={busy || !dirty}
           >
@@ -215,6 +256,49 @@ export function PublishingDraftEditor({
               {publishError}
             </AlertDescription>
           </Alert>
+        </div>
+      ) : null}
+
+      {preflight ? (
+        <div className="px-4 pt-4">
+          {preflight.ok ? (
+            <Alert>
+              <AlertDescription className="space-y-1">
+                <p>{pt.preflightPassed}</p>
+                {preflight.warnings.length > 0 ? (
+                  <div>
+                    <p className="font-medium">{pt.preflightWarnings}</p>
+                    <ul className="list-disc pl-5 text-sm">
+                      {preflight.warnings.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <Alert variant="destructive">
+              <AlertDescription className="space-y-1">
+                <p className="font-medium">{pt.preflightFailedTitle}</p>
+                <ul className="list-disc space-y-0.5 pl-5 text-sm">
+                  {preflight.errors.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                {preflight.warnings.length > 0 ? (
+                  <div className="pt-1">
+                    <p className="font-medium">{pt.preflightWarnings}</p>
+                    <ul className="list-disc pl-5 text-sm">
+                      {preflight.warnings.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </AlertDescription>
+            </Alert>
+          )}
         </div>
       ) : null}
 

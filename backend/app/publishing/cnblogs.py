@@ -206,3 +206,52 @@ def get_options() -> dict[str, list[dict[str, Any]]]:
         "post_categories": project(payload.get("post_categories")),
         "site_categories": project(payload.get("site_categories")),
     }
+
+def preflight_draft(draft: dict[str, Any], *, strict: bool = True) -> dict[str, Any]:
+    """Validate a draft with the publishing script's dry-run without side effects."""
+    article = draft_to_article(draft)
+    with tempfile.TemporaryDirectory(prefix="harbor-preflight-") as temp_dir:
+        article_path = Path(temp_dir) / "article.json"
+        article_path.write_text(json.dumps(article, ensure_ascii=False), encoding="utf-8")
+        args = ["publish", "--file", str(article_path), "--dry-run", "--no-upload-local-images"]
+        if str(draft.get("type") or "article") == "post":
+            args += ["--type", "post"]
+        if strict:
+            args.append("--strict")
+        ok, payload, error = run_cnblogs_command(args, timeout=120)
+
+    message = _redact(error) if error else ""
+    errors: list[str] = []
+    if not ok:
+        prefix = "SOP 严格校验未通过："
+        if message.startswith(prefix):
+            errors = [part.strip() for part in message[len(prefix) :].split("；") if part.strip()]
+        elif message:
+            errors = [message]
+        else:
+            errors = ["发布前检查未通过"]
+    return {
+        "ok": bool(ok),
+        "errors": errors,
+        "warnings": list((payload or {}).get("warnings") or []),
+        "error": message or None,
+    }
+
+
+def upload_image(file_path: Path, *, name: str) -> dict[str, Any]:
+    """Upload one local image to the CNBlogs image host and return safe metadata."""
+    ok, payload, error = run_cnblogs_command(
+        ["upload-image", "--file", str(file_path), "--name", name],
+        timeout=90,
+    )
+    if not ok or not isinstance(payload, dict) or not payload.get("url"):
+        raise RuntimeError(_redact(error or (payload or {}).get("error") or "博客园图床上传失败"))
+    return {
+        "url": str(payload.get("url") or ""),
+        "image_id": payload.get("image_id"),
+        "width": payload.get("width"),
+        "height": payload.get("height"),
+        "bytes": int(payload.get("bytes") or 0),
+        "name": str(payload.get("name") or name),
+        "mime": str(payload.get("mime") or ""),
+    }

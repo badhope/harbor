@@ -10,10 +10,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
+import re
+import tempfile
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, File, HTTPException, Query, Request, Response, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.gateway.authz import require_permission
@@ -22,12 +26,18 @@ from app.publishing import cnblogs
 from app.publishing.store import (
     DraftRevisionConflict,
     create_draft,
+    create_media,
     create_publication,
     delete_draft,
+    delete_media,
     get_draft,
+    get_draft_version,
     get_publication,
+    list_draft_versions,
     list_drafts,
+    list_media,
     list_publications,
+    restore_draft_version,
     update_draft,
     update_publication,
 )
@@ -35,6 +45,16 @@ from harbor.runtime.user_context import get_effective_user_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/publishing", tags=["publishing"])
+
+MAX_MEDIA_BYTES = 10 * 1024 * 1024
+_ALLOWED_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
+_MIME_SUFFIXES = {
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/gif": ".gif",
+    "image/webp": ".webp",
+    "image/bmp": ".bmp",
+}
 
 
 def _now() -> str:
@@ -186,6 +206,48 @@ class PlatformOptionsResponse(BaseModel):
     site_categories: list[PlatformOptionItem] = Field(default_factory=list)
 
 
+class DraftVersionSummary(BaseModel):
+    revision: int
+    title: str
+    type: str
+    chars: int
+    updated_at: str
+
+
+class RestoreVersionRequest(BaseModel):
+    expected_revision: int | None = Field(default=None, ge=1)
+
+
+class PreflightRequest(BaseModel):
+    strict: bool = True
+
+
+class PreflightResponse(BaseModel):
+    ok: bool
+    errors: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    error: str | None = None
+
+
+class MediaResponse(BaseModel):
+    id: str
+    platform: str
+    platform_name: str
+    url: str
+    image_id: Any = None
+    width: int | None = None
+    height: int | None = None
+    bytes: int = 0
+    name: str
+    mime: str
+    original_name: str = ""
+    created_at: str
+
+
+class MediaListResponse(BaseModel):
+    media: list[MediaResponse]
+
+
 class PublishRequest(BaseModel):
     strict: bool = True
 
@@ -264,6 +326,23 @@ def _publication_response(record: dict[str, Any]) -> PublicationResponse:
         created_at=str(record.get("created_at") or ""),
         published_at=record.get("published_at"),
         verified_at=record.get("verified_at"),
+    )
+
+
+def _media_response(record: dict[str, Any]) -> MediaResponse:
+    return MediaResponse(
+        id=record["id"],
+        platform=str(record.get("platform") or "cnblogs"),
+        platform_name=str(record.get("platform_name") or "博客园"),
+        url=str(record.get("url") or ""),
+        image_id=record.get("image_id"),
+        width=int(record["width"]) if isinstance(record.get("width"), int) else None,
+        height=int(record["height"]) if isinstance(record.get("height"), int) else None,
+        bytes=int(record.get("bytes") or 0),
+        name=str(record.get("name") or ""),
+        mime=str(record.get("mime") or ""),
+        original_name=str(record.get("original_name") or ""),
+        created_at=str(record.get("created_at") or ""),
     )
 
 
@@ -362,6 +441,78 @@ async def delete_draft_record(request: Request, draft_id: str) -> Response:
     return Response(status_code=204)
 
 
+@router.get("/drafts/{draft_id}/versions", response_model=list[DraftVersionSummary])
+@require_permission("publishing", "read")
+async def list_draft_version_records(request: Request, draft_id: str) -> list[DraftVersionSummary]:
+    try:
+        draft = await asyncio.to_thread(get_draft, _user_id(), draft_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="稿件不存在") from exc
+    if draft is None:
+        raise HTTPException(status_code=404, detail="稿件不存在")
+    versions = await asyncio.to_thread(list_draft_versions, _user_id(), draft_id)
+    return [DraftVersionSummary(**item) for item in versions]
+
+
+@router.get("/drafts/{draft_id}/versions/{revision}", response_model=DraftResponse)
+@require_permission("publishing", "read")
+async def get_draft_version_record(request: Request, draft_id: str, revision: int) -> DraftResponse:
+    try:
+        draft = await asyncio.to_thread(get_draft, _user_id(), draft_id)
+        snapshot = await asyncio.to_thread(get_draft_version, _user_id(), draft_id, revision)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="版本不存在") from exc
+    if draft is None or snapshot is None:
+        raise HTTPException(status_code=404, detail="版本不存在")
+    return _draft_response(snapshot)
+
+
+@router.post("/drafts/{draft_id}/versions/{revision}/restore", response_model=DraftResponse)
+@require_permission("publishing", "write")
+async def restore_draft_version_record(
+    request: Request,
+    draft_id: str,
+    revision: int,
+    payload: RestoreVersionRequest | None = None,
+) -> DraftResponse:
+    expected_revision = None if payload is None else payload.expected_revision
+    try:
+        restored = await run_drained_write(
+            "Restore publishing draft version",
+            restore_draft_version,
+            (DraftRevisionConflict,),
+            _user_id(),
+            draft_id,
+            revision,
+            expected_revision=expected_revision,
+        )
+    except DraftRevisionConflict as exc:
+        raise HTTPException(status_code=409, detail="稿件已被其他页面更新，请刷新后再恢复") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="版本不存在") from exc
+    if restored is None:
+        raise HTTPException(status_code=404, detail="版本不存在")
+    return _draft_response(restored)
+
+
+@router.post("/drafts/{draft_id}/preflight", response_model=PreflightResponse)
+@require_permission("publishing", "write")
+async def preflight_draft_record(
+    request: Request,
+    draft_id: str,
+    payload: PreflightRequest | None = None,
+) -> PreflightResponse:
+    try:
+        draft = await asyncio.to_thread(get_draft, _user_id(), draft_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="稿件不存在") from exc
+    if draft is None:
+        raise HTTPException(status_code=404, detail="稿件不存在")
+    strict = True if payload is None else payload.strict
+    result = await asyncio.to_thread(cnblogs.preflight_draft, draft, strict=strict)
+    return PreflightResponse(**result)
+
+
 @router.post("/drafts/{draft_id}/publish", response_model=PublicationResponse)
 @require_permission("publishing", "write")
 async def publish_draft_record(
@@ -403,6 +554,75 @@ async def publish_draft_record(
     }
     saved = await run_drained_write("Save publication record", create_publication, (), _user_id(), record)
     return _publication_response(saved)
+
+
+@router.get("/media", response_model=MediaListResponse)
+@require_permission("publishing", "read")
+async def list_media_records(
+    request: Request,
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+) -> MediaListResponse:
+    records = await asyncio.to_thread(list_media, _user_id(), limit=limit)
+    return MediaListResponse(media=[_media_response(record) for record in records])
+
+
+@router.post("/media", response_model=MediaResponse, status_code=201)
+@require_permission("publishing", "write")
+async def upload_media_record(request: Request, file: UploadFile = File(...)) -> MediaResponse:
+    raw_filename = Path(file.filename or "image").name
+    filename = re.sub(r'[\x00-\x1f\x7f"\\]', "_", raw_filename)[:160] or "image"
+    suffix = Path(filename).suffix.lower()
+    content_type = (file.content_type or "").lower()
+    if suffix not in _ALLOWED_IMAGE_SUFFIXES and not content_type.startswith("image/"):
+        await file.close()
+        raise HTTPException(status_code=400, detail="只支持上传 png/jpg/jpeg/gif/webp/bmp 图片")
+    if suffix not in _ALLOWED_IMAGE_SUFFIXES:
+        suffix = _MIME_SUFFIXES.get(content_type, ".png")
+    content = await file.read(MAX_MEDIA_BYTES + 1)
+    await file.close()
+    if not content:
+        raise HTTPException(status_code=400, detail="图片文件为空")
+    if len(content) > MAX_MEDIA_BYTES:
+        raise HTTPException(status_code=413, detail="图片不能超过 10MB")
+
+    fd, temp_name = tempfile.mkstemp(prefix="harbor-media-", suffix=suffix)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(content)
+        upload_name = filename if Path(filename).suffix else f"image{suffix}"
+        try:
+            uploaded = await asyncio.to_thread(cnblogs.upload_image, Path(temp_name), name=upload_name)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+    finally:
+        try:
+            Path(temp_name).unlink()
+        except FileNotFoundError:
+            pass
+
+    record = {
+        "platform": "cnblogs",
+        "platform_name": "博客园",
+        "url": uploaded["url"],
+        "image_id": uploaded.get("image_id"),
+        "width": uploaded.get("width"),
+        "height": uploaded.get("height"),
+        "bytes": uploaded.get("bytes", len(content)),
+        "name": uploaded.get("name") or upload_name,
+        "mime": uploaded.get("mime") or content_type or "image/png",
+        "original_name": filename,
+    }
+    saved = await run_drained_write("Save publishing media", create_media, (), _user_id(), record)
+    return _media_response(saved)
+
+
+@router.delete("/media/{media_id}", status_code=204)
+@require_permission("publishing", "write")
+async def delete_media_record(request: Request, media_id: str) -> Response:
+    deleted = await run_drained_write("Delete publishing media", delete_media, (), _user_id(), media_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="媒体记录不存在")
+    return Response(status_code=204)
 
 
 @router.get("/publications", response_model=PublicationListResponse)

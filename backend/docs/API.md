@@ -1933,15 +1933,26 @@ execution stay in their existing APIs.
 | `POST` | `/api/publishing/drafts` | `publishing:write` | Create a draft (defaults to an article) |
 | `GET` | `/api/publishing/drafts/{draft_id}` | `publishing:read` | Read a draft |
 | `PUT` | `/api/publishing/drafts/{draft_id}` | `publishing:write` | Save a draft; send `expected_revision` for optimistic locking |
-| `DELETE` | `/api/publishing/drafts/{draft_id}` | `publishing:write` | Delete a draft (publication records are kept) |
+| `DELETE` | `/api/publishing/drafts/{draft_id}` | `publishing:write` | Delete a draft and its version snapshots (publication records are kept) |
+| `GET` | `/api/publishing/drafts/{draft_id}/versions` | `publishing:read` | List saved version snapshots (newest first, up to 50) |
+| `GET` | `/api/publishing/drafts/{draft_id}/versions/{revision}` | `publishing:read` | Read a full draft snapshot |
+| `POST` | `/api/publishing/drafts/{draft_id}/versions/{revision}/restore` | `publishing:write` | Restore a snapshot as a new revision; body `{ "expected_revision": n }` |
+| `POST` | `/api/publishing/drafts/{draft_id}/preflight` | `publishing:write` | Dry-run strict SOP check; body `{ "strict": true }` |
 | `POST` | `/api/publishing/drafts/{draft_id}/publish` | `publishing:write` | Publish a draft; body `{ "strict": true }` |
 | `GET` | `/api/publishing/publications` | `publishing:read` | List publication records |
 | `POST` | `/api/publishing/publications/{id}/verify` | `publishing:write` | Re-run post-publish verification |
+| `GET` | `/api/publishing/media` | `publishing:read` | List the user's uploaded image records |
+| `POST` | `/api/publishing/media` | `publishing:write` | Upload one image (`multipart/form-data`, field `file`, max 10MB) to the CNBlogs image host |
+| `DELETE` | `/api/publishing/media/{id}` | `publishing:write` | Delete a local media record (remote CNBlogs image is untouched) |
 
-Draft data is stored per user under `publishing/drafts/*.json`; publication
-records live under `publishing/publications/*.json`. Publish failures are
-recorded and never retried automatically, to avoid duplicate posts. A stale
-`expected_revision` returns `409` with a refresh prompt.
+Draft data is stored per user under `publishing/drafts/*.json`, version
+snapshots under `publishing/draft_versions/{draft_id}/{revision}.json`, media
+records under `publishing/media/*.json`, and publication records under
+`publishing/publications/*.json`. Publish failures are recorded and never
+retried automatically, to avoid duplicate posts. A stale `expected_revision`
+returns `409` with a refresh prompt. Preflight runs the publishing script with
+`--dry-run --no-upload-local-images`, records no publication, and returns
+`{ "ok": bool, "errors": [...], "warnings": [...], "error": str | null }`.
 
 ### Scheduled Tasks
 

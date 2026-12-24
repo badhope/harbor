@@ -26,6 +26,29 @@ logger = logging.getLogger(__name__)
 
 _ID_RE = re.compile(r"^[0-9a-f]{32}$")
 _WRITE_LOCK = threading.RLock()
+MAX_DRAFT_VERSIONS = 50
+
+DRAFT_FIELD_KEYS = (
+    "title",
+    "content_md",
+    "summary",
+    "slug",
+    "tags",
+    "collections",
+    "categories",
+    "site_category",
+    "featured_image",
+    "type",
+    "is_aigc",
+    "access",
+    "display_on_home",
+    "allow_comments",
+    "rss",
+    "pinned",
+    "in_site_candidate",
+    "in_site_home",
+    "publish_at",
+)
 
 
 class DraftRevisionConflict(Exception):
@@ -47,6 +70,14 @@ def _drafts_dir(user_id: str) -> Path:
 
 def _publications_dir(user_id: str) -> Path:
     return _user_root(user_id) / "publications"
+
+
+def _versions_dir(user_id: str, draft_id: str) -> Path:
+    return _user_root(user_id) / "draft_versions" / _validate_id(draft_id)
+
+
+def _media_dir(user_id: str) -> Path:
+    return _user_root(user_id) / "media"
 
 
 def _validate_id(record_id: str) -> str:
@@ -96,6 +127,24 @@ def _publication_path(user_id: str, publication_id: str) -> Path:
     return _publications_dir(user_id) / f"{_validate_id(publication_id)}.json"
 
 
+def _snapshot_draft_version(user_id: str, draft: dict[str, Any]) -> None:
+    """Persist the full draft snapshot for its current revision, pruning old ones."""
+    revision = int(draft.get("revision") or 1)
+    directory = _versions_dir(user_id, draft["id"])
+    directory.mkdir(parents=True, exist_ok=True)
+    _write_json(directory / f"{revision}.json", draft)
+    revisions: list[int] = []
+    for path in directory.glob("*.json"):
+        if path.stem.isdigit():
+            revisions.append(int(path.stem))
+    revisions.sort()
+    for stale in revisions[:-MAX_DRAFT_VERSIONS]:
+        try:
+            (directory / f"{stale}.json").unlink()
+        except FileNotFoundError:
+            pass
+
+
 def create_draft(user_id: str, fields: dict[str, Any]) -> dict[str, Any]:
     now = _now()
     draft = {
@@ -107,6 +156,7 @@ def create_draft(user_id: str, fields: dict[str, Any]) -> dict[str, Any]:
     }
     with _WRITE_LOCK:
         _write_json(_draft_path(user_id, draft["id"]), draft)
+        _snapshot_draft_version(user_id, draft)
     return draft
 
 
@@ -153,7 +203,70 @@ def update_draft(
             "updated_at": _now(),
         }
         _write_json(path, updated)
+        _snapshot_draft_version(user_id, updated)
         return updated
+
+
+def list_draft_versions(user_id: str, draft_id: str) -> list[dict[str, Any]]:
+    directory = _versions_dir(user_id, draft_id)
+    if not directory.is_dir():
+        return []
+    versions: list[dict[str, Any]] = []
+    for path in directory.glob("*.json"):
+        if not path.stem.isdigit():
+            continue
+        snapshot = _read_json(path)
+        if snapshot is None:
+            continue
+        versions.append(
+            {
+                "revision": int(path.stem),
+                "title": str(snapshot.get("title") or ""),
+                "type": str(snapshot.get("type") or "article"),
+                "chars": len(str(snapshot.get("content_md") or "")),
+                "updated_at": str(snapshot.get("updated_at") or ""),
+            }
+        )
+    versions.sort(key=lambda item: item["revision"], reverse=True)
+    return versions
+
+
+def get_draft_version(user_id: str, draft_id: str, revision: int) -> dict[str, Any] | None:
+    if revision < 1:
+        raise ValueError("invalid revision")
+    return _read_json(_versions_dir(user_id, draft_id) / f"{revision}.json")
+
+
+def restore_draft_version(
+    user_id: str,
+    draft_id: str,
+    revision: int,
+    *,
+    expected_revision: int | None = None,
+) -> dict[str, Any] | None:
+    """Restore a draft from a saved version as a new current revision."""
+    with _WRITE_LOCK:
+        path = _draft_path(user_id, draft_id)
+        current = _read_json(path)
+        if current is None:
+            return None
+        current_revision = int(current.get("revision", 1))
+        if expected_revision is not None and current_revision != expected_revision:
+            raise DraftRevisionConflict
+        snapshot = get_draft_version(user_id, draft_id, revision)
+        if snapshot is None:
+            return None
+        restored = {
+            **current,
+            **{key: snapshot.get(key) for key in DRAFT_FIELD_KEYS if key in snapshot},
+            "id": current["id"],
+            "revision": current_revision + 1,
+            "created_at": current["created_at"],
+            "updated_at": _now(),
+        }
+        _write_json(path, restored)
+        _snapshot_draft_version(user_id, restored)
+        return restored
 
 
 def delete_draft(user_id: str, draft_id: str) -> bool:
@@ -161,9 +274,20 @@ def delete_draft(user_id: str, draft_id: str) -> bool:
         path = _draft_path(user_id, draft_id)
         try:
             path.unlink()
-            return True
         except FileNotFoundError:
             return False
+        version_dir = _versions_dir(user_id, draft_id)
+        if version_dir.is_dir():
+            for version_path in version_dir.glob("*.json"):
+                try:
+                    version_path.unlink()
+                except FileNotFoundError:
+                    pass
+            try:
+                version_dir.rmdir()
+            except OSError:
+                pass
+        return True
 
 
 def create_publication(user_id: str, record: dict[str, Any]) -> dict[str, Any]:
@@ -208,3 +332,42 @@ def list_publications(user_id: str, *, draft_id: str | None = None, limit: int =
         records.append(data)
     records.sort(key=lambda item: str(item.get("created_at") or ""), reverse=True)
     return records[: max(1, limit)]
+
+
+def create_media(user_id: str, record: dict[str, Any]) -> dict[str, Any]:
+    media = {
+        "id": uuid.uuid4().hex,
+        "created_at": _now(),
+        **record,
+    }
+    with _WRITE_LOCK:
+        _write_json(_media_dir(user_id) / f"{media['id']}.json", media)
+    return media
+
+
+def list_media(user_id: str, *, limit: int = 100) -> list[dict[str, Any]]:
+    directory = _media_dir(user_id)
+    if not directory.is_dir():
+        return []
+    records: list[dict[str, Any]] = []
+    for path in directory.glob("*.json"):
+        if not _ID_RE.fullmatch(path.stem):
+            continue
+        data = _read_json(path)
+        if data is not None:
+            records.append(data)
+    records.sort(key=lambda item: str(item.get("created_at") or ""), reverse=True)
+    return records[: max(1, limit)]
+
+
+def delete_media(user_id: str, media_id: str) -> bool:
+    with _WRITE_LOCK:
+        try:
+            path = _media_dir(user_id) / f"{_validate_id(media_id)}.json"
+        except ValueError:
+            return False
+        try:
+            path.unlink()
+            return True
+        except FileNotFoundError:
+            return False

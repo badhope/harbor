@@ -258,3 +258,213 @@ def test_platform_options_projects_fields_and_rejects_unknown_platform(
     assert response.json()["collections"][0]["title"] == "Agent"
     assert response.json()["site_categories"][0]["id"] == 3
     assert client.get("/api/publishing/platforms/unknown/options", headers=_headers()).status_code == 404
+
+
+def test_draft_versions_keep_history_and_restore_as_new_revision(client: TestClient):
+    created = client.post(
+        "/api/publishing/drafts",
+        json={"title": "初始标题", "content_md": "第一版正文"},
+        headers=_headers(),
+    )
+    draft = created.json()
+    draft_id = draft["id"]
+
+    updated = client.put(
+        f"/api/publishing/drafts/{draft_id}",
+        json={"title": "第二版标题", "content_md": "第二版正文", "expected_revision": 1},
+        headers=_headers(),
+    )
+    assert updated.status_code == 200
+    assert updated.json()["revision"] == 2
+
+    versions = client.get(f"/api/publishing/drafts/{draft_id}/versions", headers=_headers())
+    assert versions.status_code == 200
+    items = versions.json()
+    assert [item["revision"] for item in items] == [2, 1]
+    assert items[0]["title"] == "第二版标题"
+    assert items[1]["chars"] == len("第一版正文")
+
+    first = client.get(f"/api/publishing/drafts/{draft_id}/versions/1", headers=_headers())
+    assert first.status_code == 200
+    assert first.json()["content_md"] == "第一版正文"
+    assert first.json()["title"] == "初始标题"
+
+    assert client.get(f"/api/publishing/drafts/{draft_id}/versions", headers=_headers("user-b")).status_code == 404
+    assert client.get(f"/api/publishing/drafts/{draft_id}/versions/1", headers=_headers("user-b")).status_code == 404
+
+    stale_restore = client.post(
+        f"/api/publishing/drafts/{draft_id}/versions/1/restore",
+        json={"expected_revision": 1},
+        headers=_headers(),
+    )
+    assert stale_restore.status_code == 409
+
+    restored = client.post(
+        f"/api/publishing/drafts/{draft_id}/versions/1/restore",
+        json={"expected_revision": 2},
+        headers=_headers(),
+    )
+    assert restored.status_code == 200, restored.text
+    body = restored.json()
+    assert body["revision"] == 3
+    assert body["title"] == "初始标题"
+    assert body["content_md"] == "第一版正文"
+
+    versions_after = client.get(f"/api/publishing/drafts/{draft_id}/versions", headers=_headers()).json()
+    assert [item["revision"] for item in versions_after] == [3, 2, 1]
+
+    missing = client.get(f"/api/publishing/drafts/{draft_id}/versions/99", headers=_headers())
+    assert missing.status_code == 404
+
+    assert client.delete(f"/api/publishing/drafts/{draft_id}", headers=_headers()).status_code == 204
+    assert client.get(f"/api/publishing/drafts/{draft_id}/versions/1", headers=_headers()).status_code == 404
+
+
+def test_preflight_parses_sop_failures_without_creating_publication(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    created = client.post(
+        "/api/publishing/drafts",
+        json={"title": "质检测试", "content_md": "正文"},
+        headers=_headers(),
+    )
+    draft = created.json()
+    captured: list[list[str]] = []
+
+    def fake_run(args: list[str], timeout: int = 120):
+        captured.append(args)
+        return (
+            False,
+            None,
+            "error: SOP 严格校验未通过：摘要 summary；slug；标签 tags（SOP 要求 8 个左右，严格校验按 6-10 个）",
+        )
+
+    monkeypatch.setattr(cnblogs, "run_cnblogs_command", fake_run)
+    response = client.post(
+        f"/api/publishing/drafts/{draft['id']}/preflight",
+        json={"strict": True},
+        headers=_headers(),
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["ok"] is False
+    assert body["errors"] == ["摘要 summary", "slug", "标签 tags（SOP 要求 8 个左右，严格校验按 6-10 个）"]
+    assert captured and "--dry-run" in captured[0]
+    assert "--strict" in captured[0]
+    assert "--no-upload-local-images" in captured[0]
+
+    publications = client.get("/api/publishing/publications", headers=_headers()).json()["publications"]
+    assert publications == []
+
+    assert (
+        client.post(
+            f"/api/publishing/drafts/{draft['id']}/preflight",
+            json={"strict": True},
+            headers=_headers(permissions="publishing:read"),
+        ).status_code
+        == 403
+    )
+    assert client.post("/api/publishing/drafts/00000000000000000000000000000000/preflight", headers=_headers()).status_code == 404
+
+
+def test_preflight_passes_with_warnings(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    created = client.post("/api/publishing/drafts", json={"title": "通过测试"}, headers=_headers())
+    draft = created.json()
+    monkeypatch.setattr(
+        cnblogs,
+        "preflight_draft",
+        lambda saved_draft, *, strict=True: {"ok": True, "errors": [], "warnings": ["正文较短"], "error": None},
+    )
+    response = client.post(
+        f"/api/publishing/drafts/{draft['id']}/preflight",
+        json={"strict": False},
+        headers=_headers(),
+    )
+    assert response.status_code == 200
+    assert response.json() == {"ok": True, "errors": [], "warnings": ["正文较短"], "error": None}
+    assert client.get("/api/publishing/publications", headers=_headers()).json()["publications"] == []
+
+
+def test_media_upload_list_delete_and_validation(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    uploaded_calls: list[tuple[str, str]] = []
+
+    def fake_upload(file_path: Path, *, name: str) -> dict[str, Any]:
+        uploaded_calls.append((Path(file_path).name, name))
+        return {
+            "ok": True,
+            "url": "https://img2024.cnblogs.com/blog/3237984/202612/sample.png",
+            "image_id": "img-1",
+            "width": 800,
+            "height": 600,
+            "bytes": 5,
+            "name": name,
+            "mime": "image/png",
+        }
+
+    monkeypatch.setattr(cnblogs, "upload_image", fake_upload)
+    response = client.post(
+        "/api/publishing/media",
+        files={"file": ("封面图.png", b"\x89PNG\r\n", "image/png")},
+        headers=_headers(),
+    )
+    assert response.status_code == 201, response.text
+    record = response.json()
+    assert record["url"].startswith("https://img2024.cnblogs.com/")
+    assert record["name"] == "封面图.png"
+    assert record["width"] == 800
+    assert record["height"] == 600
+    assert record["bytes"] == 5
+    assert uploaded_calls and uploaded_calls[0][1] == "封面图.png"
+
+    listed = client.get("/api/publishing/media", headers=_headers())
+    assert listed.status_code == 200
+    assert [item["id"] for item in listed.json()["media"]] == [record["id"]]
+    assert client.get("/api/publishing/media", headers=_headers("user-b")).json()["media"] == []
+
+    blocked = client.post(
+        "/api/publishing/media",
+        files={"file": ("readme.txt", b"hello", "text/plain")},
+        headers=_headers(),
+    )
+    assert blocked.status_code == 400
+    empty = client.post(
+        "/api/publishing/media",
+        files={"file": ("empty.png", b"", "image/png")},
+        headers=_headers(),
+    )
+    assert empty.status_code == 400
+    read_only = client.post(
+        "/api/publishing/media",
+        files={"file": ("cover.png", b"\x89PNG", "image/png")},
+        headers=_headers(permissions="publishing:read"),
+    )
+    assert read_only.status_code == 403
+
+    assert client.delete(f"/api/publishing/media/{record['id']}", headers=_headers("user-b")).status_code == 404
+    assert client.delete(f"/api/publishing/media/{record['id']}", headers=_headers()).status_code == 204
+    assert client.delete(f"/api/publishing/media/{record['id']}", headers=_headers()).status_code == 404
+
+
+def test_media_upload_size_limit_and_platform_failure(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(publishing, "MAX_MEDIA_BYTES", 8)
+    too_large = client.post(
+        "/api/publishing/media",
+        files={"file": ("big.png", b"123456789", "image/png")},
+        headers=_headers(),
+    )
+    assert too_large.status_code == 413
+
+    def failing_upload(file_path: Path, *, name: str) -> dict[str, Any]:
+        raise RuntimeError("博客园图片上传失败")
+
+    monkeypatch.setattr(cnblogs, "upload_image", failing_upload)
+    failed = client.post(
+        "/api/publishing/media",
+        files={"file": ("cover.png", b"123", "image/png")},
+        headers=_headers(),
+    )
+    assert failed.status_code == 502
+    assert failed.json()["detail"] == "博客园图片上传失败"
+    assert client.get("/api/publishing/media", headers=_headers()).json()["media"] == []

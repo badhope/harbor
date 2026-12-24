@@ -25,13 +25,17 @@ import {
   fetchPublishingOptions,
   fetchPublishingPlatforms,
   fetchPublishingPublications,
+  preflightPublishingDraft,
   publishPublishingDraft,
+  restorePublishingDraftVersion,
   updatePublishingDraft,
   verifyPublishingPublication,
 } from "@/core/publishing/api";
 import type {
   PlatformOptions,
   PublishingDraftSummary,
+  PublishingMedia,
+  PublishingPreflight,
 } from "@/core/publishing/types";
 
 import { PublishingAccountCard } from "./account-card";
@@ -41,7 +45,9 @@ import {
   PublishingDraftEditor,
   type DraftEditorState,
 } from "./draft-editor";
+import { PublishingMediaLibraryDialog } from "./media-library-dialog";
 import { PublishingHistory } from "./publication-history";
+import { PublishingVersionHistoryDialog } from "./version-history-dialog";
 
 function updatedLabel(value: string): string {
   if (!value) return "";
@@ -70,6 +76,11 @@ export function PublishingWorkbench() {
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [options, setOptions] = useState<PlatformOptions | null>(null);
   const [loadingOptions, setLoadingOptions] = useState(false);
+  const [preflight, setPreflight] = useState<PublishingPreflight | null>(null);
+  const [checkingPreflight, setCheckingPreflight] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
+  const [restoringVersion, setRestoringVersion] = useState(false);
 
   const platformsQuery = useQuery({
     queryKey: ["publishing", "platforms"],
@@ -139,6 +150,9 @@ export function PublishingWorkbench() {
       setForm(nextState);
       setDirty(false);
       queryClient.setQueryData(["publishing", "draft", updated.id], updated);
+      void queryClient.invalidateQueries({
+        queryKey: ["publishing", "versions", updated.id],
+      });
       invalidateDrafts();
       toast.success(pt.saved);
       return nextState;
@@ -157,6 +171,7 @@ export function PublishingWorkbench() {
       if (!saved) return;
     }
     setPublishError(null);
+    setPreflight(null);
     setSelectedId(draft.id);
   }
 
@@ -174,6 +189,7 @@ export function PublishingWorkbench() {
       setDirty(false);
       setSelectedId(created.id);
       setPublishError(null);
+      setPreflight(null);
       invalidateDrafts();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : pt.publishFailed);
@@ -192,6 +208,7 @@ export function PublishingWorkbench() {
       }
       return next;
     });
+    setPreflight(null);
     setDirty(true);
   }
 
@@ -226,6 +243,90 @@ export function PublishingWorkbench() {
     }
   }
 
+  async function handlePreflight() {
+    if (!form || checkingPreflight) return;
+    setCheckingPreflight(true);
+    setPublishError(null);
+    try {
+      let current = form;
+      if (dirty) {
+        const saved = await saveCurrent();
+        if (!saved) return;
+        current = saved;
+      }
+      const result = await preflightPublishingDraft(current.id, strict);
+      setPreflight(result);
+      if (result.ok) {
+        toast.success(pt.preflightPassed);
+      } else {
+        toast.error(pt.preflightFailedTitle);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : pt.publishFailed);
+    } finally {
+      setCheckingPreflight(false);
+    }
+  }
+
+  async function handleRestoreVersion(revision: number) {
+    if (!form || restoringVersion) return;
+    setRestoringVersion(true);
+    try {
+      let current = form;
+      if (dirty) {
+        const saved = await saveCurrent();
+        if (!saved) return;
+        current = saved;
+      }
+      const restored = await restorePublishingDraftVersion(
+        current.id,
+        revision,
+        current.revision,
+      );
+      const nextState = editorStateFromDraft(restored);
+      setForm(nextState);
+      setDirty(false);
+      setPublishError(null);
+      setPreflight(null);
+      setHistoryOpen(false);
+      queryClient.setQueryData(["publishing", "draft", restored.id], restored);
+      void queryClient.invalidateQueries({
+        queryKey: ["publishing", "versions", restored.id],
+      });
+      invalidateDrafts();
+      toast.success(pt.versionRestored);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : pt.publishFailed);
+    } finally {
+      setRestoringVersion(false);
+    }
+  }
+
+  function handleUseCover(url: string) {
+    setForm((prev) => (prev ? { ...prev, featured_image: url } : prev));
+    setPreflight(null);
+    setDirty(true);
+    setMediaOpen(false);
+    toast.success(pt.mediaCoverSet);
+  }
+
+  function handleInsertBody(media: PublishingMedia) {
+    const alt = (media.name || "image").replaceAll("[", "").replaceAll("]", "");
+    setForm((prev) => {
+      if (!prev) return prev;
+      const base = prev.content_md.trimEnd();
+      const markdown = `![${alt}](${media.url})`;
+      return {
+        ...prev,
+        content_md: base ? `${base}\n\n${markdown}` : markdown,
+      };
+    });
+    setPreflight(null);
+    setDirty(true);
+    setMediaOpen(false);
+    toast.success(pt.mediaInserted);
+  }
+
   async function handleDelete() {
     if (!form || deleting) return;
     setDeleting(true);
@@ -243,6 +344,9 @@ export function PublishingWorkbench() {
       setForm(null);
       setDirty(false);
       setPublishError(null);
+      setPreflight(null);
+      setHistoryOpen(false);
+      setMediaOpen(false);
       invalidateDrafts();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : pt.publishFailed);
@@ -401,13 +505,21 @@ export function PublishingWorkbench() {
             deleting={deleting}
             strict={strict}
             publishError={publishError}
+            preflight={preflight}
+            checkingPreflight={checkingPreflight}
             options={options}
             loadingOptions={loadingOptions}
             onChange={handleChange}
             onSave={() => void saveCurrent()}
             onPublish={() => void handlePublish()}
             onDelete={() => setDeleteOpen(true)}
-            onStrictChange={setStrict}
+            onPreflight={() => void handlePreflight()}
+            onOpenHistory={() => setHistoryOpen(true)}
+            onOpenMedia={() => setMediaOpen(true)}
+            onStrictChange={(value) => {
+              setStrict(value);
+              setPreflight(null);
+            }}
             onLoadOptions={() => void handleLoadOptions()}
           />
         </div>
@@ -418,6 +530,22 @@ export function PublishingWorkbench() {
         loading={publicationsQuery.isLoading}
         verifyingId={verifyingId}
         onVerify={(id) => void handleVerify(id)}
+      />
+
+      <PublishingVersionHistoryDialog
+        draftId={form?.id ?? null}
+        open={historyOpen}
+        currentRevision={form?.revision}
+        restoring={restoringVersion}
+        onOpenChange={setHistoryOpen}
+        onRestore={(revision) => void handleRestoreVersion(revision)}
+      />
+
+      <PublishingMediaLibraryDialog
+        open={mediaOpen}
+        onOpenChange={setMediaOpen}
+        onUseCover={handleUseCover}
+        onInsertBody={handleInsertBody}
       />
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
