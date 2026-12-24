@@ -8,26 +8,16 @@ process without granting general shell access.
 from __future__ import annotations
 
 import json
-import subprocess
-import sys
 from pathlib import Path
 from typing import Literal
 
 from langchain.tools import tool
 from langgraph.config import get_config
 
+from harbor.community.cnblogs.runner import run_cnblogs_command
 from harbor.config.paths import get_paths
 from harbor.runtime.user_context import resolve_runtime_user_id
 from harbor.tools.types import Runtime
-
-
-def _find_script() -> Path:
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        candidate = parent / "skills" / "public" / "cnblogs-publish" / "scripts" / "generate.py"
-        if candidate.exists():
-            return candidate
-    raise RuntimeError("cnblogs-publish/generate.py not found under project root")
 
 
 def _thread_id(runtime: Runtime) -> str | None:
@@ -68,24 +58,12 @@ def _resolve_article_file(runtime: Runtime, article_file: str) -> Path:
 
 
 def _run_script(args: list[str], *, timeout: int = 180) -> str:
-    script = _find_script()
-    cwd = script.parent.parent
-    try:
-        proc = subprocess.run(
-            [sys.executable, str(script), *args],
-            cwd=str(cwd),
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-        )
-    except subprocess.TimeoutExpired:
-        return json.dumps({"ok": False, "error": f"cnblogs command timed out after {timeout}s"}, ensure_ascii=False)
-    stdout = proc.stdout.strip()
-    stderr = proc.stderr.strip()
-    if proc.returncode == 0:
-        return stdout or json.dumps({"ok": True}, ensure_ascii=False)
-    detail = stderr or stdout or f"exit code {proc.returncode}"
-    return json.dumps({"ok": False, "returncode": proc.returncode, "error": detail[-4000:]}, ensure_ascii=False)
+    ok, payload, error = run_cnblogs_command(args, timeout=timeout)
+    if payload is not None:
+        return json.dumps(payload, ensure_ascii=False)
+    if ok:
+        return json.dumps({"ok": True}, ensure_ascii=False)
+    return json.dumps({"ok": False, "error": error}, ensure_ascii=False)
 
 
 @tool("cnblogs_publish", parse_docstring=True)

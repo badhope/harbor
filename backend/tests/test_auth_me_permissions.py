@@ -37,6 +37,8 @@ _ALL_PERMISSIONS = [
     Permissions.PROJECTS_READ,
     Permissions.PROJECTS_WRITE,
     Permissions.PROJECTS_DELETE,
+    Permissions.PUBLISHING_READ,
+    Permissions.PUBLISHING_WRITE,
 ]
 
 

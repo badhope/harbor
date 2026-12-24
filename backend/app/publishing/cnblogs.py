@@ -1,0 +1,208 @@
+"""CNBlogs platform operations used by the publishing workbench and API."""
+
+from __future__ import annotations
+
+import json
+import re
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from harbor.community.cnblogs.runner import run_cnblogs_command
+
+_PLATFORM_ID = "cnblogs"
+_PLATFORM_NAME = "博客园"
+_HOST_PATH_RE = re.compile(r"(?:/(?:home|opt|root|tmp|var|srv|Users)/[^\s:：\"']+)")
+_SESSION_MISSING_MARKERS = ("未找到", "不存在", "No such file", "没有找到", "not found")
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _redact(message: str) -> str:
+    cleaned = (message or "").strip()
+    if cleaned.startswith("error: "):
+        cleaned = cleaned[7:].strip()
+    return _HOST_PATH_RE.sub("<服务器路径>", cleaned)
+
+
+def platform_catalog() -> list[dict[str, Any]]:
+    """Return the platforms that are actually implemented in this build."""
+    return [
+        {
+            "id": _PLATFORM_ID,
+            "name": _PLATFORM_NAME,
+            "description": "通过博客园后台接口发布文章/随笔，支持完整字段、博客园图床与发布后复检。",
+            "capabilities": ["draft", "publish", "verify", "image_upload"],
+            "default_post_type": "article",
+            "account_mode": "browser_session",
+        }
+    ]
+
+
+def check_account() -> dict[str, Any]:
+    """Check the saved CNBlogs browser session without exposing host paths."""
+    ok, payload, error = run_cnblogs_command(["check"], timeout=30)
+    if ok and payload:
+        alias = str(payload.get("alias") or "").strip()
+        return {
+            "platform": _PLATFORM_ID,
+            "name": _PLATFORM_NAME,
+            "authenticated": True,
+            "configured": True,
+            "display_name": str(payload.get("display_name") or "").strip(),
+            "alias": alias,
+            "blog_title": str(payload.get("blog_title") or "").strip(),
+            "blog_url": f"https://www.cnblogs.com/{alias}" if alias else "",
+            "checked_at": _now(),
+            "error": None,
+        }
+    message = _redact(error or "博客园登录会话不可用")
+    missing = any(marker in message for marker in _SESSION_MISSING_MARKERS)
+    return {
+        "platform": _PLATFORM_ID,
+        "name": _PLATFORM_NAME,
+        "authenticated": False,
+        "configured": not missing,
+        "display_name": "",
+        "alias": "",
+        "blog_title": "",
+        "blog_url": "",
+        "checked_at": _now(),
+        "error": message,
+    }
+
+
+def draft_to_article(draft: dict[str, Any]) -> dict[str, Any]:
+    """Project a stored draft into the article JSON contract understood by the skill."""
+    article: dict[str, Any] = {
+        "title": draft.get("title") or "",
+        "content_md": draft.get("content_md") or "",
+        "summary": draft.get("summary") or "",
+        "slug": draft.get("slug") or "",
+        "tags": list(draft.get("tags") or []),
+        "collections": list(draft.get("collections") or []),
+        "categories": list(draft.get("categories") or []),
+        "site_category": draft.get("site_category") or "",
+        "featured_image": draft.get("featured_image") or "",
+        "type": draft.get("type") or "article",
+        "is_aigc": bool(draft.get("is_aigc", True)),
+        "access": draft.get("access") or "public",
+        "display_on_home": bool(draft.get("display_on_home", True)),
+        "allow_comments": bool(draft.get("allow_comments", True)),
+        "rss": bool(draft.get("rss", True)),
+        "pinned": bool(draft.get("pinned", False)),
+        "in_site_candidate": bool(draft.get("in_site_candidate", False)),
+        "in_site_home": bool(draft.get("in_site_home", False)),
+    }
+    publish_at = (draft.get("publish_at") or "").strip()
+    if publish_at:
+        article["publish_at"] = publish_at
+    return article
+
+
+def publish_draft(draft: dict[str, Any], *, strict: bool = True) -> dict[str, Any]:
+    """Publish a stored draft to CNBlogs and return the raw skill result.
+
+    The caller persists the returned result as a publication record. This
+    function never retries publication on its own: a timeout or failed
+    verification must remain visible instead of risking duplicate posts.
+    """
+    article = draft_to_article(draft)
+    with tempfile.TemporaryDirectory(prefix="harbor-publish-") as temp_dir:
+        article_path = Path(temp_dir) / "article.json"
+        article_path.write_text(json.dumps(article, ensure_ascii=False), encoding="utf-8")
+        try:
+            article_path.chmod(0o600)
+        except OSError:
+            pass
+        args = ["publish", "--file", str(article_path)]
+        if str(draft.get("type") or "article") == "post":
+            args += ["--type", "post"]
+        if strict:
+            args.append("--strict")
+        ok, payload, error = run_cnblogs_command(args, timeout=240)
+
+    post_type = str((payload or {}).get("post_type") or draft.get("type") or "article")
+    post_id = (payload or {}).get("post_id")
+    verification = (payload or {}).get("verification")
+    if post_id is not None and isinstance(verification, dict):
+        status = "verified" if verification.get("ok") else "verification_failed"
+    elif post_id is not None:
+        status = "published"
+    else:
+        status = "failed"
+
+    warnings = list((payload or {}).get("warnings") or [])
+    safe_error = _redact(error) if error else ""
+    if status == "failed" and not safe_error:
+        safe_error = "发布失败，博客园未返回文章 ID"
+    return {
+        "ok": bool(ok and status in {"verified", "published"}),
+        "status": status,
+        "post_id": str(post_id) if post_id is not None else None,
+        "post_type": post_type,
+        "url": str((payload or {}).get("url") or ""),
+        "edit_url": str((payload or {}).get("edit_url") or ""),
+        "draft": bool((payload or {}).get("draft", False)),
+        "published": bool((payload or {}).get("published", post_id is not None)),
+        "fields": (payload or {}).get("fields") or {},
+        "uploaded_images": (payload or {}).get("uploaded_images") or [],
+        "warnings": warnings,
+        "verification": verification if isinstance(verification, dict) else None,
+        "error": safe_error or None,
+    }
+
+
+def verify_publication(publication: dict[str, Any]) -> dict[str, Any]:
+    """Re-run the post-publish verification for a stored publication."""
+    post_id = str(publication.get("post_id") or "").strip()
+    if not post_id:
+        raise ValueError("这条发布记录没有博客园文章 ID，无法复检")
+    args = ["verify", "--post-id", post_id, "--strict"]
+    if str(publication.get("post_type") or "article") == "post":
+        args += ["--type", "post"]
+    ok, payload, error = run_cnblogs_command(args, timeout=180)
+    verification = payload if isinstance(payload, dict) else None
+    if verification is not None and "ok" not in verification:
+        verification["ok"] = ok
+    return {
+        "ok": bool(ok and (verification or {}).get("ok", True)),
+        "status": "verified" if ok and (verification or {}).get("ok", True) else "verification_failed",
+        "verification": verification,
+        "error": _redact(error) if error else None,
+        "verified_at": _now(),
+    }
+
+def get_options() -> dict[str, list[dict[str, Any]]]:
+    """Fetch the CNBlogs collections and category choices for editor hints."""
+    ok, payload, error = run_cnblogs_command(["options"], timeout=60)
+    if not ok or not isinstance(payload, dict):
+        raise RuntimeError(_redact(error or "加载博客园选项失败"))
+
+    def project(items: Any) -> list[dict[str, Any]]:
+        if not isinstance(items, list):
+            return []
+        result: list[dict[str, Any]] = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            row = {
+                "id": item.get("id"),
+                "title": str(item.get("title") or ""),
+                "path": str(item.get("path") or ""),
+                "parent_id": item.get("parent_id"),
+                "is_leaf": bool(item.get("is_leaf", True)),
+            }
+            if row["title"]:
+                result.append(row)
+        return result
+
+    return {
+        "collections": project(payload.get("collections")),
+        "article_categories": project(payload.get("article_categories")),
+        "post_categories": project(payload.get("post_categories")),
+        "site_categories": project(payload.get("site_categories")),
+    }

@@ -23,6 +23,8 @@ const AUTH_DISABLED_PERMISSIONS = [
   "projects:read",
   "projects:write",
   "projects:delete",
+  "publishing:read",
+  "publishing:write",
 ];
 
 test.describe("auth-disabled contract (real backend)", () => {

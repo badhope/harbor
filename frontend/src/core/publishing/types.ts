@@ -1,0 +1,153 @@
+export type DraftType = "article" | "post";
+export type DraftAccess = "public" | "login" | "private";
+
+export interface PublishingPlatform {
+  id: string;
+  name: string;
+  description: string;
+  capabilities: string[];
+  default_post_type: DraftType;
+  account_mode: string;
+}
+
+export interface PublishingAccount {
+  platform: string;
+  name: string;
+  authenticated: boolean;
+  configured: boolean;
+  display_name: string;
+  alias: string;
+  blog_title: string;
+  blog_url: string;
+  checked_at: string;
+  error: string | null;
+}
+
+export interface PublishingDraftFields {
+  title: string;
+  content_md: string;
+  summary: string;
+  slug: string;
+  tags: string[];
+  collections: string[];
+  categories: string[];
+  site_category: string;
+  featured_image: string;
+  type: DraftType;
+  is_aigc: boolean;
+  access: DraftAccess;
+  display_on_home: boolean;
+  allow_comments: boolean;
+  rss: boolean;
+  pinned: boolean;
+  in_site_candidate: boolean;
+  in_site_home: boolean;
+  publish_at: string | null;
+}
+
+export interface PublishingDraft extends PublishingDraftFields {
+  id: string;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PublishingDraftSummary {
+  id: string;
+  title: string;
+  summary: string;
+  type: DraftType;
+  tags: string[];
+  revision: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export type PublicationStatus =
+  | "verified"
+  | "published"
+  | "verification_failed"
+  | "failed";
+
+export interface PublishingDraftInput {
+  title?: string;
+  content_md?: string;
+  summary?: string;
+  slug?: string;
+  tags?: string[];
+  collections?: string[];
+  categories?: string[];
+  site_category?: string;
+  featured_image?: string;
+  type?: DraftType;
+  is_aigc?: boolean;
+  access?: DraftAccess;
+  display_on_home?: boolean;
+  allow_comments?: boolean;
+  rss?: boolean;
+  pinned?: boolean;
+  in_site_candidate?: boolean;
+  in_site_home?: boolean;
+  publish_at?: string | null;
+}
+
+export interface Publication {
+  id: string;
+  draft_id: string;
+  draft_title: string;
+  platform: string;
+  platform_name: string;
+  title: string;
+  post_id: string | null;
+  post_type: DraftType;
+  url: string;
+  edit_url: string;
+  status: PublicationStatus;
+  draft: boolean;
+  published: boolean;
+  fields: Record<string, unknown>;
+  uploaded_images: unknown[];
+  warnings: string[];
+  verification: Record<string, unknown> | null;
+  error: string | null;
+  created_at: string;
+  published_at: string | null;
+  verified_at: string | null;
+}
+
+export const EMPTY_DRAFT_FIELDS: PublishingDraftFields = {
+  title: "",
+  content_md: "",
+  summary: "",
+  slug: "",
+  tags: [],
+  collections: [],
+  categories: [],
+  site_category: "",
+  featured_image: "",
+  type: "article",
+  is_aigc: true,
+  access: "public",
+  display_on_home: true,
+  allow_comments: true,
+  rss: true,
+  pinned: false,
+  in_site_candidate: false,
+  in_site_home: false,
+  publish_at: null,
+};
+
+export interface PlatformOptionItem {
+  id: number | string | null;
+  title: string;
+  path: string;
+  parent_id: number | string | null;
+  is_leaf: boolean;
+}
+
+export interface PlatformOptions {
+  collections: PlatformOptionItem[];
+  article_categories: PlatformOptionItem[];
+  post_categories: PlatformOptionItem[];
+  site_categories: PlatformOptionItem[];
+}

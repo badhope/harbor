@@ -78,6 +78,10 @@ class Permissions:
     PROJECTS_WRITE = "projects:write"
     PROJECTS_DELETE = "projects:delete"
 
+    # Publishing workbench (drafts, account checks and publication records)
+    PUBLISHING_READ = "publishing:read"
+    PUBLISHING_WRITE = "publishing:write"
+
     # Memory (per-user memory data surfaced by /api/memory*)
     MEMORY_READ = "memory:read"
     MEMORY_WRITE = "memory:write"
@@ -173,6 +177,8 @@ _ALL_PERMISSIONS: list[str] = [
     Permissions.PROJECTS_READ,
     Permissions.PROJECTS_WRITE,
     Permissions.PROJECTS_DELETE,
+    Permissions.PUBLISHING_READ,
+    Permissions.PUBLISHING_WRITE,
 ]
 
 

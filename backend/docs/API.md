@@ -93,7 +93,8 @@ Content-Type: application/json
 
 - `scopes` — subset of the route permissions: `threads:read`, `threads:write`,
   `threads:delete`, `runs:create`, `runs:read`, `runs:cancel`, `projects:read`,
-  `projects:write`, `projects:delete`, `agents:read`, `agents:write`; plus the
+  `projects:write`, `projects:delete`, `publishing:read`, `publishing:write`,
+  `agents:read`, `agents:write`; plus the
   PAT-only scopes `schedules:read`, `schedules:write`, `subagents:read`,
   `subagents:write` (see [Agent configuration](#agent-configuration-by-pat)).
   A PAT can only *narrow* its owning user's permissions, never widen them.
@@ -1915,6 +1916,32 @@ GET /api/threads/{thread_id}/artifacts/{path}
 **Response:** File content with appropriate Content-Type. HTML and XML documents (`.html`, `.xml`, `.xhtml`, `.svg`, and other `+xml` types) are always returned as attachments, regardless of `download`, so generated markup never renders in the application origin.
 
 ---
+
+### Publishing Workbench
+
+Publishing-domain endpoints for drafts, platform account checks, publication
+records and post-publish verification. They reuse the bundled
+`cnblogs-publish` skill and saved browser session; conversations and scheduled
+execution stay in their existing APIs.
+
+| Method | Path | Permission | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/api/publishing/platforms` | `publishing:read` | List implemented publishing platforms |
+| `GET` | `/api/publishing/accounts` | `publishing:read` | Check saved publishing account sessions |
+| `GET` | `/api/publishing/platforms/{id}/options` | `publishing:read` | Load collections/categories for editor suggestions |
+| `GET` | `/api/publishing/drafts` | `publishing:read` | List the user's draft summaries |
+| `POST` | `/api/publishing/drafts` | `publishing:write` | Create a draft (defaults to an article) |
+| `GET` | `/api/publishing/drafts/{draft_id}` | `publishing:read` | Read a draft |
+| `PUT` | `/api/publishing/drafts/{draft_id}` | `publishing:write` | Save a draft; send `expected_revision` for optimistic locking |
+| `DELETE` | `/api/publishing/drafts/{draft_id}` | `publishing:write` | Delete a draft (publication records are kept) |
+| `POST` | `/api/publishing/drafts/{draft_id}/publish` | `publishing:write` | Publish a draft; body `{ "strict": true }` |
+| `GET` | `/api/publishing/publications` | `publishing:read` | List publication records |
+| `POST` | `/api/publishing/publications/{id}/verify` | `publishing:write` | Re-run post-publish verification |
+
+Draft data is stored per user under `publishing/drafts/*.json`; publication
+records live under `publishing/publications/*.json`. Publish failures are
+recorded and never retried automatically, to avoid duplicate posts. A stale
+`expected_revision` returns `409` with a refresh prompt.
 
 ### Scheduled Tasks
 

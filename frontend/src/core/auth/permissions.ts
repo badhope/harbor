@@ -10,6 +10,8 @@ export const PERMISSIONS = {
   RUNS_CANCEL: "runs:cancel",
   RUNS_CREATE: "runs:create",
   RUNS_READ: "runs:read",
+  PUBLISHING_READ: "publishing:read",
+  PUBLISHING_WRITE: "publishing:write",
 } as const;
 
 /**

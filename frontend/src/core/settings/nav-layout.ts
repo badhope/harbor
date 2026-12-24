@@ -53,6 +53,7 @@ export const DEFAULT_NAV_LAYOUT: NavLayout = {
     "chats",
     "agents",
     "scheduled-tasks",
+    "publishing",
     "usage",
     "capabilities",
   ],

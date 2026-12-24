@@ -24,6 +24,7 @@ const LINKABLE_SECTIONS: Record<string, true> = {
   agents: true,
   chats: true,
   "scheduled-tasks": true,
+  publishing: true,
   usage: true,
 };
 
@@ -142,6 +143,7 @@ function nameOfSegment(
   if (segment === "workspace") return t.breadcrumb.workspace;
   if (segment === "chats") return t.breadcrumb.chats;
   if (segment === "scheduled-tasks") return t.sidebar.scheduledTasks;
+  if (segment === "publishing") return t.sidebar.publishing;
   if (segment === "agents") return t.sidebar.agents;
   if (segment === "usage") return t.usage.title;
   return segment[0]?.toUpperCase() + segment.slice(1);

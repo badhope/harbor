@@ -40,6 +40,8 @@ PAT_ALLOWED_SCOPES: frozenset[str] = frozenset(
         "projects:read",
         "projects:write",
         "projects:delete",
+        "publishing:read",
+        "publishing:write",
         # Deploying agent configuration from CI (#8310). agents:* are route
         # permissions (``@require_permission``); schedules:* and subagents:*
         # are PAT_ROUTE_SCOPES, enforced by _PAT_SCOPED_ROUTE_RULES below.
@@ -136,6 +138,13 @@ _PAT_ROUTE_RULES: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = (
     ),
     (frozenset({"GET", "POST"}), re.compile(r"^/api/threads/[^/]+/runs/[^/]+/artifacts/archive$")),
     (frozenset({"GET", "POST"}), re.compile(r"^/api/threads/[^/]+/runs/[^/]+/stream$")),
+    # Publishing workbench: draft CRUD, publish and verification are all
+    # scope-narrowed by @require_permission(publishing:*).
+    (frozenset({"GET"}), re.compile(r"^/api/publishing/(platforms|accounts|drafts|publications)$")),
+    (frozenset({"POST"}), re.compile(r"^/api/publishing/drafts$")),
+    (frozenset({"GET", "PUT", "DELETE"}), re.compile(r"^/api/publishing/drafts/[^/]+$")),
+    (frozenset({"POST"}), re.compile(r"^/api/publishing/drafts/[^/]+/publish$")),
+    (frozenset({"POST"}), re.compile(r"^/api/publishing/publications/[^/]+/verify$")),
     (frozenset({"POST"}), re.compile(r"^/api/runs/(stream|wait)$")),
     (frozenset({"GET"}), re.compile(r"^/api/runs/[^/]+/(messages|feedback)$")),
 )

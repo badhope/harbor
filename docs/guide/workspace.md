@@ -1,5 +1,11 @@
 # Workspace UI
 
+## Publishing workbench
+
+The sidebar **Publishing** entry (`/workspace/publishing`) manages publishing
+drafts, CNBlogs account status, publication history, and post-publish
+verification. See [publishing.md](publishing.md).
+
 ## Token usage dashboard
 
 Open **Token usage** in the workspace sidebar (`/workspace/usage`) to review

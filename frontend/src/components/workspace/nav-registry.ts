@@ -6,6 +6,7 @@ import {
   MessageSquarePlus,
   MessagesSquare,
   SearchIcon,
+  SendIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -111,6 +112,23 @@ export const NAV_ITEMS: readonly NavItemDefinition[] = [
       href: "/workspace/scheduled-tasks",
       matches: (pathname) => pathname.startsWith("/workspace/scheduled-tasks"),
     },
+  },
+  {
+    key: "publishing",
+    configurable: true,
+    defaultGroup: "primary",
+    order: 35,
+    label: (t) => t.sidebar.publishing,
+    icon: SendIcon,
+    target: {
+      kind: "link",
+      href: "/workspace/publishing",
+      matches: (pathname) => pathname.startsWith("/workspace/publishing"),
+    },
+    isEnabled: (ctx) =>
+      !!ctx.user &&
+      hasPermission(ctx.user, PERMISSIONS.PUBLISHING_READ) &&
+      !ctx.staticMode,
   },
   {
     key: "usage",

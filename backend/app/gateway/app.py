@@ -52,6 +52,7 @@ from app.gateway.routers import (
     project_documents,
     project_thread_files,
     projects,
+    publishing,
     runs,
     scheduled_tasks,
     search,
@@ -1483,6 +1484,8 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     app.include_router(agents.router)
     # Projects API is mounted at /api/projects
     app.include_router(projects.router)
+    # Publishing workbench API is mounted at /api/publishing
+    app.include_router(publishing.router)
     # Project document shelf API is mounted at /api/projects/{id}/documents
     app.include_router(project_documents.router)
     # Project conversation-files view is mounted at /api/projects/{id}/thread-files
