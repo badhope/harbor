@@ -22,7 +22,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.gateway.authz import require_permission
 from app.gateway.persistent_writes import run_drained_write
-from app.publishing import cnblogs
+from app.publishing import cnblogs, registry
+from app.publishing import profile as publishing_profile
+from app.publishing.adapters.base import PlatformError
 from app.publishing.store import (
     DraftRevisionConflict,
     create_draft,
@@ -84,6 +86,7 @@ def _clean_string_list(values: list[str], *, field_name: str, max_items: int = 2
 class DraftFields(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    platform: str = Field(default="cnblogs", max_length=32)
     title: str = Field(default="", max_length=200)
     content_md: str = Field(default="", max_length=300_000)
     summary: str = Field(default="", max_length=2_000)
@@ -104,6 +107,14 @@ class DraftFields(BaseModel):
     in_site_home: bool = False
     publish_at: str | None = Field(default=None, max_length=64)
 
+    @field_validator("platform")
+    @classmethod
+    def _validate_platform(cls, value: str) -> str:
+        cleaned = (value or "").strip()
+        if cleaned not in registry.platform_ids():
+            raise ValueError("不支持的发布平台")
+        return cleaned
+
     @field_validator("tags", "collections", "categories")
     @classmethod
     def _validate_refs(cls, value: list[str], info: Any) -> list[str]:
@@ -123,6 +134,7 @@ class DraftCreateRequest(DraftFields):
 class DraftUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    platform: str | None = Field(default=None, max_length=32)
     title: str | None = Field(default=None, max_length=200)
     content_md: str | None = Field(default=None, max_length=300_000)
     summary: str | None = Field(default=None, max_length=2_000)
@@ -144,6 +156,16 @@ class DraftUpdateRequest(BaseModel):
     publish_at: str | None = Field(default=None, max_length=64)
     expected_revision: int | None = Field(default=None, ge=1)
 
+    @field_validator("platform")
+    @classmethod
+    def _validate_platform(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if cleaned not in registry.platform_ids():
+            raise ValueError("不支持的发布平台")
+        return cleaned
+
     @field_validator("tags", "collections", "categories")
     @classmethod
     def _validate_refs(cls, value: list[str] | None, info: Any) -> list[str] | None:
@@ -152,6 +174,7 @@ class DraftUpdateRequest(BaseModel):
 
 class DraftSummary(BaseModel):
     id: str
+    platform: str = "cnblogs"
     title: str
     summary: str
     type: str
@@ -186,6 +209,8 @@ class AccountStatusResponse(BaseModel):
     alias: str
     blog_title: str
     blog_url: str
+    endpoint: str = ""
+    username: str = ""
     checked_at: str
     error: str | None = None
 
@@ -252,6 +277,42 @@ class PublishRequest(BaseModel):
     strict: bool = True
 
 
+class PlatformCredentialsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    endpoint: str = Field(default="", max_length=500)
+    username: str = Field(default="", max_length=120)
+    password: str = Field(default="", max_length=500)
+
+
+class PublishingProfilePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    voice: str = Field(default="", max_length=500)
+    taboos: list[str] = Field(default_factory=list)
+    signature_tags: list[str] = Field(default_factory=list)
+    extra_rules: str = Field(default="", max_length=2000)
+
+    @field_validator("taboos")
+    @classmethod
+    def _validate_taboos(cls, value: list[str]) -> list[str]:
+        return _clean_string_list(value, field_name="禁区", max_items=30)
+
+    @field_validator("signature_tags")
+    @classmethod
+    def _validate_signature_tags(cls, value: list[str]) -> list[str]:
+        return _clean_string_list(value, field_name="建议标签", max_items=20)
+
+    @field_validator("voice", "extra_rules")
+    @classmethod
+    def _strip_profile_text(cls, value: str) -> str:
+        return value.strip() if value else ""
+
+
+class PublishingProfileResponse(PublishingProfilePayload):
+    updated_at: str | None = None
+
+
 class PublicationResponse(BaseModel):
     id: str
     draft_id: str
@@ -283,6 +344,7 @@ class PublicationListResponse(BaseModel):
 def _summary(draft: dict[str, Any]) -> DraftSummary:
     return DraftSummary(
         id=draft["id"],
+        platform=str(draft.get("platform") or "cnblogs"),
         title=str(draft.get("title") or ""),
         summary=str(draft.get("summary") or ""),
         type=str(draft.get("type") or "article"),
@@ -294,8 +356,11 @@ def _summary(draft: dict[str, Any]) -> DraftSummary:
 
 
 def _draft_response(draft: dict[str, Any]) -> DraftResponse:
+    fields = {key: draft.get(key) for key in DraftFields.model_fields}
+    if not fields.get("platform"):
+        fields["platform"] = "cnblogs"
     return DraftResponse(
-        **{key: draft.get(key) for key in DraftFields.model_fields},
+        **fields,
         id=draft["id"],
         revision=int(draft.get("revision") or 1),
         created_at=str(draft.get("created_at") or ""),
@@ -346,19 +411,27 @@ def _media_response(record: dict[str, Any]) -> MediaResponse:
     )
 
 
+def _get_adapter_or_404(platform_id: str):
+    try:
+        return registry.get_adapter(platform_id)
+    except PlatformError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @router.get("/platforms", response_model=list[PlatformResponse])
 @require_permission("publishing", "read")
 async def list_platforms(request: Request) -> list[PlatformResponse]:
-    return [PlatformResponse(**item) for item in cnblogs.platform_catalog()]
+    return [PlatformResponse(**item) for item in registry.platform_catalog()]
 
 
 @router.get("/platforms/{platform_id}/options", response_model=PlatformOptionsResponse)
 @require_permission("publishing", "read")
 async def get_platform_options(request: Request, platform_id: str) -> PlatformOptionsResponse:
-    if platform_id != "cnblogs":
-        raise HTTPException(status_code=404, detail="不支持的发布平台")
+    adapter = _get_adapter_or_404(platform_id)
     try:
-        options = await asyncio.to_thread(cnblogs.get_options)
+        options = await asyncio.to_thread(adapter.get_options, _user_id())
+    except PlatformError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return PlatformOptionsResponse(**options)
@@ -367,8 +440,64 @@ async def get_platform_options(request: Request, platform_id: str) -> PlatformOp
 @router.get("/accounts", response_model=list[AccountStatusResponse])
 @require_permission("publishing", "read")
 async def list_accounts(request: Request) -> list[AccountStatusResponse]:
-    status = await asyncio.to_thread(cnblogs.check_account)
-    return [AccountStatusResponse(**status)]
+    adapters = registry.list_adapters()
+    statuses = await asyncio.gather(
+        *(asyncio.to_thread(adapter.check_account, _user_id()) for adapter in adapters)
+    )
+    return [AccountStatusResponse(**status) for status in statuses]
+
+
+@router.put("/platforms/{platform_id}/credentials", response_model=AccountStatusResponse)
+@require_permission("publishing", "write")
+async def save_platform_credentials(
+    request: Request,
+    platform_id: str,
+    payload: PlatformCredentialsRequest,
+) -> AccountStatusResponse:
+    adapter = _get_adapter_or_404(platform_id)
+    if adapter.account_mode != "credentials" or not adapter.supports_credentials:
+        raise HTTPException(status_code=404, detail="该平台不支持保存凭据")
+    try:
+        status = await asyncio.to_thread(adapter.save_credentials, _user_id(), payload.model_dump())
+    except PlatformError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return AccountStatusResponse(**status)
+
+
+@router.delete("/platforms/{platform_id}/credentials", status_code=204)
+@require_permission("publishing", "write")
+async def delete_platform_credentials(request: Request, platform_id: str) -> Response:
+    adapter = _get_adapter_or_404(platform_id)
+    if adapter.account_mode != "credentials" or not adapter.supports_credentials:
+        raise HTTPException(status_code=404, detail="该平台不支持清除凭据")
+    try:
+        await asyncio.to_thread(adapter.delete_credentials, _user_id())
+    except PlatformError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return Response(status_code=204)
+
+
+@router.get("/profile", response_model=PublishingProfileResponse)
+@require_permission("publishing", "read")
+async def get_publishing_profile(request: Request) -> PublishingProfileResponse:
+    profile = await asyncio.to_thread(publishing_profile.get_profile, _user_id())
+    return PublishingProfileResponse(**profile)
+
+
+@router.put("/profile", response_model=PublishingProfileResponse)
+@require_permission("publishing", "write")
+async def update_publishing_profile(
+    request: Request,
+    payload: PublishingProfilePayload,
+) -> PublishingProfileResponse:
+    saved = await run_drained_write(
+        "Save publishing profile",
+        publishing_profile.save_profile,
+        (),
+        _user_id(),
+        payload.model_dump(),
+    )
+    return PublishingProfileResponse(**saved)
 
 
 @router.get("/drafts", response_model=list[DraftSummary])
@@ -509,8 +638,26 @@ async def preflight_draft_record(
     if draft is None:
         raise HTTPException(status_code=404, detail="稿件不存在")
     strict = True if payload is None else payload.strict
-    result = await asyncio.to_thread(cnblogs.preflight_draft, draft, strict=strict)
-    return PreflightResponse(**result)
+    adapter = _get_adapter_or_404(str(draft.get("platform") or "cnblogs"))
+    try:
+        result = await asyncio.to_thread(adapter.preflight, draft, _user_id(), strict=strict)
+    except PlatformError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    errors = [str(item) for item in (result.get("errors") or [])]
+    warnings = [str(item) for item in (result.get("warnings") or [])]
+    profile = await asyncio.to_thread(publishing_profile.get_profile, _user_id())
+    profile_errors, profile_warnings = publishing_profile.check_content_against_profile(draft, profile)
+    for item in profile_errors:
+        if item not in errors:
+            errors.append(item)
+    for item in profile_warnings:
+        if item not in warnings:
+            warnings.append(item)
+    ok = bool(result.get("ok")) and not errors
+    if not ok and not errors and not result.get("error"):
+        errors.append("发布前检查未通过")
+    error = result.get("error") or ("；".join(errors) if errors else None)
+    return PreflightResponse(ok=ok, errors=errors, warnings=warnings, error=error)
 
 
 @router.post("/drafts/{draft_id}/publish", response_model=PublicationResponse)
@@ -527,13 +674,31 @@ async def publish_draft_record(
     if draft is None:
         raise HTTPException(status_code=404, detail="稿件不存在")
     strict = True if payload is None else payload.strict
-    result = await asyncio.to_thread(cnblogs.publish_draft, draft, strict=strict)
+    adapter = _get_adapter_or_404(str(draft.get("platform") or "cnblogs"))
+    try:
+        result = await asyncio.to_thread(adapter.publish, draft, _user_id(), strict=strict)
+    except PlatformError as exc:
+        result = {
+            "ok": False,
+            "status": "failed",
+            "post_id": None,
+            "post_type": str(draft.get("type") or "article"),
+            "url": "",
+            "edit_url": "",
+            "draft": False,
+            "published": False,
+            "fields": {},
+            "uploaded_images": [],
+            "warnings": [],
+            "verification": None,
+            "error": str(exc),
+        }
     now = _now()
     record = {
         "draft_id": draft["id"],
         "draft_title": str(draft.get("title") or ""),
-        "platform": "cnblogs",
-        "platform_name": "博客园",
+        "platform": adapter.id,
+        "platform_name": adapter.name,
         "title": str(draft.get("title") or ""),
         "post_id": result.get("post_id"),
         "post_type": result.get("post_type") or draft.get("type") or "article",
@@ -645,10 +810,13 @@ async def verify_publication_record(request: Request, publication_id: str) -> Pu
         raise HTTPException(status_code=404, detail="发布记录不存在") from exc
     if record is None:
         raise HTTPException(status_code=404, detail="发布记录不存在")
+    adapter = _get_adapter_or_404(str(record.get("platform") or "cnblogs"))
     try:
-        result = await asyncio.to_thread(cnblogs.verify_publication, record)
+        result = await asyncio.to_thread(adapter.verify, record, _user_id())
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except PlatformError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     updated = await run_drained_write(
         "Update publication verification",
         update_publication,

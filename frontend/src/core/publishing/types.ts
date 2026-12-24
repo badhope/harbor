@@ -19,11 +19,14 @@ export interface PublishingAccount {
   alias: string;
   blog_title: string;
   blog_url: string;
+  endpoint?: string;
+  username?: string;
   checked_at: string;
   error: string | null;
 }
 
 export interface PublishingDraftFields {
+  platform: string;
   title: string;
   content_md: string;
   summary: string;
@@ -54,6 +57,7 @@ export interface PublishingDraft extends PublishingDraftFields {
 
 export interface PublishingDraftSummary {
   id: string;
+  platform: string;
   title: string;
   summary: string;
   type: DraftType;
@@ -70,6 +74,7 @@ export type PublicationStatus =
   | "failed";
 
 export interface PublishingDraftInput {
+  platform?: string;
   title?: string;
   content_md?: string;
   summary?: string;
@@ -116,6 +121,7 @@ export interface Publication {
 }
 
 export const EMPTY_DRAFT_FIELDS: PublishingDraftFields = {
+  platform: "cnblogs",
   title: "",
   content_md: "",
   summary: "",
@@ -181,4 +187,26 @@ export interface PublishingMedia {
   mime: string;
   original_name: string;
   created_at: string;
+}
+
+
+export interface PublishingProfile {
+  voice: string;
+  taboos: string[];
+  signature_tags: string[];
+  extra_rules: string;
+  updated_at?: string | null;
+}
+
+export interface PublishingProfileInput {
+  voice: string;
+  taboos: string[];
+  signature_tags: string[];
+  extra_rules: string;
+}
+
+export interface PlatformCredentialsInput {
+  endpoint: string;
+  username: string;
+  password: string;
 }

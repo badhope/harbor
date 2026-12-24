@@ -29,6 +29,7 @@ _WRITE_LOCK = threading.RLock()
 MAX_DRAFT_VERSIONS = 50
 
 DRAFT_FIELD_KEYS = (
+    "platform",
     "title",
     "content_md",
     "summary",
@@ -62,6 +63,11 @@ def _now() -> str:
 def _user_root(user_id: str) -> Path:
     safe_user_id = make_safe_user_id(user_id)
     return get_paths().user_dir(safe_user_id) / "publishing"
+
+
+def publishing_user_root(user_id: str) -> Path:
+    """Public accessor for sibling publishing-domain stores (credentials, profile)."""
+    return _user_root(user_id)
 
 
 def _drafts_dir(user_id: str) -> Path:

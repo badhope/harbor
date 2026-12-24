@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, RefreshCw } from "lucide-react";
+import { ExternalLink, KeyRound, RefreshCw } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,12 +16,14 @@ export function PublishingAccountCard({
   loading,
   refreshing,
   onRefresh,
+  onConfigure,
 }: {
   accounts: PublishingAccount[];
   platforms: PublishingPlatform[];
   loading: boolean;
   refreshing: boolean;
   onRefresh: () => void;
+  onConfigure?: (platform: PublishingPlatform) => void;
 }) {
   const { t } = useI18n();
   const pt = t.publishing;
@@ -80,25 +82,49 @@ export function PublishingAccountCard({
                     {platform.description}
                   </p>
                 </div>
-                {account?.blog_url ? (
-                  <a
-                    href={account.blog_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary inline-flex shrink-0 items-center gap-1 text-sm hover:underline"
-                  >
-                    {pt.openBlog}
-                    <ExternalLink className="size-3.5" />
-                  </a>
-                ) : null}
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {account?.blog_url ? (
+                    <a
+                      href={account.blog_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary inline-flex items-center gap-1 text-sm hover:underline"
+                    >
+                      {pt.openBlog}
+                      <ExternalLink className="size-3.5" />
+                    </a>
+                  ) : null}
+                  {platform.account_mode === "credentials" && onConfigure ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onConfigure(platform)}
+                    >
+                      <KeyRound className="size-3.5" />
+                      {account?.configured
+                        ? pt.updateCredentials
+                        : pt.configureAccount}
+                    </Button>
+                  ) : null}
+                </div>
               </div>
               {account?.authenticated ? (
                 <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
                   {account.display_name ? (
                     <span>{account.display_name}</span>
                   ) : null}
+                  {account.username &&
+                  account.username !== account.display_name ? (
+                    <span className="font-mono">{account.username}</span>
+                  ) : null}
                   {account.alias ? (
                     <span className="font-mono">@{account.alias}</span>
+                  ) : null}
+                  {account.endpoint ? (
+                    <span className="max-w-full truncate" title={account.endpoint}>
+                      {account.endpoint}
+                    </span>
                   ) : null}
                 </div>
               ) : account?.error ? (

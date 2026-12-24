@@ -14,6 +14,7 @@ import type {
   PlatformOptions,
   PublishingDraft,
   PublishingDraftInput,
+  PublishingPlatform,
   PublishingPreflight,
 } from "@/core/publishing/types";
 
@@ -46,6 +47,7 @@ export function payloadFromEditorState(
   state: DraftEditorState,
 ): PublishingDraftInput {
   return {
+    platform: state.platform,
     title: state.title,
     content_md: state.content_md,
     summary: state.summary,
@@ -124,6 +126,7 @@ export function PublishingDraftEditor({
   publishError,
   preflight,
   checkingPreflight,
+  platforms,
   options,
   loadingOptions,
   onChange,
@@ -147,6 +150,7 @@ export function PublishingDraftEditor({
   publishError: string | null;
   preflight: PublishingPreflight | null;
   checkingPreflight: boolean;
+  platforms: PublishingPlatform[];
   options: PlatformOptions | null;
   loadingOptions: boolean;
   onChange: (patch: Partial<DraftEditorState>) => void;
@@ -172,13 +176,20 @@ export function PublishingDraftEditor({
 
   const busy = saving || publishing || deleting;
   const isPost = state.type === "post";
+  const isCNBlogs = state.platform === "cnblogs";
+  const platformName =
+    platforms.find((item) => item.id === state.platform)?.name ??
+    state.platform;
 
   return (
     <section className="bg-card min-w-0 rounded-lg border">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b p-4">
         <div className="min-w-0">
           <p className="text-muted-foreground text-xs">
-            {state.type === "post" ? pt.post : pt.article}
+            {platformName}
+            {isCNBlogs
+              ? ` · ${state.type === "post" ? pt.post : pt.article}`
+              : ""}
             {revision ? ` · v${revision}` : ""}
             {updatedAt ? ` · ${new Date(updatedAt).toLocaleString()}` : ""}
           </p>
@@ -344,18 +355,36 @@ export function PublishingDraftEditor({
           <div>
             <h3 className="mb-2 text-sm font-medium">{pt.publishingOptions}</h3>
             <div className="space-y-3">
-              <Field label={pt.typeLabel}>
+              <Field label={pt.platformLabel}>
                 <select
                   className="bg-background h-9 w-full rounded-md border px-3 text-sm"
-                  value={state.type}
+                  value={state.platform}
                   onChange={(event) =>
-                    onChange({ type: event.target.value as DraftType })
+                    onChange({ platform: event.target.value })
                   }
+                  disabled={busy || platforms.length <= 1}
                 >
-                  <option value="article">{pt.article}</option>
-                  <option value="post">{pt.post}</option>
+                  {platforms.map((platform) => (
+                    <option key={platform.id} value={platform.id}>
+                      {platform.name}
+                    </option>
+                  ))}
                 </select>
               </Field>
+              {isCNBlogs ? (
+                <Field label={pt.typeLabel}>
+                  <select
+                    className="bg-background h-9 w-full rounded-md border px-3 text-sm"
+                    value={state.type}
+                    onChange={(event) =>
+                      onChange({ type: event.target.value as DraftType })
+                    }
+                  >
+                    <option value="article">{pt.article}</option>
+                    <option value="post">{pt.post}</option>
+                  </select>
+                </Field>
+              ) : null}
               <Field label={pt.accessLabel}>
                 <select
                   className="bg-background h-9 w-full rounded-md border px-3 text-sm"
@@ -369,47 +398,51 @@ export function PublishingDraftEditor({
                   <option value="private">{pt.accessPrivate}</option>
                 </select>
               </Field>
-              <ToggleRow
-                label={pt.aigc}
-                checked={state.is_aigc}
-                onCheckedChange={(value) => onChange({ is_aigc: value })}
-              />
-              <ToggleRow
-                label={pt.displayOnHome}
-                checked={state.display_on_home}
-                onCheckedChange={(value) =>
-                  onChange({ display_on_home: value })
-                }
-              />
-              <ToggleRow
-                label={pt.allowComments}
-                checked={state.allow_comments}
-                onCheckedChange={(value) => onChange({ allow_comments: value })}
-              />
-              <ToggleRow
-                label={pt.rss}
-                checked={state.rss}
-                onCheckedChange={(value) => onChange({ rss: value })}
-              />
-              <ToggleRow
-                label={pt.pinned}
-                checked={state.pinned}
-                onCheckedChange={(value) => onChange({ pinned: value })}
-              />
-              <ToggleRow
-                label={pt.inSiteCandidate}
-                checked={state.in_site_candidate}
-                onCheckedChange={(value) =>
-                  onChange({ in_site_candidate: value })
-                }
-                disabled={!isPost}
-              />
-              <ToggleRow
-                label={pt.inSiteHome}
-                checked={state.in_site_home}
-                onCheckedChange={(value) => onChange({ in_site_home: value })}
-                disabled={!isPost}
-              />
+              {isCNBlogs ? (
+                <>
+                    <ToggleRow
+                      label={pt.aigc}
+                      checked={state.is_aigc}
+                      onCheckedChange={(value) => onChange({ is_aigc: value })}
+                    />
+                    <ToggleRow
+                      label={pt.displayOnHome}
+                      checked={state.display_on_home}
+                      onCheckedChange={(value) =>
+                        onChange({ display_on_home: value })
+                      }
+                    />
+                    <ToggleRow
+                      label={pt.allowComments}
+                      checked={state.allow_comments}
+                      onCheckedChange={(value) => onChange({ allow_comments: value })}
+                    />
+                    <ToggleRow
+                      label={pt.rss}
+                      checked={state.rss}
+                      onCheckedChange={(value) => onChange({ rss: value })}
+                    />
+                    <ToggleRow
+                      label={pt.pinned}
+                      checked={state.pinned}
+                      onCheckedChange={(value) => onChange({ pinned: value })}
+                    />
+                    <ToggleRow
+                      label={pt.inSiteCandidate}
+                      checked={state.in_site_candidate}
+                      onCheckedChange={(value) =>
+                        onChange({ in_site_candidate: value })
+                      }
+                      disabled={!isPost}
+                    />
+                    <ToggleRow
+                      label={pt.inSiteHome}
+                      checked={state.in_site_home}
+                      onCheckedChange={(value) => onChange({ in_site_home: value })}
+                      disabled={!isPost}
+                    />
+                </>
+              ) : null}
             </div>
           </div>
 
@@ -436,26 +469,28 @@ export function PublishingDraftEditor({
                   placeholder={pt.tagsPlaceholder}
                 />
               </Field>
-              <Field label={pt.fieldCollections}>
-                <Input
-                  list="publishing-collections"
-                  value={state.collectionsText}
-                  onChange={(event) =>
-                    onChange({ collectionsText: event.target.value })
-                  }
-                  placeholder={pt.collectionsPlaceholder}
-                />
-                {options?.collections.length ? (
-                  <datalist id="publishing-collections">
-                    {options.collections.map((item) => (
-                      <option
-                        key={`collection-${item.id ?? item.title}`}
-                        value={item.title}
-                      />
-                    ))}
-                  </datalist>
-                ) : null}
-              </Field>
+              {isCNBlogs ? (
+                  <Field label={pt.fieldCollections}>
+                    <Input
+                      list="publishing-collections"
+                      value={state.collectionsText}
+                      onChange={(event) =>
+                        onChange({ collectionsText: event.target.value })
+                      }
+                      placeholder={pt.collectionsPlaceholder}
+                    />
+                    {options?.collections.length ? (
+                      <datalist id="publishing-collections">
+                        {options.collections.map((item) => (
+                          <option
+                            key={`collection-${item.id ?? item.title}`}
+                            value={item.title}
+                          />
+                        ))}
+                      </datalist>
+                    ) : null}
+                  </Field>
+              ) : null}
               <Field label={pt.fieldCategories}>
                 <Input
                   list="publishing-categories"
@@ -481,36 +516,40 @@ export function PublishingDraftEditor({
                   </datalist>
                 ) : null}
               </Field>
-              <Field label={pt.fieldSiteCategory}>
-                <Input
-                  list="publishing-site-categories"
-                  value={state.site_category}
-                  onChange={(event) =>
-                    onChange({ site_category: event.target.value })
-                  }
-                  placeholder={pt.siteCategoryPlaceholder}
-                  disabled={!isPost}
-                />
-                {options?.site_categories.length ? (
-                  <datalist id="publishing-site-categories">
-                    {options.site_categories.map((item) => (
-                      <option
-                        key={`site-${item.id ?? item.title}`}
-                        value={item.title}
+              {isCNBlogs ? (
+                <>
+                    <Field label={pt.fieldSiteCategory}>
+                      <Input
+                        list="publishing-site-categories"
+                        value={state.site_category}
+                        onChange={(event) =>
+                          onChange({ site_category: event.target.value })
+                        }
+                        placeholder={pt.siteCategoryPlaceholder}
+                        disabled={!isPost}
                       />
-                    ))}
-                  </datalist>
-                ) : null}
-              </Field>
-              <Field label={pt.fieldFeaturedImage}>
-                <Input
-                  value={state.featured_image}
-                  onChange={(event) =>
-                    onChange({ featured_image: event.target.value })
-                  }
-                  placeholder={pt.featuredImagePlaceholder}
-                />
-              </Field>
+                      {options?.site_categories.length ? (
+                        <datalist id="publishing-site-categories">
+                          {options.site_categories.map((item) => (
+                            <option
+                              key={`site-${item.id ?? item.title}`}
+                              value={item.title}
+                            />
+                          ))}
+                        </datalist>
+                      ) : null}
+                    </Field>
+                    <Field label={pt.fieldFeaturedImage}>
+                      <Input
+                        value={state.featured_image}
+                        onChange={(event) =>
+                          onChange({ featured_image: event.target.value })
+                        }
+                        placeholder={pt.featuredImagePlaceholder}
+                      />
+                    </Field>
+                </>
+              ) : null}
             </div>
           </div>
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Send } from "lucide-react";
+import { Plus, Send, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -33,7 +33,9 @@ import {
 } from "@/core/publishing/api";
 import type {
   PlatformOptions,
+  PublishingAccount,
   PublishingDraftSummary,
+  PublishingPlatform,
   PublishingMedia,
   PublishingPreflight,
 } from "@/core/publishing/types";
@@ -46,6 +48,8 @@ import {
   type DraftEditorState,
 } from "./draft-editor";
 import { PublishingMediaLibraryDialog } from "./media-library-dialog";
+import { PublishingMetaweblogDialog } from "./metaweblog-account-dialog";
+import { PublishingProfileDialog } from "./profile-dialog";
 import { PublishingHistory } from "./publication-history";
 import { PublishingVersionHistoryDialog } from "./version-history-dialog";
 
@@ -81,6 +85,9 @@ export function PublishingWorkbench() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [mediaOpen, setMediaOpen] = useState(false);
   const [restoringVersion, setRestoringVersion] = useState(false);
+  const [credentialPlatform, setCredentialPlatform] =
+    useState<PublishingPlatform | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const platformsQuery = useQuery({
     queryKey: ["publishing", "platforms"],
@@ -172,6 +179,7 @@ export function PublishingWorkbench() {
     }
     setPublishError(null);
     setPreflight(null);
+    setOptions(null);
     setSelectedId(draft.id);
   }
 
@@ -190,6 +198,7 @@ export function PublishingWorkbench() {
       setSelectedId(created.id);
       setPublishError(null);
       setPreflight(null);
+      setOptions(null);
       invalidateDrafts();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : pt.publishFailed);
@@ -199,6 +208,9 @@ export function PublishingWorkbench() {
   }
 
   function handleChange(patch: Partial<DraftEditorState>) {
+    if (patch.platform !== undefined && patch.platform !== form?.platform) {
+      setOptions(null);
+    }
     setForm((prev) => {
       if (!prev) return prev;
       const next = { ...prev, ...patch };
@@ -345,6 +357,7 @@ export function PublishingWorkbench() {
       setDirty(false);
       setPublishError(null);
       setPreflight(null);
+      setOptions(null);
       setHistoryOpen(false);
       setMediaOpen(false);
       invalidateDrafts();
@@ -359,7 +372,8 @@ export function PublishingWorkbench() {
     if (loadingOptions) return;
     setLoadingOptions(true);
     try {
-      const result = await fetchPublishingOptions("cnblogs");
+      const platformId = form?.platform ?? "cnblogs";
+      const result = await fetchPublishingOptions(platformId);
       setOptions(result);
       toast.success(pt.optionsLoaded);
     } catch (error) {
@@ -367,6 +381,28 @@ export function PublishingWorkbench() {
     } finally {
       setLoadingOptions(false);
     }
+  }
+
+  function handleCredentialSaved(saved: PublishingAccount | null) {
+    if (saved) {
+      queryClient.setQueryData<PublishingAccount[]>(
+        ["publishing", "accounts"],
+        (old) =>
+          (old ?? []).map((item) =>
+            item.platform === saved.platform ? saved : item,
+          ),
+      );
+    }
+    void queryClient.invalidateQueries({
+      queryKey: ["publishing", "accounts"],
+    });
+  }
+
+  function platformLabel(platformId: string): string {
+    return (
+      (platformsQuery.data ?? []).find((item) => item.id === platformId)
+        ?.name ?? platformId
+    );
   }
 
   async function handleVerify(publicationId: string) {
@@ -391,14 +427,25 @@ export function PublishingWorkbench() {
 
   return (
     <div className="mx-auto w-full max-w-[1400px] space-y-5 px-4 py-6 md:px-6">
-      <header className="space-y-1">
-        <div className="flex items-center gap-2">
-          <Send className="size-5" />
-          <h1 className="text-xl font-semibold">{pt.title}</h1>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <Send className="size-5" />
+            <h1 className="text-xl font-semibold">{pt.title}</h1>
+          </div>
+          <p className="text-muted-foreground max-w-3xl text-sm">
+            {pt.description}
+          </p>
         </div>
-        <p className="text-muted-foreground max-w-3xl text-sm">
-          {pt.description}
-        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setProfileOpen(true)}
+        >
+          <SlidersHorizontal className="size-4" />
+          {pt.contentProfile}
+        </Button>
       </header>
 
       <PublishingAccountCard
@@ -409,6 +456,7 @@ export function PublishingWorkbench() {
         onRefresh={() => {
           void accountsQuery.refetch();
         }}
+        onConfigure={(platform) => setCredentialPlatform(platform)}
       />
 
       <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -464,9 +512,12 @@ export function PublishingWorkbench() {
                         </p>
                       ) : null}
                       <div className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
-                        <span>
-                          {draft.type === "post" ? pt.post : pt.article}
-                        </span>
+                        <span>{platformLabel(draft.platform)}</span>
+                        {draft.platform === "cnblogs" ? (
+                          <span>
+                            {draft.type === "post" ? pt.post : pt.article}
+                          </span>
+                        ) : null}
                         <span>{updatedLabel(draft.updated_at)}</span>
                       </div>
                       {draft.tags.length > 0 ? (
@@ -507,6 +558,7 @@ export function PublishingWorkbench() {
             publishError={publishError}
             preflight={preflight}
             checkingPreflight={checkingPreflight}
+            platforms={platformsQuery.data ?? []}
             options={options}
             loadingOptions={loadingOptions}
             onChange={handleChange}
@@ -546,6 +598,22 @@ export function PublishingWorkbench() {
         onOpenChange={setMediaOpen}
         onUseCover={handleUseCover}
         onInsertBody={handleInsertBody}
+      />
+
+      <PublishingMetaweblogDialog
+        open={Boolean(credentialPlatform)}
+        account={accountsQuery.data?.find(
+          (item) => item.platform === "metaweblog",
+        )}
+        onOpenChange={(open) => {
+          if (!open) setCredentialPlatform(null);
+        }}
+        onSaved={handleCredentialSaved}
+      />
+
+      <PublishingProfileDialog
+        open={profileOpen}
+        onOpenChange={setProfileOpen}
       />
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>

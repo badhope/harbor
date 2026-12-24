@@ -1926,18 +1926,22 @@ execution stay in their existing APIs.
 
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/publishing/platforms` | `publishing:read` | List implemented publishing platforms |
-| `GET` | `/api/publishing/accounts` | `publishing:read` | Check saved publishing account sessions |
-| `GET` | `/api/publishing/platforms/{id}/options` | `publishing:read` | Load collections/categories for editor suggestions |
+| `GET` | `/api/publishing/platforms` | `publishing:read` | List registered publishing platforms (`cnblogs`, `metaweblog`), each with account mode and capabilities |
+| `GET` | `/api/publishing/accounts` | `publishing:read` | Check every registered platform's saved session or encrypted credentials; returns `endpoint`/`username` for credentials platforms, never the password |
+| `PUT` | `/api/publishing/platforms/{id}/credentials` | `publishing:write` | Save endpoint/username/password for a credentials-mode platform (currently `metaweblog`, stores only encrypted password, returns the account check result) |
+| `DELETE` | `/api/publishing/platforms/{id}/credentials` | `publishing:write` | Remove saved credentials for a credentials-mode platform (`204`) |
+| `GET` | `/api/publishing/platforms/{id}/options` | `publishing:read` | Load platform options (CNBlogs collections/categories; MetaWeblog `getCategories`) |
+| `GET` | `/api/publishing/profile` | `publishing:read` | Read the user's publishing profile (`voice`, `taboos`, `signature_tags`, `extra_rules`, `updated_at`) |
+| `PUT` | `/api/publishing/profile` | `publishing:write` | Replace the user's publishing profile (limited list lengths, trimmed strings) |
 | `GET` | `/api/publishing/drafts` | `publishing:read` | List the user's draft summaries |
-| `POST` | `/api/publishing/drafts` | `publishing:write` | Create a draft (defaults to an article) |
+| `POST` | `/api/publishing/drafts` | `publishing:write` | Create a draft (defaults to platform `cnblogs`, type `article`) |
 | `GET` | `/api/publishing/drafts/{draft_id}` | `publishing:read` | Read a draft |
 | `PUT` | `/api/publishing/drafts/{draft_id}` | `publishing:write` | Save a draft; send `expected_revision` for optimistic locking |
 | `DELETE` | `/api/publishing/drafts/{draft_id}` | `publishing:write` | Delete a draft and its version snapshots (publication records are kept) |
 | `GET` | `/api/publishing/drafts/{draft_id}/versions` | `publishing:read` | List saved version snapshots (newest first, up to 50) |
 | `GET` | `/api/publishing/drafts/{draft_id}/versions/{revision}` | `publishing:read` | Read a full draft snapshot |
 | `POST` | `/api/publishing/drafts/{draft_id}/versions/{revision}/restore` | `publishing:write` | Restore a snapshot as a new revision; body `{ "expected_revision": n }` |
-| `POST` | `/api/publishing/drafts/{draft_id}/preflight` | `publishing:write` | Dry-run strict SOP check; body `{ "strict": true }` |
+| `POST` | `/api/publishing/drafts/{draft_id}/preflight` | `publishing:write` | Dry-run platform adapter check plus publishing-profile taboo/tag checks; body `{ "strict": true }` |
 | `POST` | `/api/publishing/drafts/{draft_id}/publish` | `publishing:write` | Publish a draft; body `{ "strict": true }` |
 | `GET` | `/api/publishing/publications` | `publishing:read` | List publication records |
 | `POST` | `/api/publishing/publications/{id}/verify` | `publishing:write` | Re-run post-publish verification |
@@ -1947,8 +1951,11 @@ execution stay in their existing APIs.
 
 Draft data is stored per user under `publishing/drafts/*.json`, version
 snapshots under `publishing/draft_versions/{draft_id}/{revision}.json`, media
-records under `publishing/media/*.json`, and publication records under
-`publishing/publications/*.json`. Publish failures are recorded and never
+records under `publishing/media/*.json`, encrypted MetaWeblog credentials under
+`publishing/credentials/metaweblog.json`, the publishing profile under
+`publishing/profile.json`, and publication records under
+`publishing/publications/*.json`. Drafts without a `platform` field default
+to `cnblogs`. Publish failures are recorded and never
 retried automatically, to avoid duplicate posts. A stale `expected_revision`
 returns `409` with a refresh prompt. Preflight runs the publishing script with
 `--dry-run --no-upload-local-images`, records no publication, and returns

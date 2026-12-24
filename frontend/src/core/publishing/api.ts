@@ -12,6 +12,9 @@ import type {
   PublishingMedia,
   PublishingPreflight,
   PublishingPlatform,
+  PublishingProfile,
+  PublishingProfileInput,
+  PlatformCredentialsInput,
   PlatformOptions,
 } from "./types";
 
@@ -239,4 +242,50 @@ export async function deletePublishingMedia(mediaId: string): Promise<void> {
     { method: "DELETE" },
   );
   await parseOrThrow(response, "删除媒体记录失败");
+}
+
+
+export async function fetchPublishingProfile(): Promise<PublishingProfile> {
+  const response = await fetch(publishingUrl("/profile"));
+  return parseOrThrow(response, "加载发布偏好失败");
+}
+
+export async function savePublishingProfile(
+  payload: PublishingProfileInput,
+): Promise<PublishingProfile> {
+  const response = await fetch(publishingUrl("/profile"), {
+    method: "PUT",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(payload),
+  });
+  return parseOrThrow(response, "保存发布偏好失败");
+}
+
+export async function savePlatformCredentials(
+  platformId: string,
+  payload: PlatformCredentialsInput,
+): Promise<PublishingAccount> {
+  const response = await fetch(
+    publishingUrl(
+      `/platforms/${encodeURIComponent(platformId)}/credentials`,
+    ),
+    {
+      method: "PUT",
+      headers: JSON_HEADERS,
+      body: JSON.stringify(payload),
+    },
+  );
+  return parseOrThrow(response, "保存平台凭据失败");
+}
+
+export async function deletePlatformCredentials(
+  platformId: string,
+): Promise<void> {
+  const response = await fetch(
+    publishingUrl(
+      `/platforms/${encodeURIComponent(platformId)}/credentials`,
+    ),
+    { method: "DELETE" },
+  );
+  await parseOrThrow(response, "清除平台凭据失败");
 }

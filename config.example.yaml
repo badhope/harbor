@@ -931,6 +931,14 @@ tools:
   #   group: conversation
   #   use: harbor.tools.conversation:read_conversation
 
+  # CNBlogs publishing wrapper and per-user publishing profile tool.
+  # - name: cnblogs_publish
+  #   group: web
+  #   use: harbor.community.cnblogs.tools:cnblogs_publish_tool
+  # - name: publishing_profile
+  #   group: web
+  #   use: harbor.community.publishing.tools:publishing_profile_tool
+
   # RAGFlow knowledge retrieval (read-only). Uncomment this single entry.
   # `datasets` is optional. Omit it to list every tenant-visible dataset at
   # search time; an explicit `datasets: []` is invalid. Empty datasets are
