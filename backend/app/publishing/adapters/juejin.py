@@ -352,6 +352,12 @@ class JuejinAdapter(PlatformAdapter):
             errors.append("分类不在掘金当前可选分类中：" + "、".join(categories))
         if len(columns) > 3:
             errors.append("专栏 collections 最多 3 个")
+        settings = draft.get("platform_settings") if isinstance(draft.get("platform_settings"), dict) else {}
+        topic = str(settings.get("juejin_topic") or "").strip()
+        if len(topic) > 60:
+            errors.append("创作话题 juejin_topic 不能超过 60 字")
+        if str(draft.get("publish_at") or "").strip():
+            warnings.append("掘金暂不通过本工作台设置定时发布，publish_at 会被忽略")
         if not cover:
             errors.append("封面 featured_image")
         elif not cover.startswith(("http://", "https://")) and not Path(cover).is_file():
@@ -538,6 +544,104 @@ class JuejinAdapter(PlatformAdapter):
         except Exception:  # noqa: BLE001
             return False
 
+    def _select_topic(self, page: Any, topic: str) -> bool:
+        try:
+            state = page.evaluate(
+                """() => {
+                    const rows = [...document.querySelectorAll('.publish-popup .form-item')];
+                    const row = rows.find(r => (r.innerText || '').trim().startsWith('创作话题'));
+                    if (!row) return {found: false, tags: []};
+                    const tags = [...row.querySelectorAll('.byte-select__tag')]
+                        .map(e => (e.innerText || '').trim()).filter(Boolean);
+                    return {found: true, tags};
+                }"""
+            )
+            if not state or not state.get("found"):
+                return False
+            existing = [str(item).strip() for item in (state.get("tags") or [])]
+            if topic in existing:
+                return True
+            if existing:
+                page.evaluate(
+                    """() => {
+                        const rows = [...document.querySelectorAll('.publish-popup .form-item')];
+                        const row = rows.find(r => (r.innerText || '').trim().startsWith('创作话题'));
+                        if (!row) return;
+                        for (const close of row.querySelectorAll('.byte-tag__close')) close.click();
+                    }"""
+                )
+                page.wait_for_timeout(500)
+            opened = page.evaluate(
+                """() => {
+                    const rows = [...document.querySelectorAll('.publish-popup .form-item')];
+                    const row = rows.find(r => (r.innerText || '').trim().startsWith('创作话题'));
+                    if (!row) return false;
+                    const inp = row.querySelector('input.byte-select__input');
+                    if (!inp) return false;
+                    inp.scrollIntoView({block: 'center'});
+                    inp.click();
+                    return true;
+                }"""
+            )
+            if not opened:
+                return False
+            page.wait_for_timeout(600)
+            page.keyboard.type(topic, delay=60)
+            found = False
+            for _ in range(16):
+                page.wait_for_timeout(450)
+                found = bool(
+                    page.evaluate(
+                        """(val) => [...document.querySelectorAll('.byte-select-option')]
+                            .filter(e => e.getBoundingClientRect().height > 8)
+                            .some(e => (e.innerText || '').trim() === val)""",
+                        topic,
+                    )
+                )
+                if found:
+                    break
+            if not found:
+                # Fall back to a containing match only when it is a single
+                # unambiguous suggestion; never silently pick a different topic.
+                options = page.evaluate(
+                    """() => [...document.querySelectorAll('.byte-select-option')]
+                        .filter(e => e.getBoundingClientRect().height > 8)
+                        .map(e => (e.innerText || '').trim()).filter(Boolean)"""
+                )
+                matches = [item for item in (options or []) if topic in str(item)]
+                if len(matches) != 1:
+                    try:
+                        page.keyboard.press("Escape")
+                    except Exception:  # noqa: BLE001
+                        pass
+                    return False
+            picked = page.evaluate(
+                """(val) => {
+                    const opts = [...document.querySelectorAll('.byte-select-option')]
+                        .filter(e => e.getBoundingClientRect().height > 8);
+                    const target = opts.find(e => (e.innerText || '').trim() === val)
+                        || opts.find(e => (e.innerText || '').trim().includes(val));
+                    if (!target) return false;
+                    target.click();
+                    return true;
+                }""",
+                topic,
+            )
+            if not picked:
+                return False
+            page.wait_for_timeout(1000)
+            tags = page.evaluate(
+                """() => {
+                    const rows = [...document.querySelectorAll('.publish-popup .form-item')];
+                    const row = rows.find(r => (r.innerText || '').trim().startsWith('创作话题'));
+                    return row ? [...row.querySelectorAll('.byte-select__tag')]
+                        .map(e => (e.innerText || '').trim()).filter(Boolean) : [];
+                }"""
+            )
+            return topic in [str(item).strip() for item in (tags or [])]
+        except Exception:  # noqa: BLE001
+            return False
+
     def _fill_panel(
         self,
         page: Any,
@@ -629,6 +733,11 @@ class JuejinAdapter(PlatformAdapter):
                 (filled.append("收录至专栏=" + column) if ok else failed.append("收录至专栏（没选上 " + column + "）"))
         else:
             skipped.append("收录至专栏（未指定）")
+
+        settings = draft.get("platform_settings") if isinstance(draft.get("platform_settings"), dict) else {}
+        topic = str(settings.get("juejin_topic") or "").strip()
+        if topic:
+            (filled.append("创作话题=" + topic) if self._select_topic(page, topic) else failed.append("创作话题（没选上 " + topic + "）"))
 
         # 5) summary: verify value, set via native setter if missing.
         try:
@@ -833,6 +942,7 @@ class JuejinAdapter(PlatformAdapter):
                             "collections": columns,
                             "summary": summary,
                             "featured_image": cover,
+                            "platform_settings": draft.get("platform_settings") if isinstance(draft.get("platform_settings"), dict) else {},
                             "settings_filled": panel["filled"],
                         },
                         "uploaded_images": [],

@@ -87,6 +87,7 @@ def draft_to_article(draft: dict[str, Any]) -> dict[str, Any]:
         "categories": list(draft.get("categories") or []),
         "site_category": draft.get("site_category") or "",
         "featured_image": draft.get("featured_image") or "",
+        "password": draft.get("password") or "",
         "type": draft.get("type") or "article",
         "is_aigc": bool(draft.get("is_aigc", True)),
         "access": draft.get("access") or "public",
@@ -118,9 +119,12 @@ def publish_draft(draft: dict[str, Any], *, strict: bool = True) -> dict[str, An
             article_path.chmod(0o600)
         except OSError:
             pass
+        settings = draft.get("platform_settings") if isinstance(draft.get("platform_settings"), dict) else {}
         args = ["publish", "--file", str(article_path)]
         if str(draft.get("type") or "article") == "post":
             args += ["--type", "post"]
+        if bool(settings.get("cnblogs_draft", False)):
+            args.append("--draft")
         if strict:
             args.append("--strict")
         ok, payload, error = run_cnblogs_command(args, timeout=240)
@@ -209,13 +213,27 @@ def get_options() -> dict[str, list[dict[str, Any]]]:
 
 def preflight_draft(draft: dict[str, Any], *, strict: bool = True) -> dict[str, Any]:
     """Validate a draft with the publishing script's dry-run without side effects."""
+    publish_at = str(draft.get("publish_at") or "").strip()
+    if publish_at:
+        try:
+            datetime.fromisoformat(publish_at.replace("Z", "+00:00"))
+        except ValueError:
+            return {
+                "ok": False,
+                "errors": ["定时发布时间 publish_at 需为 ISO 8601 时间格式"],
+                "warnings": [],
+                "error": "定时发布时间 publish_at 需为 ISO 8601 时间格式",
+            }
     article = draft_to_article(draft)
+    settings = draft.get("platform_settings") if isinstance(draft.get("platform_settings"), dict) else {}
     with tempfile.TemporaryDirectory(prefix="harbor-preflight-") as temp_dir:
         article_path = Path(temp_dir) / "article.json"
         article_path.write_text(json.dumps(article, ensure_ascii=False), encoding="utf-8")
         args = ["publish", "--file", str(article_path), "--dry-run", "--no-upload-local-images"]
         if str(draft.get("type") or "article") == "post":
             args += ["--type", "post"]
+        if bool(settings.get("cnblogs_draft", False)):
+            args.append("--draft")
         if strict:
             args.append("--strict")
         ok, payload, error = run_cnblogs_command(args, timeout=120)

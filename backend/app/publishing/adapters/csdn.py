@@ -15,6 +15,7 @@ import re
 import socket
 import tempfile
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -45,8 +46,25 @@ _CORE_COLUMNS = [
     "Python 与全栈",
     "数据库与存储",
 ]
-_ACCESS_LABELS = {"public": "全部可见", "private": "仅我可见", "login": "粉丝可见"}
+_ACCESS_LABELS = {
+    "public": "全部可见",
+    "private": "仅我可见",
+    "login": "粉丝可见",
+    "vip": "VIP可见",
+}
 _ARTICLE_TYPE_LABELS = {"original": "原创", "repost": "转载", "translated": "翻译"}
+_DECLARATION_LABELS = {
+    "none": "无声明",
+    "ai_assisted": "部分内容由AI辅助生成",
+    "network_curated": "内容来源网络，进行整合/再创作",
+    "personal_opinion": "个人观点，仅供参考",
+}
+_TEMPLATE_LABELS = {
+    "default": "默认模板",
+    "simple": "简洁模板",
+    "mogrow": "墨衍模板",
+}
+_PUBLISH_MODES = {"publish": "立即发布", "draft": "保存为草稿", "scheduled": "定时发布"}
 _CAPTCHA_HINTS = ("验证码", "滑动验证", "安全验证", "人机验证", "请完成验证")
 _FORBIDDEN_REPO_HOSTS = ("raw.githubusercontent.com", "gist.githubusercontent.com")
 
@@ -149,6 +167,19 @@ def _download_cover(url: str, directory: Path) -> Path | None:
         return None
 
 
+def _parse_publish_at(value: str) -> datetime | None:
+    text = (value or "").strip()
+    if not text:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return None
+    return parsed.astimezone(UTC)
+
+
 class CSDNAdapter(PlatformAdapter):
     id = _PLATFORM_ID
     name = "CSDN"
@@ -221,18 +252,74 @@ class CSDNAdapter(PlatformAdapter):
         )
         return base
 
-    def get_options(self, user_id: str) -> dict[str, list[dict[str, Any]]]:
+    @staticmethod
+    def _option_items(values: list[str]) -> list[dict[str, Any]]:
+        return [
+            {"id": value, "title": value, "path": "", "parent_id": None, "is_leaf": True}
+            for value in dict.fromkeys(str(item).strip() for item in values)
+            if value
+        ]
+
+    def _read_dialog_text_options(self, page: Any, *, tab: str, placeholder: str, wait_ms: int) -> list[str]:
+        try:
+            page.evaluate(
+                """(tabName) => {
+                    const tabs = [...document.querySelectorAll('.form-tag-box .el-select-container')];
+                    const target = tabs.find(e => ((e.querySelector('span') || e).innerText || '').trim() === tabName);
+                    if (target) {
+                        const span = target.querySelector('span') || target;
+                        span.scrollIntoView({block: 'center'});
+                        span.click();
+                        target.click();
+                    }
+                }""",
+                tab,
+            )
+            page.wait_for_timeout(700)
+            page.evaluate(
+                """(ph) => {
+                    const inp = [...document.querySelectorAll('input')].find(e => e.placeholder === ph);
+                    if (inp) { inp.scrollIntoView({block: 'center'}); inp.click(); inp.focus(); }
+                }""",
+                placeholder,
+            )
+            page.wait_for_timeout(wait_ms)
+            values = page.evaluate(
+                """() => {
+                    const popups = [...document.querySelectorAll('.el-select-dropdown')]
+                        .filter(e => e.offsetParent !== null && e.getBoundingClientRect().height > 4);
+                    if (!popups.length) return [];
+                    popups.sort((a, b) => (b.getBoundingClientRect().bottom) - (a.getBoundingClientRect().bottom));
+                    const popup = popups[0];
+                    return [...popup.querySelectorAll('.el-select-dropdown__item')]
+                        .filter(e => e.offsetParent !== null && e.getBoundingClientRect().height > 4)
+                        .map(e => (e.innerText || '').trim()).filter(Boolean);
+                }"""
+            )
+            try:
+                page.keyboard.press("Escape")
+            except Exception:  # noqa: BLE001
+                pass
+            page.wait_for_timeout(400)
+            return [str(item).strip() for item in (values or []) if str(item).strip()]
+        except Exception:  # noqa: BLE001
+            return []
+
+    def get_options(self, user_id: str) -> dict[str, Any]:
         if not session_configured(self.id):
             raise PlatformError("尚未保存 CSDN 登录会话")
         columns: list[str] = []
+        activities: list[str] = []
+        topics: list[str] = []
+        templates: list[str] = []
         try:
             with open_page(self.id) as page:
                 page.goto(_EDITOR_URL, wait_until="domcontentloaded", timeout=60000)
                 page.wait_for_selector('pre.editor__inner[contenteditable="true"]', timeout=30000)
                 page.wait_for_timeout(2500)
                 # A non-empty title lets the editor open the publish dialog where
-                # the account's real column checkboxes live. Nothing is submitted.
-                self._set_title(page, "Harbor 读取专栏列表")
+                # the account's real publishing options live. Nothing is submitted.
+                self._set_title(page, "Harbor 读取发布选项")
                 page.wait_for_timeout(600)
                 page.evaluate(
                     """() => { const b = document.querySelector('button.btn-publish');
@@ -243,12 +330,46 @@ class CSDNAdapter(PlatformAdapter):
                     """() => [...document.querySelectorAll('input.tag__option-chk')]
                         .map(i => (i.value || '').trim()).filter(Boolean)"""
                 )
+                templates = page.evaluate(
+                    """() => [...document.querySelectorAll('input[type=radio][id^="article-template-"]')]
+                        .filter(i => !i.disabled)
+                        .map(i => {
+                            const id = i.id || '';
+                            if (id.startsWith('article-template-default')) return 'default';
+                            if (id.startsWith('article-template-simple')) return 'simple';
+                            if (id.startsWith('article-template-mogrow')) return 'mogrow';
+                            return '';
+                        }).filter(Boolean)"""
+                )
+                activities = self._read_dialog_text_options(
+                    page, tab="活动", placeholder="请选择创作活动", wait_ms=1200
+                )
+                topics = self._read_dialog_text_options(
+                    page, tab="话题", placeholder="请选择创作话题", wait_ms=1500
+                )
         except Exception:  # noqa: BLE001
             columns = []
         if not columns:
             columns = list(_CORE_COLUMNS)
-        items = [{"id": name, "title": name, "path": "", "parent_id": None, "is_leaf": True} for name in dict.fromkeys(str(item) for item in columns) if name]
-        return {"collections": [], "article_categories": items, "post_categories": [], "site_categories": []}
+        if not templates:
+            templates = ["default", "simple"]
+        extras = {
+            "csdn_declarations": self._option_items(list(_DECLARATION_LABELS.values())),
+            "csdn_templates": [
+                {"id": key, "title": _TEMPLATE_LABELS[key], "path": "", "parent_id": None, "is_leaf": True}
+                for key in dict.fromkeys(str(item) for item in templates)
+                if key in _TEMPLATE_LABELS
+            ],
+            "csdn_activities": self._option_items(activities),
+            "csdn_topics": self._option_items(topics),
+        }
+        return {
+            "collections": [],
+            "article_categories": self._option_items(columns),
+            "post_categories": [],
+            "site_categories": [],
+            "extras": extras,
+        }
 
     # ---------------- validation ----------------
 
@@ -263,6 +384,16 @@ class CSDNAdapter(PlatformAdapter):
         cover = str(draft.get("featured_image") or "").strip()
         article_type = str(draft.get("article_type") or "original").strip().lower()
         source_url = str(draft.get("source_url") or "").strip()
+        settings = draft.get("platform_settings") if isinstance(draft.get("platform_settings"), dict) else {}
+        access = str(draft.get("access") or "public").strip().lower()
+        declaration = str(settings.get("csdn_declaration") or "none").strip()
+        template = str(settings.get("csdn_template") or "simple").strip()
+        activity = str(settings.get("csdn_activity") or "").strip()
+        topic = str(settings.get("csdn_topic") or "").strip()
+        authorized = bool(settings.get("csdn_source_authorized", False))
+        mode = str(settings.get("csdn_publish_mode") or "publish").strip().lower()
+        publish_at = str(draft.get("publish_at") or "").strip()
+        is_draft_mode = mode == "draft"
         if not session_configured(self.id):
             errors.append("尚未保存 CSDN 登录会话")
         if not title or title == "未命名稿件":
@@ -273,26 +404,45 @@ class CSDNAdapter(PlatformAdapter):
             errors.append("正文 content_md")
         elif len(content) < 800:
             warnings.append("正文少于 800 字，CSDN 长文建议 2000–4000 字")
-        if not summary:
+        if not summary and not is_draft_mode:
             errors.append("摘要 summary")
-        elif len(summary) > 256:
+        elif summary and len(summary) > 256:
             errors.append("摘要不能超过 256 字")
-        elif len(summary) < 10:
+        elif summary and len(summary) < 10:
             errors.append("摘要至少需要 10 字")
-        if not tags:
+        if not tags and not is_draft_mode:
             errors.append("标签 tags（至少 1 个）")
         elif len(tags) > 8:
             errors.append("标签最多 8 个")
-        elif strict and len(tags) < 6:
+        elif strict and not is_draft_mode and len(tags) < 6:
             errors.append("标签数量：严格模式要求 6–8 个")
-        if not columns:
+        if not columns and not is_draft_mode:
             errors.append("分类专栏 categories（填写一个 CSDN 专栏名）")
-        if not cover:
+        if not cover and not is_draft_mode:
             errors.append("封面 featured_image")
-        elif not cover.startswith(("http://", "https://")) and not Path(cover).is_file():
+        elif cover and not cover.startswith(("http://", "https://")) and not Path(cover).is_file():
             errors.append("封面图片文件不存在")
-        if cover.startswith(("http://", "https://")) and not _public_host(cover):
+        elif cover.startswith(("http://", "https://")) and not _public_host(cover):
             errors.append("封面地址不可访问或指向内网")
+        if mode not in _PUBLISH_MODES:
+            errors.append("发布方式 csdn_publish_mode 只能是立即发布、保存为草稿或定时发布")
+        if mode == "scheduled":
+            parsed_at = _parse_publish_at(publish_at)
+            now = datetime.now(UTC)
+            if not publish_at:
+                errors.append("定时发布时间 publish_at（CSDN 定时发布必填）")
+            elif parsed_at is None:
+                errors.append("定时发布时间 publish_at 需为带时区的 ISO 8601 时间")
+            elif parsed_at < now + timedelta(hours=4):
+                errors.append("定时发布时间需晚于当前时间 4 小时（CSDN 仅支持当前时间后 4 小时至 7 天）")
+            elif parsed_at > now + timedelta(days=7):
+                errors.append("定时发布时间不能晚于当前时间 7 天（CSDN 仅支持当前时间后 4 小时至 7 天）")
+            elif parsed_at.minute % 15 != 0 or parsed_at.second != 0:
+                errors.append("定时发布时间需为 15 分钟整数倍（CSDN 定时弹窗以 15 分钟为步长）")
+        elif mode == "publish" and publish_at:
+            warnings.append("CSDN 当前为立即发布模式，publish_at 会被忽略；如需定时请切换发布方式为「定时发布」")
+        elif mode == "draft" and publish_at:
+            warnings.append("保存为草稿模式会忽略 publish_at；草稿不会按该时间自动发布")
         if article_type not in _ARTICLE_TYPE_LABELS:
             errors.append("文章类型 article_type 只能是原创、转载或翻译")
         if article_type == "repost" and not source_url:
@@ -301,6 +451,28 @@ class CSDNAdapter(PlatformAdapter):
             warnings.append("翻译文章建议填写原文链接 source_url")
         if source_url and not source_url.startswith(("http://", "https://")):
             errors.append("原文链接 source_url 需以 http:// 或 https:// 开头")
+        if article_type in {"repost", "translated"} and not authorized:
+            errors.append("原文授权确认 csdn_source_authorized（转载/翻译需确认原文允许转载或已获授权）")
+        if access not in _ACCESS_LABELS:
+            errors.append("可见范围 access 不在 CSDN 可选范围内")
+        if access == "vip" and article_type != "original":
+            errors.append("转载/翻译文章不能设置为 VIP 可见")
+        if declaration not in _DECLARATION_LABELS:
+            errors.append("创作声明 csdn_declaration 取值不受支持")
+        if template not in _TEMPLATE_LABELS:
+            errors.append("文章模板 csdn_template 取值不受支持")
+        if activity and len(activity) > 100:
+            errors.append("创作活动 csdn_activity 不能超过 100 字")
+        if topic and len(topic) > 100:
+            errors.append("创作话题 csdn_topic 不能超过 100 字")
+        if activity and topic:
+            errors.append("创作活动与创作话题只能二选一（CSDN 发布弹窗互斥）")
+        if (activity or topic) and (article_type != "original" or access != "public"):
+            warnings.append("只有原创且全部可见的文章才能参与创作活动或话题；当前设置下这两项会被忽略")
+        if bool(settings.get("csdn_multi_platform", False)):
+            warnings.append("已开启多平台发布：只会同步到 CSDN 中已安装并登录同步插件的平台，发布后请核对同步结果")
+        if bool(settings.get("csdn_gitcode_backup", False)):
+            warnings.append("已开启同时备份到 GitCode；运营规范默认关闭，请确认确实需要备份")
         blocked = has_repo_image_links(content)
         if blocked:
             errors.append("正文含代码仓库图床链接：" + "、".join(sorted(set(blocked))))
@@ -474,6 +646,128 @@ class CSDNAdapter(PlatformAdapter):
         except Exception as exc:  # noqa: BLE001
             return False, safe_error(exc, "封面上传失败")
 
+    def _set_csdn_select_label(self, page: Any, root_selector: str, label: str) -> tuple[bool, str]:
+        try:
+            current = str(
+                page.evaluate(
+                    """(sel) => { const root = document.querySelector(sel);
+                        if (!root) return null;
+                        const input = root.querySelector('input');
+                        return input ? (input.value || '') : null; }""",
+                    root_selector,
+                )
+                or ""
+            )
+            if current == label:
+                return True, ""
+            clicked = page.evaluate(
+                """(sel) => { const root = document.querySelector(sel);
+                    if (!root) return false;
+                    const input = root.querySelector('input');
+                    if (!input) return false;
+                    input.scrollIntoView({block: 'center'});
+                    input.click();
+                    return true; }""",
+                root_selector,
+            )
+            if not clicked:
+                return False, "找不到创作声明下拉框"
+            page.wait_for_timeout(700)
+            picked = page.evaluate(
+                """(text) => {
+                    const popups = [...document.querySelectorAll('.el-select-dropdown')]
+                        .filter(e => e.offsetParent !== null && e.getBoundingClientRect().height > 4);
+                    for (const popup of popups) {
+                        const items = [...popup.querySelectorAll('.el-select-dropdown__item')]
+                            .filter(e => e.offsetParent !== null && e.getBoundingClientRect().height > 4);
+                        const hit = items.find(e => (e.innerText || '').trim() === text);
+                        if (hit) { hit.click(); return true; }
+                    }
+                    return false;
+                }""",
+                label,
+            )
+            if not picked:
+                return False, "下拉项未找到：" + label
+            page.wait_for_timeout(600)
+            read_back = str(
+                page.evaluate(
+                    """(sel) => { const root = document.querySelector(sel);
+                        const input = root ? root.querySelector('input') : null;
+                        return input ? (input.value || '') : ''; }""",
+                    root_selector,
+                )
+                or ""
+            )
+            return (read_back == label), ("" if read_back == label else "回读不一致：" + read_back)
+        except Exception as exc:  # noqa: BLE001
+            return False, safe_error(exc, "下拉选择失败")
+
+    def _select_csdn_activity_or_topic(self, page: Any, tab: str, placeholder: str, value: str) -> tuple[bool, str]:
+        try:
+            page.evaluate(
+                """(tabName) => {
+                    const tabs = [...document.querySelectorAll('.form-tag-box .el-select-container')];
+                    const target = tabs.find(e => ((e.querySelector('span') || e).innerText || '').trim() === tabName);
+                    if (target) {
+                        const span = target.querySelector('span') || target;
+                        span.scrollIntoView({block: 'center'});
+                        span.click();
+                        target.click();
+                    }
+                }""",
+                tab,
+            )
+            page.wait_for_timeout(600)
+            opened = page.evaluate(
+                """(ph) => {
+                    const inp = [...document.querySelectorAll('input')].find(e => e.placeholder === ph);
+                    if (!inp) return false;
+                    inp.scrollIntoView({block: 'center'});
+                    inp.click();
+                    inp.focus();
+                    return true;
+                }""",
+                placeholder,
+            )
+            if not opened:
+                return False, "找不到" + tab + "下拉框"
+            page.wait_for_timeout(1200)
+            picked = page.evaluate(
+                """(text) => {
+                    const popups = [...document.querySelectorAll('.el-select-dropdown')]
+                        .filter(e => e.offsetParent !== null && e.getBoundingClientRect().height > 4);
+                    for (const popup of popups) {
+                        const items = [...popup.querySelectorAll('.el-select-dropdown__item')]
+                            .filter(e => e.offsetParent !== null && e.getBoundingClientRect().height > 4);
+                        const hit = items.find(e => (e.innerText || '').trim() === text);
+                        if (hit) { hit.click(); return true; }
+                    }
+                    return false;
+                }""",
+                value,
+            )
+            if not picked:
+                try:
+                    page.keyboard.press("Escape")
+                except Exception:  # noqa: BLE001
+                    pass
+                return False, "未找到可选的" + tab + "：" + value
+            page.wait_for_timeout(700)
+            read_back = str(
+                page.evaluate(
+                    """(ph) => {
+                        const inp = [...document.querySelectorAll('input')].find(e => e.placeholder === ph);
+                        return inp ? (inp.value || '') : '';
+                    }""",
+                    placeholder,
+                )
+                or ""
+            )
+            return (read_back == value), ("" if read_back == value else "回读不一致：" + read_back)
+        except Exception as exc:  # noqa: BLE001
+            return False, safe_error(exc, "选择" + tab + "失败")
+
     def _fill_form(self, page: Any, draft: dict[str, Any], cover_path: Path | None) -> dict[str, list[str]]:
         filled: list[str] = []
         skipped: list[str] = []
@@ -481,14 +775,20 @@ class CSDNAdapter(PlatformAdapter):
         tags = _text_list(draft.get("tags"))
         columns = _text_list(draft.get("categories"))
         summary = str(draft.get("summary") or "").strip()
+        settings = draft.get("platform_settings") if isinstance(draft.get("platform_settings"), dict) else {}
+        mode = str(settings.get("csdn_publish_mode") or "publish").strip().lower()
+        is_draft_mode = mode == "draft"
 
-        got_tags = self._select_tags(page, tags)
-        got_set = {item.strip().lower() for item in got_tags}
-        missing_tags = [item for item in tags[:8] if item.strip().lower() not in got_set]
-        if got_tags and not missing_tags:
-            filled.append("文章标签=" + ",".join(got_tags))
+        if tags or not is_draft_mode:
+            got_tags = self._select_tags(page, tags)
+            got_set = {item.strip().lower() for item in got_tags}
+            missing_tags = [item for item in tags[:8] if item.strip().lower() not in got_set]
+            if got_tags and not missing_tags:
+                filled.append("文章标签=" + ",".join(got_tags))
+            else:
+                failed.append("文章标签（实得：" + (",".join(got_tags) or "无") + "）")
         else:
-            failed.append("文章标签（实得：" + (",".join(got_tags) or "无") + "）")
+            skipped.append("文章标签（草稿可不填）")
 
         if cover_path is not None:
             cover_ok, cover_err = self._upload_cover(page, cover_path)
@@ -496,53 +796,63 @@ class CSDNAdapter(PlatformAdapter):
         else:
             skipped.append("添加封面")
 
-        try:
-            set_summary = page.evaluate(
-                """(text) => {
-                    const scope = document.querySelector('.modal__inner-2')
-                        || document.querySelector('.modal__publish-article') || document;
-                    const ta = scope.querySelector('textarea.el-textarea__inner');
-                    if (!ta) return false;
-                    const setter = Object.getOwnPropertyDescriptor(
-                        window.HTMLTextAreaElement.prototype, 'value').set;
-                    setter.call(ta, text);
-                    ta.dispatchEvent(new Event('input', {bubbles: true}));
-                    ta.dispatchEvent(new Event('change', {bubbles: true}));
-                    return true;
-                }""",
-                summary,
-            )
-            page.wait_for_timeout(900)
-            read_summary = str(
-                page.evaluate(
-                    """() => { const scope = document.querySelector('.modal__inner-2')
-                        || document.querySelector('.modal__publish-article') || document;
+        if not summary and is_draft_mode:
+            skipped.append("文章摘要（草稿可不填）")
+        else:
+            try:
+                set_summary = page.evaluate(
+                    """(text) => {
+                        const scope = document.querySelector('.modal__inner-2')
+                            || document.querySelector('.modal__publish-article') || document;
                         const ta = scope.querySelector('textarea.el-textarea__inner');
-                        return ta ? (ta.value || '') : ''; }"""
+                        if (!ta) return false;
+                        const setter = Object.getOwnPropertyDescriptor(
+                            window.HTMLTextAreaElement.prototype, 'value').set;
+                        setter.call(ta, text);
+                        ta.dispatchEvent(new Event('input', {bubbles: true}));
+                        ta.dispatchEvent(new Event('change', {bubbles: true}));
+                        return true;
+                    }""",
+                    summary,
                 )
-                or ""
-            )
-            if set_summary and read_summary.strip() == summary.strip():
-                filled.append("文章摘要")
-            else:
-                failed.append("文章摘要（回读不一致）")
-        except Exception as exc:  # noqa: BLE001
-            failed.append("文章摘要（" + safe_error(exc) + "）")
+                page.wait_for_timeout(900)
+                read_summary = str(
+                    page.evaluate(
+                        """() => { const scope = document.querySelector('.modal__inner-2')
+                            || document.querySelector('.modal__publish-article') || document;
+                            const ta = scope.querySelector('textarea.el-textarea__inner');
+                            return ta ? (ta.value || '') : ''; }"""
+                    )
+                    or ""
+                )
+                if set_summary and read_summary.strip() == summary.strip():
+                    filled.append("文章摘要")
+                else:
+                    failed.append("文章摘要（回读不一致）")
+            except Exception as exc:  # noqa: BLE001
+                failed.append("文章摘要（" + safe_error(exc) + "）")
 
         column = columns[0] if columns else ""
         if column:
             try:
                 hit = page.evaluate(
                     """(val) => {
-                        const checks = document.querySelectorAll('input.tag__option-chk');
+                        const checks = [...document.querySelectorAll('input.tag__option-chk')];
+                        const clickBox = (c) => {
+                            const box = c.closest('label') || c.parentElement;
+                            if (box) box.click(); else c.click();
+                        };
+                        // The editor may restore an autosaved selection; clear any
+                        // other checked column first and only toggle the target
+                        // when it is not already selected (clicking a checked
+                        // checkbox would uncheck it).
                         for (const c of checks) {
-                            if ((c.value || '') === val) {
-                                const label = c.closest('label') || c.parentElement;
-                                if (label) label.click(); else c.click();
-                                return true;
-                            }
+                            if ((c.value || '') !== val && c.checked) clickBox(c);
                         }
-                        return false;
+                        const target = checks.find(c => (c.value || '') === val);
+                        if (!target) return false;
+                        if (!target.checked) clickBox(target);
+                        return true;
                     }""",
                     column,
                 )
@@ -558,6 +868,8 @@ class CSDNAdapter(PlatformAdapter):
                 (filled.append("分类专栏=" + column) if (hit and picked) else failed.append("分类专栏（未选中 " + column + "）"))
             except Exception as exc:  # noqa: BLE001
                 failed.append("分类专栏（" + safe_error(exc) + "）")
+        elif is_draft_mode:
+            skipped.append("分类专栏（草稿可不填）")
         else:
             failed.append("分类专栏（未填写）")
 
@@ -615,32 +927,143 @@ class CSDNAdapter(PlatformAdapter):
         except Exception as exc:  # noqa: BLE001
             failed.append("文章类型（" + safe_error(exc) + "）")
 
+        if article_type != "original":
+            try:
+                authorized = page.evaluate(
+                    """() => {
+                        const cb = document.getElementById('chkAuthorized');
+                        if (!cb) return null;
+                        const label = cb.closest('label') || document.querySelector('label[for="chkAuthorized"]');
+                        if (!cb.checked) {
+                            if (label) label.click(); else cb.click();
+                        }
+                        return cb.checked;
+                    }"""
+                )
+                if authorized is True:
+                    filled.append("原文授权=已确认")
+                elif authorized is None:
+                    failed.append("原文授权（找不到授权确认复选框）")
+                else:
+                    failed.append("原文授权（未勾选）")
+            except Exception as exc:  # noqa: BLE001
+                failed.append("原文授权（" + safe_error(exc) + "）")
+
+        declaration = str(settings.get("csdn_declaration") or "none").strip()
+        declaration_label = _DECLARATION_LABELS.get(declaration, _DECLARATION_LABELS["none"])
+        decl_ok, decl_err = self._set_csdn_select_label(
+            page, ".creation-statement-select", declaration_label
+        )
+        if decl_ok:
+            filled.append("创作声明=" + declaration_label)
+        else:
+            failed.append("创作声明（" + (decl_err or "未选中") + "）")
+
+        template = str(settings.get("csdn_template") or "simple").strip()
+        template_label = _TEMPLATE_LABELS.get(template, _TEMPLATE_LABELS["simple"])
+        try:
+            template_result = page.evaluate(
+                """(labelText) => {
+                    const radios = [...document.querySelectorAll('input[type=radio][id^="article-template-"]')];
+                    let target = null;
+                    let targetLabel = null;
+                    for (const r of radios) {
+                        const l = document.querySelector(`label[for="${r.id}"]`);
+                        const text = l ? (l.innerText || '').trim() : '';
+                        if (text.startsWith(labelText)) { target = r; targetLabel = l; break; }
+                    }
+                    if (!target) return {ok: false, reason: 'not_found'};
+                    if (target.disabled) return {ok: false, reason: 'disabled'};
+                    if (targetLabel) targetLabel.click(); else target.click();
+                    if (!target.checked) target.click();
+                    return {ok: !!target.checked, reason: ''};
+                }""",
+                template_label,
+            )
+            if template_result and template_result.get("ok"):
+                filled.append("文章模板=" + template_label)
+            elif template_result and template_result.get("reason") == "disabled":
+                failed.append("文章模板（" + template_label + "当前账号不可用）")
+            else:
+                failed.append("文章模板（未选中 " + template_label + "）")
+        except Exception as exc:  # noqa: BLE001
+            failed.append("文章模板（" + safe_error(exc) + "）")
+
+        multi_enabled = bool(settings.get("csdn_multi_platform", False))
+        multi_id = "multiPlatformPublishYes" if multi_enabled else "multiPlatformPublishNo"
+        multi_label = "是" if multi_enabled else "否"
+        try:
+            multi_result = page.evaluate(
+                """(id) => {
+                    const inp = document.getElementById(id);
+                    if (!inp) return false;
+                    const label = document.querySelector(`label[for="${id}"]`);
+                    if (label) label.click(); else if (!inp.checked) inp.click();
+                    return !!inp.checked;
+                }""",
+                multi_id,
+            )
+            if multi_result:
+                filled.append("多平台发布=" + multi_label)
+            else:
+                failed.append("多平台发布（未选中 " + multi_label + "）")
+            page.wait_for_timeout(500)
+        except Exception as exc:  # noqa: BLE001
+            failed.append("多平台发布（" + safe_error(exc) + "）")
+
+        gitcode_enabled = bool(settings.get("csdn_gitcode_backup", False))
         try:
             backup_state = page.evaluate(
-                """() => {
-                    for (const l of document.querySelectorAll('label, span')) {
-                        if (!(l.innerText || '').includes('同时备份到GitCode')) continue;
-                        const cb = l.querySelector('input[type=checkbox]')
-                            || (l.previousElementSibling
-                                && l.previousElementSibling.querySelector
-                                && l.previousElementSibling.querySelector('input[type=checkbox]'));
+                """(wanted) => {
+                    const labels = [...document.querySelectorAll('label.el-checkbox, label, span')]
+                        .filter(l => (l.innerText || '').includes('同时备份到GitCode'));
+                    for (const l of labels) {
+                        const holder = l.closest('label.el-checkbox') || l;
+                        const cb = holder.querySelector('input[type=checkbox]');
                         if (!cb) continue;
-                        if (cb.checked) l.click();
+                        const clickable = cb.closest('label') || holder;
+                        if (cb.checked !== wanted) clickable.click();
                         return cb.checked;
                     }
                     return null;
-                }"""
+                }""",
+                gitcode_enabled,
             )
             if backup_state is None:
-                skipped.append("文章备份（账号未开通 GitCode 备份）")
-            elif backup_state is False:
-                filled.append("文章备份=关闭")
+                if gitcode_enabled:
+                    failed.append("文章备份（账号未开通 GitCode 备份）")
+                else:
+                    skipped.append("文章备份（账号未开通 GitCode 备份）")
+            elif backup_state is gitcode_enabled:
+                filled.append("文章备份=" + ("开启 GitCode 备份" if gitcode_enabled else "关闭"))
             else:
-                failed.append("文章备份（GitCode 备份未关闭）")
+                failed.append("文章备份（GitCode 备份状态未生效）")
         except Exception as exc:  # noqa: BLE001
             failed.append("文章备份（" + safe_error(exc) + "）")
 
-        access = str(draft.get("access") or "public")
+        access = str(draft.get("access") or "public").strip().lower()
+        activity = str(settings.get("csdn_activity") or "").strip()
+        topic = str(settings.get("csdn_topic") or "").strip()
+        if article_type == "original" and access == "public":
+            if activity:
+                act_ok, act_err = self._select_csdn_activity_or_topic(
+                    page, "活动", "请选择创作活动", activity
+                )
+                if act_ok:
+                    filled.append("创作活动=" + activity)
+                else:
+                    failed.append("创作活动（" + (act_err or "未选中") + "）")
+            elif topic:
+                topic_ok, topic_err = self._select_csdn_activity_or_topic(
+                    page, "话题", "请选择创作话题", topic
+                )
+                if topic_ok:
+                    filled.append("创作话题=" + topic)
+                else:
+                    failed.append("创作话题（" + (topic_err or "未选中") + "）")
+        elif activity or topic:
+            skipped.append("创作活动/话题（仅原创且全部可见时可用）")
+
         label = _ACCESS_LABELS.get(access, "全部可见")
         try:
             visibility_ok = page.evaluate(
@@ -660,21 +1083,97 @@ class CSDNAdapter(PlatformAdapter):
         except Exception as exc:  # noqa: BLE001
             failed.append("可见范围（" + safe_error(exc) + "）")
 
-        try:
-            multi_ok = page.evaluate(
-                """() => {
-                    const inp = document.getElementById('multiPlatformPublishNo');
-                    if (!inp) return false;
-                    const label = document.querySelector('label[for="multiPlatformPublishNo"]');
-                    if (label) label.click(); else inp.click();
-                    return inp.checked;
-                }"""
-            )
-            if multi_ok:
-                filled.append("多平台发布=否")
-        except Exception:  # noqa: BLE001
-            pass
         return {"filled": filled, "skipped": skipped, "failed": failed}
+
+    def _fill_scheduled_time(self, page: Any, publish_at: str) -> tuple[bool, str]:
+        try:
+            local = page.evaluate(
+                """(iso) => {
+                    const d = new Date(iso);
+                    if (isNaN(d.getTime())) return null;
+                    const p = (n) => String(n).padStart(2, '0');
+                    return {
+                        date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`,
+                        time: `${p(d.getHours())}:${p(d.getMinutes())}`,
+                    };
+                }""",
+                publish_at,
+            )
+            if not local or not local.get("date") or not local.get("time"):
+                return False, "定时发布时间解析失败"
+            page.evaluate(
+                """() => { const b = [...document.querySelectorAll('.modal__inner-2 button, .modal__publish-article button')]
+                    .find(x => (x.innerText || '').trim() === '定时发布');
+                    if (b) { b.scrollIntoView({block: 'center'}); b.click(); } }"""
+            )
+            page.wait_for_selector(".publish-timer-dialog", timeout=8000)
+            page.wait_for_timeout(700)
+            date_input = page.locator('.publish-timer-dialog input[placeholder="选择日期"]').first
+            date_input.click()
+            page.wait_for_timeout(400)
+            date_input.fill(str(local["date"]))
+            page.keyboard.press("Enter")
+            page.wait_for_timeout(900)
+            time_input = page.locator('.publish-timer-dialog input[placeholder="选择时间"]').first
+            time_input.click()
+            page.wait_for_timeout(700)
+            picked = page.evaluate(
+                """(t) => {
+                    const items = [...document.querySelectorAll('.time-select-item')]
+                        .filter(e => e.offsetParent !== null && (e.innerText || '').trim() === t);
+                    if (!items.length) return false;
+                    items[0].scrollIntoView({block: 'center'});
+                    items[0].click();
+                    return true;
+                }""",
+                str(local["time"]),
+            )
+            if not picked:
+                return False, "找不到定时发布时间选项：" + str(local["time"])
+            page.wait_for_timeout(700)
+            values = page.evaluate(
+                """() => [...document.querySelectorAll('.publish-timer-dialog input')]
+                    .map(i => ({placeholder: i.placeholder, value: i.value || '', disabled: !!i.disabled}))"""
+            )
+            date_value = next((v["value"] for v in values if v["placeholder"] == "选择日期"), "")
+            time_value = next((v["value"] for v in values if v["placeholder"] == "选择时间"), "")
+            if date_value != local["date"] or time_value != local["time"]:
+                return False, f"定时时间回读不一致：{date_value} {time_value}"
+            return True, ""
+        except Exception as exc:  # noqa: BLE001
+            return False, safe_error(exc, "填写定时发布时间失败")
+
+    def _verify_saved_draft(self, page: Any, edit_url: str, title: str) -> dict[str, Any]:
+        result: dict[str, Any] = {"ok": False, "title": "", "detail": ""}
+        try:
+            page.goto(edit_url, wait_until="domcontentloaded", timeout=60000)
+            page.wait_for_selector('pre.editor__inner[contenteditable="true"]', timeout=30000)
+            page.wait_for_timeout(1800)
+            shown = ""
+            try:
+                shown = str(
+                    page.evaluate(
+                        """() => {
+                            const disp = document.querySelector('.article-bar__title-display');
+                            if (disp && (disp.innerText || '').trim()) return disp.innerText.trim();
+                            const inp = document.querySelector('.article-bar__title--input');
+                            return inp ? (inp.value || '') : '';
+                        }"""
+                    )
+                    or ""
+                ).strip()
+            except Exception:  # noqa: BLE001
+                shown = ""
+            result["title"] = shown
+            if _norm(title) and _norm(shown) and _norm(title) not in _norm(shown) and _norm(shown) not in _norm(title):
+                result["detail"] = f"草稿标题回读不一致：{shown}"
+                return result
+            result["ok"] = True
+            result["detail"] = "CSDN 草稿已保存，并已回读编辑器确认"
+            return result
+        except Exception as exc:  # noqa: BLE001
+            result["detail"] = safe_error(exc, "CSDN 草稿回读失败")
+            return result
 
     # ---------------- publish ----------------
 
@@ -685,6 +1184,9 @@ class CSDNAdapter(PlatformAdapter):
         title = str(draft.get("title") or "").strip()
         content = str(draft.get("content_md") or "")
         cover = str(draft.get("featured_image") or "").strip()
+        settings = draft.get("platform_settings") if isinstance(draft.get("platform_settings"), dict) else {}
+        mode = str(settings.get("csdn_publish_mode") or "publish").strip().lower()
+        publish_at = str(draft.get("publish_at") or "").strip()
         warnings: list[str] = []
         try:
             with tempfile.TemporaryDirectory(prefix="harbor-csdn-cover-") as cover_dir:
@@ -693,8 +1195,10 @@ class CSDNAdapter(PlatformAdapter):
                     cover_path = _download_cover(cover, Path(cover_dir))
                     if cover_path is None:
                         return _failure(draft, "封面远程地址下载失败，请改用本地图片")
-                else:
+                elif cover:
                     cover_path = Path(cover)
+                elif mode != "draft":
+                    return _failure(draft, "缺少封面图片")
                 with open_page(self.id) as page:
                     page.goto(_EDITOR_URL, wait_until="domcontentloaded", timeout=60000)
                     page.wait_for_selector('pre.editor__inner[contenteditable="true"]', timeout=30000)
@@ -735,10 +1239,81 @@ class CSDNAdapter(PlatformAdapter):
                     if form["failed"]:
                         return _failure(draft, "发布设置未填好，已中止：" + "；".join(form["failed"]))
                     warnings.extend("跳过设置：" + item for item in form["skipped"])
+                    common_fields = {
+                        "title": title,
+                        "tags": _text_list(draft.get("tags")),
+                        "categories": _text_list(draft.get("categories")),
+                        "summary": str(draft.get("summary") or ""),
+                        "featured_image": cover,
+                        "article_type": str(draft.get("article_type") or "original").strip().lower(),
+                        "source_url": str(draft.get("source_url") or "").strip(),
+                        "access": str(draft.get("access") or "public").strip().lower(),
+                        "platform_settings": dict(settings),
+                        "publish_mode": mode,
+                        "settings_filled": form["filled"],
+                    }
+                    cookies = page.context.cookies()
+                    username = next((c.get("value") for c in cookies if c.get("name") == "UserName" and c.get("value")), "")
 
-                    clicked = page.evaluate("() => { const b = document.querySelector('button.btn-b-red.ml16'); if (b) { b.click(); return true; } return false; }")
-                    if not clicked:
-                        return _failure(draft, "找不到发布弹窗的确认发布按钮")
+                    if mode == "draft":
+                        saved_clicked = page.evaluate(
+                            """() => {
+                                const b = [...document.querySelectorAll('.modal__inner-2 button, .modal__publish-article button')]
+                                    .find(x => (x.innerText || '').trim() === '保存为草稿');
+                                if (b) { b.click(); return true; }
+                                return false;
+                            }"""
+                        )
+                        if not saved_clicked:
+                            return _failure(draft, "找不到保存为草稿按钮")
+                        article_id = ""
+                        deadline = time.time() + 35
+                        while time.time() < deadline:
+                            page.wait_for_timeout(1000)
+                            match = re.search(r"[?&]articleId=(\d+)", page.url or "")
+                            if match:
+                                article_id = match.group(1)
+                                break
+                        if not article_id:
+                            return _failure(draft, "保存草稿未完成：未返回文章 ID，请到 CSDN 创作中心核对是否已生成草稿")
+                        edit_url = _EDITOR_URL_WITH_ID.format(post_id=article_id)
+                        verification = self._verify_saved_draft(page, edit_url, title)
+                        status = "published" if verification.get("ok") else "verification_failed"
+                        if not verification.get("ok"):
+                            warnings.append("草稿已保存但回读未通过：" + str(verification.get("detail") or ""))
+                        return {
+                            "ok": verification.get("ok", False),
+                            "status": status,
+                            "post_id": article_id,
+                            "post_type": "article",
+                            "url": edit_url,
+                            "edit_url": edit_url,
+                            "draft": True,
+                            "published": False,
+                            "fields": {**common_fields, "draft": True},
+                            "uploaded_images": [],
+                            "warnings": warnings,
+                            "verification": verification,
+                            "error": None if verification.get("ok") else "草稿保存后回读未通过",
+                        }
+
+                    if mode == "scheduled":
+                        time_ok, time_err = self._fill_scheduled_time(page, publish_at)
+                        if not time_ok:
+                            return _failure(draft, time_err or "填写定时发布时间失败")
+                        confirm_clicked = page.evaluate(
+                            """() => {
+                                const b = document.querySelector('.publish-timer-dialog .dialog-footer button.btn-b-red');
+                                if (b) { b.click(); return true; }
+                                return false;
+                            }"""
+                        )
+                        if not confirm_clicked:
+                            return _failure(draft, "找不到定时发布确认按钮")
+                    else:
+                        clicked = page.evaluate("() => { const b = document.querySelector('button.btn-b-red.ml16'); if (b) { b.click(); return true; } return false; }")
+                        if not clicked:
+                            return _failure(draft, "找不到发布弹窗的确认发布按钮")
 
                     article_id = ""
                     captcha = False
@@ -762,10 +1337,31 @@ class CSDNAdapter(PlatformAdapter):
                             return _failure(draft, "发布被 CSDN 验证码拦截，请人工完成验证后重试")
                         return _failure(draft, "发布未完成：未跳转到成功页，请到 CSDN 创作中心核对是否生成草稿")
 
-                    cookies = page.context.cookies()
-                    username = next((c.get("value") for c in cookies if c.get("name") == "UserName" and c.get("value")), "")
                     url = f"https://blog.csdn.net/{username}/article/details/{article_id}" if username else f"https://blog.csdn.net/article/details/{article_id}"
                     edit_url = _EDITOR_URL_WITH_ID.format(post_id=article_id)
+                    if mode == "scheduled":
+                        verification = {
+                            "ok": True,
+                            "url": url,
+                            "post_id": article_id,
+                            "detail": "CSDN 已接受定时发布，计划发布时间：" + publish_at,
+                        }
+                        warnings.append("文章已提交定时发布，将于 " + publish_at + " 自动公开；到点前勿重复发布")
+                        return {
+                            "ok": True,
+                            "status": "published",
+                            "post_id": article_id,
+                            "post_type": "article",
+                            "url": url,
+                            "edit_url": edit_url,
+                            "draft": False,
+                            "published": True,
+                            "fields": {**common_fields, "publish_at": publish_at, "scheduled": True},
+                            "uploaded_images": [],
+                            "warnings": warnings,
+                            "verification": verification,
+                            "error": None,
+                        }
                     verification = self._verify_in_page(page, article_id, url, draft, tags_expected=True)
                     status = "verified" if verification.get("ok") else "verification_failed"
                     if not verification.get("ok"):
@@ -781,16 +1377,7 @@ class CSDNAdapter(PlatformAdapter):
                         "edit_url": edit_url,
                         "draft": False,
                         "published": True,
-                        "fields": {
-                            "title": title,
-                            "tags": _text_list(draft.get("tags")),
-                            "categories": _text_list(draft.get("categories")),
-                            "summary": str(draft.get("summary") or ""),
-                            "featured_image": cover,
-                            "article_type": str(draft.get("article_type") or "original").strip().lower(),
-                            "source_url": str(draft.get("source_url") or "").strip(),
-                            "settings_filled": form["filled"],
-                        },
+                        "fields": common_fields,
                         "uploaded_images": [],
                         "warnings": warnings,
                         "verification": verification,

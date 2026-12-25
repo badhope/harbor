@@ -24,12 +24,14 @@ function verificationFailures(record: Publication): string[] {
 }
 
 function statusLabel(
-  status: PublicationStatus,
+  record: Publication,
   pt: ReturnType<typeof useI18n>["t"]["publishing"],
 ): string {
-  if (status === "verified") return pt.statusVerified;
-  if (status === "verification_failed") return pt.statusVerificationFailed;
-  if (status === "published") return pt.statusPublished;
+  if (record.draft) return pt.statusDraft;
+  if (record.fields?.publish_mode === "scheduled") return pt.statusScheduled;
+  if (record.status === "verified") return pt.statusVerified;
+  if (record.status === "verification_failed") return pt.statusVerificationFailed;
+  if (record.status === "published") return pt.statusPublished;
   return pt.statusFailed;
 }
 
@@ -113,8 +115,16 @@ export function PublishingHistory({
         <div className="relative mt-6 space-y-4 before:absolute before:top-3 before:bottom-3 before:left-[7px] before:w-px before:bg-[var(--harbor-border)]">
           {publications.map((record) => {
             const failures = verificationFailures(record);
-            const canRecheck = Boolean(record.post_id);
-            const tone = statusTone(record.status);
+            const scheduled = record.fields?.publish_mode === "scheduled";
+            const canRecheck = Boolean(record.post_id) && !record.draft && !scheduled;
+            const tone =
+              record.draft || scheduled
+                ? {
+                    badge: "bg-[#c7a86a]/20 text-[#846425]",
+                    dot: "bg-[#c7a86a]",
+                    icon: <Clock3 className="size-4" />,
+                  }
+                : statusTone(record.status);
             return (
               <article key={record.id} className="relative pl-8">
                 <span
@@ -132,7 +142,7 @@ export function PublishingHistory({
                           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium ${tone.badge}`}
                         >
                           {tone.icon}
-                          {statusLabel(record.status, pt)}
+                          {statusLabel(record, pt)}
                         </span>
                       </div>
                       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-[var(--harbor-muted-fg)]">

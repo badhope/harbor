@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -516,3 +517,102 @@ def test_draft_article_type_and_source_url_roundtrip_and_legacy_defaults(client:
         headers=_headers(),
     )
     assert invalid.status_code == 422
+
+
+def test_draft_platform_settings_password_and_vip_roundtrip(client: TestClient):
+    created = client.post(
+        "/api/publishing/drafts",
+        json={
+            "platform": "csdn",
+            "title": "CSDN 选项保存",
+            "content_md": "正文",
+            "article_type": "repost",
+            "source_url": "https://example.com/source",
+            "password": "cnblogs-pass",
+            "access": "public",
+            "publish_at": "2026-12-26T01:00:00Z",
+            "platform_settings": {
+                "csdn_declaration": "ai_assisted",
+                "csdn_template": "default",
+                "csdn_source_authorized": True,
+                "csdn_multi_platform": False,
+                "csdn_gitcode_backup": True,
+                "csdn_publish_mode": "scheduled",
+                "csdn_activity": " 某活动 ",
+                "csdn_topic": "某话题",
+                "juejin_topic": "AI 编程",
+                "cnblogs_draft": True,
+                "metaweblog_post_status": "draft",
+            },
+        },
+        headers=_headers(),
+    )
+    assert created.status_code == 201, created.text
+    draft = created.json()
+    assert draft["password"] == "cnblogs-pass"
+    assert draft["platform_settings"]["csdn_activity"] == "某活动"
+    assert draft["platform_settings"]["csdn_source_authorized"] is True
+    assert draft["platform_settings"]["csdn_publish_mode"] == "scheduled"
+    assert draft["platform_settings"]["metaweblog_post_status"] == "draft"
+
+    updated = client.put(
+        f"/api/publishing/drafts/{draft['id']}",
+        json={
+            "access": "vip",
+            "platform_settings": {"csdn_template": "simple", "csdn_gitcode_backup": False},
+            "expected_revision": 1,
+        },
+        headers=_headers(),
+    )
+    assert updated.status_code == 200, updated.text
+    data = updated.json()
+    assert data["access"] == "vip"
+    assert data["platform_settings"] == {
+        "csdn_template": "simple",
+        "csdn_gitcode_backup": False,
+    }
+
+    restored = client.post(
+        f"/api/publishing/drafts/{draft['id']}/versions/1/restore",
+        json={"expected_revision": 2},
+        headers=_headers(),
+    )
+    assert restored.status_code == 200, restored.text
+    restored_data = restored.json()
+    assert restored_data["password"] == "cnblogs-pass"
+    assert restored_data["platform_settings"]["csdn_declaration"] == "ai_assisted"
+    assert restored_data["access"] == "public"
+
+
+def test_draft_rejects_unknown_platform_setting_and_defaults_for_legacy_drafts(client: TestClient):
+    rejected = client.post(
+        "/api/publishing/drafts",
+        json={"title": "坏选项", "platform_settings": {"unknown_key": "x"}},
+        headers=_headers(),
+    )
+    assert rejected.status_code == 422
+
+    bad_enum = client.post(
+        "/api/publishing/drafts",
+        json={"title": "坏枚举", "platform_settings": {"csdn_template": "nope"}},
+        headers=_headers(),
+    )
+    assert bad_enum.status_code == 422
+
+    bad_type = client.post(
+        "/api/publishing/drafts",
+        json={"title": "坏类型", "platform_settings": {"csdn_multi_platform": "yes"}},
+        headers=_headers(),
+    )
+    assert bad_type.status_code == 422
+
+    created = client.post("/api/publishing/drafts", json={"title": "旧草稿"}, headers=_headers())
+    draft_id = created.json()["id"]
+    path = publishing_user_root("user-a") / "drafts" / f"{draft_id}.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data.pop("platform_settings", None)
+    data.pop("password", None)
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    loaded = client.get(f"/api/publishing/drafts/{draft_id}", headers=_headers()).json()
+    assert loaded["platform_settings"] == {}
+    assert loaded["password"] == ""

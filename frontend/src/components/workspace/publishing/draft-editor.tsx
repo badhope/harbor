@@ -27,6 +27,7 @@ import type {
   PublishingDraft,
   PublishingDraftInput,
   PublishingPlatform,
+  PublishingPlatformSettings,
   PublishingPreflight,
 } from "@/core/publishing/types";
 
@@ -74,6 +75,7 @@ export function payloadFromEditorState(
     type: state.type,
     article_type: state.article_type,
     source_url: state.source_url,
+    password: state.password,
     is_aigc: state.is_aigc,
     access: state.access,
     display_on_home: state.display_on_home,
@@ -83,7 +85,22 @@ export function payloadFromEditorState(
     in_site_candidate: state.in_site_candidate,
     in_site_home: state.in_site_home,
     publish_at: state.publish_at,
+    platform_settings: state.platform_settings ?? {},
   };
+}
+
+function toLocalDateTimeInput(value: string | null): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 16);
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function fromLocalDateTimeInput(value: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toISOString();
 }
 
 function Field({
@@ -96,7 +113,7 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="block space-y-2.5">
+    <label className="block min-w-0 space-y-2.5">
       <span className="block text-[16px] font-medium text-[var(--harbor-ink)]">
         {label}
       </span>
@@ -131,6 +148,42 @@ function ToggleRow({
         onCheckedChange={onCheckedChange}
         disabled={disabled}
         aria-label={label}
+      />
+    </div>
+  );
+}
+
+function ToggleOption({
+  label,
+  hint,
+  checked,
+  onCheckedChange,
+  disabled,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onCheckedChange: (value: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 rounded-[18px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)] p-4">
+      <div className="min-w-0">
+        <p className="text-[16px] font-medium leading-7 text-[var(--harbor-ink)]">
+          {label}
+        </p>
+        {hint ? (
+          <p className="mt-1 text-[14px] leading-6 text-[var(--harbor-muted-fg)]">
+            {hint}
+          </p>
+        ) : null}
+      </div>
+      <Switch
+        checked={checked}
+        onCheckedChange={onCheckedChange}
+        disabled={disabled}
+        aria-label={label}
+        className="mt-1 shrink-0"
       />
     </div>
   );
@@ -253,7 +306,111 @@ export function PublishingDraftEditor({
   const hasCover = isCNBlogs || isCSDN || isJuejin;
   const hasCollections = isCNBlogs || isJuejin;
   const hasSlug = isCNBlogs || isMetaweblog;
-  const hasAccess = !isJuejin;
+  const hasPlatformVisibility = isCNBlogs || isCSDN;
+  const settings = state.platform_settings ?? {};
+  const updateSetting = (
+    key: keyof PublishingPlatformSettings,
+    value: string | boolean,
+  ) => {
+    onChange({
+      platform_settings: { ...settings, [key]: value },
+    });
+  };
+  const csdnDeclaration =
+    typeof settings.csdn_declaration === "string" && settings.csdn_declaration
+      ? settings.csdn_declaration
+      : "none";
+  const csdnTemplate =
+    typeof settings.csdn_template === "string" && settings.csdn_template
+      ? settings.csdn_template
+      : "simple";
+  const csdnActivity =
+    typeof settings.csdn_activity === "string" ? settings.csdn_activity : "";
+  const csdnTopic =
+    typeof settings.csdn_topic === "string" ? settings.csdn_topic : "";
+  const csdnPublishMode =
+    typeof settings.csdn_publish_mode === "string" &&
+    settings.csdn_publish_mode
+      ? settings.csdn_publish_mode
+      : "publish";
+  const csdnCreativeAvailable =
+    isCSDN && state.article_type === "original" && state.access === "public";
+  const csdnActivityOptions = options?.extras?.csdn_activities ?? [];
+  const csdnTopicOptions = options?.extras?.csdn_topics ?? [];
+  const availableTemplateIds = new Set(
+    (options?.extras?.csdn_templates ?? []).map((item) => String(item.id)),
+  );
+  const juejinTopic =
+    typeof settings.juejin_topic === "string" ? settings.juejin_topic : "";
+  const metaweblogStatus =
+    typeof settings.metaweblog_post_status === "string" &&
+    settings.metaweblog_post_status
+      ? settings.metaweblog_post_status
+      : state.access === "private"
+        ? "draft"
+        : "publish";
+  const publishAtValue = toLocalDateTimeInput(state.publish_at);
+  const settingsSummary: string[] = [];
+  if (isCSDN) {
+    const declarationLabels: Record<string, string> = {
+      none: pt.csdnDeclarationNone,
+      ai_assisted: pt.csdnDeclarationAi,
+      network_curated: pt.csdnDeclarationNetwork,
+      personal_opinion: pt.csdnDeclarationOpinion,
+    };
+    const templateLabels: Record<string, string> = {
+      default: pt.csdnTemplateDefault,
+      simple: pt.csdnTemplateSimple,
+      mogrow: pt.csdnTemplateMogrow,
+    };
+    const publishModeLabels: Record<string, string> = {
+      publish: pt.csdnPublishModePublish,
+      draft: pt.csdnPublishModeDraft,
+      scheduled: pt.csdnPublishModeScheduled,
+    };
+    settingsSummary.push(
+      `${pt.csdnPublishModeLabel}：${publishModeLabels[csdnPublishMode] ?? pt.csdnPublishModePublish}`,
+      `${pt.csdnDeclarationLabel}：${declarationLabels[csdnDeclaration] ?? pt.csdnDeclarationNone}`,
+      `${pt.csdnTemplateLabel}：${templateLabels[csdnTemplate] ?? pt.csdnTemplateSimple}`,
+    );
+    if (csdnPublishMode === "scheduled" && state.publish_at) {
+      settingsSummary.push(
+        `${pt.csdnScheduledAtLabel}：${toLocalDateTimeInput(state.publish_at).replace("T", " ")}`,
+      );
+    }
+    if (state.article_type !== "original") {
+      settingsSummary.push(
+        `${pt.csdnSourceAuthorizedLabel}：${settings.csdn_source_authorized ? "✓" : "—"}`,
+      );
+    }
+    if (csdnCreativeAvailable && csdnActivity) {
+      settingsSummary.push(`${pt.csdnActivityLabel}：${csdnActivity}`);
+    }
+    if (csdnCreativeAvailable && csdnTopic) {
+      settingsSummary.push(`${pt.csdnTopicLabel}：${csdnTopic}`);
+    }
+    settingsSummary.push(
+      `${pt.csdnMultiPlatformLabel}：${settings.csdn_multi_platform ? "✓" : "—"}`,
+      `${pt.csdnGitcodeBackupLabel}：${settings.csdn_gitcode_backup ? "✓" : "—"}`,
+    );
+  } else if (isCNBlogs) {
+    settingsSummary.push(
+      `${pt.cnblogsPasswordLabel}：${state.password ? "✓" : "—"}`,
+      `${pt.cnblogsDraftLabel}：${settings.cnblogs_draft ? "✓" : "—"}`,
+    );
+    if (state.publish_at) {
+      settingsSummary.push(`${pt.publishAtLabel}：${toLocalDateTimeInput(state.publish_at).replace("T", " ")}`);
+    }
+  } else if (isJuejin) {
+    if (juejinTopic) settingsSummary.push(`${pt.juejinTopicLabel}：${juejinTopic}`);
+  } else if (isMetaweblog) {
+    settingsSummary.push(
+      `${pt.metaweblogStatusLabel}：${metaweblogStatus === "draft" ? pt.metaweblogStatusDraft : pt.metaweblogStatusPublish}`,
+    );
+    if (state.publish_at) {
+      settingsSummary.push(`${pt.publishAtLabel}：${toLocalDateTimeInput(state.publish_at).replace("T", " ")}`);
+    }
+  }
   const summaryPlaceholder = isCSDN
     ? pt.summaryPlaceholderCSDN
     : isJuejin
@@ -534,7 +691,7 @@ export function PublishingDraftEditor({
                     ) : null}
                   </>
                 ) : null}
-                {hasAccess ? (
+                {hasPlatformVisibility ? (
                   <Field label={pt.accessLabel}>
                     <select
                       className={SELECT_CLASS}
@@ -542,15 +699,24 @@ export function PublishingDraftEditor({
                       onChange={(event) => onChange({ access: event.target.value as DraftAccess })}
                     >
                       <option value="public">{pt.accessPublic}</option>
-                      {!isCSDN ? <option value="login">{pt.accessLogin}</option> : null}
+                      {isCSDN ? (
+                        <>
+                          <option value="login">{pt.accessLoginCSDN}</option>
+                          <option value="vip" disabled={state.article_type !== "original"}>
+                            {pt.accessVipCSDN}
+                          </option>
+                        </>
+                      ) : (
+                        <option value="login">{pt.accessLogin}</option>
+                      )}
                       <option value="private">{pt.accessPrivate}</option>
                     </select>
                   </Field>
-                ) : (
+                ) : isJuejin ? (
                   <p className="rounded-[14px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)] px-4 py-3.5 text-[15px] leading-7 text-[var(--harbor-muted-fg)]">
                     {pt.juejinAccessNote}
                   </p>
-                )}
+                ) : null}
                 {hasSlug ? (
                   <Field label={pt.fieldSlug}>
                     <Input
@@ -760,6 +926,317 @@ export function PublishingDraftEditor({
             </div>
           </div>
 
+          {isCNBlogs ? (
+            <div className="rounded-[22px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)]/70 p-6">
+              <h3 className="text-[19px] font-semibold text-[var(--harbor-ink)]">
+                {pt.cnblogsOptions}
+              </h3>
+              <p className="mt-1.5 text-[14px] leading-6 text-[var(--harbor-muted-fg)]">
+                {pt.cnblogsOptionsHint}
+              </p>
+              <div className="mt-5 grid gap-5 md:grid-cols-2">
+                <Field label={pt.cnblogsPasswordLabel} hint={pt.cnblogsPasswordHint}>
+                  <Input
+                    type="password"
+                    value={state.password}
+                    onChange={(event) => onChange({ password: event.target.value })}
+                    placeholder={pt.cnblogsPasswordPlaceholder}
+                    maxLength={100}
+                    autoComplete="new-password"
+                    className={INPUT_CLASS}
+                  />
+                </Field>
+                <Field label={pt.publishAtLabel} hint={pt.publishAtHint}>
+                  <div className="flex min-w-0 flex-col gap-2.5 sm:flex-row">
+                    <Input
+                      type="datetime-local"
+                      value={publishAtValue}
+                      onChange={(event) =>
+                        onChange({ publish_at: fromLocalDateTimeInput(event.target.value) })
+                      }
+                      className={`${INPUT_CLASS} w-full min-w-0 flex-1`}
+                    />
+                    {state.publish_at ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => onChange({ publish_at: null })}
+                        className="h-12 w-full shrink-0 rounded-[14px] border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none sm:w-auto"
+                      >
+                        {pt.publishAtClear}
+                      </Button>
+                    ) : null}
+                  </div>
+                </Field>
+                <div className="md:col-span-2">
+                  <ToggleOption
+                    label={pt.cnblogsDraftLabel}
+                    hint={pt.cnblogsDraftHint}
+                    checked={Boolean(settings.cnblogs_draft)}
+                    onCheckedChange={(value) => updateSetting("cnblogs_draft", value)}
+                  />
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {isCSDN ? (
+            <div className="rounded-[22px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)]/70 p-6">
+              <h3 className="text-[19px] font-semibold text-[var(--harbor-ink)]">
+                {pt.csdnOptions}
+              </h3>
+              <p className="mt-1.5 text-[14px] leading-6 text-[var(--harbor-muted-fg)]">
+                {pt.csdnOptionsHint}
+              </p>
+              <div className="mt-5 grid gap-5 md:grid-cols-2">
+                <Field label={pt.csdnPublishModeLabel} hint={pt.csdnPublishModeHint}>
+                  <select
+                    className={SELECT_CLASS}
+                    value={csdnPublishMode}
+                    onChange={(event) =>
+                      updateSetting("csdn_publish_mode", event.target.value)
+                    }
+                  >
+                    <option value="publish">{pt.csdnPublishModePublish}</option>
+                    <option value="draft">{pt.csdnPublishModeDraft}</option>
+                    <option value="scheduled">{pt.csdnPublishModeScheduled}</option>
+                  </select>
+                </Field>
+                {csdnPublishMode === "scheduled" ? (
+                  <Field label={pt.csdnScheduledAtLabel} hint={pt.csdnScheduledAtHint}>
+                    <div className="flex min-w-0 flex-col gap-2.5 sm:flex-row">
+                      <Input
+                        type="datetime-local"
+                        step={900}
+                        value={publishAtValue}
+                        onChange={(event) =>
+                          onChange({
+                            publish_at: fromLocalDateTimeInput(event.target.value),
+                          })
+                        }
+                        className={`${INPUT_CLASS} w-full min-w-0 flex-1`}
+                      />
+                      {state.publish_at ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => onChange({ publish_at: null })}
+                          className="h-12 w-full shrink-0 rounded-[14px] border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none sm:w-auto"
+                        >
+                          {pt.publishAtClear}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </Field>
+                ) : null}
+                <Field label={pt.csdnDeclarationLabel}>
+                  <select
+                    className={SELECT_CLASS}
+                    value={csdnDeclaration}
+                    onChange={(event) => updateSetting("csdn_declaration", event.target.value)}
+                  >
+                    <option value="none">{pt.csdnDeclarationNone}</option>
+                    <option value="ai_assisted">{pt.csdnDeclarationAi}</option>
+                    <option value="network_curated">{pt.csdnDeclarationNetwork}</option>
+                    <option value="personal_opinion">{pt.csdnDeclarationOpinion}</option>
+                  </select>
+                </Field>
+                <Field label={pt.csdnTemplateLabel} hint={pt.csdnTemplateHint}>
+                  <select
+                    className={SELECT_CLASS}
+                    value={csdnTemplate}
+                    onChange={(event) => updateSetting("csdn_template", event.target.value)}
+                  >
+                    <option
+                      value="default"
+                      disabled={availableTemplateIds.size > 0 && !availableTemplateIds.has("default")}
+                    >
+                      {pt.csdnTemplateDefault}
+                    </option>
+                    <option
+                      value="simple"
+                      disabled={availableTemplateIds.size > 0 && !availableTemplateIds.has("simple")}
+                    >
+                      {pt.csdnTemplateSimple}
+                    </option>
+                    <option
+                      value="mogrow"
+                      disabled={availableTemplateIds.size > 0 && !availableTemplateIds.has("mogrow")}
+                    >
+                      {pt.csdnTemplateMogrow}
+                    </option>
+                  </select>
+                </Field>
+                <Field
+                  label={pt.csdnActivityLabel}
+                  hint={csdnCreativeAvailable ? pt.csdnActivityHint : pt.csdnCreativeUnavailableHint}
+                >
+                  <Input
+                    list="csdn-activity-options"
+                    value={csdnActivity}
+                    disabled={!csdnCreativeAvailable}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      onChange({
+                        platform_settings: {
+                          ...settings,
+                          csdn_activity: value,
+                          ...(value.trim() ? { csdn_topic: "" } : {}),
+                        },
+                      });
+                    }}
+                    placeholder={pt.csdnActivityPlaceholder}
+                    maxLength={100}
+                    className={INPUT_CLASS}
+                  />
+                  {csdnActivityOptions.length ? (
+                    <datalist id="csdn-activity-options">
+                      {csdnActivityOptions.map((item) => (
+                        <option key={`csdn-activity-${item.id ?? item.title}`} value={item.title} />
+                      ))}
+                    </datalist>
+                  ) : null}
+                </Field>
+                <Field
+                  label={pt.csdnTopicLabel}
+                  hint={csdnCreativeAvailable ? pt.csdnTopicHint : pt.csdnCreativeUnavailableHint}
+                >
+                  <Input
+                    list="csdn-topic-options"
+                    value={csdnTopic}
+                    disabled={!csdnCreativeAvailable}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      onChange({
+                        platform_settings: {
+                          ...settings,
+                          csdn_topic: value,
+                          ...(value.trim() ? { csdn_activity: "" } : {}),
+                        },
+                      });
+                    }}
+                    placeholder={pt.csdnTopicPlaceholder}
+                    maxLength={100}
+                    className={INPUT_CLASS}
+                  />
+                  {csdnTopicOptions.length ? (
+                    <datalist id="csdn-topic-options">
+                      {csdnTopicOptions.map((item) => (
+                        <option key={`csdn-topic-${item.id ?? item.title}`} value={item.title} />
+                      ))}
+                    </datalist>
+                  ) : null}
+                </Field>
+                {state.article_type !== "original" ? (
+                  <div className="md:col-span-2">
+                    <ToggleOption
+                      label={pt.csdnSourceAuthorizedLabel}
+                      hint={pt.csdnSourceAuthorizedHint}
+                      checked={Boolean(settings.csdn_source_authorized)}
+                      onCheckedChange={(value) =>
+                        updateSetting("csdn_source_authorized", value)
+                      }
+                    />
+                  </div>
+                ) : null}
+                <div className="grid gap-4 md:col-span-2 md:grid-cols-2">
+                  <ToggleOption
+                    label={pt.csdnMultiPlatformLabel}
+                    hint={pt.csdnMultiPlatformHint}
+                    checked={Boolean(settings.csdn_multi_platform)}
+                    onCheckedChange={(value) =>
+                      updateSetting("csdn_multi_platform", value)
+                    }
+                  />
+                  <ToggleOption
+                    label={pt.csdnGitcodeBackupLabel}
+                    hint={pt.csdnGitcodeBackupHint}
+                    checked={Boolean(settings.csdn_gitcode_backup)}
+                    onCheckedChange={(value) =>
+                      updateSetting("csdn_gitcode_backup", value)
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {isJuejin ? (
+            <div className="rounded-[22px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)]/70 p-6">
+              <h3 className="text-[19px] font-semibold text-[var(--harbor-ink)]">
+                {pt.juejinOptions}
+              </h3>
+              <p className="mt-1.5 text-[14px] leading-6 text-[var(--harbor-muted-fg)]">
+                {pt.juejinOptionsHint}
+              </p>
+              <div className="mt-5 max-w-2xl">
+                <Field label={pt.juejinTopicLabel} hint={pt.juejinTopicHint}>
+                  <Input
+                    value={juejinTopic}
+                    onChange={(event) => updateSetting("juejin_topic", event.target.value)}
+                    placeholder={pt.juejinTopicPlaceholder}
+                    maxLength={60}
+                    className={INPUT_CLASS}
+                  />
+                </Field>
+              </div>
+            </div>
+          ) : null}
+
+          {isMetaweblog ? (
+            <div className="rounded-[22px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)]/70 p-6">
+              <h3 className="text-[19px] font-semibold text-[var(--harbor-ink)]">
+                {pt.metaweblogOptions}
+              </h3>
+              <p className="mt-1.5 text-[14px] leading-6 text-[var(--harbor-muted-fg)]">
+                {pt.metaweblogOptionsHint}
+              </p>
+              <div className="mt-5 grid gap-5 md:grid-cols-2">
+                <Field label={pt.metaweblogStatusLabel} hint={pt.metaweblogStatusHint}>
+                  <select
+                    className={SELECT_CLASS}
+                    value={metaweblogStatus}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      onChange({
+                        platform_settings: {
+                          ...settings,
+                          metaweblog_post_status: value,
+                        },
+                        access: value === "draft" ? "private" : "public",
+                      });
+                    }}
+                  >
+                    <option value="publish">{pt.metaweblogStatusPublish}</option>
+                    <option value="draft">{pt.metaweblogStatusDraft}</option>
+                  </select>
+                </Field>
+                <Field label={pt.publishAtLabel} hint={pt.publishAtHint}>
+                  <div className="flex min-w-0 flex-col gap-2.5 sm:flex-row">
+                    <Input
+                      type="datetime-local"
+                      value={publishAtValue}
+                      onChange={(event) =>
+                        onChange({ publish_at: fromLocalDateTimeInput(event.target.value) })
+                      }
+                      className={`${INPUT_CLASS} w-full min-w-0 flex-1`}
+                    />
+                    {state.publish_at ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => onChange({ publish_at: null })}
+                        className="h-12 w-full shrink-0 rounded-[14px] border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none sm:w-auto"
+                      >
+                        {pt.publishAtClear}
+                      </Button>
+                    ) : null}
+                  </div>
+                </Field>
+              </div>
+            </div>
+          ) : null}
+
           <div className="flex items-start justify-between gap-5 rounded-[22px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)] p-6">
             <div>
               <p className="text-[17px] font-semibold text-[var(--harbor-ink)]">{pt.strictLabel}</p>
@@ -855,6 +1332,18 @@ export function PublishingDraftEditor({
             <p className="mt-1 text-[15px] text-[var(--harbor-muted-fg)]">
               {platformName} · {splitList(state.tagsText).length} tags · {splitList(state.categoriesText).length} categories
             </p>
+            {settingsSummary.length > 0 ? (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {settingsSummary.map((item) => (
+                  <span
+                    key={item}
+                    className="rounded-full border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)] px-3 py-1.5 text-[13px] leading-5 text-[var(--harbor-text-soft)]"
+                  >
+                    {item}
+                  </span>
+                ))}
+              </div>
+            ) : null}
             <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
               <Button
                 type="button"

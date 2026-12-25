@@ -57,6 +57,55 @@ _MIME_SUFFIXES = {
     "image/webp": ".webp",
     "image/bmp": ".bmp",
 }
+_PLATFORM_SETTING_BOOL_KEYS = {
+    "cnblogs_draft",
+    "csdn_source_authorized",
+    "csdn_multi_platform",
+    "csdn_gitcode_backup",
+}
+_PLATFORM_SETTING_ENUM_VALUES = {
+    "csdn_declaration": {"none", "ai_assisted", "network_curated", "personal_opinion"},
+    "csdn_template": {"default", "simple", "mogrow"},
+    "csdn_publish_mode": {"publish", "draft", "scheduled"},
+    "metaweblog_post_status": {"publish", "draft"},
+}
+_PLATFORM_SETTING_TEXT_KEYS = {
+    "csdn_activity": 100,
+    "csdn_topic": 100,
+    "juejin_topic": 60,
+}
+_PLATFORM_SETTING_KEYS = (
+    _PLATFORM_SETTING_BOOL_KEYS
+    | set(_PLATFORM_SETTING_ENUM_VALUES)
+    | set(_PLATFORM_SETTING_TEXT_KEYS)
+)
+
+
+def _clean_platform_settings(value: dict[str, Any]) -> dict[str, str | bool]:
+    cleaned: dict[str, str | bool] = {}
+    for raw_key, raw_value in value.items():
+        key = str(raw_key).strip()
+        if key not in _PLATFORM_SETTING_KEYS:
+            raise ValueError(f"不支持的平台选项：{key}")
+        if key in _PLATFORM_SETTING_BOOL_KEYS:
+            if not isinstance(raw_value, bool):
+                raise ValueError(f"平台选项 {key} 必须是开关值")
+            cleaned[key] = raw_value
+            continue
+        if not isinstance(raw_value, str):
+            raise ValueError(f"平台选项 {key} 必须是文本")
+        text = raw_value.strip()
+        if key in _PLATFORM_SETTING_ENUM_VALUES:
+            if text not in _PLATFORM_SETTING_ENUM_VALUES[key]:
+                raise ValueError(f"平台选项 {key} 的取值不受支持")
+            cleaned[key] = text
+            continue
+        limit = _PLATFORM_SETTING_TEXT_KEYS[key]
+        if len(text) > limit:
+            raise ValueError(f"平台选项 {key} 不能超过 {limit} 个字符")
+        if text:
+            cleaned[key] = text
+    return cleaned
 
 
 def _now() -> str:
@@ -99,8 +148,9 @@ class DraftFields(BaseModel):
     type: Literal["article", "post"] = "article"
     article_type: Literal["original", "repost", "translated"] = "original"
     source_url: str = Field(default="", max_length=1000)
+    password: str = Field(default="", max_length=100)
     is_aigc: bool = True
-    access: Literal["public", "login", "private"] = "public"
+    access: Literal["public", "login", "private", "vip"] = "public"
     display_on_home: bool = True
     allow_comments: bool = True
     rss: bool = True
@@ -108,6 +158,7 @@ class DraftFields(BaseModel):
     in_site_candidate: bool = False
     in_site_home: bool = False
     publish_at: str | None = Field(default=None, max_length=64)
+    platform_settings: dict[str, str | bool] = Field(default_factory=dict)
 
     @field_validator("platform")
     @classmethod
@@ -122,11 +173,16 @@ class DraftFields(BaseModel):
     def _validate_refs(cls, value: list[str], info: Any) -> list[str]:
         return _clean_string_list(value, field_name=str(info.field_name))
 
-    @field_validator("title", "summary", "slug", "site_category", "featured_image", "source_url", "content_md")
+    @field_validator("title", "summary", "slug", "site_category", "featured_image", "source_url", "password", "content_md")
     @classmethod
     def _strip_text(cls, value: str) -> str:
         # Preserve Markdown indentation/newlines in content; trim only edges.
         return value.strip() if value else ""
+
+    @field_validator("platform_settings")
+    @classmethod
+    def _validate_platform_settings(cls, value: dict[str, str | bool]) -> dict[str, str | bool]:
+        return _clean_platform_settings(value)
 
 
 class DraftCreateRequest(DraftFields):
@@ -149,8 +205,9 @@ class DraftUpdateRequest(BaseModel):
     type: Literal["article", "post"] | None = None
     article_type: Literal["original", "repost", "translated"] | None = None
     source_url: str | None = Field(default=None, max_length=1000)
+    password: str | None = Field(default=None, max_length=100)
     is_aigc: bool | None = None
-    access: Literal["public", "login", "private"] | None = None
+    access: Literal["public", "login", "private", "vip"] | None = None
     display_on_home: bool | None = None
     allow_comments: bool | None = None
     rss: bool | None = None
@@ -158,6 +215,7 @@ class DraftUpdateRequest(BaseModel):
     in_site_candidate: bool | None = None
     in_site_home: bool | None = None
     publish_at: str | None = Field(default=None, max_length=64)
+    platform_settings: dict[str, str | bool] | None = None
     expected_revision: int | None = Field(default=None, ge=1)
 
     @field_validator("platform")
@@ -175,10 +233,17 @@ class DraftUpdateRequest(BaseModel):
     def _validate_refs(cls, value: list[str] | None, info: Any) -> list[str] | None:
         return None if value is None else _clean_string_list(value, field_name=str(info.field_name))
 
-    @field_validator("source_url")
+    @field_validator("source_url", "password")
     @classmethod
-    def _strip_source_url(cls, value: str | None) -> str | None:
+    def _strip_optional_text(cls, value: str | None) -> str | None:
         return value.strip() if isinstance(value, str) else value
+
+    @field_validator("platform_settings")
+    @classmethod
+    def _validate_platform_settings(
+        cls, value: dict[str, str | bool] | None
+    ) -> dict[str, str | bool] | None:
+        return None if value is None else _clean_platform_settings(value)
 
 
 class DraftSummary(BaseModel):
@@ -238,6 +303,7 @@ class PlatformOptionsResponse(BaseModel):
     article_categories: list[PlatformOptionItem] = Field(default_factory=list)
     post_categories: list[PlatformOptionItem] = Field(default_factory=list)
     site_categories: list[PlatformOptionItem] = Field(default_factory=list)
+    extras: dict[str, list[PlatformOptionItem]] = Field(default_factory=dict)
 
 
 class DraftVersionSummary(BaseModel):
@@ -546,7 +612,7 @@ async def get_draft_record(request: Request, draft_id: str) -> DraftResponse:
 async def update_draft_record(request: Request, draft_id: str, payload: DraftUpdateRequest) -> DraftResponse:
     changes = {key: value for key, value in payload.model_dump(exclude_unset=True).items() if value is not None}
     expected_revision = payload.expected_revision
-    for key in ("title", "summary", "slug", "site_category", "featured_image", "source_url", "content_md"):
+    for key in ("title", "summary", "slug", "site_category", "featured_image", "source_url", "password", "content_md"):
         if key in changes and changes[key] is not None:
             changes[key] = changes[key].strip()
     if changes.get("title") == "":

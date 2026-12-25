@@ -236,6 +236,38 @@ def test_metaweblog_publish_verify_options_and_strict_preflight(fake_blog):
     assert stored["categories"] == ["技术"]
     assert stored["publish"] is True
 
+    draft_with_options = _metaweblog_draft(
+        title="自建博客状态与定时测试",
+        publish_at="2026-12-26T01:00:00Z",
+        access="public",
+        platform_settings={"metaweblog_post_status": "draft"},
+    )
+    assert adapter.preflight(draft_with_options, user, strict=True)["ok"] is True
+    draft_result = adapter.publish(draft_with_options, user, strict=True)
+    assert draft_result["ok"] is True
+    assert draft_result["status"] == "verified"
+    assert draft_result["draft"] is True
+    assert draft_result["published"] is False
+    assert draft_result["fields"]["post_status"] == "draft"
+    assert draft_result["fields"]["publish_at"] == "2026-12-26T01:00:00Z"
+    stored_draft = fake_blog["state"]["posts"][draft_result["post_id"]]
+    assert stored_draft["publish"] is False
+    new_post_calls = [call for call in fake_blog["state"]["calls"] if call[0] == "newPost"]
+    latest_struct = new_post_calls[-1][1]
+    assert "dateCreated" in latest_struct
+    assert str(latest_struct["dateCreated"]).startswith("20261226T01:00:00")
+
+    bad_status = adapter.preflight(
+        _metaweblog_draft(platform_settings={"metaweblog_post_status": "scheduled"}),
+        user,
+        strict=True,
+    )
+    assert bad_status["ok"] is False
+    assert any("发布状态" in item for item in bad_status["errors"])
+    bad_time = adapter.preflight(_metaweblog_draft(publish_at="not-a-time"), user, strict=True)
+    assert bad_time["ok"] is False
+    assert any("ISO 8601" in item for item in bad_time["errors"])
+
     publication = {
         "platform": "metaweblog",
         "post_id": "1",
@@ -482,17 +514,85 @@ def test_csdn_and_juejin_preflight_validate_platform_rules(monkeypatch: pytest.M
     repost_missing = csdn.preflight({**good_csdn, "article_type": "repost", "source_url": ""}, "u")
     assert repost_missing["ok"] is False
     assert any("原文链接" in item for item in repost_missing["errors"])
-    repost_ok = csdn.preflight(
+    repost_unauthorized = csdn.preflight(
         {**good_csdn, "article_type": "repost", "source_url": "https://example.com/source"},
         "u",
     )
+    assert repost_unauthorized["ok"] is False
+    assert any("原文授权" in item for item in repost_unauthorized["errors"])
+    repost_ok = csdn.preflight(
+        {
+            **good_csdn,
+            "article_type": "repost",
+            "source_url": "https://example.com/source",
+            "platform_settings": {"csdn_source_authorized": True},
+        },
+        "u",
+    )
     assert repost_ok["ok"] is True
-    translated_without_url = csdn.preflight({**good_csdn, "article_type": "translated"}, "u")
+    translated_without_url = csdn.preflight(
+        {**good_csdn, "article_type": "translated", "platform_settings": {"csdn_source_authorized": True}},
+        "u",
+    )
     assert translated_without_url["ok"] is True
     assert any("翻译文章" in item for item in translated_without_url["warnings"])
-    bad_source = csdn.preflight({**good_csdn, "article_type": "repost", "source_url": "not-a-url"}, "u")
+    translated_unauthorized = csdn.preflight({**good_csdn, "article_type": "translated"}, "u")
+    assert translated_unauthorized["ok"] is False
+    bad_source = csdn.preflight(
+        {**good_csdn, "article_type": "repost", "source_url": "not-a-url", "platform_settings": {"csdn_source_authorized": True}},
+        "u",
+    )
     assert bad_source["ok"] is False
     assert any("http" in item for item in bad_source["errors"])
+    vip_original = csdn.preflight({**good_csdn, "access": "vip"}, "u")
+    assert vip_original["ok"] is True
+    vip_repost = csdn.preflight(
+        {
+            **good_csdn,
+            "article_type": "repost",
+            "source_url": "https://example.com/source",
+            "access": "vip",
+            "platform_settings": {"csdn_source_authorized": True},
+        },
+        "u",
+    )
+    assert vip_repost["ok"] is False
+    assert any("VIP" in item for item in vip_repost["errors"])
+    both_activity_topic = csdn.preflight(
+        {
+            **good_csdn,
+            "platform_settings": {"csdn_activity": "某活动", "csdn_topic": "某话题"},
+        },
+        "u",
+    )
+    assert both_activity_topic["ok"] is False
+    assert any("二选一" in item for item in both_activity_topic["errors"])
+    private_activity = csdn.preflight(
+        {
+            **good_csdn,
+            "access": "private",
+            "platform_settings": {"csdn_activity": "某活动"},
+        },
+        "u",
+    )
+    assert private_activity["ok"] is True
+    assert any("创作活动" in item for item in private_activity["warnings"])
+    all_options = csdn.preflight(
+        {
+            **good_csdn,
+            "platform_settings": {
+                "csdn_declaration": "ai_assisted",
+                "csdn_template": "default",
+                "csdn_multi_platform": True,
+                "csdn_gitcode_backup": True,
+                "csdn_activity": "某活动",
+            },
+        },
+        "u",
+    )
+    assert all_options["ok"] is True
+    assert any("多平台发布" in item for item in all_options["warnings"])
+    assert any("GitCode" in item for item in all_options["warnings"])
 
     juejin = registry.get_adapter("juejin")
     good_juejin = {
@@ -522,6 +622,15 @@ def test_csdn_and_juejin_preflight_validate_platform_rules(monkeypatch: pytest.M
     )
     assert too_many_columns["ok"] is False
     assert any("最多 3 个" in item for item in too_many_columns["errors"])
+    juejin_topic_ok = juejin.preflight(
+        {**good_juejin, "platform_settings": {"juejin_topic": "AI 编程"}}, "u", strict=True
+    )
+    assert juejin_topic_ok["ok"] is True
+    juejin_topic_long = juejin.preflight(
+        {**good_juejin, "platform_settings": {"juejin_topic": "长" * 61}}, "u", strict=True
+    )
+    assert juejin_topic_long["ok"] is False
+    assert any("创作话题" in item for item in juejin_topic_long["errors"])
 
 
 def test_juejin_column_list_paginates_and_maps_fields(monkeypatch: pytest.MonkeyPatch):
@@ -614,3 +723,159 @@ def test_juejin_tag_resolver_handles_nested_tag_shape(monkeypatch: pytest.Monkey
 
     with pytest.raises(PlatformError, match="掘金标签未匹配到"):
         adapter._resolve_tag_ids(FakePage({"err_no": 0, "data": []}), ["不存在"])
+
+
+def test_cnblogs_draft_password_and_schedule_flow(monkeypatch: pytest.MonkeyPatch):
+    from app.publishing import cnblogs
+
+    captured: list[list[str]] = []
+
+    def fake_run(args: list[str], timeout: int = 0):
+        captured.append(list(args))
+        return (
+            True,
+            {
+                "ok": True,
+                "post_id": "123",
+                "url": "https://www.cnblogs.com/badhope/p/123.html",
+                "draft": "--draft" in args,
+                "published": "--draft" not in args,
+                "fields": {"title": "草稿测试"},
+            },
+            "",
+        )
+
+    monkeypatch.setattr(cnblogs, "run_cnblogs_command", fake_run)
+    draft = {
+        "title": "草稿测试",
+        "content_md": "正文内容",
+        "summary": "摘要",
+        "tags": ["测试"],
+        "password": "secret-pass",
+        "publish_at": "2026-12-26T01:00:00Z",
+        "platform_settings": {"cnblogs_draft": True},
+        "type": "article",
+    }
+    article = cnblogs.draft_to_article(draft)
+    assert article["password"] == "secret-pass"
+    assert article["publish_at"] == "2026-12-26T01:00:00Z"
+
+    preflight = cnblogs.preflight_draft(draft, strict=True)
+    assert preflight["ok"] is True
+    assert "--draft" in captured[-1]
+    assert "--dry-run" in captured[-1]
+
+    published = cnblogs.publish_draft(draft, strict=True)
+    assert published["draft"] is True
+    assert published["published"] is False
+    assert "--draft" in captured[-1]
+    assert captured[-1][0:2] == ["publish", "--file"]
+
+    invalid_time = cnblogs.preflight_draft({**draft, "publish_at": "not-a-time"}, strict=True)
+    assert invalid_time["ok"] is False
+    assert any("ISO 8601" in item for item in invalid_time["errors"])
+
+
+def test_csdn_publish_modes_validate_preflight(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    from datetime import UTC, datetime, timedelta
+
+    from app.publishing.adapters import csdn as csdn_adapter
+
+    monkeypatch.setattr(csdn_adapter, "session_configured", lambda _platform: True)
+    cover = tmp_path / "cover.png"
+    cover.write_bytes(b"fake-image")
+    csdn = registry.get_adapter("csdn")
+    base = {
+        "platform": "csdn",
+        "title": "CSDN 发布方式测试",
+        "content_md": "# 小标题\n\n" + "这是一段可复现的正文内容，包含足够的说明与步骤。" * 80,
+        "summary": "这是一段合格的 CSDN 摘要，用于校验发布前检查。",
+        "tags": ["AI Agent 工程化", "Python", "自动化", "DevOps", "开源", "后端"],
+        "categories": ["AI Agent 工程化"],
+        "featured_image": str(cover),
+        "access": "public",
+        "type": "article",
+    }
+
+    ignored = csdn.preflight(
+        {**base, "publish_at": "2026-12-26T01:00:00Z"},
+        "u",
+        strict=True,
+    )
+    assert ignored["ok"] is True
+    assert any("立即发布模式" in item for item in ignored["warnings"])
+
+    draft_base = {
+        **base,
+        "summary": "",
+        "tags": [],
+        "categories": [],
+        "featured_image": "",
+        "platform_settings": {"csdn_publish_mode": "draft"},
+        "publish_at": "2026-12-26T01:00:00Z",
+    }
+    draft_ok = csdn.preflight(draft_base, "u", strict=True)
+    assert draft_ok["ok"] is True
+    assert any("保存为草稿模式会忽略" in item for item in draft_ok["warnings"])
+
+    scheduled_base = {**base, "platform_settings": {"csdn_publish_mode": "scheduled"}}
+    missing_time = csdn.preflight(scheduled_base, "u", strict=True)
+    assert missing_time["ok"] is False
+    assert any("定时发布时间" in item for item in missing_time["errors"])
+
+    too_soon = csdn.preflight(
+        {**scheduled_base, "publish_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat()},
+        "u",
+        strict=True,
+    )
+    assert too_soon["ok"] is False
+    assert any("4 小时" in item for item in too_soon["errors"])
+
+    too_far = csdn.preflight(
+        {**scheduled_base, "publish_at": (datetime.now(UTC) + timedelta(days=8)).isoformat()},
+        "u",
+        strict=True,
+    )
+    assert too_far["ok"] is False
+    assert any("7 天" in item for item in too_far["errors"])
+
+    naive = csdn.preflight(
+        {**scheduled_base, "publish_at": "2026-12-26T10:00:00"},
+        "u",
+        strict=True,
+    )
+    assert naive["ok"] is False
+    assert any("ISO 8601" in item for item in naive["errors"])
+
+    off_grid = csdn.preflight(
+        {
+            **scheduled_base,
+            "publish_at": (datetime.now(UTC) + timedelta(days=1)).replace(
+                minute=7, second=0, microsecond=0
+            ).isoformat(),
+        },
+        "u",
+        strict=True,
+    )
+    assert off_grid["ok"] is False
+    assert any("15 分钟" in item for item in off_grid["errors"])
+
+    scheduled_ok = csdn.preflight(
+        {
+            **scheduled_base,
+            "publish_at": (datetime.now(UTC) + timedelta(days=1)).replace(
+                minute=0, second=0, microsecond=0
+            ).isoformat(),
+        },
+        "u",
+        strict=True,
+    )
+    assert scheduled_ok["ok"] is True
+
+    bad_mode = csdn.preflight(
+        {**base, "platform_settings": {"csdn_publish_mode": "now"}},
+        "u",
+        strict=True,
+    )
+    assert bad_mode["ok"] is False
+    assert any("发布方式" in item for item in bad_mode["errors"])

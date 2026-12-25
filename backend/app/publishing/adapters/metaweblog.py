@@ -299,6 +299,16 @@ class MetaWeblogAdapter(PlatformAdapter):
             errors.append("标题 title")
         if not content:
             errors.append("正文 content_md")
+        settings = draft.get("platform_settings") if isinstance(draft.get("platform_settings"), dict) else {}
+        status = str(settings.get("metaweblog_post_status") or "").strip().lower()
+        if status and status not in {"publish", "draft"}:
+            errors.append("发布状态 metaweblog_post_status 只能是 publish 或 draft")
+        publish_at = str(draft.get("publish_at") or "").strip()
+        if publish_at:
+            try:
+                datetime.fromisoformat(publish_at.replace("Z", "+00:00"))
+            except ValueError:
+                errors.append("定时发布时间 publish_at 需为 ISO 8601 时间格式")
         if strict:
             if not summary:
                 errors.append("摘要 summary")
@@ -344,7 +354,11 @@ class MetaWeblogAdapter(PlatformAdapter):
             date_created = _date_created(draft.get("publish_at"))
             if date_created is not None:
                 struct["dateCreated"] = date_created
-            publish_flag = str(draft.get("access") or "public") != "private"
+            settings = draft.get("platform_settings") if isinstance(draft.get("platform_settings"), dict) else {}
+            post_status = str(settings.get("metaweblog_post_status") or "").strip().lower()
+            if post_status not in {"publish", "draft"}:
+                post_status = "draft" if str(draft.get("access") or "public") == "private" else "publish"
+            publish_flag = post_status != "draft"
             post_id = str(
                 proxy.metaWeblog.newPost(blog_id, creds["username"], creds["password"], struct, publish_flag)
             )
@@ -382,7 +396,15 @@ class MetaWeblogAdapter(PlatformAdapter):
             "edit_url": edit_url,
             "draft": not publish_flag,
             "published": publish_flag,
-            "fields": {"title": title, "tags": tags, "categories": categories},
+            "fields": {
+                "title": title,
+                "tags": tags,
+                "categories": categories,
+                "slug": str(draft.get("slug") or "").strip(),
+                "publish_at": draft.get("publish_at"),
+                "post_status": "draft" if not publish_flag else "publish",
+                "platform_settings": draft.get("platform_settings") if isinstance(draft.get("platform_settings"), dict) else {},
+            },
             "uploaded_images": [],
             "warnings": warnings,
             "verification": verification,

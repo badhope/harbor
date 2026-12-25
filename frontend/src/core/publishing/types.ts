@@ -1,6 +1,20 @@
 export type DraftType = "article" | "post";
 export type DraftArticleType = "original" | "repost" | "translated";
-export type DraftAccess = "public" | "login" | "private";
+export type DraftAccess = "public" | "login" | "private" | "vip";
+
+export interface PublishingPlatformSettings {
+  cnblogs_draft?: boolean;
+  csdn_declaration?: string;
+  csdn_template?: string;
+  csdn_source_authorized?: boolean;
+  csdn_multi_platform?: boolean;
+  csdn_gitcode_backup?: boolean;
+  csdn_publish_mode?: "publish" | "draft" | "scheduled";
+  csdn_activity?: string;
+  csdn_topic?: string;
+  juejin_topic?: string;
+  metaweblog_post_status?: string;
+}
 
 export interface PublishingPlatform {
   id: string;
@@ -40,6 +54,7 @@ export interface PublishingDraftFields {
   type: DraftType;
   article_type: DraftArticleType;
   source_url: string;
+  password: string;
   is_aigc: boolean;
   access: DraftAccess;
   display_on_home: boolean;
@@ -49,6 +64,7 @@ export interface PublishingDraftFields {
   in_site_candidate: boolean;
   in_site_home: boolean;
   publish_at: string | null;
+  platform_settings: PublishingPlatformSettings;
 }
 
 export interface PublishingDraft extends PublishingDraftFields {
@@ -90,6 +106,7 @@ export interface PublishingDraftInput {
   type?: DraftType;
   article_type?: DraftArticleType;
   source_url?: string;
+  password?: string;
   is_aigc?: boolean;
   access?: DraftAccess;
   display_on_home?: boolean;
@@ -99,6 +116,7 @@ export interface PublishingDraftInput {
   in_site_candidate?: boolean;
   in_site_home?: boolean;
   publish_at?: string | null;
+  platform_settings?: PublishingPlatformSettings;
 }
 
 export interface Publication {
@@ -139,6 +157,7 @@ export const EMPTY_DRAFT_FIELDS: PublishingDraftFields = {
   type: "article",
   article_type: "original",
   source_url: "",
+  password: "",
   is_aigc: true,
   access: "public",
   display_on_home: true,
@@ -148,6 +167,7 @@ export const EMPTY_DRAFT_FIELDS: PublishingDraftFields = {
   in_site_candidate: false,
   in_site_home: false,
   publish_at: null,
+  platform_settings: {},
 };
 
 export interface PlatformOptionItem {
@@ -163,6 +183,7 @@ export interface PlatformOptions {
   article_categories: PlatformOptionItem[];
   post_categories: PlatformOptionItem[];
   site_categories: PlatformOptionItem[];
+  extras?: Record<string, PlatformOptionItem[]>;
 }
 
 

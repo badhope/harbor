@@ -238,9 +238,15 @@ export function PublishingWorkbench() {
         next.categoriesText = "";
         next.collectionsText = "";
         next.site_category = "";
-        if (patch.platform === "juejin") {
-          next.access = "public";
-        }
+        next.access = "public";
+        next.publish_at = null;
+      }
+      if (
+        patch.article_type !== undefined &&
+        patch.article_type !== "original" &&
+        next.access === "vip"
+      ) {
+        next.access = "public";
       }
       if (patch.type === "article") {
         next.in_site_candidate = false;

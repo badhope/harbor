@@ -38,6 +38,9 @@ preflight, publishing, and post-publish verification:
   `cnblogs-publish` skill. The account strip reports whether the session is
   valid, which blog it belongs to, or the sanitized reason it is unavailable.
   If the session expired, sign in again on the server and refresh the strip.
+  Publishing settings can save the post as a draft (`--draft`), set a post
+  password, and schedule publication with `publish_at` (validated as ISO 8601
+  in preflight). The draft flag is passed to both preflight and publish.
 - **CSDN** uses the saved server-side browser session (`.harbor/csdn/session.json`).
   Opening Publishing settings automatically reads the account's columns from
   the real editor (falling back to core columns only when the live read fails;
@@ -50,6 +53,20 @@ preflight, publishing, and post-publish verification:
   preselect tags, adds tags one by one, uploads the cover, sets
   summary/column/article-type/original-link/visibility, forces the GitCode
   backup option off, and verifies the public page after creation.
+  Publishing settings also exposes every control in CSDN's publish dialog:
+  **publish mode** (`publish` / `draft` / `scheduled`), creation declaration,
+  article template, authorized repost/translation, VIP visibility, multi-platform
+  publishing, GitCode backup (off by default), creation activity and topic
+  (mutually exclusive; only available for original, public articles), and the
+  creative declaration/template. **Save as draft** can omit tags, summary,
+  column, or cover that are required for publishing; Harbor clicks CSDN's
+  "Save as draft" button and reopens the editor to confirm the title. **Schedule**
+  requires an ISO 8601 timestamp with timezone, later than now by at least four
+  hours and no more than seven days, aligned to a 15-minute step; Harbor fills
+  CSDN's scheduling dialog and reads back the chosen date/time before
+  confirming. Immediate publish warns that `publish_at` is ignored. Preflight
+  mirrors these rules and warns (then skips) activity/topic when the article is
+  not original or not public.
 - **Juejin** uses the saved server-side browser session (`.harbor/juejin/session.json`).
   Options are read live from Juejin's category API plus the account's own
   column list (`column/self_center_list`, paginated). Publishing settings shows
@@ -58,9 +75,11 @@ preflight, publishing, and post-publish verification:
   (up to 100 characters), 2–5 tags, a valid category, at most three columns, a
   cover (1200×675 recommended), and blocks repository raw links. Publishing
   creates a real draft through the API, completes the publish panel with
-  category, tags, summary, cover uploaded to Juejin's image host and selected
-  columns, then verifies the published article page. Juejin publishes articles
-  publicly; private visibility is not supported.
+  category, tags, summary, cover uploaded to Juejin's image host, selected
+  columns, and an optional creation topic (at most one, up to 60 characters,
+  chosen from the live topic selector), then verifies the published article
+  page. Juejin publishes articles publicly; private visibility is not
+  supported.
 - **Self-hosted blog (MetaWeblog)** works with WordPress, Typecho, Halo, and
   other MetaWeblog XML-RPC blogs. Choose **Configure account**, enter the
   XML-RPC endpoint, username, and application/login password. The password is
@@ -69,6 +88,9 @@ preflight, publishing, and post-publish verification:
   Endpoints pointing at loopback, private, link-local, or reserved addresses
   are rejected; for a self-hosted blog on a private network, set
   `HARBOR_PUBLISHING_ALLOW_PRIVATE_ENDPOINTS=1` on the Gateway explicitly.
+  Publishing settings can submit as a published post or draft
+  (`metaweblog_post_status`) and pass an optional `publish_at` timestamp as
+  `dateCreated`.
 
 Platforms are listed only after they have a real account check, publish, and
 read-back verification loop; there are no placeholder entries.
@@ -81,9 +103,13 @@ Both permissions work with personal access tokens.
 
 Create a draft from the header and pick its publishing platform in the editor.
 The editor stores a Markdown body, summary, slug, tags, categories, visibility,
-CSDN article type and original URL, plus CNBlogs-specific fields (collections,
+article type and original URL, a generic `platform_settings` map for
+platform-specific switches and enums (CSDN publish mode, declaration, template,
+activity/topic, multi-platform and GitCode flags; CNBlogs draft; Juejin topic;
+MetaWeblog post status), plus CNBlogs-specific fields (collections, password,
 type, AIGC declaration, featured image, site category, and other flags) that
-are hidden for other platforms. Switching platform resets platform-specific
+are hidden for other platforms. `platform_settings` is persisted with the
+draft, validated against an allowlist, and retained by version history. Switching platform resets platform-specific
 fields such as article type and original URL. Saving sends the draft's current
 revision; if another tab saved first, Harbor returns a conflict instead of
 overwriting it.
@@ -93,8 +119,10 @@ default), the adapter validates required fields for that platform; CNBlogs
 validates its daily SOP, CSDN enforces its column/tag/summary/cover rules,
 Juejin enforces its category/tag/summary/cover rules, and MetaWeblog requires
 title, body, summary, and tags while converting Markdown to HTML. Publication history keeps the platform,
-post ID, links, warnings, verification result, and error message; **Re-check**
-runs verification again without creating another post. A failed publish is
+post ID, links, warnings, verification result, and error message; status text
+distinguishes saved drafts and pre-scheduled posts from immediate publishes,
+and **Re-check** runs verification again without creating another post (it is
+hidden for draft/scheduled records that have no public page yet). A failed publish is
 recorded once and never retried automatically, so a timeout cannot create a
 duplicate post.
 

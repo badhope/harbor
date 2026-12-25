@@ -42,6 +42,7 @@ DRAFT_FIELD_KEYS = (
     "type",
     "article_type",
     "source_url",
+    "password",
     "is_aigc",
     "access",
     "display_on_home",
@@ -51,6 +52,7 @@ DRAFT_FIELD_KEYS = (
     "in_site_candidate",
     "in_site_home",
     "publish_at",
+    "platform_settings",
 )
 
 
