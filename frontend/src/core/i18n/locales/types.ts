@@ -2601,6 +2601,11 @@ export interface Translations {
     workflowPreflight: string;
     workflowPublish: string;
     workflowVerify: string;
+    tabOverview: string;
+    tabOverviewHint: string;
+    overviewTitle: string;
+    overviewDescription: string;
+    currentDraft: string;
     tabStudio: string;
     tabAccounts: string;
     tabHistory: string;
@@ -2657,6 +2662,7 @@ export interface Translations {
     profileLoadFailed: string;
     drafts: string;
     newDraft: string;
+    loadingDrafts: string;
     noDraftsTitle: string;
     noDraftsDescription: string;
     untitled: string;

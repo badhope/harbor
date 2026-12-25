@@ -3,16 +3,12 @@
 import {
   BadgeCheck,
   Check,
-  Leaf,
   PenLine,
-  Plus,
   Send,
   ShieldCheck,
-  SlidersHorizontal,
   X,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { useI18n } from "@/core/i18n/hooks";
 import type {
   Publication,
@@ -99,17 +95,11 @@ export function PublishingOverview({
   publications,
   accounts,
   platforms,
-  creating,
-  onNewDraft,
-  onOpenProfile,
 }: {
   drafts: PublishingDraftSummary[];
   publications: Publication[];
   accounts: PublishingAccount[];
   platforms: PublishingPlatform[];
-  creating: boolean;
-  onNewDraft: () => void;
-  onOpenProfile: () => void;
 }) {
   const { t } = useI18n();
   const pt = t.publishing;
@@ -140,7 +130,7 @@ export function PublishingOverview({
 
   return (
     <section
-      className="relative overflow-hidden rounded-[32px] border border-[var(--harbor-border)] p-6 shadow-[0_28px_70px_-48px_var(--harbor-shadow)] md:p-9"
+      className="relative overflow-hidden rounded-[32px] border border-[var(--harbor-border)] p-6 shadow-[0_28px_70px_-48px_var(--harbor-shadow)] md:p-10"
       style={{
         background:
           "linear-gradient(135deg, var(--harbor-accent-soft) 0%, var(--harbor-panel) 46%, var(--harbor-surface) 100%)",
@@ -150,100 +140,74 @@ export function PublishingOverview({
       <BotanicalBranch className="pointer-events-none absolute -top-4 right-0 hidden h-[320px] w-[420px] text-[var(--harbor-accent)] opacity-[0.16] md:block" />
 
       <div className="relative z-10">
-        <div className="flex flex-wrap items-start justify-between gap-6">
-          <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-2 text-[13px] font-semibold tracking-[0.18em] text-[var(--harbor-accent-strong)] uppercase">
-              <Leaf className="size-4" />
-              {pt.studioEyebrow}
-            </p>
-            <h1 className="mt-4 font-landing-serif text-[40px] leading-[1.08] font-medium tracking-[-0.01em] text-[var(--harbor-ink)] md:text-[52px]">
-              {pt.title}
-            </h1>
-            <p className="mt-4 max-w-xl text-[17px] leading-8 text-[var(--harbor-text-soft)]">
-              {pt.description}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              type="button"
-              onClick={onNewDraft}
-              disabled={creating}
-              className="h-12 rounded-full bg-[var(--harbor-cta)] px-7 text-[16px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)]"
-            >
-              <Plus className="size-5" />
-              {pt.newDraft}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onOpenProfile}
-              className="h-12 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-6 text-[16px] text-[var(--harbor-ink)] shadow-none hover:bg-[var(--harbor-accent-soft)]"
-            >
-              <SlidersHorizontal className="size-[18px]" />
-              {pt.contentProfile}
-            </Button>
-          </div>
+        <div className="max-w-2xl">
+          <h2 className="font-landing-serif text-[30px] leading-[1.15] font-medium text-[var(--harbor-ink)] md:text-[36px]">
+            {pt.overviewTitle}
+          </h2>
+          <p className="mt-2 text-[16px] leading-7 text-[var(--harbor-text-soft)]">
+            {pt.overviewDescription}
+          </p>
         </div>
 
-        <div className="mt-9 grid gap-5 lg:grid-cols-12">
-          <div className="rounded-[24px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)]/90 p-6 backdrop-blur lg:col-span-5">
+        <div className="mt-10 grid gap-6 lg:grid-cols-12">
+          <div className="rounded-[26px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)]/92 p-7 backdrop-blur lg:col-span-4">
             <div className="flex items-end justify-between gap-4">
               <div>
-                <p className="text-[15px] font-medium text-[var(--harbor-muted-fg)]">{pt.weeklyPace}</p>
-                <p className="mt-2 font-landing-serif text-[42px] leading-none font-medium text-[var(--harbor-ink)]">
+                <p className="text-[16px] font-medium text-[var(--harbor-muted-fg)]">{pt.weeklyPace}</p>
+                <p className="mt-2 font-landing-serif text-[46px] leading-none font-medium text-[var(--harbor-ink)]">
                   {publishedCount}
                 </p>
-                <p className="mt-2 text-[14px] text-[var(--harbor-muted-fg)]">{pt.overviewPublishedHint}</p>
+                <p className="mt-2 text-[15px] text-[var(--harbor-muted-fg)]">{pt.overviewPublishedHint}</p>
               </div>
-              <span className="flex size-11 items-center justify-center rounded-full bg-[var(--harbor-accent-soft)] text-[var(--harbor-accent-strong)]">
+              <span className="flex size-12 items-center justify-center rounded-full bg-[var(--harbor-accent-soft)] text-[var(--harbor-accent-strong)]">
                 <Send className="size-5" />
               </span>
             </div>
-            <div className="mt-5">
+            <div className="mt-6">
               <WeeklyPaceChart values={dayBins} />
             </div>
           </div>
 
-          <div className="rounded-[24px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)]/90 p-6 backdrop-blur lg:col-span-3">
+          <div className="rounded-[26px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)]/92 p-7 backdrop-blur lg:col-span-4">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-[15px] font-medium text-[var(--harbor-muted-fg)]">{pt.overviewVerified}</p>
-              <span className="flex size-11 items-center justify-center rounded-full bg-[var(--harbor-accent-soft)] text-[var(--harbor-accent-strong)]">
+              <p className="text-[16px] font-medium text-[var(--harbor-muted-fg)]">{pt.overviewVerified}</p>
+              <span className="flex size-12 items-center justify-center rounded-full bg-[var(--harbor-accent-soft)] text-[var(--harbor-accent-strong)]">
                 <BadgeCheck className="size-5" />
               </span>
             </div>
-            <div className="mt-6 flex items-center gap-5">
+            <div className="mt-7 flex items-center gap-5">
               <VerifiedRing rate={verifiedRate} />
               <div className="min-w-0">
-                <p className="font-landing-serif text-[30px] leading-none font-medium text-[var(--harbor-ink)]">
+                <p className="font-landing-serif text-[32px] leading-none font-medium text-[var(--harbor-ink)]">
                   {verifiedCount} / {publishedCount}
                 </p>
-                <p className="mt-2 text-[14px] leading-6 text-[var(--harbor-muted-fg)]">{pt.overviewVerifiedHint}</p>
+                <p className="mt-2 text-[15px] leading-6 text-[var(--harbor-muted-fg)]">{pt.overviewVerifiedHint}</p>
               </div>
             </div>
           </div>
 
-          <div className="rounded-[24px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)]/90 p-6 backdrop-blur lg:col-span-4">
+          <div className="rounded-[26px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)]/92 p-7 backdrop-blur lg:col-span-4">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-[15px] font-medium text-[var(--harbor-muted-fg)]">{pt.platformReadiness}</p>
-              <span className="font-landing-serif text-[28px] leading-none font-medium text-[var(--harbor-ink)]">
+              <p className="text-[16px] font-medium text-[var(--harbor-muted-fg)]">{pt.platformReadiness}</p>
+              <span className="font-landing-serif text-[30px] leading-none font-medium text-[var(--harbor-ink)]">
                 {readyPlatforms} / {platformTotal}
               </span>
             </div>
-            <div className="mt-4 space-y-2.5">
+            <div className="mt-5 space-y-3">
               {platformStatus.map(({ platform, ready }) => (
-                <div key={platform.id} className="flex items-center justify-between gap-3 text-[15px] text-[var(--harbor-text-soft)]">
+                <div key={platform.id} className="flex items-center justify-between gap-3 text-[16px] text-[var(--harbor-text-soft)]">
                   <span className="flex items-center gap-2.5">
                     <span className={ready ? "size-2.5 rounded-full bg-[var(--harbor-accent)]" : "size-2.5 rounded-full bg-destructive/70"} />
                     {platform.name}
                   </span>
-                  <span className="text-[13px] text-[var(--harbor-muted-fg)]">
+                  <span className="text-[14px] text-[var(--harbor-muted-fg)]">
                     {ready ? pt.accountReady : pt.accountNeedsLogin}
                   </span>
                 </div>
               ))}
             </div>
-            <div className="mt-5 border-t border-[var(--harbor-border-soft)] pt-4">
-              <div className="flex items-center justify-between text-[14px] text-[var(--harbor-muted-fg)]">
+            <div className="mt-6 border-t border-[var(--harbor-border-soft)] pt-5">
+              <div className="flex items-center justify-between text-[15px] text-[var(--harbor-muted-fg)]">
                 <span>{pt.overviewDrafts}</span>
                 <span className="font-medium text-[var(--harbor-ink)]">{drafts.length}</span>
               </div>
@@ -255,7 +219,7 @@ export function PublishingOverview({
                   </>
                 ) : null}
               </div>
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-[var(--harbor-muted-fg)]">
+              <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-[var(--harbor-muted-fg)]">
                 <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-[var(--harbor-accent)]" />{pt.overviewArticles} {articleCount}</span>
                 <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#c7a86a]" />{pt.overviewPosts} {postCount}</span>
               </div>

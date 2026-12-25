@@ -274,41 +274,35 @@ export function PublishingDraftEditor({
 
   return (
     <section className="min-w-0 overflow-hidden rounded-[28px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] shadow-[0_24px_60px_-48px_var(--harbor-shadow)]">
-      <div className="border-b border-[var(--harbor-border-soft)] px-5 py-6 md:px-8">
-        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-5">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--harbor-accent-soft)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--harbor-accent-strong)]">
-                <Sprout className="size-4" />
-                {platformName}
-                {isCNBlogs ? ` · ${state.type === "post" ? pt.post : pt.article}` : ""}
+      <div className="border-b border-[var(--harbor-border-soft)] px-5 py-5 md:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--harbor-accent-soft)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--harbor-accent-strong)]">
+              <Sprout className="size-4" />
+              {platformName}
+              {isCNBlogs ? ` · ${state.type === "post" ? pt.post : pt.article}` : ""}
+            </span>
+            {revision ? (
+              <span className="text-[14px] text-[var(--harbor-muted-fg)]">v{revision}</span>
+            ) : null}
+            {dirty ? (
+              <span className="rounded-full bg-[#c7a86a]/18 px-3 py-1 text-[13px] font-medium text-[#8a6a2c]">
+                {pt.unsavedChanges}
               </span>
-              {revision ? (
-                <span className="text-[14px] text-[var(--harbor-muted-fg)]">v{revision}</span>
-              ) : null}
-              {dirty ? (
-                <span className="rounded-full bg-[#c7a86a]/18 px-3 py-1 text-[13px] font-medium text-[#8a6a2c]">
-                  {pt.unsavedChanges}
-                </span>
-              ) : null}
-              {updatedAt ? (
-                <span className="text-[14px] text-[var(--harbor-muted-fg)]">
-                  {new Date(updatedAt).toLocaleString()}
-                </span>
-              ) : null}
-            </div>
-            <h2 className="mt-3 line-clamp-2 font-landing-serif text-[28px] leading-[1.25] font-medium text-[var(--harbor-ink)] md:text-[34px]">
-              {state.title || pt.untitled}
-            </h2>
+            ) : updatedAt ? (
+              <span className="text-[14px] text-[var(--harbor-muted-fg)]">
+                {new Date(updatedAt).toLocaleDateString()}
+              </span>
+            ) : null}
           </div>
 
-          <div className="flex w-full shrink-0 items-center gap-2.5 md:w-auto">
+          <div className="flex w-full shrink-0 items-center gap-2.5 sm:w-auto">
             <Button
               type="button"
               variant="outline"
               onClick={onSave}
               disabled={busy || !dirty}
-              className="h-12 flex-1 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-5 text-[15px] shadow-none hover:bg-[var(--harbor-accent-soft)] md:flex-none"
+              className="h-12 flex-1 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-5 text-[15px] shadow-none hover:bg-[var(--harbor-accent-soft)] sm:flex-none"
             >
               <Save className="size-4" />
               {saving ? pt.saving : pt.save}
@@ -317,7 +311,7 @@ export function PublishingDraftEditor({
               type="button"
               onClick={onPublish}
               disabled={busy}
-              className="h-12 flex-1 rounded-full bg-[var(--harbor-cta)] px-6 text-[15px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)] md:flex-none"
+              className="h-12 flex-1 rounded-full bg-[var(--harbor-cta)] px-6 text-[15px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)] sm:flex-none"
             >
               <Send className="size-4" />
               {publishing ? pt.publishing : pt.publish}
@@ -325,7 +319,7 @@ export function PublishingDraftEditor({
           </div>
         </div>
 
-        <div className="mt-7 grid grid-cols-3 gap-2 rounded-[22px] bg-[var(--harbor-surface)] p-1.5">
+        <div className="mt-5 grid grid-cols-3 gap-2 rounded-[20px] bg-[var(--harbor-surface)] p-1.5">
           {steps.map((item, index) => {
             const active = step === item.id;
             return (
@@ -335,8 +329,8 @@ export function PublishingDraftEditor({
                 onClick={() => setStep(item.id)}
                 className={
                   active
-                    ? "flex items-center justify-center gap-2 rounded-[18px] bg-[var(--harbor-panel)] px-2 py-3 text-[14px] font-semibold text-[var(--harbor-ink)] shadow-sm sm:px-3 sm:text-[15px] md:text-[16px]"
-                    : "flex items-center justify-center gap-2 rounded-[18px] px-2 py-3 text-[14px] text-[var(--harbor-muted-fg)] transition-colors hover:text-[var(--harbor-ink)] sm:px-3 sm:text-[15px] md:text-[16px]"
+                    ? "flex items-center justify-center gap-2 rounded-[16px] bg-[var(--harbor-panel)] px-2 py-3 text-[14px] font-semibold text-[var(--harbor-ink)] shadow-sm sm:text-[15px] md:text-[16px]"
+                    : "flex items-center justify-center gap-2 rounded-[16px] px-2 py-3 text-[14px] text-[var(--harbor-muted-fg)] transition-colors hover:text-[var(--harbor-ink)] sm:text-[15px] md:text-[16px]"
                 }
               >
                 <span
@@ -353,9 +347,6 @@ export function PublishingDraftEditor({
             );
           })}
         </div>
-        <p className="mt-3 text-[15px] leading-7 text-[var(--harbor-muted-fg)]">
-          {steps.find((item) => item.id === step)?.hint}
-        </p>
       </div>
 
       {step === "content" ? (
@@ -621,7 +612,7 @@ export function PublishingDraftEditor({
       ) : null}
 
       {step === "publish" ? (
-        <div className="space-y-6 px-5 py-7 md:px-8">
+        <div className="space-y-5 px-5 py-7 md:px-8">
           <PublishingFlow hasDraft preflight={preflight} latestPublication={latestPublication} />
 
           {publishError ? (
@@ -665,49 +656,32 @@ export function PublishingDraftEditor({
             )
           ) : null}
 
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-            <div className="rounded-[22px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)]/70 p-6">
-              <h3 className="text-[19px] font-semibold text-[var(--harbor-ink)]">{pt.publishSummary}</h3>
-              <div className="mt-5 flex gap-5">
-                {state.featured_image ? (
-                  <img
-                    src={state.featured_image}
-                    alt=""
-                    onError={(event) => {
-                      event.currentTarget.style.display = "none";
-                    }}
-                    className="hidden h-24 w-40 shrink-0 rounded-[14px] border border-[var(--harbor-border-soft)] object-cover sm:block"
-                  />
-                ) : null}
-                <div className="min-w-0 space-y-2">
-                  <p className="text-[17px] leading-7 font-medium text-[var(--harbor-ink)]">
-                    {state.title || pt.untitled}
-                  </p>
-                  <p className="line-clamp-3 text-[15px] leading-7 text-[var(--harbor-muted-fg)]">
-                    {state.summary || state.content_md.slice(0, 160)}
-                  </p>
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <span className="rounded-full bg-[var(--harbor-accent-soft)] px-3 py-1 text-[13px] text-[var(--harbor-accent-strong)]">{platformName}</span>
-                    <span className="rounded-full bg-[var(--harbor-panel)] px-3 py-1 text-[13px] text-[var(--harbor-muted-fg)]">{splitList(state.tagsText).length} tags</span>
-                    <span className="rounded-full bg-[var(--harbor-panel)] px-3 py-1 text-[13px] text-[var(--harbor-muted-fg)]">{splitList(state.categoriesText).length} categories</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col justify-between gap-4 rounded-[22px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)] p-6">
-              <div>
-                <p className="text-[15px] leading-7 text-[var(--harbor-muted-fg)]">
-                  {pt.editorStepPublishHint}
-                </p>
-              </div>
-              <div className="space-y-3">
+          <div className="rounded-[22px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)]/70 p-6">
+            <p className="text-[15px] text-[var(--harbor-muted-fg)]">
+              {pt.publishSummary}
+            </p>
+            <p className="mt-2 line-clamp-2 text-[19px] leading-8 font-medium text-[var(--harbor-ink)]">
+              {state.title || pt.untitled}
+            </p>
+            <p className="mt-1 text-[15px] text-[var(--harbor-muted-fg)]">
+              {platformName} · {splitList(state.tagsText).length} tags · {splitList(state.categoriesText).length} categories
+            </p>
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setStep("settings")}
+                className="h-12 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-5 text-[15px] shadow-none"
+              >
+                ← {pt.editorStepSettings}
+              </Button>
+              <div className="flex flex-col gap-3 sm:flex-row">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={onPreflight}
                   disabled={busy || checkingPreflight}
-                  className="h-12 w-full rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] text-[16px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
+                  className="h-12 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-6 text-[16px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
                 >
                   <ShieldCheck className="size-[18px]" />
                   {checkingPreflight ? pt.checkingPreflight : pt.preflight}
@@ -716,24 +690,13 @@ export function PublishingDraftEditor({
                   type="button"
                   onClick={onPublish}
                   disabled={busy}
-                  className="h-12 w-full rounded-full bg-[var(--harbor-cta)] text-[16px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)]"
+                  className="h-12 rounded-full bg-[var(--harbor-cta)] px-8 text-[16px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)]"
                 >
                   <Send className="size-[18px]" />
                   {publishing ? pt.publishing : pt.publish}
                 </Button>
               </div>
             </div>
-          </div>
-
-          <div className="flex justify-start border-t border-[var(--harbor-border-soft)] pt-6">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setStep("settings")}
-              className="h-11 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-5 text-[15px] shadow-none"
-            >
-              ← {pt.editorStepSettings}
-            </Button>
           </div>
         </div>
       ) : null}

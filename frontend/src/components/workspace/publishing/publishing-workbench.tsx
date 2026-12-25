@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { History, PenLine, Plug, Plus } from "lucide-react";
+import { History, LayoutDashboard, Leaf, PenLine, Plug, Plus, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -14,7 +14,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/core/i18n/hooks";
 import {
   createPublishingDraft,
@@ -54,15 +53,6 @@ import { PublishingHistory } from "./publication-history";
 import { PublishingOverview } from "./publishing-overview";
 import { PublishingVersionHistoryDialog } from "./version-history-dialog";
 
-function updatedLabel(value: string): string {
-  if (!value) return "";
-  try {
-    return new Date(value).toLocaleString();
-  } catch {
-    return value;
-  }
-}
-
 export function PublishingWorkbench() {
   const { t } = useI18n();
   const pt = t.publishing;
@@ -89,18 +79,18 @@ export function PublishingWorkbench() {
   const [credentialPlatform, setCredentialPlatform] =
     useState<PublishingPlatform | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"studio" | "accounts" | "history">(
+  const [activeTab, setActiveTab] = useState<"studio" | "accounts" | "history" | "overview">(
     "studio",
   );
 
   useEffect(() => {
     const saved = window.sessionStorage.getItem("harbor-publishing-tab");
-    if (saved === "studio" || saved === "accounts" || saved === "history") {
+    if (saved === "studio" || saved === "accounts" || saved === "history" || saved === "overview") {
       setActiveTab(saved);
     }
   }, []);
 
-  function switchTab(tab: "studio" | "accounts" | "history") {
+  function switchTab(tab: "studio" | "accounts" | "history" | "overview") {
     setActiveTab(tab);
     window.sessionStorage.setItem("harbor-publishing-tab", tab);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -458,42 +448,70 @@ export function PublishingWorkbench() {
     {
       id: "studio" as const,
       label: pt.tabStudio,
-      hint: pt.workflowDraft,
       count: drafts.length,
       icon: <PenLine className="size-5" />,
     },
     {
       id: "accounts" as const,
       label: pt.tabAccounts,
-      hint: pt.overviewPlatforms,
       count: `${(accountsQuery.data ?? []).filter((item) => item.authenticated).length}/${platformsQuery.data?.length ?? 0}`,
       icon: <Plug className="size-5" />,
     },
     {
       id: "history" as const,
       label: pt.tabHistory,
-      hint: pt.overviewPublished,
       count: publications.length,
       icon: <History className="size-5" />,
+    },
+    {
+      id: "overview" as const,
+      label: pt.tabOverview,
+      count: null,
+      icon: <LayoutDashboard className="size-5" />,
     },
   ];
 
   return (
-    <div className="mx-auto w-full max-w-[1320px] space-y-7 px-4 py-6 md:px-8 md:py-9">
-      <PublishingOverview
-        drafts={drafts}
-        publications={publications}
-        accounts={accountsQuery.data ?? []}
-        platforms={platformsQuery.data ?? []}
-        creating={creating}
-        onNewDraft={() => void handleCreate()}
-        onOpenProfile={() => setProfileOpen(true)}
-      />
+    <div className="mx-auto w-full max-w-[1120px] space-y-6 px-4 py-6 md:px-8 md:py-8">
+      <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <p className="inline-flex items-center gap-2 text-[12px] font-semibold tracking-[0.18em] text-[var(--harbor-accent-strong)] uppercase">
+            <Leaf className="size-4" />
+            {pt.studioEyebrow}
+          </p>
+          <h1 className="mt-2 font-landing-serif text-[32px] leading-tight font-medium text-[var(--harbor-ink)] md:text-[40px]">
+            {pt.title}
+          </h1>
+          <p className="mt-2 max-w-2xl text-[16px] leading-7 text-[var(--harbor-muted-fg)]">
+            {pt.description}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setProfileOpen(true)}
+            className="h-11 flex-1 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[15px] text-[var(--harbor-ink)] shadow-none hover:bg-[var(--harbor-accent-soft)] sm:flex-none"
+          >
+            <SlidersHorizontal className="size-4" />
+            {pt.contentProfile}
+          </Button>
+          <Button
+            type="button"
+            onClick={() => void handleCreate()}
+            disabled={creating}
+            className="h-11 flex-1 rounded-full bg-[var(--harbor-cta)] px-5 text-[15px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)] sm:flex-none"
+          >
+            <Plus className="size-4" />
+            {pt.newDraft}
+          </Button>
+        </div>
+      </header>
 
       <div
         role="tablist"
         aria-label={pt.title}
-        className="grid grid-cols-3 gap-2 rounded-[26px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-2 shadow-[0_18px_44px_-40px_var(--harbor-shadow)] md:gap-3 md:p-3"
+        className="grid grid-cols-2 gap-2 rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-2 shadow-[0_18px_44px_-42px_var(--harbor-shadow)] sm:grid-cols-4"
       >
         {tabs.map((tab) => {
           const active = activeTab === tab.id;
@@ -506,181 +524,106 @@ export function PublishingWorkbench() {
               onClick={() => switchTab(tab.id)}
               className={
                 active
-                  ? "flex min-w-0 items-center gap-1.5 rounded-[18px] bg-[var(--harbor-cta)] px-2 py-3.5 sm:gap-2 sm:px-3 text-left text-[var(--harbor-cta-fg)] shadow-sm md:gap-4 md:rounded-[20px] md:px-5 md:py-4"
-                  : "flex min-w-0 items-center gap-1.5 rounded-[18px] px-2 py-3.5 sm:gap-2 sm:px-3 text-left text-[var(--harbor-ink)] transition-colors hover:bg-[var(--harbor-accent-soft)] md:gap-4 md:rounded-[20px] md:px-5 md:py-4"
+                  ? "flex min-w-0 items-center justify-between gap-2 rounded-[18px] bg-[var(--harbor-cta)] px-4 py-3.5 text-left text-[var(--harbor-cta-fg)] shadow-sm"
+                  : "flex min-w-0 items-center justify-between gap-2 rounded-[18px] px-4 py-3.5 text-left text-[var(--harbor-ink)] transition-colors hover:bg-[var(--harbor-accent-soft)]"
               }
             >
-              <span
-                className={
-                  active
-                    ? "hidden size-10 shrink-0 items-center justify-center rounded-2xl bg-white/15 sm:flex md:size-12"
-                    : "hidden size-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--harbor-accent-soft)] text-[var(--harbor-accent-strong)] sm:flex md:size-12"
-                }
-              >
-                {tab.icon}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-semibold sm:text-[15px] md:text-[18px]">
-                  {tab.label}
-                </span>
+              <span className="flex min-w-0 items-center gap-3">
                 <span
                   className={
                     active
-                      ? "mt-0.5 hidden truncate text-[13px] text-white/70 md:block"
-                      : "mt-0.5 hidden truncate text-[13px] text-[var(--harbor-muted-fg)] md:block"
+                      ? "hidden size-10 shrink-0 items-center justify-center rounded-2xl bg-white/15 md:flex"
+                      : "hidden size-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--harbor-accent-soft)] text-[var(--harbor-accent-strong)] md:flex"
                   }
                 >
-                  {tab.hint}
+                  {tab.icon}
+                </span>
+                <span className="truncate text-[15px] font-semibold md:text-[17px]">
+                  {tab.label}
                 </span>
               </span>
-              <span
-                className={
-                  active
-                    ? "shrink-0 font-landing-serif text-[18px] leading-none font-medium text-white md:text-[28px]"
-                    : "shrink-0 font-landing-serif text-[18px] leading-none font-medium text-[var(--harbor-ink)] md:text-[28px]"
-                }
-              >
-                {tab.count}
-              </span>
+              {tab.count !== null ? (
+                <span
+                  className={
+                    active
+                      ? "shrink-0 font-landing-serif text-[19px] leading-none font-medium text-white md:text-[24px]"
+                      : "shrink-0 font-landing-serif text-[19px] leading-none font-medium text-[var(--harbor-ink)] md:text-[24px]"
+                  }
+                >
+                  {tab.count}
+                </span>
+              ) : null}
             </button>
           );
         })}
       </div>
 
       {activeTab === "studio" ? (
-        <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <aside className="hidden h-fit min-w-0 rounded-[28px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] shadow-[0_24px_60px_-48px_var(--harbor-shadow)] lg:sticky lg:top-4 lg:block">
-            <div className="flex items-start justify-between gap-3 border-b border-[var(--harbor-border-soft)] px-5 py-5">
-              <div className="min-w-0">
-                <h2 className="font-landing-serif text-[24px] leading-tight font-medium text-[var(--harbor-ink)]">
-                  {pt.drafts}
-                </h2>
-                <p className="mt-1.5 text-[14px] leading-6 text-[var(--harbor-muted-fg)]">
-                  {pt.draftLibraryHint}
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void handleCreate()}
-                disabled={creating}
-                className="h-11 shrink-0 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[15px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
-              >
-                <Plus className="size-4" />
-                {pt.newDraft}
-              </Button>
-            </div>
-            <div className="max-h-[720px] space-y-2.5 overflow-y-auto p-3.5">
-              {draftsQuery.isLoading ? (
-                <div className="space-y-2.5 p-1">
-                  {[0, 1, 2].map((item) => (
-                    <Skeleton key={item} className="h-28 w-full rounded-2xl" />
-                  ))}
-                </div>
-              ) : drafts.length === 0 ? (
-                <div className="px-3 py-10 text-center">
-                  <p className="text-[17px] font-medium text-[var(--harbor-ink)]">
-                    {pt.noDraftsTitle}
-                  </p>
-                  <p className="mt-2 text-[15px] leading-7 text-[var(--harbor-muted-fg)]">
-                    {pt.noDraftsDescription}
-                  </p>
-                </div>
-              ) : (
-                drafts.map((draft) => {
-                  const active = draft.id === selectedId;
-                  return (
-                    <button
-                      key={draft.id}
-                      type="button"
-                      onClick={() => void handleSelect(draft)}
-                      className={
-                        active
-                          ? "w-full rounded-[20px] border border-[var(--harbor-accent)]/35 bg-[var(--harbor-accent-soft)]/70 px-4 py-4 text-left shadow-sm"
-                          : "w-full rounded-[20px] border border-transparent px-4 py-4 text-left transition-colors hover:border-[var(--harbor-border-soft)] hover:bg-[var(--harbor-bg)]"
-                      }
-                    >
-                      <p className="line-clamp-2 text-[16px] leading-7 font-medium text-[var(--harbor-ink)]">
-                        {draft.title || pt.untitled}
-                      </p>
-                      <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-[var(--harbor-muted-fg)]">
-                        <span className="rounded-full bg-[var(--harbor-panel)] px-2.5 py-1 font-medium text-[var(--harbor-text-soft)]">
-                          {platformLabel(draft.platform)}
-                        </span>
-                        {draft.platform === "cnblogs" ? (
-                          <span>{draft.type === "post" ? pt.post : pt.article}</span>
-                        ) : null}
-                        <span className="ml-auto">{updatedLabel(draft.updated_at)}</span>
-                      </div>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </aside>
-
-          <div className="min-w-0">
-            <div className="mb-4 rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-4 shadow-[0_20px_50px_-44px_var(--harbor-shadow)] lg:hidden">
-              <label
-                htmlFor="publishing-mobile-draft"
-                className="block text-[15px] font-medium text-[var(--harbor-ink)]"
-              >
-                {pt.drafts}
-              </label>
-              <select
-                id="publishing-mobile-draft"
-                value={selectedId ?? ""}
-                onChange={(event) => {
-                  const next = drafts.find((item) => item.id === event.target.value);
-                  if (next) void handleSelect(next);
-                }}
-                className="mt-2.5 h-12 w-full rounded-[14px] border border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3 text-[16px] text-[var(--harbor-ink)]"
-              >
-                {drafts.length === 0 ? (
-                  <option value="">{pt.noDraftsTitle}</option>
-                ) : null}
-                {drafts.map((draft) => (
-                  <option key={draft.id} value={draft.id}>
-                    {draft.title || pt.untitled} · {platformLabel(draft.platform)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {draftQuery.isError ? (
-              <div className="text-destructive mb-3 rounded-xl border p-4 text-[15px]">
-                {pt.loadDraftError}
-              </div>
-            ) : null}
-            <PublishingDraftEditor
-              state={form}
-              revision={form?.revision}
-              updatedAt={form?.updated_at}
-              dirty={dirty}
-              saving={saving}
-              publishing={publishing}
-              deleting={deleting}
-              strict={strict}
-              publishError={publishError}
-              preflight={preflight}
-              checkingPreflight={checkingPreflight}
-              platforms={platformsQuery.data ?? []}
-              options={options}
-              loadingOptions={loadingOptions}
-              latestPublication={latestPublication}
-              onChange={handleChange}
-              onSave={() => void saveCurrent()}
-              onPublish={() => void handlePublish()}
-              onDelete={() => setDeleteOpen(true)}
-              onPreflight={() => void handlePreflight()}
-              onOpenHistory={() => setHistoryOpen(true)}
-              onOpenMedia={() => setMediaOpen(true)}
-              onStrictChange={(value) => {
-                setStrict(value);
-                setPreflight(null);
+        <div className="mx-auto w-full max-w-[1040px] space-y-5">
+          <div className="flex flex-col gap-3 rounded-[22px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-4 shadow-[0_20px_50px_-46px_var(--harbor-shadow)] sm:flex-row sm:items-center">
+            <label
+              htmlFor="publishing-draft-select"
+              className="shrink-0 text-[15px] font-medium text-[var(--harbor-ink)]"
+            >
+              {pt.currentDraft}
+            </label>
+            <select
+              id="publishing-draft-select"
+              value={selectedId ?? ""}
+              onChange={(event) => {
+                const next = drafts.find((item) => item.id === event.target.value);
+                if (next) void handleSelect(next);
               }}
-              onLoadOptions={() => void handleLoadOptions()}
-            />
+              disabled={draftsQuery.isLoading || drafts.length === 0}
+              className="h-12 min-w-0 flex-1 rounded-[14px] border border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3 text-[16px] text-[var(--harbor-ink)] disabled:opacity-60"
+            >
+              {draftsQuery.isLoading ? (
+                <option value="">{pt.loadingDrafts}</option>
+              ) : null}
+              {!draftsQuery.isLoading && drafts.length === 0 ? (
+                <option value="">{pt.noDraftsTitle}</option>
+              ) : null}
+              {drafts.map((draft) => (
+                <option key={draft.id} value={draft.id}>
+                  {draft.title || pt.untitled} · {platformLabel(draft.platform)}
+                </option>
+              ))}
+            </select>
           </div>
+          {draftQuery.isError ? (
+            <div className="text-destructive rounded-xl border p-4 text-[15px]">
+              {pt.loadDraftError}
+            </div>
+          ) : null}
+          <PublishingDraftEditor
+            state={form}
+            revision={form?.revision}
+            updatedAt={form?.updated_at}
+            dirty={dirty}
+            saving={saving}
+            publishing={publishing}
+            deleting={deleting}
+            strict={strict}
+            publishError={publishError}
+            preflight={preflight}
+            checkingPreflight={checkingPreflight}
+            platforms={platformsQuery.data ?? []}
+            options={options}
+            loadingOptions={loadingOptions}
+            latestPublication={latestPublication}
+            onChange={handleChange}
+            onSave={() => void saveCurrent()}
+            onPublish={() => void handlePublish()}
+            onDelete={() => setDeleteOpen(true)}
+            onPreflight={() => void handlePreflight()}
+            onOpenHistory={() => setHistoryOpen(true)}
+            onOpenMedia={() => setMediaOpen(true)}
+            onStrictChange={(value) => {
+              setStrict(value);
+              setPreflight(null);
+            }}
+            onLoadOptions={() => void handleLoadOptions()}
+          />
         </div>
       ) : null}
 
@@ -703,6 +646,15 @@ export function PublishingWorkbench() {
           loading={publicationsQuery.isLoading}
           verifyingId={verifyingId}
           onVerify={(id) => void handleVerify(id)}
+        />
+      ) : null}
+
+      {activeTab === "overview" ? (
+        <PublishingOverview
+          drafts={drafts}
+          publications={publications}
+          accounts={accountsQuery.data ?? []}
+          platforms={platformsQuery.data ?? []}
         />
       ) : null}
 
