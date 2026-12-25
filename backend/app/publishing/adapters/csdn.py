@@ -46,6 +46,7 @@ _CORE_COLUMNS = [
     "数据库与存储",
 ]
 _ACCESS_LABELS = {"public": "全部可见", "private": "仅我可见", "login": "粉丝可见"}
+_ARTICLE_TYPE_LABELS = {"original": "原创", "repost": "转载", "translated": "翻译"}
 _CAPTCHA_HINTS = ("验证码", "滑动验证", "安全验证", "人机验证", "请完成验证")
 _FORBIDDEN_REPO_HOSTS = ("raw.githubusercontent.com", "gist.githubusercontent.com")
 
@@ -260,6 +261,8 @@ class CSDNAdapter(PlatformAdapter):
         tags = _text_list(draft.get("tags"))
         columns = _text_list(draft.get("categories"))
         cover = str(draft.get("featured_image") or "").strip()
+        article_type = str(draft.get("article_type") or "original").strip().lower()
+        source_url = str(draft.get("source_url") or "").strip()
         if not session_configured(self.id):
             errors.append("尚未保存 CSDN 登录会话")
         if not title or title == "未命名稿件":
@@ -290,6 +293,14 @@ class CSDNAdapter(PlatformAdapter):
             errors.append("封面图片文件不存在")
         if cover.startswith(("http://", "https://")) and not _public_host(cover):
             errors.append("封面地址不可访问或指向内网")
+        if article_type not in _ARTICLE_TYPE_LABELS:
+            errors.append("文章类型 article_type 只能是原创、转载或翻译")
+        if article_type == "repost" and not source_url:
+            errors.append("原文链接 source_url（转载文章必填）")
+        if article_type == "translated" and not source_url:
+            warnings.append("翻译文章建议填写原文链接 source_url")
+        if source_url and not source_url.startswith(("http://", "https://")):
+            errors.append("原文链接 source_url 需以 http:// 或 https:// 开头")
         blocked = has_repo_image_links(content)
         if blocked:
             errors.append("正文含代码仓库图床链接：" + "、".join(sorted(set(blocked))))
@@ -550,20 +561,57 @@ class CSDNAdapter(PlatformAdapter):
         else:
             failed.append("分类专栏（未填写）")
 
+        article_type = str(draft.get("article_type") or "original").strip().lower()
+        if article_type not in _ARTICLE_TYPE_LABELS:
+            article_type = "original"
+        type_label = _ARTICLE_TYPE_LABELS[article_type]
+        source_url = str(draft.get("source_url") or "").strip()
         try:
-            atype_ok = page.evaluate(
-                """() => {
-                    for (const l of document.querySelectorAll('label[for]')) {
-                        if ((l.innerText || '').trim().startsWith('原创')) {
-                            l.click();
-                            const input = document.getElementById(l.getAttribute('for'));
-                            return !!(input && input.checked);
+            picked_type = page.evaluate(
+                """([radioId, labelText]) => {
+                    let input = document.getElementById(radioId);
+                    let label = document.querySelector(`label[for="${radioId}"]`);
+                    if (!input) {
+                        for (const l of document.querySelectorAll('label[for]')) {
+                            if ((l.innerText || '').trim().startsWith(labelText)) {
+                                label = l;
+                                input = document.getElementById(l.getAttribute('for'));
+                                break;
+                            }
                         }
                     }
-                    return false;
-                }"""
+                    if (!input) return {ok: false, id: ''};
+                    if (label) label.click(); else input.click();
+                    if (!input.checked) input.click();
+                    return {ok: !!input.checked, id: input.id || ''};
+                }""",
+                [article_type, type_label],
             )
-            (filled.append("文章类型=原创") if atype_ok else failed.append("文章类型（未选中原创）"))
+            type_ok = bool(picked_type and picked_type.get("ok"))
+            if not type_ok:
+                failed.append(f"文章类型（未选中{type_label}）")
+            elif article_type == "original":
+                filled.append("文章类型=原创")
+            else:
+                try:
+                    page.wait_for_selector(".text-originallink", state="visible", timeout=6000)
+                    if source_url:
+                        origin_input = page.locator(".text-originallink").first
+                        origin_input.fill(source_url)
+                        page.wait_for_timeout(500)
+                        read_origin = str(origin_input.input_value() or "").strip()
+                        if read_origin == source_url:
+                            filled.append(f"文章类型={type_label}")
+                            filled.append("原文链接=" + source_url)
+                        else:
+                            failed.append("原文链接（回读不一致）")
+                    elif article_type == "repost":
+                        failed.append("原文链接（转载文章未填写）")
+                    else:
+                        filled.append("文章类型=翻译")
+                        skipped.append("原文链接（翻译文章未填写）")
+                except Exception as exc:  # noqa: BLE001
+                    failed.append("原文链接（" + safe_error(exc) + "）")
         except Exception as exc:  # noqa: BLE001
             failed.append("文章类型（" + safe_error(exc) + "）")
 
@@ -739,6 +787,8 @@ class CSDNAdapter(PlatformAdapter):
                             "categories": _text_list(draft.get("categories")),
                             "summary": str(draft.get("summary") or ""),
                             "featured_image": cover,
+                            "article_type": str(draft.get("article_type") or "original").strip().lower(),
+                            "source_url": str(draft.get("source_url") or "").strip(),
                             "settings_filled": form["filled"],
                         },
                         "uploaded_images": [],

@@ -49,6 +49,16 @@
 - [x] 手机端 390px：四页签两列排布，头部按钮铺满，编辑器按钮全宽，草稿选择器与步骤条不再拥挤；桌面与手机端 Playwright 实测无横向溢出。
 - [x] tsc / ESLint / 生产构建通过；中英文界面实测通过；文档与项目记忆同步。
 
+
+## Phase 5：平台发布选项控制能力补齐（2026-12-25）
+
+- [x] 草稿模型与存储：新增 `article_type`（`original / repost / translated`，默认原创）与 `source_url`，同步 `DraftFields`、`DraftUpdateRequest`、`DRAFT_FIELD_KEYS`、旧草稿缺省回填与版本恢复；前端类型、编辑器映射与保存载荷同步。
+- [x] CSDN 文章类型与原文链接：发布设置新增文章类型下拉与按类型显示的原文链接；预检要求转载必填原文链接、翻译缺链接给提示、校验 URL 协议；真实发布弹窗按 radio id 选择原创/转载/翻译并回读，转载/翻译填写 `.text-originallink` 并回读；结果字段记录类型与原文链接。
+- [x] 掘金专栏自动拉取：`get_options` 通过已保存会话调用 `column/self_center_list` 分页读取账号真实专栏（实测返回「Agent 落地实录」「自托管 AI 基建」），失败给出接口错误；`collections` 不再为空。
+- [x] 发布设置下拉与专栏选择：分类与 CSDN 专栏改为真实下拉选择；掘金专栏改为账号专栏 chips，最多选 3 个；进入设置自动加载平台选项（静默成功提示，避免打断），切换平台/稿件取消过期请求；CSDN 加载期间仍可编辑其他字段。
+- [x] 封面从媒体库选择：发布设置题图旁新增「从媒体库选图」，选图后填充封面 URL 并显示缩略预览；预览添加 `no-referrer` 兼容博客园防盗链，加载失败自动隐藏坏图标。
+- [x] 验证：后端 `tests/test_publishing_platforms.py` 与 `tests/test_publishing_router.py` 共 21 passed；前端 tsc / ESLint / 生产构建通过；Playwright 桌面与 390px 实测 CSDN 文章类型切换、原文链接、专栏下拉、掘金分类下拉与专栏 chips、媒体库设题图与保存回读，无控制台错误和无横向溢出；真实 CSDN 发布弹窗验证 `repost` 与原文链接填写（不提交），真实掘金发布面板验证选择「Agent 落地实录」（不提交并删除临时草稿）。版本递增至 `0.0.7`。
+
 ## 验收边界
 
 - 开发期验证：后端单测与目标测试、前端类型检查/ESLint/构建、真实登录的本地接口与浏览器冒烟（含本机假 MetaWeblog 服务）。

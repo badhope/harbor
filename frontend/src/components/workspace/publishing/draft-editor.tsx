@@ -10,7 +10,7 @@ import {
   Sprout,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/core/i18n/hooks";
 import type {
   DraftAccess,
+  DraftArticleType,
   DraftType,
   PlatformOptions,
   Publication,
@@ -71,6 +72,8 @@ export function payloadFromEditorState(
     site_category: state.site_category,
     featured_image: state.featured_image,
     type: state.type,
+    article_type: state.article_type,
+    source_url: state.source_url,
     is_aigc: state.is_aigc,
     access: state.access,
     display_on_home: state.display_on_home,
@@ -190,15 +193,40 @@ export function PublishingDraftEditor({
   onOpenHistory: () => void;
   onOpenMedia: () => void;
   onStrictChange: (value: boolean) => void;
-  onLoadOptions: () => void;
+  onLoadOptions: (silent?: boolean) => void;
 }) {
   const { t } = useI18n();
   const pt = t.publishing;
   const [step, setStep] = useState<EditorStep>("content");
+  const [coverPreviewFailedUrl, setCoverPreviewFailedUrl] = useState("");
+  const loadAttemptedRef = useRef("");
+  const needsPlatformOptions =
+    state?.platform === "cnblogs" ||
+    state?.platform === "csdn" ||
+    state?.platform === "juejin";
+  const optionsKey = state
+    ? `${state.id}:${state.platform}:${state.type}`
+    : "";
 
   useEffect(() => {
     setStep("content");
   }, [state?.id]);
+
+  useEffect(() => {
+    if (step !== "settings" || !state || !needsPlatformOptions) return;
+    if (options || loadingOptions) return;
+    if (loadAttemptedRef.current === optionsKey) return;
+    loadAttemptedRef.current = optionsKey;
+    onLoadOptions(true);
+  }, [
+    step,
+    state,
+    needsPlatformOptions,
+    optionsKey,
+    options,
+    loadingOptions,
+    onLoadOptions,
+  ]);
 
   if (!state) {
     return (
@@ -265,6 +293,28 @@ export function PublishingDraftEditor({
       ? options.post_categories
       : options.article_categories
     : [];
+  const selectedCategory = splitList(state.categoriesText)[0] ?? "";
+  const selectedCollections = splitList(state.collectionsText);
+  const useCategorySelect =
+    (isCSDN || isJuejin) && categoryOptions.length > 0;
+  const coverPreview = state.featured_image.trim();
+  const showCoverPreview =
+    /^https?:\/\//.test(coverPreview) && coverPreviewFailedUrl !== coverPreview;
+
+  const currentCollectionsText = state.collectionsText;
+
+  function toggleJuejinCollection(title: string) {
+    const current = splitList(currentCollectionsText);
+    const active = current.includes(title);
+    if (active) {
+      onChange({
+        collectionsText: current.filter((item) => item !== title).join(", "),
+      });
+      return;
+    }
+    if (current.length >= 3) return;
+    onChange({ collectionsText: [...current, title].join(", ") });
+  }
 
   const steps: Array<{ id: EditorStep; label: string; hint: string }> = [
     { id: "content", label: pt.editorStepContent, hint: pt.editorStepContentHint },
@@ -445,6 +495,45 @@ export function PublishingDraftEditor({
                     </select>
                   </Field>
                 ) : null}
+                {isCSDN ? (
+                  <>
+                    <Field label={pt.articleTypeLabel} hint={pt.articleTypeHint}>
+                      <select
+                        className={SELECT_CLASS}
+                        value={state.article_type}
+                        onChange={(event) =>
+                          onChange({
+                            article_type: event.target.value as DraftArticleType,
+                          })
+                        }
+                      >
+                        <option value="original">{pt.articleTypeOriginal}</option>
+                        <option value="repost">{pt.articleTypeRepost}</option>
+                        <option value="translated">{pt.articleTypeTranslated}</option>
+                      </select>
+                    </Field>
+                    {state.article_type !== "original" ? (
+                      <Field
+                        label={pt.sourceUrlLabel}
+                        hint={
+                          state.article_type === "repost"
+                            ? pt.sourceUrlRepostHint
+                            : pt.sourceUrlTranslatedHint
+                        }
+                      >
+                        <Input
+                          value={state.source_url}
+                          onChange={(event) =>
+                            onChange({ source_url: event.target.value })
+                          }
+                          placeholder={pt.sourceUrlPlaceholder}
+                          maxLength={1000}
+                          className={INPUT_CLASS}
+                        />
+                      </Field>
+                    ) : null}
+                  </>
+                ) : null}
                 {hasAccess ? (
                   <Field label={pt.accessLabel}>
                     <select
@@ -493,7 +582,7 @@ export function PublishingDraftEditor({
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={onLoadOptions}
+                  onClick={() => onLoadOptions()}
                   disabled={loadingOptions}
                   className="h-10 rounded-full px-4 text-[14px] text-[var(--harbor-accent-strong)] hover:bg-[var(--harbor-accent-soft)]"
                 >
@@ -504,8 +593,47 @@ export function PublishingDraftEditor({
                 <Field label={pt.fieldTags}>
                   <Input value={state.tagsText} onChange={(event) => onChange({ tagsText: event.target.value })} placeholder={tagsPlaceholder} className={INPUT_CLASS} />
                 </Field>
-                {hasCollections ? (
-                  <Field label={pt.fieldCollections}>
+                {isJuejin && options?.collections.length ? (
+                  <div className="space-y-2.5">
+                    <span className="block text-[16px] font-medium text-[var(--harbor-ink)]">
+                      {pt.fieldCollections}
+                    </span>
+                    <div className="flex flex-wrap gap-2.5">
+                      {options.collections.map((item) => {
+                        const active = selectedCollections.includes(item.title);
+                        const limitReached =
+                          !active && selectedCollections.length >= 3;
+                        return (
+                          <button
+                            key={`collection-${item.id ?? item.title}`}
+                            type="button"
+                            aria-pressed={active}
+                            disabled={limitReached}
+                            onClick={() => toggleJuejinCollection(item.title)}
+                            className={
+                              active
+                                ? "rounded-full border border-[var(--harbor-accent-strong)] bg-[var(--harbor-accent-soft)] px-4 py-2.5 text-[15px] font-medium text-[var(--harbor-accent-strong)]"
+                                : "rounded-full border border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 py-2.5 text-[15px] text-[var(--harbor-ink)] disabled:cursor-not-allowed disabled:opacity-40"
+                            }
+                          >
+                            {active ? "✓ " : ""}
+                            {item.title}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <span className="block text-[14px] leading-6 text-[var(--harbor-muted-fg)]">
+                      {pt.collectionsHintJuejin}
+                    </span>
+                  </div>
+                ) : isJuejin && options?.collections.length === 0 ? (
+                  <Field label={pt.fieldCollections} hint={pt.noCollectionsJuejin}>
+                    <p className="rounded-[14px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)] px-4 py-3.5 text-[15px] leading-7 text-[var(--harbor-muted-fg)]">
+                      {pt.noCollectionsJuejin}
+                    </p>
+                  </Field>
+                ) : hasCollections ? (
+                  <Field label={pt.fieldCollections} hint={isJuejin ? pt.collectionsHintJuejin : undefined}>
                     <Input
                       list={isCNBlogs ? "publishing-collections" : undefined}
                       value={state.collectionsText}
@@ -523,14 +651,42 @@ export function PublishingDraftEditor({
                   </Field>
                 ) : null}
                 <Field label={pt.fieldCategories} hint={categoriesHint}>
-                  <Input
-                    list="publishing-categories"
-                    value={state.categoriesText}
-                    onChange={(event) => onChange({ categoriesText: event.target.value })}
-                    placeholder={categoriesPlaceholder}
-                    className={INPUT_CLASS}
-                  />
-                  {categoryOptions.length ? (
+                  {useCategorySelect ? (
+                    <select
+                      className={SELECT_CLASS}
+                      value={selectedCategory}
+                      onChange={(event) =>
+                        onChange({ categoriesText: event.target.value })
+                      }
+                    >
+                      <option value="">{categoriesPlaceholder}</option>
+                      {selectedCategory &&
+                      !categoryOptions.some((item) => item.title === selectedCategory) ? (
+                        <option value={selectedCategory}>{selectedCategory}</option>
+                      ) : null}
+                      {categoryOptions.map((item) => (
+                        <option
+                          key={`category-${item.id ?? item.title}`}
+                          value={item.title}
+                        >
+                          {item.title}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <Input
+                      list={
+                        isCNBlogs && categoryOptions.length
+                          ? "publishing-categories"
+                          : undefined
+                      }
+                      value={state.categoriesText}
+                      onChange={(event) => onChange({ categoriesText: event.target.value })}
+                      placeholder={categoriesPlaceholder}
+                      className={INPUT_CLASS}
+                    />
+                  )}
+                  {isCNBlogs && categoryOptions.length ? (
                     <datalist id="publishing-categories">
                       {categoryOptions.map((item) => (
                         <option key={`category-${item.id ?? item.title}`} value={item.title} />
@@ -558,14 +714,47 @@ export function PublishingDraftEditor({
                   </Field>
                 ) : null}
                 {hasCover ? (
-                  <Field label={pt.fieldFeaturedImage} hint={coverHint}>
-                    <Input
-                      value={state.featured_image}
-                      onChange={(event) => onChange({ featured_image: event.target.value })}
-                      placeholder={coverPlaceholder}
-                      className={INPUT_CLASS}
-                    />
-                  </Field>
+                  <div className="space-y-2.5">
+                    <span className="block text-[16px] font-medium text-[var(--harbor-ink)]">
+                      {pt.fieldFeaturedImage}
+                    </span>
+                    <div className="flex flex-col gap-2.5 sm:flex-row">
+                      <Input
+                        value={state.featured_image}
+                        onChange={(event) =>
+                          onChange({ featured_image: event.target.value })
+                        }
+                        placeholder={coverPlaceholder}
+                        className={`${INPUT_CLASS} min-w-0 flex-1`}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={onOpenMedia}
+                        disabled={busy}
+                        className="h-12 shrink-0 rounded-[14px] border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[15px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
+                      >
+                        <Images className="size-4" />
+                        {pt.chooseCover}
+                      </Button>
+                    </div>
+                    {coverHint ? (
+                      <span className="block text-[14px] leading-6 text-[var(--harbor-muted-fg)]">
+                        {coverHint}
+                      </span>
+                    ) : null}
+                    {showCoverPreview ? (
+                      <div className="h-28 w-48 overflow-hidden rounded-xl border border-[var(--harbor-border-soft)] bg-[var(--harbor-muted)]">
+                        <img
+                          src={coverPreview}
+                          alt={pt.fieldFeaturedImage}
+                          className="h-full w-full object-cover"
+                          referrerPolicy="no-referrer"
+                          onError={() => setCoverPreviewFailedUrl(coverPreview)}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
             </div>

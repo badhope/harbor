@@ -14,6 +14,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from app.gateway.authz import AuthContext, Permissions
 from app.gateway.routers import publishing
 from app.publishing import cnblogs
+from app.publishing.store import publishing_user_root
 from harbor.config import paths as paths_module
 from harbor.config.paths import Paths
 from harbor.runtime.user_context import reset_current_user, set_current_user
@@ -468,3 +469,50 @@ def test_media_upload_size_limit_and_platform_failure(
     assert failed.status_code == 502
     assert failed.json()["detail"] == "博客园图片上传失败"
     assert client.get("/api/publishing/media", headers=_headers()).json()["media"] == []
+
+
+def test_draft_article_type_and_source_url_roundtrip_and_legacy_defaults(client: TestClient):
+    created = client.post(
+        "/api/publishing/drafts",
+        json={"platform": "csdn", "title": "CSDN 转载稿", "content_md": "正文"},
+        headers=_headers(),
+    )
+    assert created.status_code == 201, created.text
+    draft = created.json()
+    assert draft["article_type"] == "original"
+    assert draft["source_url"] == ""
+
+    updated = client.put(
+        f"/api/publishing/drafts/{draft['id']}",
+        json={
+            "article_type": "repost",
+            "source_url": "  https://example.com/original  ",
+            "expected_revision": draft["revision"],
+        },
+        headers=_headers(),
+    )
+    assert updated.status_code == 200, updated.text
+    body = updated.json()
+    assert body["article_type"] == "repost"
+    assert body["source_url"] == "https://example.com/original"
+
+    # Simulate a draft written before these fields existed.
+    import json
+
+    path = publishing_user_root("user-a") / "drafts" / f"{draft['id']}.json"
+    legacy_data = json.loads(path.read_text(encoding="utf-8"))
+    legacy_data.pop("article_type", None)
+    legacy_data.pop("source_url", None)
+    path.write_text(json.dumps(legacy_data, ensure_ascii=False), encoding="utf-8")
+
+    legacy = client.get(f"/api/publishing/drafts/{draft['id']}", headers=_headers())
+    assert legacy.status_code == 200, legacy.text
+    assert legacy.json()["article_type"] == "original"
+    assert legacy.json()["source_url"] == ""
+
+    invalid = client.put(
+        f"/api/publishing/drafts/{draft['id']}",
+        json={"article_type": "copied", "expected_revision": body["revision"]},
+        headers=_headers(),
+    )
+    assert invalid.status_code == 422

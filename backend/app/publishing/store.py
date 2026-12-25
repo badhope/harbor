@@ -40,6 +40,8 @@ DRAFT_FIELD_KEYS = (
     "site_category",
     "featured_image",
     "type",
+    "article_type",
+    "source_url",
     "is_aigc",
     "access",
     "display_on_home",

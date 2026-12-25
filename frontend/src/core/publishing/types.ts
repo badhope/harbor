@@ -1,4 +1,5 @@
 export type DraftType = "article" | "post";
+export type DraftArticleType = "original" | "repost" | "translated";
 export type DraftAccess = "public" | "login" | "private";
 
 export interface PublishingPlatform {
@@ -37,6 +38,8 @@ export interface PublishingDraftFields {
   site_category: string;
   featured_image: string;
   type: DraftType;
+  article_type: DraftArticleType;
+  source_url: string;
   is_aigc: boolean;
   access: DraftAccess;
   display_on_home: boolean;
@@ -85,6 +88,8 @@ export interface PublishingDraftInput {
   site_category?: string;
   featured_image?: string;
   type?: DraftType;
+  article_type?: DraftArticleType;
+  source_url?: string;
   is_aigc?: boolean;
   access?: DraftAccess;
   display_on_home?: boolean;
@@ -132,6 +137,8 @@ export const EMPTY_DRAFT_FIELDS: PublishingDraftFields = {
   site_category: "",
   featured_image: "",
   type: "article",
+  article_type: "original",
+  source_url: "",
   is_aigc: true,
   access: "public",
   display_on_home: true,

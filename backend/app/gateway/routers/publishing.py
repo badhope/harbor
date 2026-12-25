@@ -97,6 +97,8 @@ class DraftFields(BaseModel):
     site_category: str = Field(default="", max_length=200)
     featured_image: str = Field(default="", max_length=2_000)
     type: Literal["article", "post"] = "article"
+    article_type: Literal["original", "repost", "translated"] = "original"
+    source_url: str = Field(default="", max_length=1000)
     is_aigc: bool = True
     access: Literal["public", "login", "private"] = "public"
     display_on_home: bool = True
@@ -120,7 +122,7 @@ class DraftFields(BaseModel):
     def _validate_refs(cls, value: list[str], info: Any) -> list[str]:
         return _clean_string_list(value, field_name=str(info.field_name))
 
-    @field_validator("title", "summary", "slug", "site_category", "featured_image", "content_md")
+    @field_validator("title", "summary", "slug", "site_category", "featured_image", "source_url", "content_md")
     @classmethod
     def _strip_text(cls, value: str) -> str:
         # Preserve Markdown indentation/newlines in content; trim only edges.
@@ -145,6 +147,8 @@ class DraftUpdateRequest(BaseModel):
     site_category: str | None = Field(default=None, max_length=200)
     featured_image: str | None = Field(default=None, max_length=2_000)
     type: Literal["article", "post"] | None = None
+    article_type: Literal["original", "repost", "translated"] | None = None
+    source_url: str | None = Field(default=None, max_length=1000)
     is_aigc: bool | None = None
     access: Literal["public", "login", "private"] | None = None
     display_on_home: bool | None = None
@@ -170,6 +174,11 @@ class DraftUpdateRequest(BaseModel):
     @classmethod
     def _validate_refs(cls, value: list[str] | None, info: Any) -> list[str] | None:
         return None if value is None else _clean_string_list(value, field_name=str(info.field_name))
+
+    @field_validator("source_url")
+    @classmethod
+    def _strip_source_url(cls, value: str | None) -> str | None:
+        return value.strip() if isinstance(value, str) else value
 
 
 class DraftSummary(BaseModel):
@@ -356,7 +365,10 @@ def _summary(draft: dict[str, Any]) -> DraftSummary:
 
 
 def _draft_response(draft: dict[str, Any]) -> DraftResponse:
-    fields = {key: draft.get(key) for key in DraftFields.model_fields}
+    fields = {
+        key: (draft.get(key) if draft.get(key) is not None else field.get_default(call_default_factory=True))
+        for key, field in DraftFields.model_fields.items()
+    }
     if not fields.get("platform"):
         fields["platform"] = "cnblogs"
     return DraftResponse(
@@ -534,7 +546,7 @@ async def get_draft_record(request: Request, draft_id: str) -> DraftResponse:
 async def update_draft_record(request: Request, draft_id: str, payload: DraftUpdateRequest) -> DraftResponse:
     changes = {key: value for key, value in payload.model_dump(exclude_unset=True).items() if value is not None}
     expected_revision = payload.expected_revision
-    for key in ("title", "summary", "slug", "site_category", "featured_image", "content_md"):
+    for key in ("title", "summary", "slug", "site_category", "featured_image", "source_url", "content_md"):
         if key in changes and changes[key] is not None:
             changes[key] = changes[key].strip()
     if changes.get("title") == "":

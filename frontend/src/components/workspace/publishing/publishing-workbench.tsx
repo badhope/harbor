@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { History, LayoutDashboard, Leaf, PenLine, Plug, Plus, SlidersHorizontal } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -71,6 +71,7 @@ export function PublishingWorkbench() {
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [options, setOptions] = useState<PlatformOptions | null>(null);
   const [loadingOptions, setLoadingOptions] = useState(false);
+  const optionsRequestRef = useRef(0);
   const [preflight, setPreflight] = useState<PublishingPreflight | null>(null);
   const [checkingPreflight, setCheckingPreflight] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -187,9 +188,11 @@ export function PublishingWorkbench() {
       const saved = await saveCurrent();
       if (!saved) return;
     }
+    optionsRequestRef.current += 1;
     setPublishError(null);
     setPreflight(null);
     setOptions(null);
+    setLoadingOptions(false);
     setSelectedId(draft.id);
   }
 
@@ -206,9 +209,11 @@ export function PublishingWorkbench() {
       setForm(editorStateFromDraft(created));
       setDirty(false);
       setSelectedId(created.id);
+      optionsRequestRef.current += 1;
       setPublishError(null);
       setPreflight(null);
       setOptions(null);
+      setLoadingOptions(false);
       invalidateDrafts();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : pt.publishFailed);
@@ -219,13 +224,17 @@ export function PublishingWorkbench() {
 
   function handleChange(patch: Partial<DraftEditorState>) {
     if (patch.platform !== undefined && patch.platform !== form?.platform) {
+      optionsRequestRef.current += 1;
       setOptions(null);
+      setLoadingOptions(false);
     }
     setForm((prev) => {
       if (!prev) return prev;
       const next = { ...prev, ...patch };
       if (patch.platform !== undefined && patch.platform !== prev.platform) {
         next.type = "article";
+        next.article_type = "original";
+        next.source_url = "";
         next.categoriesText = "";
         next.collectionsText = "";
         next.site_category = "";
@@ -387,18 +396,24 @@ export function PublishingWorkbench() {
     }
   }
 
-  async function handleLoadOptions() {
+  async function handleLoadOptions(silent = false) {
     if (loadingOptions) return;
+    const requestId = optionsRequestRef.current + 1;
+    optionsRequestRef.current = requestId;
+    const platformId = form?.platform ?? "cnblogs";
     setLoadingOptions(true);
     try {
-      const platformId = form?.platform ?? "cnblogs";
       const result = await fetchPublishingOptions(platformId);
+      if (optionsRequestRef.current !== requestId) return;
       setOptions(result);
-      toast.success(pt.optionsLoaded);
+      if (!silent) toast.success(pt.optionsLoaded);
     } catch (error) {
+      if (optionsRequestRef.current !== requestId) return;
       toast.error(error instanceof Error ? error.message : pt.publishFailed);
     } finally {
-      setLoadingOptions(false);
+      if (optionsRequestRef.current === requestId) {
+        setLoadingOptions(false);
+      }
     }
   }
 
@@ -622,7 +637,7 @@ export function PublishingWorkbench() {
               setStrict(value);
               setPreflight(null);
             }}
-            onLoadOptions={() => void handleLoadOptions()}
+            onLoadOptions={(silent) => void handleLoadOptions(silent)}
           />
         </div>
       ) : null}

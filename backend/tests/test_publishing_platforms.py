@@ -479,6 +479,20 @@ def test_csdn_and_juejin_preflight_validate_platform_rules(monkeypatch: pytest.M
     assert any("分类专栏" in item for item in bad_csdn["errors"])
     repo_link = csdn.preflight({**good_csdn, "content_md": "![x](https://raw.githubusercontent.com/a/b/main/x.png)"}, "u")
     assert repo_link["ok"] is False
+    repost_missing = csdn.preflight({**good_csdn, "article_type": "repost", "source_url": ""}, "u")
+    assert repost_missing["ok"] is False
+    assert any("原文链接" in item for item in repost_missing["errors"])
+    repost_ok = csdn.preflight(
+        {**good_csdn, "article_type": "repost", "source_url": "https://example.com/source"},
+        "u",
+    )
+    assert repost_ok["ok"] is True
+    translated_without_url = csdn.preflight({**good_csdn, "article_type": "translated"}, "u")
+    assert translated_without_url["ok"] is True
+    assert any("翻译文章" in item for item in translated_without_url["warnings"])
+    bad_source = csdn.preflight({**good_csdn, "article_type": "repost", "source_url": "not-a-url"}, "u")
+    assert bad_source["ok"] is False
+    assert any("http" in item for item in bad_source["errors"])
 
     juejin = registry.get_adapter("juejin")
     good_juejin = {
@@ -503,6 +517,71 @@ def test_csdn_and_juejin_preflight_validate_platform_rules(monkeypatch: pytest.M
     assert any("标签数量" in item for item in bad_juejin["errors"])
     assert any("分类不在" in item for item in bad_juejin["errors"])
     assert any("摘要" in item for item in bad_juejin["errors"])
+    too_many_columns = juejin.preflight(
+        {**good_juejin, "collections": ["一", "二", "三", "四"]}, "u", strict=True
+    )
+    assert too_many_columns["ok"] is False
+    assert any("最多 3 个" in item for item in too_many_columns["errors"])
+
+
+def test_juejin_column_list_paginates_and_maps_fields(monkeypatch: pytest.MonkeyPatch):
+    from app.publishing.adapters import juejin as juejin_adapter
+
+    class FakeResponse:
+        def __init__(self, payload: dict[str, Any]) -> None:
+            self.status_code = 200
+            self._payload = payload
+
+        def json(self) -> dict[str, Any]:
+            return self._payload
+
+    class FakeClient:
+        def __init__(self) -> None:
+            self.calls: list[dict[str, Any]] = []
+
+        def __enter__(self) -> FakeClient:
+            return self
+
+        def __exit__(self, *_args: Any) -> None:
+            return None
+
+        def post(self, _url: str, *, json: dict[str, Any], headers: dict[str, str]) -> FakeResponse:
+            assert headers["content-type"] == "application/json"
+            self.calls.append(json)
+            if json["cursor"] == "0":
+                return FakeResponse(
+                    {
+                        "err_no": 0,
+                        "data": [
+                            {"column": {"column_id": "c1"}, "column_version": {"title": "Agent 落地实录"}},
+                            {"column": {"column_id": "c2"}, "column_version": {"title": "自托管 AI 基建"}},
+                        ],
+                        "cursor": "2",
+                        "has_more": True,
+                    }
+                )
+            return FakeResponse(
+                {
+                    "err_no": 0,
+                    "data": [
+                        {"column": {"column_id": "c2"}, "column_version": {"title": "重复项"}},
+                        {"column": {"column_id": "c3"}, "column_version": {"title": "第三专栏"}},
+                    ],
+                    "cursor": "4",
+                    "has_more": False,
+                }
+            )
+
+    fake = FakeClient()
+    monkeypatch.setattr(juejin_adapter, "http_client", lambda *_args, **_kwargs: fake)
+    adapter = registry.get_adapter("juejin")
+    columns = adapter._list_columns("2350111542479753")
+    assert [call["cursor"] for call in fake.calls] == ["0", "2"]
+    assert columns == [
+        {"id": "c1", "title": "Agent 落地实录", "path": "", "parent_id": None, "is_leaf": True},
+        {"id": "c2", "title": "自托管 AI 基建", "path": "", "parent_id": None, "is_leaf": True},
+        {"id": "c3", "title": "第三专栏", "path": "", "parent_id": None, "is_leaf": True},
+    ]
 
 
 def test_juejin_tag_resolver_handles_nested_tag_shape(monkeypatch: pytest.MonkeyPatch):

@@ -8,19 +8,24 @@ use Scheduled tasks, and browser work still uses the browser tools.
 
 ## Page layout and visual flow
 
-The workbench opens with a serif hero and four overview cards: draft count and
-article/post split, recent publication activity, read-back verification rate,
-and platform readiness. Below it, each platform account is a full card with a
-plain-language status and a single next action.
+The page header keeps one line of description and two actions (publishing
+profile and new draft). The main workbench has four tabs — **Studio**,
+**Platform accounts**, **Publication history**, and **Overview** — each with a
+short label and count only. The overview tab holds the draft split, recent
+activity, read-back verification rate, and platform readiness visuals so the
+writing surface stays uncluttered.
 
+Studio is a single column: choose the current draft from the selector, then
+edit in three steps (**Write**, **Publishing settings**, **Check & publish**).
 The editor adapts to the selected platform: title, summary, tags, categories,
 collections, cover image, visibility and platform-specific hints change per
-platform (CSDN shows public/private visibility; Juejin hides visibility and
-notes that articles are public; CNBlogs keeps slug, site category and its
-flags). The editor also shows a **From draft to live** strip (Draft → Preflight → Publish →
-Verify) that follows the current draft's preflight result and latest
-publication record. Drafts, publication records, dialogs, and inputs use
-16px-class body text, generous spacing, rounded surfaces, and a restrained
+platform (CSDN shows article type, original link and public/private visibility;
+Juejin hides visibility, notes that articles are public, and lets you pick a
+category and up to three account columns; CNBlogs keeps slug, site category
+and its flags). The editor also shows a **From draft to live** strip (Draft →
+Preflight → Publish → Verify) that follows the current draft's preflight result
+and latest publication record. Drafts, publication records, dialogs, and inputs
+use 16px-class body text, generous spacing, rounded surfaces, and a restrained
 botanical motif in Harbor's paper-and-pine-green palette. All dialogs are
 scrollable on short viewports and stack cleanly on mobile.
 
@@ -34,22 +39,28 @@ preflight, publishing, and post-publish verification:
   valid, which blog it belongs to, or the sanitized reason it is unavailable.
   If the session expired, sign in again on the server and refresh the strip.
 - **CSDN** uses the saved server-side browser session (`.harbor/csdn/session.json`).
-  **Load platform options** opens the real editor to read the account's columns
-  (falling back to core columns only when the live read fails). Strict preflight
-  requires a 10–256 character summary, 6–8 tags, at least one column, a cover,
-  and platform image-host URLs (repository raw links are rejected). Publishing
-  enters the Markdown editor, types the title, clears the preselect tags, adds
-  tags one by one, uploads the cover, sets summary/column/original/visibility,
-  forces the GitCode backup option off, and verifies the public page after
-  creation.
+  Opening Publishing settings automatically reads the account's columns from
+  the real editor (falling back to core columns only when the live read fails;
+  the button retries manually). The settings expose **article type** (original,
+  repost, or translation) and **original URL**; reposts require a URL and
+  translations warn when it is missing. Strict preflight requires a 10–256
+  character summary, 6–8 tags, at least one column, a cover, valid original URL
+  when applicable, and platform image-host URLs (repository raw links are
+  rejected). Publishing enters the Markdown editor, types the title, clears the
+  preselect tags, adds tags one by one, uploads the cover, sets
+  summary/column/article-type/original-link/visibility, forces the GitCode
+  backup option off, and verifies the public page after creation.
 - **Juejin** uses the saved server-side browser session (`.harbor/juejin/session.json`).
-  Options are read live from Juejin's category API. Preflight checks the
-  title, summary (up to 100 characters), 2–5 tags, a valid category, a cover
-  (1200×675 recommended), and blocks repository raw links. Publishing creates
-  a real draft through the API, completes the publish panel with category,
-  tags, summary and cover uploaded to Juejin's image host, then verifies the
-  published article page. Juejin publishes articles publicly; private
-  visibility is not supported.
+  Options are read live from Juejin's category API plus the account's own
+  column list (`column/self_center_list`, paginated). Publishing settings shows
+  categories as a single-choice select and account columns as selectable chips
+  (up to three; no selection skips columns). Preflight checks the title, summary
+  (up to 100 characters), 2–5 tags, a valid category, at most three columns, a
+  cover (1200×675 recommended), and blocks repository raw links. Publishing
+  creates a real draft through the API, completes the publish panel with
+  category, tags, summary, cover uploaded to Juejin's image host and selected
+  columns, then verifies the published article page. Juejin publishes articles
+  publicly; private visibility is not supported.
 - **Self-hosted blog (MetaWeblog)** works with WordPress, Typecho, Halo, and
   other MetaWeblog XML-RPC blogs. Choose **Configure account**, enter the
   XML-RPC endpoint, username, and application/login password. The password is
@@ -68,12 +79,14 @@ Both permissions work with personal access tokens.
 
 ## Drafts and publication records
 
-Create a draft in the left column and pick its publishing platform in the
-editor. The editor stores a Markdown body, summary, slug, tags, categories,
-visibility, plus CNBlogs-specific fields (collections, type, AIGC declaration,
-featured image, site category, and other flags) that are hidden for other
-platforms. Saving sends the draft's current revision; if another tab saved
-first, Harbor returns a conflict instead of overwriting it.
+Create a draft from the header and pick its publishing platform in the editor.
+The editor stores a Markdown body, summary, slug, tags, categories, visibility,
+CSDN article type and original URL, plus CNBlogs-specific fields (collections,
+type, AIGC declaration, featured image, site category, and other flags) that
+are hidden for other platforms. Switching platform resets platform-specific
+fields such as article type and original URL. Saving sends the draft's current
+revision; if another tab saved first, Harbor returns a conflict instead of
+overwriting it.
 
 **Publish** uses the draft's platform adapter. With strict checks enabled (the
 default), the adapter validates required fields for that platform; CNBlogs
@@ -118,14 +131,17 @@ skill instructions; it does not replace them.
 **Media library** uploads images directly to the CNBlogs image host through
 the bundled `cnblogs-publish` `upload-image` command. Supported formats are
 png, jpg, jpeg, gif, webp, and bmp, up to 10MB each. Uploaded images can be
-set as the cover or inserted at the end of the Markdown body. Deleting a media
-record only removes Harbor's local record; it does not delete the uploaded
-image from CNBlogs.
+set as the cover or inserted at the end of the Markdown body. Publishing
+settings also has a **Choose from media library** button next to the cover
+field; selecting an image fills the cover URL and shows a preview. Deleting a
+media record only removes Harbor's local record; it does not delete the
+uploaded image from CNBlogs.
 
 CNBlogs body and cover images must use CNBlogs image URLs; repository raw
-links are rejected by the publishing skill. Use **Load platform options** in
-the editor to fetch collection/category suggestions (CNBlogs columns, CSDN columns, Juejin categories) or category suggestions
-(MetaWeblog).
+links are rejected by the publishing skill. Publishing settings automatically
+loads platform options on first open (CNBlogs collections/categories, CSDN
+columns, Juejin categories and account columns, MetaWeblog categories); the
+**Load platform options** button retries manually.
 
 ## Data and scope
 
