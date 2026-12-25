@@ -209,7 +209,45 @@ export function PublishingDraftEditor({
 
   const busy = saving || publishing || deleting;
   const isCNBlogs = state.platform === "cnblogs";
+  const isCSDN = state.platform === "csdn";
+  const isJuejin = state.platform === "juejin";
+  const isMetaweblog = state.platform === "metaweblog";
   const isPost = isCNBlogs && state.type === "post";
+  const hasCover = isCNBlogs || isCSDN || isJuejin;
+  const hasCollections = isCNBlogs || isJuejin;
+  const hasSlug = isCNBlogs || isMetaweblog;
+  const hasAccess = !isJuejin;
+  const summaryPlaceholder = isCSDN
+    ? pt.summaryPlaceholderCSDN
+    : isJuejin
+      ? pt.summaryPlaceholderJuejin
+      : pt.summaryPlaceholder;
+  const summaryMaxLength = isCSDN ? 256 : isJuejin ? 100 : 2000;
+  const tagsPlaceholder = isCSDN
+    ? pt.tagsPlaceholderCSDN
+    : isJuejin
+      ? pt.tagsPlaceholderJuejin
+      : pt.tagsPlaceholder;
+  const categoriesPlaceholder = isCSDN
+    ? pt.categoriesPlaceholderCSDN
+    : isJuejin
+      ? pt.categoriesPlaceholderJuejin
+      : pt.categoriesPlaceholder;
+  const categoriesHint = isCSDN
+    ? pt.categoriesHintCSDN
+    : isJuejin
+      ? pt.categoriesHintJuejin
+      : undefined;
+  const coverPlaceholder = isCSDN
+    ? pt.coverPlaceholderCSDN
+    : isJuejin
+      ? pt.coverPlaceholderJuejin
+      : pt.coverPlaceholderCNBlogs;
+  const coverHint = isCSDN
+    ? pt.coverHintCSDN
+    : isJuejin
+      ? pt.coverHintJuejin
+      : undefined;
   const platformName =
     platforms.find((item) => item.id === state.platform)?.name ??
     state.platform;
@@ -389,21 +427,23 @@ export function PublishingDraftEditor({
             <Textarea
               value={state.summary}
               onChange={(event) => onChange({ summary: event.target.value })}
-              placeholder={pt.summaryPlaceholder}
+              placeholder={summaryPlaceholder}
               rows={3}
-              maxLength={2000}
+              maxLength={summaryMaxLength}
               className="min-h-[104px] rounded-xl border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3.5 py-3 text-[15px] leading-6 shadow-none"
             />
           </Field>
-          <Field label={pt.fieldSlug}>
-            <Input
-              value={state.slug}
-              onChange={(event) => onChange({ slug: event.target.value })}
-              placeholder={pt.slugPlaceholder}
-              maxLength={150}
-              className={INPUT_CLASS}
-            />
-          </Field>
+          {hasSlug ? (
+            <Field label={pt.fieldSlug}>
+              <Input
+                value={state.slug}
+                onChange={(event) => onChange({ slug: event.target.value })}
+                placeholder={pt.slugPlaceholder}
+                maxLength={150}
+                className={INPUT_CLASS}
+              />
+            </Field>
+          ) : null}
           <Field label={pt.fieldContent} hint={pt.contentHint}>
             <Textarea
               value={state.content_md}
@@ -451,19 +491,27 @@ export function PublishingDraftEditor({
                   </select>
                 </Field>
               ) : null}
-              <Field label={pt.accessLabel}>
-                <select
-                  className={SELECT_CLASS}
-                  value={state.access}
-                  onChange={(event) =>
-                    onChange({ access: event.target.value as DraftAccess })
-                  }
-                >
-                  <option value="public">{pt.accessPublic}</option>
-                  <option value="login">{pt.accessLogin}</option>
-                  <option value="private">{pt.accessPrivate}</option>
-                </select>
-              </Field>
+              {hasAccess ? (
+                <Field label={pt.accessLabel}>
+                  <select
+                    className={SELECT_CLASS}
+                    value={state.access}
+                    onChange={(event) =>
+                      onChange({ access: event.target.value as DraftAccess })
+                    }
+                  >
+                    <option value="public">{pt.accessPublic}</option>
+                    {!isCSDN ? (
+                      <option value="login">{pt.accessLogin}</option>
+                    ) : null}
+                    <option value="private">{pt.accessPrivate}</option>
+                  </select>
+                </Field>
+              ) : (
+                <p className="rounded-xl border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)] px-3.5 py-3 text-[13px] leading-5 text-[var(--harbor-muted-fg)]">
+                  {pt.juejinAccessNote}
+                </p>
+              )}
               {isCNBlogs ? (
                 <div className="divide-y divide-[var(--harbor-border-soft)] border-t border-[var(--harbor-border-soft)] pt-2">
                   <ToggleRow
@@ -538,19 +586,23 @@ export function PublishingDraftEditor({
                   onChange={(event) =>
                     onChange({ tagsText: event.target.value })
                   }
-                  placeholder={pt.tagsPlaceholder}
+                  placeholder={tagsPlaceholder}
                   className={INPUT_CLASS}
                 />
               </Field>
-              {isCNBlogs ? (
+              {hasCollections ? (
                 <Field label={pt.fieldCollections}>
                   <Input
-                    list="publishing-collections"
+                    list={isCNBlogs ? "publishing-collections" : undefined}
                     value={state.collectionsText}
                     onChange={(event) =>
                       onChange({ collectionsText: event.target.value })
                     }
-                    placeholder={pt.collectionsPlaceholder}
+                    placeholder={
+                      isJuejin
+                        ? pt.collectionsPlaceholderJuejin
+                        : pt.collectionsPlaceholder
+                    }
                     className={INPUT_CLASS}
                   />
                   {options?.collections.length ? (
@@ -565,14 +617,17 @@ export function PublishingDraftEditor({
                   ) : null}
                 </Field>
               ) : null}
-              <Field label={pt.fieldCategories}>
+              <Field
+                label={pt.fieldCategories}
+                hint={categoriesHint}
+              >
                 <Input
                   list="publishing-categories"
                   value={state.categoriesText}
                   onChange={(event) =>
                     onChange({ categoriesText: event.target.value })
                   }
-                  placeholder={pt.categoriesPlaceholder}
+                  placeholder={categoriesPlaceholder}
                   className={INPUT_CLASS}
                 />
                 {categoryOptions.length ? (
@@ -587,40 +642,40 @@ export function PublishingDraftEditor({
                 ) : null}
               </Field>
               {isCNBlogs ? (
-                <>
-                  <Field label={pt.fieldSiteCategory}>
-                    <Input
-                      list="publishing-site-categories"
-                      value={state.site_category}
-                      onChange={(event) =>
-                        onChange({ site_category: event.target.value })
-                      }
-                      placeholder={pt.siteCategoryPlaceholder}
-                      disabled={!isPost}
-                      className={INPUT_CLASS}
-                    />
-                    {options?.site_categories.length ? (
-                      <datalist id="publishing-site-categories">
-                        {options.site_categories.map((item) => (
-                          <option
-                            key={`site-${item.id ?? item.title}`}
-                            value={item.title}
-                          />
-                        ))}
-                      </datalist>
-                    ) : null}
-                  </Field>
-                  <Field label={pt.fieldFeaturedImage}>
-                    <Input
-                      value={state.featured_image}
-                      onChange={(event) =>
-                        onChange({ featured_image: event.target.value })
-                      }
-                      placeholder={pt.featuredImagePlaceholder}
-                      className={INPUT_CLASS}
-                    />
-                  </Field>
-                </>
+                <Field label={pt.fieldSiteCategory}>
+                  <Input
+                    list="publishing-site-categories"
+                    value={state.site_category}
+                    onChange={(event) =>
+                      onChange({ site_category: event.target.value })
+                    }
+                    placeholder={pt.siteCategoryPlaceholder}
+                    disabled={!isPost}
+                    className={INPUT_CLASS}
+                  />
+                  {options?.site_categories.length ? (
+                    <datalist id="publishing-site-categories">
+                      {options.site_categories.map((item) => (
+                        <option
+                          key={`site-${item.id ?? item.title}`}
+                          value={item.title}
+                        />
+                      ))}
+                    </datalist>
+                  ) : null}
+                </Field>
+              ) : null}
+              {hasCover ? (
+                <Field label={pt.fieldFeaturedImage} hint={coverHint}>
+                  <Input
+                    value={state.featured_image}
+                    onChange={(event) =>
+                      onChange({ featured_image: event.target.value })
+                    }
+                    placeholder={coverPlaceholder}
+                    className={INPUT_CLASS}
+                  />
+                </Field>
               ) : null}
             </div>
           </div>

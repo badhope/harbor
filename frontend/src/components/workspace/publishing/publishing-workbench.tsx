@@ -218,6 +218,15 @@ export function PublishingWorkbench() {
     setForm((prev) => {
       if (!prev) return prev;
       const next = { ...prev, ...patch };
+      if (patch.platform !== undefined && patch.platform !== prev.platform) {
+        next.type = "article";
+        next.categoriesText = "";
+        next.collectionsText = "";
+        next.site_category = "";
+        if (patch.platform === "juejin") {
+          next.access = "public";
+        }
+      }
       if (patch.type === "article") {
         next.in_site_candidate = false;
         next.in_site_home = false;

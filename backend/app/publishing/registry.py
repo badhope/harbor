@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from .adapters.base import PlatformAdapter, PlatformError
 from .adapters.cnblogs import CNBlogsAdapter
+from .adapters.csdn import CSDNAdapter
+from .adapters.juejin import JuejinAdapter
 from .adapters.metaweblog import MetaWeblogAdapter
 
 _ADAPTERS: dict[str, PlatformAdapter] = {
-    adapter.id: adapter for adapter in (CNBlogsAdapter(), MetaWeblogAdapter())
+    adapter.id: adapter
+    for adapter in (CNBlogsAdapter(), CSDNAdapter(), JuejinAdapter(), MetaWeblogAdapter())
 }
 
 

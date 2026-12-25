@@ -13,7 +13,11 @@ article/post split, recent publication activity, read-back verification rate,
 and platform readiness. Below it, each platform account is a full card with a
 plain-language status and a single next action.
 
-The editor shows a **From draft to live** strip (Draft → Preflight → Publish →
+The editor adapts to the selected platform: title, summary, tags, categories,
+collections, cover image, visibility and platform-specific hints change per
+platform (CSDN shows public/private visibility; Juejin hides visibility and
+notes that articles are public; CNBlogs keeps slug, site category and its
+flags). The editor also shows a **From draft to live** strip (Draft → Preflight → Publish →
 Verify) that follows the current draft's preflight result and latest
 publication record. Drafts, publication records, dialogs, and inputs use
 16px-class body text, generous spacing, rounded surfaces, and a restrained
@@ -22,13 +26,30 @@ scrollable on short viewports and stack cleanly on mobile.
 
 ## Platforms and accounts
 
-Two platforms are registered, and both implement account checks, options,
+Four platforms are registered, and all implement account checks, options,
 preflight, publishing, and post-publish verification:
 
 - **CNBlogs** uses the server-side browser session and the bundled
   `cnblogs-publish` skill. The account strip reports whether the session is
   valid, which blog it belongs to, or the sanitized reason it is unavailable.
   If the session expired, sign in again on the server and refresh the strip.
+- **CSDN** uses the saved server-side browser session (`.harbor/csdn/session.json`).
+  **Load platform options** opens the real editor to read the account's columns
+  (falling back to core columns only when the live read fails). Strict preflight
+  requires a 10–256 character summary, 6–8 tags, at least one column, a cover,
+  and platform image-host URLs (repository raw links are rejected). Publishing
+  enters the Markdown editor, types the title, clears the preselect tags, adds
+  tags one by one, uploads the cover, sets summary/column/original/visibility,
+  forces the GitCode backup option off, and verifies the public page after
+  creation.
+- **Juejin** uses the saved server-side browser session (`.harbor/juejin/session.json`).
+  Options are read live from Juejin's category API. Preflight checks the
+  title, summary (up to 100 characters), 2–5 tags, a valid category, a cover
+  (1200×675 recommended), and blocks repository raw links. Publishing creates
+  a real draft through the API, completes the publish panel with category,
+  tags, summary and cover uploaded to Juejin's image host, then verifies the
+  published article page. Juejin publishes articles publicly; private
+  visibility is not supported.
 - **Self-hosted blog (MetaWeblog)** works with WordPress, Typecho, Halo, and
   other MetaWeblog XML-RPC blogs. Choose **Configure account**, enter the
   XML-RPC endpoint, username, and application/login password. The password is
@@ -38,9 +59,8 @@ preflight, publishing, and post-publish verification:
   are rejected; for a self-hosted blog on a private network, set
   `HARBOR_PUBLISHING_ALLOW_PRIVATE_ENDPOINTS=1` on the Gateway explicitly.
 
-Other platforms (CSDN, Juejin, etc.) are not listed until they have a real
-account check, publish, and read-back verification loop; there are no
-placeholder entries.
+Platforms are listed only after they have a real account check, publish, and
+read-back verification loop; there are no placeholder entries.
 
 The page requires the `publishing:read` permission; saving, deleting,
 publishing, credential changes, and re-checking require `publishing:write`.
@@ -57,8 +77,9 @@ first, Harbor returns a conflict instead of overwriting it.
 
 **Publish** uses the draft's platform adapter. With strict checks enabled (the
 default), the adapter validates required fields for that platform; CNBlogs
-validates its daily SOP and MetaWeblog requires title, body, summary, and tags
-while converting Markdown to HTML. Publication history keeps the platform,
+validates its daily SOP, CSDN enforces its column/tag/summary/cover rules,
+Juejin enforces its category/tag/summary/cover rules, and MetaWeblog requires
+title, body, summary, and tags while converting Markdown to HTML. Publication history keeps the platform,
 post ID, links, warnings, verification result, and error message; **Re-check**
 runs verification again without creating another post. A failed publish is
 recorded once and never retried automatically, so a timeout cannot create a
@@ -103,8 +124,8 @@ image from CNBlogs.
 
 CNBlogs body and cover images must use CNBlogs image URLs; repository raw
 links are rejected by the publishing skill. Use **Load platform options** in
-the editor to fetch collection/category suggestions (CNBlogs) or category
-suggestions (MetaWeblog).
+the editor to fetch collection/category suggestions (CNBlogs columns, CSDN columns, Juejin categories) or category suggestions
+(MetaWeblog).
 
 ## Data and scope
 
@@ -112,7 +133,9 @@ Draft, credential, profile, and publication files are stored per user under
 Harbor's user data directory: `publishing/drafts/*.json`,
 `publishing/draft_versions/`, `publishing/media/`,
 `publishing/credentials/metaweblog.json`, `publishing/profile.json`, and
-`publishing/publications/*.json`. Deleting a draft removes its version
+`publishing/publications/*.json`. CSDN and Juejin browser sessions live in the
+server-side `.harbor/csdn/session.json` and `.harbor/juejin/session.json`;
+they are never committed or exposed by the API. Deleting a draft removes its version
 snapshots but keeps its publication records. Only platforms that implement
 publishing, account checks, and verification are listed; deferred platform
 work is tracked in

@@ -166,8 +166,8 @@ def _metaweblog_draft(**overrides: Any) -> dict[str, Any]:
 
 def test_registry_lists_only_implemented_adapters_and_validates_endpoint(monkeypatch: pytest.MonkeyPatch):
     ids = registry.platform_ids()
-    assert ids == ["cnblogs", "metaweblog"]
-    assert {entry["id"] for entry in registry.platform_catalog()} == {"cnblogs", "metaweblog"}
+    assert ids == ["cnblogs", "csdn", "juejin", "metaweblog"]
+    assert {entry["id"] for entry in registry.platform_catalog()} == {"cnblogs", "csdn", "juejin", "metaweblog"}
     with pytest.raises(PlatformError):
         registry.get_adapter("unknown")
 
@@ -263,7 +263,7 @@ def test_metaweblog_publish_verify_options_and_strict_preflight(fake_blog):
 
 def test_metaweblog_router_credentials_publish_and_verify(fake_blog, client: TestClient):
     platform_list = client.get("/api/publishing/platforms", headers=_headers())
-    assert [item["id"] for item in platform_list.json()] == ["cnblogs", "metaweblog"]
+    assert [item["id"] for item in platform_list.json()] == ["cnblogs", "csdn", "juejin", "metaweblog"]
 
     bad = client.put(
         "/api/publishing/platforms/cnblogs/credentials",
@@ -377,11 +377,14 @@ def test_profile_api_preflight_and_agent_tool(client: TestClient, monkeypatch: p
 
     isolated = client.get("/api/publishing/profile", headers=_headers("user-b"))
     assert isolated.json()["voice"] == ""
-    assert client.put(
-        "/api/publishing/profile",
-        json={"taboos": ["x"]},
-        headers=_headers(permissions="publishing:read"),
-    ).status_code == 403
+    assert (
+        client.put(
+            "/api/publishing/profile",
+            json={"taboos": ["x"]},
+            headers=_headers(permissions="publishing:read"),
+        ).status_code
+        == 403
+    )
 
     invalid = client.put(
         "/api/publishing/profile",
@@ -440,3 +443,95 @@ def test_legacy_drafts_without_platform_default_to_cnblogs(client: TestClient):
     assert loaded.json()["platform"] == "cnblogs"
     listed = client.get("/api/publishing/drafts", headers=_headers()).json()
     assert listed[0]["platform"] == "cnblogs"
+
+
+def test_csdn_and_juejin_preflight_validate_platform_rules(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    from app.publishing.adapters import csdn as csdn_adapter
+    from app.publishing.adapters import juejin as juejin_adapter
+
+    cover = tmp_path / "cover.png"
+    cover.write_bytes(b"fake-image")
+    monkeypatch.setattr(csdn_adapter, "session_configured", lambda _platform: True)
+    monkeypatch.setattr(juejin_adapter, "session_configured", lambda _platform: True)
+    monkeypatch.setattr(
+        juejin_adapter,
+        "_category_map",
+        lambda: {"后端": "1", "AI 编程": "2", "人工智能": "3"},
+    )
+
+    csdn = registry.get_adapter("csdn")
+    good_csdn = {
+        "platform": "csdn",
+        "title": "CSDN 发布前检查测试",
+        "content_md": "# 小标题\n\n" + "这是一段可复现的正文内容，包含足够的说明与步骤。" * 80,
+        "summary": "这是一段合格的 CSDN 摘要，用于校验发布前检查。",
+        "tags": ["AI Agent 工程化", "Python", "自动化", "DevOps", "开源", "后端"],
+        "categories": ["AI Agent 工程化"],
+        "featured_image": str(cover),
+        "access": "public",
+        "type": "article",
+    }
+    assert csdn.preflight(good_csdn, "u", strict=True)["ok"] is True
+    bad_csdn = csdn.preflight({**good_csdn, "tags": ["Python"], "categories": [], "summary": ""}, "u", strict=True)
+    assert bad_csdn["ok"] is False
+    assert any("标签数量" in item for item in bad_csdn["errors"])
+    assert any("摘要" in item for item in bad_csdn["errors"])
+    assert any("分类专栏" in item for item in bad_csdn["errors"])
+    repo_link = csdn.preflight({**good_csdn, "content_md": "![x](https://raw.githubusercontent.com/a/b/main/x.png)"}, "u")
+    assert repo_link["ok"] is False
+
+    juejin = registry.get_adapter("juejin")
+    good_juejin = {
+        "platform": "juejin",
+        "title": "掘金发布前检查测试文章",
+        "content_md": "# 小标题\n\n" + "这是一段可复现的正文内容，包含足够的说明与步骤。" * 80,
+        "summary": "这是一段符合掘金五十到八十字建议区间的文章摘要，用于校验发布前检查并要求封面分类标签完整，确保发布面板能一次填好。"[:60],
+        "tags": ["AI编程", "Agent"],
+        "categories": ["AI 编程"],
+        "collections": ["我的技术专栏"],
+        "featured_image": str(cover),
+        "access": "public",
+        "type": "article",
+    }
+    assert juejin.preflight(good_juejin, "u", strict=True)["ok"] is True
+    bad_juejin = juejin.preflight(
+        {**good_juejin, "tags": ["AI编程"], "categories": ["不存在的分类"], "summary": "短"},
+        "u",
+        strict=True,
+    )
+    assert bad_juejin["ok"] is False
+    assert any("标签数量" in item for item in bad_juejin["errors"])
+    assert any("分类不在" in item for item in bad_juejin["errors"])
+    assert any("摘要" in item for item in bad_juejin["errors"])
+
+
+def test_juejin_tag_resolver_handles_nested_tag_shape(monkeypatch: pytest.MonkeyPatch):
+    import json
+
+    from app.publishing.adapters.base import PlatformError
+
+    class FakePage:
+        def __init__(self, payload: dict):
+            self.payload = payload
+
+        def evaluate(self, _script: str, _args: list) -> dict:
+            return {"status": 200, "text": json.dumps(self.payload, ensure_ascii=False)}
+
+    adapter = registry.get_adapter("juejin")
+    page = FakePage(
+        {
+            "err_no": 0,
+            "data": [
+                {"tag_id": "7467857238494019610", "tag": {"tag_name": "AI编程"}},
+                {"tag_id": "7516396389476401162", "tag": {"tag_name": "Agent"}},
+            ],
+        }
+    )
+    resolved = adapter._resolve_tag_ids(page, ["AI编程", "Agent"])
+    assert resolved == {
+        "AI编程": "7467857238494019610",
+        "Agent": "7516396389476401162",
+    }
+
+    with pytest.raises(PlatformError, match="掘金标签未匹配到"):
+        adapter._resolve_tag_ids(FakePage({"err_no": 0, "data": []}), ["不存在"])
