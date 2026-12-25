@@ -8,6 +8,7 @@ Accounts, drafts and history stay on your machine.
 
 [![CI](https://github.com/badhope/harbor/actions/workflows/ci.yml/badge.svg)](https://github.com/badhope/harbor/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![StarBridge 星桥 · 本站帮点](https://starbridge.badhope.top/badge/4.svg)](https://starbridge.badhope.top/p/badhope/harbor)
 
 ![Harbor walkthrough](docs/screenshots/harbor-demo.gif)
 
