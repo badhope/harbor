@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (pytest + ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.11.1"
+      - name: Install backend dependencies
+        run: uv sync --frozen --group dev
+      - name: Ruff
+        run: uv run ruff check app/publishing app/gateway/routers/publishing.py tests/test_publishing_platforms.py tests/test_publishing_router.py
+      - name: Publishing tests
+        run: uv run pytest tests/test_publishing_platforms.py tests/test_publishing_router.py -q
+
+  frontend:
+    name: Frontend (lint + typecheck + build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Enable Corepack and pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.26.2 --activate
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+      - name: ESLint
+        run: pnpm exec eslint src/components/workspace/publishing src/core/publishing src/core/i18n/locales
+      - name: TypeScript
+        run: pnpm exec tsc --noEmit
+      - name: Build
+        env:
+          BETTER_AUTH_SECRET: local-dev-secret
+        run: pnpm run build
+
+  hygiene:
+    name: Version + privacy check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Version consistency
+        run: |
+          python - <<'PY'
+          import pathlib, re
+          files = {
+              "backend/pyproject.toml": re.compile(r'^version = "([^"]+)"', re.M),
+              "backend/packages/harness/pyproject.toml": re.compile(r'^version = "([^"]+)"', re.M),
+              "frontend/package.json": re.compile(r'"version"\s*:\s*"([^"]+)"'),
+          }
+          versions = {}
+          for path, pattern in files.items():
+              text = pathlib.Path(path).read_text(encoding="utf-8")
+              m = pattern.search(text)
+              assert m, f"version missing in {path}"
+              versions[path] = m.group(1)
+          assert len(set(versions.values())) == 1, versions
+          print("versions:", versions)
+          PY
+      - name: Privacy check
+        run: |
+          python - <<'PY'
+          import pathlib, re, subprocess, sys
+          patterns = [
+              re.compile("/home/" + "user/Doubao"),
+              re.compile("memory" + "-hub"),
+              re.compile("harbor-deploy" + "-credentials"),
+              re.compile("harbor-" + "private"),
+              re.compile(r"ghp_[A-Za-z0-9]{36}"),
+              re.compile(r"github_pat_[A-Za-z0-9_]{30,}"),
+          ]
+          files = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          bad = []
+          for f in files:
+              if f.endswith((".png", ".jpg", ".gif", ".mp4", ".woff", ".woff2", ".ico")):
+                  continue
+              p = pathlib.Path(f)
+              if not p.is_file() or p.stat().st_size > 2_000_000:
+                  continue
+              text = p.read_text(encoding="utf-8", errors="ignore")
+              for pat in patterns:
+                  if pat.search(text):
+                      bad.append((f, pat.pattern))
+          if bad:
+              print("privacy/secret findings:", bad[:30])
+              sys.exit(1)
+          print(f"privacy check passed ({len(files)} tracked files)")
+          PY
