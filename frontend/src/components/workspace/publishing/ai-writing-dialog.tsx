@@ -346,7 +346,13 @@ export function PublishingAiWritingDialog({
           ) : null}
         </div>
 
-        <DialogFooter className="gap-3 pt-2 sm:justify-between">
+        <DialogFooter
+          className={
+            result
+              ? "gap-3 pt-2 sm:justify-start"
+              : "gap-3 pt-2 sm:justify-between"
+          }
+        >
           <Button
             type="button"
             variant="outline"
@@ -354,17 +360,19 @@ export function PublishingAiWritingDialog({
             disabled={loading}
             className="h-12 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-6 text-[15px] shadow-none"
           >
-            {pt.aiCancel}
+            {result ? pt.close : pt.aiCancel}
           </Button>
-          <Button
-            type="button"
-            onClick={() => void generate()}
-            disabled={loading}
-            className="h-12 rounded-full bg-[var(--harbor-cta)] px-7 text-[16px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)]"
-          >
-            {loading ? <Loader2 className="size-[18px] animate-spin" /> : <Sparkles className="size-[18px]" />}
-            {loading ? pt.aiGenerating : result ? pt.aiRegenerate : pt.aiGenerate}
-          </Button>
+          {result ? null : (
+            <Button
+              type="button"
+              onClick={() => void generate()}
+              disabled={loading}
+              className="h-12 rounded-full bg-[var(--harbor-cta)] px-7 text-[16px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)]"
+            >
+              {loading ? <Loader2 className="size-[18px] animate-spin" /> : <Sparkles className="size-[18px]" />}
+              {loading ? pt.aiGenerating : pt.aiGenerate}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
