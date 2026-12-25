@@ -7,6 +7,7 @@ import {
   Save,
   Send,
   ShieldCheck,
+  Sparkles,
   Sprout,
   Trash2,
 } from "lucide-react";
@@ -31,6 +32,7 @@ import type {
   PublishingPreflight,
 } from "@/core/publishing/types";
 
+import { PublishingAiWritingDialog } from "./ai-writing-dialog";
 import { PublishingFlow } from "./publishing-overview";
 
 export type DraftEditorState = Omit<
@@ -251,6 +253,7 @@ export function PublishingDraftEditor({
   const { t } = useI18n();
   const pt = t.publishing;
   const [step, setStep] = useState<EditorStep>("content");
+  const [aiOpen, setAiOpen] = useState(false);
   const [coverPreviewFailedUrl, setCoverPreviewFailedUrl] = useState("");
   const loadAttemptedRef = useRef("");
   const needsPlatformOptions =
@@ -587,6 +590,16 @@ export function PublishingDraftEditor({
             />
           </Field>
           <div className="flex flex-wrap items-center gap-3 border-t border-[var(--harbor-border-soft)] pt-6">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAiOpen(true)}
+              disabled={busy}
+              className="h-11 rounded-full border-[var(--harbor-accent)]/40 bg-[var(--harbor-accent-soft)] px-5 text-[15px] font-medium text-[var(--harbor-accent-strong)] shadow-none hover:bg-[var(--harbor-accent-soft)]"
+            >
+              <Sparkles className="size-4" />
+              {pt.aiWriting}
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -1378,6 +1391,25 @@ export function PublishingDraftEditor({
           </div>
         </div>
       ) : null}
+
+      <PublishingAiWritingDialog
+        open={aiOpen}
+        onOpenChange={setAiOpen}
+        platform={state.platform}
+        platformName={platformName}
+        title={state.title}
+        summary={state.summary}
+        contentMd={state.content_md}
+        tags={splitList(state.tagsText)}
+        onApply={(patch) => {
+          const next: Partial<DraftEditorState> = {};
+          if (patch.title !== undefined) next.title = patch.title;
+          if (patch.summary !== undefined) next.summary = patch.summary;
+          if (patch.content_md !== undefined) next.content_md = patch.content_md;
+          if (patch.tags !== undefined) next.tagsText = patch.tags.join(", ");
+          if (Object.keys(next).length > 0) onChange(next);
+        }}
+      />
     </section>
   );
 }

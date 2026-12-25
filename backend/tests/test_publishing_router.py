@@ -14,7 +14,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.gateway.authz import AuthContext, Permissions
 from app.gateway.routers import publishing
-from app.publishing import cnblogs
+from app.publishing import assist, cnblogs
 from app.publishing.store import publishing_user_root
 from harbor.config import paths as paths_module
 from harbor.config.paths import Paths
@@ -616,3 +616,55 @@ def test_draft_rejects_unknown_platform_setting_and_defaults_for_legacy_drafts(c
     loaded = client.get(f"/api/publishing/drafts/{draft_id}", headers=_headers()).json()
     assert loaded["platform_settings"] == {}
     assert loaded["password"] == ""
+
+def test_assist_endpoint_returns_suggestion_and_requires_write_permission(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    async def fake_generate(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        assert user_id == "user-a"
+        assert payload["action"] == "draft"
+        return {
+            "action": "draft",
+            "model": "orca-free-deepseek",
+            "model_label": "Orca 免费 · DeepSeek V4.1 Flash",
+            "title": "生成标题",
+            "summary": "生成摘要",
+            "content_md": "## 正文\n\n生成内容",
+            "tags": ["Harbor", "写作"],
+            "warnings": [],
+            "attempts": 1,
+        }
+
+    monkeypatch.setattr(assist, "generate_assist", fake_generate)
+    response = client.post(
+        "/api/publishing/assist",
+        json={"action": "draft", "instructions": "写一篇教程", "platform": "csdn"},
+        headers=_headers(),
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["title"] == "生成标题"
+    assert body["model_label"].startswith("Orca")
+    assert body["tags"] == ["Harbor", "写作"]
+
+    denied = client.post(
+        "/api/publishing/assist",
+        json={"action": "draft", "instructions": "写一篇教程"},
+        headers=_headers(permissions="publishing:read"),
+    )
+    assert denied.status_code == 403
+
+
+def test_assist_endpoint_maps_model_unavailable_to_503(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    async def fake_generate(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        raise assist.ModelUnavailableError("模型暂时不可用：503")
+
+    monkeypatch.setattr(assist, "generate_assist", fake_generate)
+    response = client.post(
+        "/api/publishing/assist",
+        json={"action": "metadata", "content_md": "一些足够长的正文内容。"},
+        headers=_headers(),
+    )
+    assert response.status_code == 503
+    assert "模型暂时不可用" in response.json()["detail"]
+

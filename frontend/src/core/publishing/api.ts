@@ -5,6 +5,8 @@ import { getBackendBaseURL } from "@/core/config";
 import type {
   Publication,
   PublishingAccount,
+  PublishingAssistInput,
+  PublishingAssistResult,
   PublishingDraft,
   PublishingDraftInput,
   PublishingDraftSummary,
@@ -288,4 +290,15 @@ export async function deletePlatformCredentials(
     { method: "DELETE" },
   );
   await parseOrThrow(response, "清除平台凭据失败");
+}
+
+export async function assistPublishingDraft(
+  payload: PublishingAssistInput,
+): Promise<PublishingAssistResult> {
+  const response = await fetch(publishingUrl("/assist"), {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(payload),
+  });
+  return parseOrThrow(response, "AI 写作生成失败");
 }

@@ -202,6 +202,31 @@ export interface PublishingPreflight {
   error: string | null;
 }
 
+export type PublishingAssistAction = "draft" | "polish" | "metadata";
+
+export interface PublishingAssistInput {
+  action: PublishingAssistAction;
+  instructions: string;
+  platform: string;
+  title: string;
+  summary: string;
+  content_md: string;
+  tags: string[];
+  model?: string | null;
+}
+
+export interface PublishingAssistResult {
+  action: PublishingAssistAction;
+  model: string;
+  model_label: string;
+  title?: string | null;
+  summary?: string | null;
+  content_md?: string | null;
+  tags?: string[] | null;
+  warnings: string[];
+  attempts: number;
+}
+
 export interface PublishingMedia {
   id: string;
   platform: string;

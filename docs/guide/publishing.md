@@ -171,6 +171,25 @@ loads platform options on first open (CNBlogs collections/categories, CSDN
 columns, Juejin categories and account columns, MetaWeblog categories); the
 **Load platform options** button retries manually.
 
+
+## AI writing assistant
+
+The draft editor has an **AI writing** button beside the media library and
+version history actions. It opens a dialog with three actions: generate a
+complete draft from a topic or existing outline, polish the current Markdown
+body, or extract a title, summary, and tags from the body. Results are only
+previews until you click **Apply to editor**; saving the draft still creates
+the version snapshot, and nothing is published automatically.
+
+The assistant uses the model list in Harbor's `config.yaml` and automatically
+falls back through each model's `fallbacks` and the remaining configured models
+when a provider is rate-limited, times out, returns an error, or returns an
+invalid response. API keys stay in `.env` and are never exposed by the API or
+shown in the workbench; only the model's display name is shown with the
+result. Draft, polish, and metadata prompts include the per-user publishing
+profile (voice, taboos, preferred tags, extra rules), and taboo hits or
+missing preferred tags are returned as writing notes.
+
 ## Data and scope
 
 Draft, credential, profile, and publication files are stored per user under

@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.gateway.authz import require_permission
 from app.gateway.persistent_writes import run_drained_write
-from app.publishing import cnblogs, registry
+from app.publishing import assist, cnblogs, registry
 from app.publishing import profile as publishing_profile
 from app.publishing.adapters.base import PlatformError
 from app.publishing.store import (
@@ -130,6 +130,31 @@ def _clean_string_list(values: list[str], *, field_name: str, max_items: int = 2
     if len(cleaned) > max_items:
         raise ValueError(f"{field_name} 最多 {max_items} 项")
     return cleaned
+
+
+class AssistRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["draft", "polish", "metadata"]
+    instructions: str = Field(default="", max_length=2000)
+    platform: str = Field(default="cnblogs", max_length=32)
+    title: str = Field(default="", max_length=200)
+    summary: str = Field(default="", max_length=1000)
+    content_md: str = Field(default="", max_length=300_000)
+    tags: list[str] = Field(default_factory=list)
+    model: str | None = Field(default=None, max_length=100)
+
+
+class AssistResponse(BaseModel):
+    action: Literal["draft", "polish", "metadata"]
+    model: str
+    model_label: str
+    title: str | None = None
+    summary: str | None = None
+    content_md: str | None = None
+    tags: list[str] | None = None
+    warnings: list[str] = Field(default_factory=list)
+    attempts: int = 1
 
 
 class DraftFields(BaseModel):
@@ -576,6 +601,18 @@ async def update_publishing_profile(
         payload.model_dump(),
     )
     return PublishingProfileResponse(**saved)
+
+
+@router.post("/assist", response_model=AssistResponse)
+@require_permission("publishing", "write")
+async def assist_writing(request: Request, payload: AssistRequest) -> AssistResponse:
+    try:
+        result = await assist.generate_assist(_user_id(), payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except assist.ModelUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return AssistResponse(**result)
 
 
 @router.get("/drafts", response_model=list[DraftSummary])

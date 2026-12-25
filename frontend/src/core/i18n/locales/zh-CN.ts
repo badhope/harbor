@@ -3207,6 +3207,33 @@ export const zhCN: Translations = {
     preflightPassed: "发布前检查通过，可以发布。",
     preflightFailedTitle: "发布前检查发现以下问题：",
     preflightWarnings: "检查提示",
+    aiWriting: "AI 写作",
+    aiWritingDescription:
+      "用当前配置的免费模型生成初稿、润色正文或补齐标题摘要；结果只填入编辑器，保存后才会写入稿件。",
+    aiActionDraft: "生成初稿",
+    aiActionPolish: "润色正文",
+    aiActionMetadata: "标题与摘要",
+    aiActionDraftHint: "根据主题或现有提纲写出一篇完整文章。",
+    aiActionPolishHint: "保留事实、代码和结构，只改善表达与节奏。",
+    aiActionMetadataHint: "根据现有正文提炼标题、摘要与标签。",
+    aiInstructionsLabel: "写作要求 / 主题",
+    aiInstructionsPlaceholderDraft:
+      "例如：写一篇面向开发者的 Harbor 发布工作台实测教程，重点讲发布前准备、常见失败处理和发布后回读校验，给出真实命令，2500 字左右。",
+    aiInstructionsPlaceholderPolish:
+      "可选：说明想更紧凑、减少术语、更口语，或特别想保留哪些重点。",
+    aiInstructionsPlaceholderMetadata:
+      "可选：补充标题角度、读者对象或关键词。",
+    aiGenerate: "开始生成",
+    aiGenerating: "生成中…",
+    aiResultTitle: "生成结果",
+    aiModelUsed: "本次模型",
+    aiWarningsLabel: "写作提示",
+    aiApply: "填入编辑器",
+    aiRegenerate: "重新生成",
+    aiCancel: "取消",
+    aiErrorFallback: "生成失败，请稍后重试。",
+    aiResultEmpty: "还没有生成结果。",
+    aiAppliedHint: "已填入编辑器，保存稿件后才会生效。",
   },
   login: {
     signInTitle: "登录你的账号",
