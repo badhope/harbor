@@ -2601,6 +2601,18 @@ export interface Translations {
     workflowPreflight: string;
     workflowPublish: string;
     workflowVerify: string;
+    tabStudio: string;
+    tabAccounts: string;
+    tabHistory: string;
+    weeklyPace: string;
+    platformReadiness: string;
+    editorStepContent: string;
+    editorStepSettings: string;
+    editorStepPublish: string;
+    editorStepContentHint: string;
+    editorStepSettingsHint: string;
+    editorStepPublishHint: string;
+    publishSummary: string;
     draftLibraryHint: string;
     description: string;
     refreshAccounts: string;
