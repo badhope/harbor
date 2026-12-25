@@ -2879,6 +2879,7 @@ export interface Translations {
     aiErrorFallback: string;
     aiResultEmpty: string;
     aiAppliedHint: string;
+    aiEditBrief: string;
   };
   login: {
     signInTitle: string;

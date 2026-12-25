@@ -3234,6 +3234,7 @@ export const zhCN: Translations = {
     aiErrorFallback: "生成失败，请稍后重试。",
     aiResultEmpty: "还没有生成结果。",
     aiAppliedHint: "已填入编辑器，保存稿件后才会生效。",
+    aiEditBrief: "修改要求",
   },
   login: {
     signInTitle: "登录你的账号",

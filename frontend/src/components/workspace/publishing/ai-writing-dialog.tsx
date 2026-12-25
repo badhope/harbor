@@ -58,6 +58,7 @@ export function PublishingAiWritingDialog({
   const [result, setResult] = useState<PublishingAssistResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [editingBrief, setEditingBrief] = useState(true);
   const requestIdRef = useRef(0);
 
   useEffect(() => {
@@ -68,6 +69,7 @@ export function PublishingAiWritingDialog({
     setResult(null);
     setError(null);
     setLoading(false);
+    setEditingBrief(true);
   }, [open]);
 
   const actionLabels: Record<PublishingAssistAction, string> = {
@@ -91,6 +93,7 @@ export function PublishingAiWritingDialog({
     setAction(next);
     setResult(null);
     setError(null);
+    setEditingBrief(true);
   }
 
   async function generate() {
@@ -110,6 +113,7 @@ export function PublishingAiWritingDialog({
       });
       if (requestId !== requestIdRef.current) return;
       setResult(response);
+      setEditingBrief(false);
     } catch (err) {
       if (requestId !== requestIdRef.current) return;
       setError(err instanceof Error && err.message ? err.message : pt.aiErrorFallback);
@@ -153,6 +157,27 @@ export function PublishingAiWritingDialog({
         </DialogHeader>
 
         <div className="space-y-5 pt-1">
+          {result && !editingBrief ? (
+            <div className="flex flex-col gap-3 rounded-[18px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)]/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-[14px] font-medium text-[var(--harbor-muted-fg)]">
+                  {actionLabels[action]} · {platformName}
+                </p>
+                <p className="mt-1 line-clamp-2 text-[15px] leading-7 text-[var(--harbor-ink)]">
+                  {instructions.trim() || actionHints[action]}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditingBrief(true)}
+                className="h-10 shrink-0 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none"
+              >
+                {pt.aiEditBrief}
+              </Button>
+            </div>
+          ) : (
+            <>
           <div>
             <div className="flex flex-wrap gap-2.5">
               {ACTIONS.map((item) => {
@@ -198,6 +223,8 @@ export function PublishingAiWritingDialog({
               className="min-h-[128px] rounded-[16px] border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 py-3 text-[16px] leading-8 shadow-none"
             />
           </div>
+            </>
+          )}
 
           {error ? (
             <Alert variant="destructive" className="rounded-[18px] p-4">
@@ -282,8 +309,8 @@ export function PublishingAiWritingDialog({
                   <Textarea
                     readOnly
                     value={result.content_md ?? ""}
-                    rows={10}
-                    className="max-h-[340px] min-h-[220px] rounded-[16px] border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] p-4 font-mono text-[14px] leading-7 shadow-none"
+                    rows={8}
+                    className="max-h-[280px] min-h-[180px] rounded-[16px] border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] p-4 font-mono text-[14px] leading-7 shadow-none"
                   />
                 </div>
               ) : null}

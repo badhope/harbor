@@ -3441,6 +3441,7 @@ export const enUS: Translations = {
     aiErrorFallback: "Generation failed. Please try again.",
     aiResultEmpty: "No result yet.",
     aiAppliedHint: "Applied to the editor. Save the draft to keep the changes.",
+    aiEditBrief: "Edit brief",
   },
   login: {
     signInTitle: "Sign in to your account",
