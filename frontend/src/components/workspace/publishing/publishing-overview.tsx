@@ -192,8 +192,11 @@ function AssistUsageCard({
                               : "10%",
                         }}
                       />
-                      <span className="text-[11px] text-[var(--harbor-muted-fg)] sm:text-[12px]">
-                        {day.date.slice(5)}
+                      <span
+                        className="text-[11px] text-[var(--harbor-muted-fg)] sm:text-[12px]"
+                        title={day.date}
+                      >
+                        {day.date.slice(8)}
                       </span>
                     </div>
                   ))}
@@ -207,13 +210,12 @@ function AssistUsageCard({
                 <div className="mt-4 space-y-4">
                   {models.map((item) => (
                     <div key={item.model}>
-                      <div className="flex items-center justify-between gap-3 text-[14px]">
-                        <span className="min-w-0 truncate font-medium text-[var(--harbor-ink)]">
-                          {item.model_label}
-                        </span>
-                        <span className="shrink-0 text-[var(--harbor-muted-fg)]">
-                          {pt.aiUsageCount(item.requests)} · {formatTokenCount(item.total_tokens)} tokens
-                        </span>
+                      <p className="text-[14px] leading-6 font-medium text-[var(--harbor-ink)]">
+                        {item.model_label}
+                      </p>
+                      <div className="mt-1 flex items-center justify-between gap-3 text-[13px] text-[var(--harbor-muted-fg)]">
+                        <span>{pt.aiUsageCount(item.requests)}</span>
+                        <span>{formatTokenCount(item.total_tokens)} tokens</span>
                       </div>
                       <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--harbor-border)]">
                         <span
