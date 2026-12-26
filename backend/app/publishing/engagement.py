@@ -450,6 +450,50 @@ def _csdn_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
     return results
 
 
+def _seen_articles_path(user_id: str) -> Path:
+    path = publishing_user_root(user_id) / "engagement" / "seen_articles.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _load_seen_articles(user_id: str) -> dict[str, str]:
+    try:
+        data = json.loads(_seen_articles_path(user_id).read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (FileNotFoundError, OSError, ValueError):
+        return {}
+
+
+def _save_seen_articles(user_id: str, seen: dict[str, str]) -> None:
+    path = _seen_articles_path(user_id)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(seen, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _generate_cnblogs_comment(user_id: str, title: str, body: str) -> str:
+    instructions = (
+        "你刚读完一篇博客园技术文章，要留一条 30–80 字的评论。只评一个具体技术点：补一个自己的工程经验、指出一个可验证的细节，或提一个具体问题；"
+        "不写「学习了/感谢分享/写得好」这类水评，不带链接，不自我介绍，不写三段式套话，直接输出评论正文。"
+    )
+    payload = {
+        "action": "polish",
+        "platform": "cnblogs",
+        "instructions": instructions,
+        "title": title,
+        "summary": "",
+        "content_md": f"文章标题：{title}\n\n文章节选：\n{body[:1800]}",
+        "tags": [],
+    }
+    try:
+        result = asyncio.run(assist.generate_assist(user_id, payload))
+        text = re.sub(r"\s+", " ", str(result.get("content_md") or "")).strip()
+        return text[:140]
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("CNBlogs comment generation failed: %s", str(exc)[:120])
+        return ""
+
+
 def _cnblogs_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
     results: dict[str, Any] = {}
     with open_page("cnblogs", viewport={"width": 1440, "height": 1000}, timeout_ms=25000) as page:
@@ -505,6 +549,67 @@ def _cnblogs_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
                     results["message_reply"] = {"status": "skipped_no_question"}
         except Exception as exc:  # noqa: BLE001
             results["messages"] = {"status": "error", "error": safe_error(exc)}
+
+        try:
+            seen = _load_seen_articles(user_id)
+            candidates: list[dict[str, str]] = []
+            for query in ("AI Agent", "MCP", "大模型"):
+                page.goto(f"https://zzk.cnblogs.com/s/blogpost?Keywords={query}", wait_until="domcontentloaded", timeout=25000)
+                page.wait_for_timeout(1800)
+                rows = page.evaluate(
+                    """() => Array.from(document.querySelectorAll('a')).map(a => ({
+                        t: (a.innerText || '').trim(), h: a.href
+                    })).filter(x => x.t && x.h.includes('cnblogs.com/') && x.h.includes('/p/'))"""
+                )
+                for row in rows:
+                    url = str(row.get("h") or "").split("#")[0]
+                    if "badhope" in url or url in seen or any(c["url"] == url for c in candidates):
+                        continue
+                    candidates.append({"title": str(row.get("t") or "")[:100], "url": url})
+                    if len(candidates) >= 6:
+                        break
+                if len(candidates) >= 6:
+                    break
+            if dry_run:
+                results["proactive_comments"] = {"status": "would_comment", "candidates": candidates[:3], "limit": 2}
+            else:
+                posted: list[dict[str, Any]] = []
+                for item in candidates[:4]:
+                    if len(posted) >= 2:
+                        break
+                    try:
+                        page.goto(item["url"], wait_until="domcontentloaded", timeout=25000)
+                        page.wait_for_timeout(1600)
+                        title = page.locator("h1").first.inner_text().strip() if page.locator("h1").count() else item["title"]
+                        body_el = page.locator("#cnblogs_post_body").first
+                        body_text = body_el.inner_text() if body_el.count() else page.inner_text("body")[:2000]
+                        comment = _generate_cnblogs_comment(user_id, title, body_text)
+                        if not comment:
+                            posted.append({**item, "status": "skipped_no_comment_text"})
+                            continue
+                        box = page.locator("#tbCommentBody").first
+                        if not box.count():
+                            posted.append({**item, "status": "no_comment_box"})
+                            continue
+                        box.fill(comment)
+                        page.wait_for_timeout(300)
+                        submit = page.locator("#btn_comment_submit").first
+                        if not submit.count():
+                            posted.append({**item, "status": "no_submit_button"})
+                            continue
+                        submit.click(timeout=3000)
+                        page.wait_for_timeout(2000)
+                        after = page.inner_text("body")
+                        ok = comment[:16] in after or "评论发表成功" in after or "提交成功" in after
+                        posted.append({**item, "status": "commented" if ok else "clicked_unverified", "comment_chars": len(comment)})
+                        if ok:
+                            seen[item["url"]] = _now().isoformat()
+                            _save_seen_articles(user_id, seen)
+                    except Exception as exc:  # noqa: BLE001
+                        posted.append({**item, "status": "error", "error": safe_error(exc)})
+                results["proactive_comments"] = {"status": "done", "posted": posted}
+        except Exception as exc:  # noqa: BLE001
+            results["proactive_comments"] = {"status": "error", "error": safe_error(exc)}
     return results
 
 def run_engagement(user_id: str, platform: str, *, dry_run: bool = False, force: bool = False) -> dict[str, Any]:
