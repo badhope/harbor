@@ -412,6 +412,7 @@ def _truncate_text(text: str, limit: int) -> str:
 
 def _normalize_title(title: str, platform: str, topic: dict[str, Any]) -> str:
     cleaned = " ".join(str(title or "").split()).strip().strip("#").strip('"“”「」')
+    cleaned = re.sub(r"^System\s*\d+\s*[:：]\s*", "", cleaned, flags=re.IGNORECASE).strip()
     keyword = str((topic.get("keywords") or [""])[0] or "").strip()
     if not cleaned:
         cleaned = str(topic.get("title_hint") or "AI 工程实践")
@@ -504,6 +505,7 @@ def _build_instructions(platform: str, kind: str, topic: dict[str, Any], date: s
 4. 不要编造亲测经历；没有实测的地方要写明「示例/按环境核对」，但要把已知的真实工程细节写具体：输入、动作、输出、失败信息、限制和验证方法。
 5. 结尾留一个具体的选择或未解决问题，不要问「你怎么看」，不要写「希望对你有帮助」。
 6. 正文不要以一级标题开头；代码块要完整可复制，不把伪代码冒充真实运行结果。
+7. 摘要只陈述素材确认过的事实，不要把推测原因写成已证实结论；标题不要带「System 404」之类程序前缀。
 {f"流量复盘约束（来自最近三平台真实数据，只用于决定选题角度和标题，不要照抄进正文）：{guidance}" if guidance else ""}
 日期参考：{date}。只写这一篇，不要输出解释或写作计划。"""
 
