@@ -139,3 +139,32 @@ async def publishing_engage_run_tool(
     except Exception as exc:  # noqa: BLE001
         return json.dumps({"ok": False, "error": str(exc)[:240]}, ensure_ascii=False)
     return json.dumps(result, ensure_ascii=False)
+
+
+@tool("publishing_resource_pack", parse_docstring=True)
+async def publishing_resource_pack_tool(
+    runtime: Runtime,
+    dry_run: bool = False,
+) -> str:
+    """Build, validate and upload today's CSDN starter resource pack.
+
+    Generates a small runnable Python pack (README, demo.py, LICENSE, captured
+    sample output), zips it under the user's publishing/resources directory and
+    submits it on CSDN's resource upload page with the saved session. Per-day
+    state skips a second successful run.
+
+    Args:
+        dry_run: Build and validate the pack but do not upload it to CSDN.
+    """
+    user_id = resolve_runtime_user_id(runtime)
+    if not user_id:
+        return json.dumps({"ok": False, "error": "user context is unavailable"}, ensure_ascii=False)
+    try:
+        from app.publishing.resource_pack import run_resource_pack
+    except Exception as exc:  # noqa: BLE001
+        return json.dumps({"ok": False, "error": f"resource pack backend unavailable: {exc}"}, ensure_ascii=False)
+    try:
+        result = await asyncio.to_thread(run_resource_pack, str(user_id), dry_run=bool(dry_run))
+    except Exception as exc:  # noqa: BLE001
+        return json.dumps({"ok": False, "error": str(exc)[:240]}, ensure_ascii=False)
+    return json.dumps(result, ensure_ascii=False)

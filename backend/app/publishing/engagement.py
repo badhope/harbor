@@ -374,34 +374,56 @@ def _csdn_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
         try:
             page.goto("https://mp.csdn.net/mp_blog/manage/comment", wait_until="domcontentloaded", timeout=30000)
             page.wait_for_timeout(2600)
-            # Look for a comment that is an actual question/technical report in the page.
             body = page.inner_text("body")
             results["comment_inbox"] = {"status": "read", "total_quick_reply_buttons": page.locator("text=快速回复").count(), "preview": " ".join(body.split())[-260:]}
-            quick = page.locator("text=快速回复").first
-            if quick.count() and not dry_run:
+            replied = False
+            blocks = page.locator(".comment-item-content")
+            for idx in range(min(blocks.count(), 12)):
+                block = blocks.nth(idx)
+                try:
+                    text = " ".join((block.inner_text() or "").replace("快速回复", " ").split()).strip()
+                except Exception:  # noqa: BLE001
+                    continue
+                if not text or not any(mark in text for mark in ("？", "?", "报错", "怎么", "如何", "失败", "求助")):
+                    continue
+                if dry_run:
+                    results["comment_reply"] = {"status": "would_reply", "comment": text[:120]}
+                    replied = True
+                    break
+                quick = block.get_by_text("快速回复", exact=True).first
+                if not quick.count():
+                    continue
                 quick.click(timeout=3000)
-                page.wait_for_timeout(1200)
+                page.wait_for_timeout(1100)
                 inputs = page.locator("textarea:visible, [contenteditable=true]:visible")
-                if inputs.count():
-                    # Only send a reply when the visible thread asks a question.
-                    dialog_text = page.inner_text("body")
-                    if any(mark in dialog_text for mark in ("？", "?", "报错", "怎么", "如何", "失败")):
-                        reply = _csdn_reply_text(user_id, dialog_text[-600:])
-                        if reply:
-                            box = inputs.first
-                            box.fill(reply)
-                            page.wait_for_timeout(300)
-                            for label in ("回复", "提交", "发送"):
-                                send = page.get_by_text(label, exact=True).last
-                                if send.count():
-                                    send.click(timeout=3000)
-                                    page.wait_for_timeout(1200)
-                                    results["comment_reply"] = {"status": "replied_unverified", "reply_chars": len(reply)}
-                                    break
-                        else:
-                            results["comment_reply"] = {"status": "skipped_no_generated_reply"}
-                    else:
-                        results["comment_reply"] = {"status": "skipped_no_question"}
+                if not inputs.count():
+                    continue
+                reply = _csdn_reply_text(user_id, text)
+                if not reply:
+                    results["comment_reply"] = {"status": "skipped_no_generated_reply"}
+                    break
+                box = inputs.first
+                if box.evaluate("el => el.tagName") == "TEXTAREA":
+                    box.fill(reply)
+                else:
+                    box.click()
+                    page.keyboard.insert_text(reply)
+                page.wait_for_timeout(300)
+                for label in ("回复", "提交", "发送"):
+                    send = page.get_by_text(label, exact=True).last
+                    if send.count():
+                        try:
+                            send.click(timeout=3000)
+                            page.wait_for_timeout(1200)
+                            results["comment_reply"] = {"status": "replied_unverified", "comment": text[:100], "reply_chars": len(reply)}
+                            replied = True
+                            break
+                        except Exception:  # noqa: BLE001
+                            continue
+                if replied:
+                    break
+            if not replied and "comment_reply" not in results:
+                results["comment_reply"] = {"status": "skipped_no_question"}
         except Exception as exc:  # noqa: BLE001
             results["comment_inbox"] = {"status": "error", "error": safe_error(exc)}
 
@@ -428,25 +450,62 @@ def _csdn_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
     return results
 
 
-def _cnblogs_actions(*, dry_run: bool = False) -> dict[str, Any]:
+def _cnblogs_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
     results: dict[str, Any] = {}
     with open_page("cnblogs", viewport={"width": 1440, "height": 1000}, timeout_ms=25000) as page:
         try:
             page.goto("https://i.cnblogs.com/comments", wait_until="domcontentloaded", timeout=25000)
             page.wait_for_timeout(2200)
             body = page.inner_text("body")
-            results["comments"] = {"status": "read", "preview": " ".join(body.split())[:420], "dry_run": dry_run}
+            results["comments"] = {"status": "read", "preview": " ".join(body.split())[:420]}
         except Exception as exc:  # noqa: BLE001
             results["comments"] = {"status": "error", "error": safe_error(exc)}
         try:
-            page.goto("https://msg.cnblogs.com/", wait_until="domcontentloaded", timeout=25000)
+            page.goto("https://msg.cnblogs.com/inbox", wait_until="domcontentloaded", timeout=25000)
             page.wait_for_timeout(2200)
             body = page.inner_text("body")
             results["messages"] = {"status": "read", "preview": " ".join(body.split())[:420], "needs_human_review": True}
+            # Reply once to a recent human message that contains a clear question.
+            links = page.evaluate(
+                """() => Array.from(document.querySelectorAll('a')).map(a => ({
+                    t: (a.innerText || '').trim(), h: a.href
+                })).filter(x => x.t && x.h.includes('/item/') && !x.t.includes('通知'))"""
+            )
+            human = [item for item in links if item.get("h", "").startswith("https://msg.cnblogs.com/item/")]
+            if human:
+                page.goto(human[0]["h"], wait_until="domcontentloaded", timeout=25000)
+                page.wait_for_timeout(1800)
+                detail = page.inner_text("body")
+                if any(mark in detail for mark in ("？", "?", "怎么", "如何", "报错", "求助")):
+                    if dry_run:
+                        results["message_reply"] = {"status": "would_reply", "subject": human[0]["t"][:80]}
+                    else:
+                        # Open the inline editor and generate a concise reply.
+                        write = page.get_by_text("Write", exact=True).first
+                        if write.count():
+                            write.click(timeout=2500)
+                            page.wait_for_timeout(700)
+                        reply_box = page.locator("textarea:visible").first
+                        if reply_box.count():
+                            reply = _csdn_reply_text(user_id, detail[-800:])
+                            if reply:
+                                reply_box.fill(reply)
+                                send = page.locator("input[value=发送], input[type=submit]").first
+                                if send.count():
+                                    send.click(timeout=3000)
+                                    page.wait_for_timeout(1400)
+                                    results["message_reply"] = {"status": "replied_unverified", "subject": human[0]["t"][:80], "reply_chars": len(reply)}
+                                else:
+                                    results["message_reply"] = {"status": "no_send_button"}
+                            else:
+                                results["message_reply"] = {"status": "skipped_no_generated_reply"}
+                        else:
+                            results["message_reply"] = {"status": "no_visible_editor"}
+                else:
+                    results["message_reply"] = {"status": "skipped_no_question"}
         except Exception as exc:  # noqa: BLE001
             results["messages"] = {"status": "error", "error": safe_error(exc)}
     return results
-
 
 def run_engagement(user_id: str, platform: str, *, dry_run: bool = False, force: bool = False) -> dict[str, Any]:
     platform = (platform or "").strip().lower()
@@ -466,7 +525,7 @@ def run_engagement(user_id: str, platform: str, *, dry_run: bool = False, force:
         elif platform == "csdn":
             actions = _csdn_actions(user_id, dry_run=dry_run)
         else:
-            actions = _cnblogs_actions(dry_run=dry_run)
+            actions = _cnblogs_actions(user_id, dry_run=dry_run)
     except Exception as exc:  # noqa: BLE001
         actions = {"error": {"status": "error", "error": safe_error(exc)}}
     errors = [f"{name}: {item.get('error') or item.get('status')}" for name, item in actions.items() if isinstance(item, dict) and item.get("status") == "error"]
