@@ -815,7 +815,12 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
         across a random window so they don't re-peak in lockstep.
         """
         retry_after = _extract_retry_after_ms(exc)
-        if retry_after is not None:
+        # Providers sometimes put a multi-hour cooldown in Retry-After (e.g. a
+        # free-tier 429 with 39,836 seconds). Sleeping that long blocks an
+        # entire scheduled run; cap honoring at ten minutes and fall through to
+        # the bounded jitter so the middleware can exhaust attempts and switch
+        # to the next fallback model instead.
+        if retry_after is not None and retry_after <= 10 * 60 * 1000:
             return retry_after
         base = self.burst_retry_base_delay_ms if reason == "burst_rate" else self.retry_base_delay_ms
         cap = self.retry_cap_delay_ms

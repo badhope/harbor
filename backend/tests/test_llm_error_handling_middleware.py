@@ -1988,7 +1988,7 @@ def test_retry_after_numeric_boundaries(header_name: str, header_value: str, exp
     assert _extract_retry_after_ms(exc) == expected_ms
     middleware = _build_middleware(retry_base_delay_ms=100, retry_cap_delay_ms=10000)
     delay = middleware._build_retry_delay_ms(100, exc)
-    if expected_ms is None:
+    if expected_ms is None or expected_ms > 10 * 60 * 1000:
         assert 100 <= delay <= 300
     else:
         assert delay == expected_ms
