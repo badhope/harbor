@@ -459,6 +459,125 @@ def _csdn_reply_text(user_id: str, context: str) -> str:
         return ""
 
 
+def _csdn_dm_reply_text(user_id: str, context: str) -> str:
+    """Generate a short natural reply to a CSDN private message."""
+    instructions = (
+        "你在 CSDN 私信里回复一位开发者，只输出 20–70 字的中文回复，第一人称，语气像平时回私信，简短自然，不客服腔。"
+        "先回应对方最新一句；如果对方是来互相点赞、互三或分享新文，就实在地回应，例如已经回访、哪篇看了，不要每次都写「感谢支持」套话；"
+        "不要带链接、不要列三点、不要自我介绍。如果对方只是广告或索要手机号，返回空字符串。"
+    )
+    payload = {
+        "action": "polish",
+        "platform": "csdn",
+        "instructions": instructions,
+        "title": "",
+        "summary": "",
+        "content_md": context[-1600:],
+        "tags": [],
+    }
+    try:
+        result = _sync_assist(user_id, payload)
+        text = re.sub(r"\s+", " ", str(result.get("content_md") or "")).strip()
+        if text:
+            return text[:160]
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("CSDN DM reply generation failed: %s", str(exc)[:120])
+    low = context.lower()
+    if any(word in low for word in ("互三", "三连", "新文", "互赞", "回访", "串门")):
+        return "收到～ 已经回访啦，后面有新文再互相串门。"
+    if any(word in context for word in ("？", "?", "怎么", "如何", "报错", "失败")):
+        return "看到你的留言了，这个点我回头整理一下具体做法再回复你。"
+    return ""
+
+
+def _csdn_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[str, Any]:
+    """Reply once to the newest unread human private message on CSDN.
+
+    The working web entry is https://im.csdn.net/chat (im.csdn.net/im/main.html
+    is a legacy page that redirects to an empty message center). Unread
+    conversations carry ``.unread-num`` on the conversation item; inside a
+    thread, messages from the peer are ``.chatMsg .msg-item`` while our own
+    messages also carry ``.msg-item-right``.
+    """
+    page.goto("https://im.csdn.net/chat", wait_until="domcontentloaded", timeout=30000)
+    page.wait_for_timeout(3200)
+    total_unread = page.locator(".msg-item .unread-num").count()
+    if not total_unread:
+        return {"status": "no_unread"}
+    attempts = 0
+    for _ in range(min(total_unread, 5)):
+        items = page.locator(".msg-item")
+        target = None
+        for idx in range(items.count()):
+            item = items.nth(idx)
+            if not item.locator(".unread-num").count():
+                continue
+            label = " ".join((item.inner_text() or "").split())
+            if any(skip in label for skip in ("系统通知", "官方", "CSDN官方")):
+                continue
+            target = item
+            break
+        if target is None:
+            break
+        peer = ""
+        try:
+            who = target.locator(".who-msg").first
+            peer = (who.inner_text() or "").strip() if who.count() else ""
+            target.click(timeout=3000)
+            page.wait_for_timeout(2400)
+            attempts += 1
+            info = page.evaluate(
+                """() => {
+                    const recs = Array.from(document.querySelectorAll(".chatMsg .msg-item"));
+                    const last = recs[recs.length - 1];
+                    if (!last) return null;
+                    const lines = (last.innerText || "").trim().split("\n").map(s => s.trim()).filter(Boolean);
+                    const text = lines.length > 1 ? lines.slice(1).join("\n") : lines.join("\n");
+                    return {ours: last.classList.contains("msg-item-right"), text: text.slice(0, 700)};
+                }"""
+            )
+            if not info or info.get("ours") or not info.get("text"):
+                continue
+            text = info["text"]
+            if any(word in text for word in ("购买地址", "加微信", "手机号", "免费领取", "使用手册")):
+                continue
+            if dry_run:
+                return {"status": "would_reply", "peer": peer, "incoming_chars": len(text)}
+            reply = _csdn_dm_reply_text(user_id, text)
+            if not reply:
+                return {"status": "skipped_no_generated_reply", "peer": peer}
+            box = page.locator("#messageText").first
+            if not box.count():
+                return {"status": "no_textarea", "peer": peer}
+            box.click(timeout=3000)
+            box.fill(reply)
+            page.wait_for_timeout(300)
+            send = page.locator(".send-msg-box button").filter(has_text="发送").first
+            if send.count():
+                send.click(timeout=3000)
+            else:
+                page.keyboard.press("Enter")
+            page.wait_for_timeout(1800)
+            verified = page.evaluate(
+                """(reply) => {
+                    const recs = Array.from(document.querySelectorAll(".chatMsg .msg-item-right"));
+                    const last = recs[recs.length - 1];
+                    return !!last && (last.innerText || "").includes(reply.slice(0, 16));
+                }""",
+                reply,
+            )
+            return {
+                "status": "replied" if verified else "sent_unverified",
+                "peer": peer,
+                "reply_chars": len(reply),
+                "incoming_preview": text[:100],
+            }
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("CSDN DM reply attempt failed: %s", str(exc)[:120])
+            continue
+    return {"status": "no_unread_human" if attempts == 0 else "unread_unanswered"}
+
+
 def _csdn_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
     results: dict[str, Any] = {}
     with open_page("csdn", viewport={"width": 1440, "height": 1000}, timeout_ms=30000) as page:
@@ -537,8 +656,12 @@ def _csdn_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
             results["follow_back"] = {"status": "error", "error": safe_error(exc)}
 
         try:
+            results["dm_reply"] = _csdn_dm_reply(user_id, page, dry_run=dry_run)
+        except Exception as exc:  # noqa: BLE001
+            results["dm_reply"] = {"status": "error", "error": safe_error(exc)}
+        try:
             page.goto("https://i.csdn.net/#/msg/index", wait_until="domcontentloaded", timeout=30000)
-            page.wait_for_timeout(2200)
+            page.wait_for_timeout(2000)
             body = page.inner_text("body")
             results["messages"] = {"status": "read", "preview": " ".join(body.split())[:240], "needs_human_review": True}
         except Exception as exc:  # noqa: BLE001

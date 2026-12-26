@@ -223,34 +223,37 @@ def upload_pack(result: dict[str, Any], *, dry_run: bool = False) -> dict[str, A
                         page.wait_for_timeout(500)
             except Exception:  # noqa: BLE001
                 pass
-        # Tags: open the tag editor, type each tag, click autocomplete suggestion when present.
+        # Tags: the CSDN tag editor is a Vue controlled input that rejects
+        # Playwright's normal click+fill actionability checks. Focus it with
+        # JS, type with the keyboard and press Enter to commit each chip.
         try:
-            add_btn = page.locator(".new-tag-btn").first
+            add_btn = page.locator(".new-tag-btn:visible").first
             if add_btn.count():
                 add_btn.click(timeout=2500)
-                page.wait_for_timeout(500)
-            tag_input = page.locator(".dynamicTags input").first
+                page.wait_for_timeout(400)
             for tag in result["tags"][:5]:
-                if not tag_input.count():
-                    break
-                tag_input.click(timeout=2000)
-                tag_input.fill(tag)
+                has_input = page.evaluate("""() => !!document.querySelector(".dynamicTags input")""")
+                if not has_input:
+                    if page.locator(".new-tag-btn:visible").count():
+                        page.locator(".new-tag-btn:visible").first.click(timeout=2000)
+                        page.wait_for_timeout(300)
+                    else:
+                        break
+                page.evaluate("""() => { const i = document.querySelector(".dynamicTags input"); if (i) { i.scrollIntoView({block: "center"}); i.focus(); } }""")
+                page.wait_for_timeout(150)
+                page.keyboard.type(tag, delay=45)
                 page.wait_for_timeout(800)
                 options = page.locator(".el-autocomplete-suggestion__list li:visible")
                 picked = False
                 for idx in range(options.count()):
                     option = options.nth(idx)
-                    if tag.casefold() in (option.inner_text() or "").casefold():
+                    if (option.inner_text() or "").strip() == tag:
                         option.click(timeout=1500)
                         picked = True
                         break
                 if not picked:
                     page.keyboard.press("Enter")
                 page.wait_for_timeout(400)
-                # Re-open the editor for the next tag if the plus button came back.
-                if page.locator(".new-tag-btn:visible").count():
-                    page.locator(".new-tag-btn:visible").click(timeout=2000)
-                    page.wait_for_timeout(300)
         except Exception:  # noqa: BLE001
             pass
         try:
@@ -269,7 +272,7 @@ def upload_pack(result: dict[str, Any], *, dry_run: bool = False) -> dict[str, A
         page.wait_for_timeout(3500)
         after = page.inner_text("body")
         errors = page.evaluate("""() => Array.from(document.querySelectorAll('.el-form-item__error, .el-message, [class*=toast]')).map(e => (e.innerText || '').trim()).filter(Boolean).slice(0, 8)""")
-        ok = any(word in after for word in ("提交成功", "上传成功", "审核中", "发布成功")) and page.url.split("#")[0].rstrip("/") != "https://upload.csdn.net/creation/uploadResources" or ("提交成功" in after)
+        ok = any(word in after for word in ("恭喜完成上传", "提交成功", "上传成功", "审核中", "发布成功"))
         return {"status": "submitted" if ok else "clicked_unverified", "url": page.url, "category_value": cat.input_value() if cat.count() else "", "errors": errors, "preview": " ".join(after.split())[-260:]}
 
 
