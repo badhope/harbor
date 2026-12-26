@@ -148,6 +148,23 @@ def _pin_text(user_id: str) -> str:
     return text[:290]
 
 
+_PROMPT_ECHO_MARKERS = (
+    "你在", "只输出", "中文回复", "第一人称", "不客服腔", "不要带链接", "不要列三点",
+    "CSDN 私信", "私信里回复", "kimi-k4", "kimi", "glm-", "deepseek", "系统提示", "指令",
+)
+
+
+def _sanitize_generated_reply(text: str, *, max_chars: int = 110) -> str:
+    """Reject prompt echoes / runaway generations so we never DM prompt text."""
+    clean = re.sub(r"\s+", " ", str(text or "")).strip().strip('"“”')
+    if not clean or len(clean) > max_chars:
+        return ""
+    low = clean.lower()
+    if any(marker.lower() in low for marker in _PROMPT_ECHO_MARKERS):
+        return ""
+    return clean
+
+
 def _generate_dm_reply(user_id: str, context: str) -> str:
     instructions = (
         "你在掘金私信里回复一位同方向开发者，只输出 25–70 字的中文回复，第一人称，自然、具体、不客服腔；"
@@ -165,8 +182,8 @@ def _generate_dm_reply(user_id: str, context: str) -> str:
     }
     try:
         result = _sync_assist(user_id, payload)
-        text = re.sub(r"\s+", " ", str(result.get("content_md") or "")).strip()
-        return text[:160]
+        text = _sanitize_generated_reply(str(result.get("content_md") or ""), max_chars=100)
+        return text
     except Exception as exc:  # noqa: BLE001
         logger.warning("Juejin DM reply generation failed: %s", str(exc)[:120])
         return ""
@@ -452,8 +469,8 @@ def _csdn_reply_text(user_id: str, context: str) -> str:
     payload = {"action": "polish", "platform": "csdn", "instructions": instructions, "content_md": context, "title": "", "summary": "", "tags": []}
     try:
         result = _sync_assist(user_id, payload)
-        text = re.sub(r"\s+", " ", str(result.get("content_md") or "")).strip()
-        return text[:160]
+        text = _sanitize_generated_reply(str(result.get("content_md") or ""), max_chars=110)
+        return text
     except Exception as exc:  # noqa: BLE001
         logger.warning("Reply generation failed: %s", str(exc)[:120])
         return ""
@@ -477,9 +494,9 @@ def _csdn_dm_reply_text(user_id: str, context: str) -> str:
     }
     try:
         result = _sync_assist(user_id, payload)
-        text = re.sub(r"\s+", " ", str(result.get("content_md") or "")).strip()
+        text = _sanitize_generated_reply(str(result.get("content_md") or ""), max_chars=100)
         if text:
-            return text[:160]
+            return text
     except Exception as exc:  # noqa: BLE001
         logger.warning("CSDN DM reply generation failed: %s", str(exc)[:120])
     low = context.lower()
