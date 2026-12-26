@@ -340,3 +340,16 @@ async def test_generate_assist_stream_polish_deltas_and_error_event(monkeypatch:
     summary_b = assist_usage.get_usage_summary("user-b")
     assert summary_b["today"]["failed"] == 1
     assert summary_b["recent"][0]["success"] is False
+
+
+def test_parse_action_response_salvages_malformed_json_strings():
+    raw = (
+        '{"title":"容错标题","summary":"容错摘要","content_md":"## 正文\n\n这里包含未转义的换行，'
+        '但是字段内容本身是可读的足够长正文，用于验证 JSON 容错恢复不会把整篇文章丢掉。",'
+        '"tags":["Harbor","容错"]}'
+    )
+    parsed = assist._parse_action_response("draft", raw)
+    assert parsed is not None
+    assert parsed["title"] == "容错标题"
+    assert parsed["content_md"].startswith("## 正文")
+    assert parsed["tags"] == ["Harbor", "容错"]

@@ -33,9 +33,9 @@ jobs:
       - name: Install backend dependencies
         run: uv sync --frozen --group dev
       - name: Ruff
-        run: uv run ruff check app/publishing app/gateway/routers/publishing.py tests/test_publishing_platforms.py tests/test_publishing_router.py tests/test_publishing_assist.py tests/test_publishing_assist_usage.py tests/test_publishing_assist_batches.py
+        run: uv run ruff check app/publishing app/gateway/routers/publishing.py tests/test_publishing_platforms.py tests/test_publishing_router.py tests/test_publishing_assist.py tests/test_publishing_assist_usage.py tests/test_publishing_assist_batches.py tests/test_publishing_daily.py
       - name: Publishing tests
-        run: uv run pytest tests/test_publishing_platforms.py tests/test_publishing_router.py tests/test_publishing_assist.py tests/test_publishing_assist_usage.py tests/test_publishing_assist_batches.py -q
+        run: uv run pytest tests/test_publishing_platforms.py tests/test_publishing_router.py tests/test_publishing_assist.py tests/test_publishing_assist_usage.py tests/test_publishing_assist_batches.py tests/test_publishing_daily.py -q
 
   frontend:
     name: Frontend (lint + typecheck + build)

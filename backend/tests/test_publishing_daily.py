@@ -1,0 +1,271 @@
+"""Tests for the scheduled daily publishing pipeline."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from app.publishing import assist, automation_style, daily
+from app.publishing.store import get_draft, list_drafts, list_publications
+from harbor.config import paths as paths_module
+from harbor.config.paths import Paths
+
+
+@pytest.fixture(autouse=True)
+def _isolated_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(paths_module, "_paths", Paths(base_dir=tmp_path))
+    yield
+
+
+def _stub_images(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_cover(title, subtitle, out_path, **kwargs):
+        path = Path(out_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"\x89PNG\r\n\x1a\nfake")
+        return path
+
+    def fake_steps(title, items, out_path, **kwargs):
+        path = Path(out_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"\x89PNG\r\n\x1a\nfake")
+        return path
+
+    monkeypatch.setattr(daily.automation_images, "generate_cover", fake_cover)
+    monkeypatch.setattr(daily.automation_images, "generate_explainer_image", fake_steps)
+
+
+def _long_content(extra: str = "") -> str:
+    body = (
+        "## 现场与问题\n\n"
+        "在自托管写作工作台里，一次模型调用返回 503 后，前端只留下一个干巴巴的报错。我们先记录请求时间和失败模型，再检查配置里的 fallback 顺序，"
+        "确认备用渠道的模型名是否仍然有效。这个步骤没有玄学，关键是每次尝试都留下可对照的输入、输出和错误信息。\n\n"
+        "## 实现步骤\n\n"
+        "先读取配置里的模型列表，再按 fallback 顺序构造候选链。单次尝试设置独立超时，失败、空输出和 JSON 解析错误都视为本次失败，然后继续下一个候选。\n\n"
+        "```python\n"
+        "def pick_candidates(models):\n"
+        "    return [item['name'] for item in models]\n"
+        "```\n\n"
+        "## 验证与限制\n\n"
+        "验证时分别模拟 503、空响应和格式错误，确认每次回退都会写入用量记录，并且失败模型名留在最近记录里。限制是免费模型有频率上限，串行生成比并发更稳。\n\n"
+        "## 检查项\n\n"
+        "发布前确认代码块可复制、步骤可复现、错误信息不包含密钥。复查时把记录和实际输出对照，避免把模型暂时不可用误判为代码错误。\n\n"
+        "## 还留下的问题\n\n"
+        "如果多个免费渠道同时限流，是继续等待下一分钟，还是直接提示用户稍后重试？目前我们选择记录失败并给出明确提示，下一次调度再继续尝试。\n\n"
+    )
+    if extra:
+        body += extra
+    # Make sure the visible text is comfortably above the hard minimum.
+    body += ("这一段补充具体的触发条件、输入、输出与限制说明，避免文章停留在抽象概念层面。" * 45)
+    return body
+
+
+class _FakeAdapter:
+    id = "cnblogs"
+    name = "博客园"
+
+    def __init__(self) -> None:
+        self.preflight_calls: list[dict[str, Any]] = []
+        self.publish_calls: list[dict[str, Any]] = []
+        self.preflight_result: dict[str, Any] = {
+            "ok": True,
+            "errors": [],
+            "warnings": ["测试预检提示"],
+            "error": None,
+        }
+
+    def preflight(self, draft: dict[str, Any], user_id: str, *, strict: bool = True) -> dict[str, Any]:
+        self.preflight_calls.append(draft)
+        return dict(self.preflight_result)
+
+    def publish(self, draft: dict[str, Any], user_id: str, *, strict: bool = True) -> dict[str, Any]:
+        self.publish_calls.append(draft)
+        return {
+            "ok": True,
+            "status": "verified",
+            "post_id": "123456",
+            "post_type": draft.get("type") or "post",
+            "url": "https://www.cnblogs.com/badhope/p/123456",
+            "edit_url": "https://i.cnblogs.com/posts/edit/123456",
+            "draft": False,
+            "published": True,
+            "fields": {"title": draft.get("title")},
+            "uploaded_images": [],
+            "warnings": [],
+            "verification": {"ok": True},
+            "error": None,
+        }
+
+
+@pytest.mark.asyncio
+async def test_cnblogs_dry_run_generates_draft_with_images_and_valid_fields(monkeypatch: pytest.MonkeyPatch):
+    _stub_images(monkeypatch)
+    adapter = _FakeAdapter()
+    monkeypatch.setattr(daily, "get_adapter", lambda platform: adapter)
+    prompts: list[dict[str, Any]] = []
+
+    async def fake_generate(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        prompts.append(payload)
+        return {
+            "title": "模型降级实测：503 后自动切换的完整步骤",
+            "summary": "从一次模型 503 出发，记录三级降级链的实现、验证与限制，给出可复用检查项。",
+            "content_md": _long_content(),
+            "tags": ["模型降级", "AI 写作"],
+        }
+
+    monkeypatch.setattr(assist, "generate_assist", fake_generate)
+    result = await daily.run_daily_publishing(
+        "user-a", "cnblogs", kind="tutorial", date="2026-12-26", dry_run=True
+    )
+    assert result["ok"] is True
+    row = result["results"][0]
+    assert row["status"] == "draft_ready"
+    assert row["preflight"]["ok"] is True
+    assert row["content_chars"] >= daily._LENGTH_RULES[("cnblogs", "tutorial")][0]
+    assert len(adapter.preflight_calls) == 1
+    assert adapter.publish_calls == []
+    draft = get_draft("user-a", row["draft_id"])
+    assert draft is not None
+    assert draft["type"] == "post"
+    assert draft["in_site_candidate"] is True
+    assert draft["site_category"] == "AI综合"
+    assert draft["collections"] == ["Agent 上线实战"]
+    assert len(draft["tags"]) == 8
+    assert Path(draft["featured_image"]).is_file()
+    assert draft["content_md"].count("![") >= 2
+    assert "去 AI 腔" in prompts[0]["instructions"]
+    assert "禁止编造素材之外的具体数量" in prompts[0]["instructions"]
+    # Dry-run must not write a daily completion state.
+    assert daily._state_read("user-a", "2026-12-26", "cnblogs", "tutorial") is None
+
+
+@pytest.mark.asyncio
+async def test_daily_publish_records_state_and_skips_second_run(monkeypatch: pytest.MonkeyPatch):
+    _stub_images(monkeypatch)
+    adapter = _FakeAdapter()
+    monkeypatch.setattr(daily, "get_adapter", lambda platform: adapter)
+
+    async def fake_generate(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "title": "模型降级实测：503 后自动切换的完整步骤",
+            "summary": "从一次模型 503 出发，记录三级降级链的实现、验证与限制，给出可复用检查项。",
+            "content_md": _long_content(),
+            "tags": ["模型降级", "AI 写作"],
+        }
+
+    monkeypatch.setattr(assist, "generate_assist", fake_generate)
+    first = await daily.run_daily_publishing(
+        "user-a", "cnblogs", kind="tutorial", date="2026-12-26", dry_run=False
+    )
+    assert first["ok"] is True
+    row = first["results"][0]
+    assert row["status"] == "verified"
+    assert row["url"].endswith("/p/123456")
+    assert len(adapter.publish_calls) == 1
+    assert len(list_publications("user-a")) == 1
+    state = daily._state_read("user-a", "2026-12-26", "cnblogs", "tutorial")
+    assert state is not None
+    assert state["status"] == "verified"
+    assert state["publication_id"] == row["publication_id"]
+
+    second = await daily.run_daily_publishing(
+        "user-a", "cnblogs", kind="tutorial", date="2026-12-26", dry_run=False
+    )
+    assert second["ok"] is True
+    assert second["results"][0]["status"] == "skipped"
+    assert len(adapter.publish_calls) == 1
+    assert len(list_drafts("user-a")) == 1
+
+
+@pytest.mark.asyncio
+async def test_preflight_failure_stops_before_publish(monkeypatch: pytest.MonkeyPatch):
+    _stub_images(monkeypatch)
+    adapter = _FakeAdapter()
+    adapter.preflight_result = {
+        "ok": False,
+        "errors": ["缺少题图 featured_image"],
+        "warnings": [],
+        "error": "缺少题图 featured_image",
+    }
+    monkeypatch.setattr(daily, "get_adapter", lambda platform: adapter)
+
+    async def fake_generate(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "title": "模型降级实测：503 后自动切换的完整步骤",
+            "summary": "从一次模型 503 出发，记录三级降级链的实现、验证与限制，给出可复用检查项。",
+            "content_md": _long_content(),
+            "tags": [],
+        }
+
+    monkeypatch.setattr(assist, "generate_assist", fake_generate)
+    result = await daily.run_daily_publishing(
+        "user-a", "cnblogs", kind="tutorial", date="2026-12-26", dry_run=False
+    )
+    assert result["ok"] is False
+    row = result["results"][0]
+    assert row["status"] == "failed"
+    assert row["stage"] == "preflight"
+    assert "题图" in row["error"]
+    assert adapter.publish_calls == []
+    assert daily._state_read("user-a", "2026-12-26", "cnblogs", "tutorial")["status"] == "failed"
+
+
+@pytest.mark.asyncio
+async def test_ai_style_polish_pass_and_short_content_retry(monkeypatch: pytest.MonkeyPatch):
+    _stub_images(monkeypatch)
+    adapter = _FakeAdapter()
+    monkeypatch.setattr(daily, "get_adapter", lambda platform: adapter)
+    calls: list[str] = []
+    state = {"draft_calls": 0}
+
+    async def fake_generate(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        calls.append(payload["action"])
+        if payload["action"] == "polish":
+            return {"content_md": _long_content(extra="\n\n润色后补上具体的验证过程与代码检查结果。")}
+        state["draft_calls"] += 1
+        if state["draft_calls"] == 1:
+            return {
+                "title": "模型降级实测：503 后自动切换的完整步骤",
+                "summary": "从一次模型 503 出发，记录三级降级链的实现、验证与限制，给出可复用检查项。",
+                "content_md": "## 很短\n\n首先，这是一段不够长的初稿，只有几十个字。",
+                "tags": [],
+            }
+        return {
+            "title": "模型降级实测：503 后自动切换的完整步骤",
+            "summary": "从一次模型 503 出发，记录三级降级链的实现、验证与限制，给出可复用检查项。",
+            "content_md": _long_content(extra="\n\n首先，这里还有一段模板化表达，综上所述需要润色。"),
+            "tags": ["模型降级"],
+        }
+
+    monkeypatch.setattr(assist, "generate_assist", fake_generate)
+    result = await daily.run_daily_publishing(
+        "user-a", "cnblogs", kind="tutorial", date="2026-12-26", dry_run=True
+    )
+    assert result["ok"] is True
+    assert calls == ["draft", "draft", "polish"]
+    row = result["results"][0]
+    assert any("篇幅不足" in item for item in row["warnings"])
+    assert any("去 AI 腔润色" in item for item in row["warnings"])
+    draft = get_draft("user-a", row["draft_id"])
+    assert draft is not None
+    assert "综上所述" not in draft["content_md"]
+
+
+def test_unsupported_numeric_claims_flag_invented_quantities():
+    brief = "验证记录：31 条相关测试通过，单次超时 75 秒，一次生成 1304 tokens。"
+    text = "跑完 31 条测试，单次超时 75 秒；顺手把 43 篇任务停掉，节省了 2 个步骤。"
+    claims = automation_style.unsupported_numeric_claims(text, brief)
+    assert claims == ["43 篇"]
+    assert automation_style.unsupported_numeric_claims("代码示例共 3 步，耗时 75 秒。", brief) == []
+
+
+def test_style_hits_ignore_fenced_code_blocks():
+    text = "```bash\n# 首先，这只是注释\n```\n\n综上所述，这不是真正的文章，而是模板。"
+    hits = automation_style.find_ai_style_hits(text)
+    assert any("综上所述" in item for item in hits)
+    assert not any("首先" in item for item in hits)
+    assert "综上所述" not in automation_style.find_ai_style_hits("正文只有一段具体的技术说明。")
+    topics = daily.select_topic("cnblogs", "tutorial", "2026-12-26")
+    assert topics["id"]
+    assert daily.select_topic("cnblogs", "tutorial", "2026-12-26")["id"] == topics["id"]

@@ -247,3 +247,27 @@ snapshots but keeps its publication records. Only platforms that implement
 publishing, account checks, and verification are listed; deferred platform
 work is tracked in
 [docs/plans/2026-12-25-publishing-workbench-phase2.md](../plans/2026-12-25-publishing-workbench-phase2.md).
+
+## Scheduled daily publishing
+
+Harbor's built-in scheduler can run the daily publishing pipeline through the
+`publishing_daily_run` agent tool instead of a separate cron service. Create a
+Harbor scheduled task (cron schedule, `Asia/Shanghai`) whose prompt tells the
+agent to call `publishing_daily_run` once for the target slot, for example:
+
+- `platform="cnblogs"` with `kind=""` runs the tutorial and practice slots;
+- `platform="juejin"` with `kind="tutorial"` or `kind="opinion"`;
+- `platform="csdn"` with `kind="tutorial"`, `kind="practice"` or
+  `kind="story"`.
+
+The pipeline rotates curated AI/Agent topics by date and slot, generates the
+draft with the configured fallback model chain, runs a de-AI-tone and
+unsupported-number revision pass, creates local cover and explainer images
+(using bundled Noto CJK fonts when present), builds platform-specific fields,
+runs the platform adapter's strict preflight, publishes once, and records the
+result under `publishing/automation/runs/{date}/{platform}-{kind}.json`.
+Re-running the same slot on the same day returns `skipped` unless `force=true`;
+a failed preflight or publish is recorded and never retried automatically, so
+a timeout cannot create a duplicate post. `dry_run=true` generates drafts and
+runs preflight without publishing or marking the day complete. Scheduled
+interactions such as check-ins, comments and likes remain separate workflows.

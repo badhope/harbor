@@ -1,6 +1,6 @@
 [project]
 name = "harbor-harness"
-version = "0.3.0"
+version = "0.4.0"
 description = "Harbor agent harness framework"
 requires-python = ">=3.12"
 dependencies = [

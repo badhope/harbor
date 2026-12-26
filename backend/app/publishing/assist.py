@@ -123,6 +123,8 @@ def _system_prompt(profile: dict[str, Any]) -> str:
         "你是 Harbor 内容工作室的中文技术写作者。",
         "直接写具体事实、步骤、取舍与可验证结果；避免模板化开头、空洞总结、口号式排比和过度营销语气。",
         "不要机械使用「首先/其次/最后」「第一/第二/第三」分段，不要反复使用「不是……而是……」句式，段落长度随内容自然变化。",
+        "开头直接给具体场景、故障、动作或结果，不要用「在当今」「随着……的发展」「本文将」起手；不要写「综上所述」「值得注意的是」「希望对你有帮助」。",
+        "代码块必须完整可复制；不把伪代码冒充真实运行结果，不编造公司新闻、人物、薪资、面试或精确统计。",
         "不要编造不存在的命令、数据、链接、人物或经历；不确定的信息用自然方式提示读者核实。",
         "只输出要求的正文或 JSON，不要输出解释、前言或 Markdown 代码围栏包裹整段结果。",
     ]
@@ -361,6 +363,49 @@ def _extract_partial_json_string(raw: str, key: str) -> str:
     return "".join(out)
 
 
+def _extract_json_string_array(raw: str, key: str) -> list[str]:
+    match = re.search(r'"' + re.escape(key) + r'"\s*:\s*\[(.*?)(?:\]|$)', raw, re.DOTALL)
+    if not match:
+        return []
+    body = match.group(1)
+    items: list[str] = []
+    for quoted in re.finditer(r'"((?:[^"\\]|\\.)*)"', body):
+        try:
+            value = json.loads('"' + quoted.group(1) + '"')
+        except (TypeError, ValueError):
+            value = quoted.group(1)
+        if isinstance(value, str) and value.strip():
+            items.append(value.strip())
+    return items
+
+
+def _salvage_action_fields(text: str, action: AssistAction) -> dict[str, Any] | None:
+    """Recover fields from a slightly malformed JSON response.
+
+    Models occasionally emit unescaped newlines or get cut off inside a JSON
+    string. Extracting the fields we requested keeps the fallback chain from
+    discarding an otherwise usable article.
+    """
+    if action == "draft":
+        content_md = _extract_partial_json_string(text, "content_md")
+        if not content_md.strip():
+            return None
+        title = _extract_partial_json_string(text, "title")
+        summary = _extract_partial_json_string(text, "summary")
+        return {
+            "title": title,
+            "summary": summary,
+            "content_md": content_md,
+            "tags": _extract_json_string_array(text, "tags"),
+        }
+    title = _extract_partial_json_string(text, "title")
+    summary = _extract_partial_json_string(text, "summary")
+    tags = _extract_json_string_array(text, "tags")
+    if not (title or summary or tags):
+        return None
+    return {"title": title, "summary": summary, "tags": tags}
+
+
 def _parse_action_response(action: AssistAction, text: str) -> dict[str, Any] | None:
     if action == "polish":
         cleaned = _strip_code_fence(text)
@@ -369,6 +414,8 @@ def _parse_action_response(action: AssistAction, text: str) -> dict[str, Any] | 
         return {"content_md": cleaned[:300_000]}
 
     parsed = _parse_json_object(text)
+    if parsed is None:
+        parsed = _salvage_action_fields(text, action)
     if parsed is None:
         return None
     title = _clean_text(parsed.get("title"), 200)
