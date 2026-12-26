@@ -289,3 +289,33 @@ Juejin sign-in, follow-back, AI-feed likes, one varied boiling-point post and
 DM digest; CSDN traffic-coupon use, question triage/quick reply, follow-back
 and message digest; CNBlogs comment/message digest. Each platform gets its own
 Harbor scheduled task and writes a per-day state so repeated triggers skip.
+
+## CSDN resource packs, private messages and low-traffic rewrites (2026-12-26)
+
+- `publishing_resource_pack` builds a runnable zip (README, demo, license, sample
+  output) and submits it at `upload.csdn.net/creation/uploadResources`. The
+  Element UI category cascader is expanded via its right-arrow and leaf click;
+  tags must be entered by focusing `.dynamicTags input` with JS, typing with the
+  keyboard and pressing Enter (Playwright click/fill is rejected by the Vue
+  control). Success is detected by the page text `恭喜完成上传`. The 2026-12-26
+  pack `tool-guard-rules-2026-12-26.zip` is visible and `已通过` in
+  `mp.csdn.net/mp_download/manage/download/UpDetailed`.
+- CSDN private replies use `https://im.csdn.net/chat` (`im.csdn.net/im/main.html`
+  redirects to an empty message center). The workflow prefers conversations
+  carrying `.unread-num`, falls back to same-day human threads whose last
+  message is not ours, reads `.chatMsg .msg-item` / `.msg-item-right`, writes
+  into `#messageText`, clicks `发送` and verifies the last own bubble. Generated
+  replies are sanitized (max 100 chars, prompt-echo markers rejected) with a
+  deterministic fallback for mutual-like threads.
+- Low-traffic rewrites keep facts and improve the searchable title/summary.
+  CNBlogs uses `i.cnblogs.com/EditPosts.aspx?postid=...` (`#post-title`,
+  `#summary`, `保存修改`). CSDN opens the public article's `编辑` link: Markdown
+  articles use `editor.csdn.net/md?articleId=...` (click title display, edit
+  title, publish modal summary), while rich-editor articles use
+  `mp.csdn.net/mp_blog/creation/editor/...` (title/summary textareas +
+  `发布博客`). Juejin opens `编辑` in a popup draft page, edits `.title-input`,
+  clicks `更新` then `确定并更新`. All updates are verified on the public page.
+  The 2026-12-26 round updated 2 CNBlogs, 2 CSDN and 4 Juejin low-traffic
+  articles (titles/summaries); remaining `bottom_30d` entries stay in the weekly
+  review queue. Full-body rewrites remain a separate follow-up when metadata
+  changes alone do not lift traffic.
