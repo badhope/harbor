@@ -203,25 +203,56 @@ def upload_pack(result: dict[str, Any], *, dry_run: bool = False) -> dict[str, A
             return {"status": "error", "error": "未找到资源名称/描述输入框"}
         title_box.fill(result["title"])
         desc_box.fill(result["description"])
-        # Category dropdown: click the select input and choose the option by text.
+        # Category cascader: expand the parent menu, then select a leaf.
         cat = page.locator("input[placeholder='请选择']").first
         if cat.count():
             try:
                 cat.click(timeout=2500)
-                page.wait_for_timeout(500)
-                option = page.get_by_text(result["category"], exact=False).first
-                if option.count():
-                    option.click(timeout=2500)
+                page.wait_for_timeout(600)
+                parent = page.locator("li.el-cascader-node").filter(has_text="人工智能").first
+                if not parent.count():
+                    parent = page.locator("li.el-cascader-node").filter(has_text="后端").first
+                if parent.count():
+                    parent.locator("i.el-icon-arrow-right").click(timeout=2500)
+                    page.wait_for_timeout(700)
+                    leaf = page.locator("li.el-cascader-node").filter(has_text="自然语言处理").first
+                    if not leaf.count():
+                        leaf = page.locator("li.el-cascader-node").filter(has_text="数据库").first
+                    if leaf.count():
+                        leaf.click(timeout=2500)
+                        page.wait_for_timeout(500)
             except Exception:  # noqa: BLE001
                 pass
-        # Best-effort tag entry: type each tag and press Enter in the tag input area.
+        # Tags: open the tag editor, type each tag, click autocomplete suggestion when present.
         try:
-            tag_box = page.locator("input[placeholder*='标签'], [class*='tag'] input").first
-            if tag_box.count():
+            add_btn = page.locator(".new-tag-btn").first
+            if add_btn.count():
+                add_btn.click(timeout=2500)
+                page.wait_for_timeout(500)
+            inputs = page.locator("input[type=text]:visible")
+            tag_input = None
+            for idx in range(inputs.count()):
+                ph = (inputs.nth(idx).get_attribute("placeholder") or "").lower()
+                if "agent" in ph and "异步" not in ph:
+                    tag_input = inputs.nth(idx)
+                    break
+            if tag_input is not None:
                 for tag in result["tags"][:5]:
-                    tag_box.fill(tag)
-                    page.keyboard.press("Enter")
-                    page.wait_for_timeout(200)
+                    tag_input.fill(tag)
+                    page.wait_for_timeout(700)
+                    sug = page.locator(".cknow-sug").filter(has_text=tag).first
+                    if sug.count():
+                        sug.click(timeout=2000)
+                    else:
+                        page.keyboard.press("Enter")
+                    page.wait_for_timeout(350)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            radio = page.locator(".el-radio").filter(has_text="积分资源").first
+            if radio.count():
+                radio.click(timeout=2000)
+                page.wait_for_timeout(300)
         except Exception:  # noqa: BLE001
             pass
         submit = page.get_by_role("button", name="提交", exact=True).first
@@ -230,10 +261,11 @@ def upload_pack(result: dict[str, Any], *, dry_run: bool = False) -> dict[str, A
         if not submit.count():
             return {"status": "error", "error": "未找到提交按钮"}
         submit.click(timeout=4000)
-        page.wait_for_timeout(3000)
+        page.wait_for_timeout(3500)
         after = page.inner_text("body")
-        ok = any(word in after for word in ("提交成功", "上传成功", "审核中", "发布成功"))
-        return {"status": "submitted" if ok else "clicked_unverified", "url": page.url, "preview": " ".join(after.split())[-300:]}
+        errors = page.evaluate("""() => Array.from(document.querySelectorAll('.el-form-item__error, .el-message, [class*=toast]')).map(e => (e.innerText || '').trim()).filter(Boolean).slice(0, 8)""")
+        ok = any(word in after for word in ("提交成功", "上传成功", "审核中", "发布成功")) and page.url.split("#")[0].rstrip("/") != "https://upload.csdn.net/creation/uploadResources" or ("提交成功" in after)
+        return {"status": "submitted" if ok else "clicked_unverified", "url": page.url, "category_value": cat.input_value() if cat.count() else "", "errors": errors, "preview": " ".join(after.split())[-260:]}
 
 
 def run_resource_pack(user_id: str, *, date: str | None = None, dry_run: bool = False) -> dict[str, Any]:
