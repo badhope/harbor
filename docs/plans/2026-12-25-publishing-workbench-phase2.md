@@ -123,7 +123,7 @@
 - [x] 三平台流量采集与周报：新增 `analytics.py` 与 `publishing_weekly_review` 工具，使用已保存会话读取博客园 135 篇、CSDN 779 篇、掘金 178 篇的阅读/点赞/评论/收藏与掘金展现数据；周报保存 `publishing/analytics/reports/{date}.md` 并写 `latest.json` 指导每日写作。实测：7 天成熟文中位 博客园 32.5（-7.1%）、CSDN 375.5（+2.9%）、掘金 25（-55.8%，近 2 篇 48h 展现中位 12）；掘金自动降为每天 1 篇。已创建每周日 21:30 的「每周三平台流量复盘」Harbor 定时任务。
 - [x] 写作模型升级：写作助手支持 `HARBOR_PUBLISHING_MODELS` 优先队列（最多 6 次回退），服务器与本地新增 GLM-5.3、Kimi K4、DeepSeek V4、DeepSeek R2、Qwen3.8 27B、GLM-5.3 Flash 六个 Astra 免费强模型；实测 metadata 由 `xingji-glm-5.3` 一次成功、5.0s。
 - [x] 选题与标题按流量重构：每日选题库从 Harbor 内部开发日志改为 MCP/Ollama/DeepSeek API/Dify RAG/SSE/SQLite WAL/SSRF/MCP OAuth 等有搜索需求的方向；标题约束前 15 字出现搜索词，每日提示注入最新流量复盘约束；新增 `test_publishing_analytics.py`，相关测试 21 passed。
-- [~] 互动迁移：新增 `publishing_engage_run` 与 `publishing_resource_pack` 工具并注册；已建 4 个互动/周报定时任务和 1 个 CSDN 资源包任务（Harbor 共 11 个定时任务）。实测掘金真实执行：已签到、回关、点赞 2 篇、沸点发布成功；CSDN 流量券已真实使用 1 张，评论无提问时安全跳过，粉丝页巡检；博客园评论/消息巡检与有提问时的消息回复已接。**尚未完全迁移**：CSDN 资源包自动上传仍为 `clicked_unverified`（包已生成校验，提交表单的分类/标签未过），掘金/CSDN 私信自动回复、博客园主动评论尚未自动化，这些不计入已完成。
+- [~] 互动迁移：新增 `publishing_engage_run` 与 `publishing_resource_pack` 工具并注册；已建 4 个互动/周报定时任务和 1 个 CSDN 资源包任务（Harbor 共 11 个定时任务）。实测掘金真实执行：已签到、回关、点赞 2 篇、沸点发布成功、私信自动回复（威尔Will）成功；CSDN 流量券已真实使用 1 张，评论无提问时安全跳过，粉丝页巡检；博客园评论/消息巡检、有提问时的消息回复、主动评论已接（实测 1 条评论成功、1 条 clicked_unverified，2 条/天去重）。**尚未完全迁移**：CSDN 资源包自动上传仍为 `clicked_unverified`（zip 生成+校验通过，上传页分类已选中「人工智能 / 自然语言处理」，标签/表单提交仍未过），CSDN 私信自动回复尚未接；旧低流量文章尚未批量改写。
 
 ## 验收边界
 
