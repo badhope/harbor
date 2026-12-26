@@ -346,6 +346,28 @@ def _csdn_coupon(page: Any, user_id: str) -> dict[str, Any]:
         return {"status": "error", "error": safe_error(exc)}
 
 
+def _sync_assist(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """Run an async assist call from sync Playwright code, even if a loop is active."""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(assist.generate_assist(user_id, payload))
+    box: dict[str, Any] = {}
+
+    def runner() -> None:
+        try:
+            box["result"] = asyncio.run(assist.generate_assist(user_id, payload))
+        except Exception as exc:  # noqa: BLE001
+            box["error"] = exc
+
+    thread = threading.Thread(target=runner, daemon=True)
+    thread.start()
+    thread.join()
+    if "error" in box:
+        raise box["error"]
+    return box.get("result") or {}
+
+
 def _csdn_reply_text(user_id: str, context: str) -> str:
     """Generate a short, non-spammy technical reply to a real comment/question."""
     instructions = (
@@ -355,7 +377,7 @@ def _csdn_reply_text(user_id: str, context: str) -> str:
     )
     payload = {"action": "polish", "platform": "csdn", "instructions": instructions, "content_md": context, "title": "", "summary": "", "tags": []}
     try:
-        result = asyncio.run(assist.generate_assist(user_id, payload))
+        result = _sync_assist(user_id, payload)
         text = re.sub(r"\s+", " ", str(result.get("content_md") or "")).strip()
         return text[:160]
     except Exception as exc:  # noqa: BLE001
@@ -486,7 +508,7 @@ def _generate_cnblogs_comment(user_id: str, title: str, body: str) -> str:
         "tags": [],
     }
     try:
-        result = asyncio.run(assist.generate_assist(user_id, payload))
+        result = _sync_assist(user_id, payload)
         text = re.sub(r"\s+", " ", str(result.get("content_md") or "")).strip()
         return text[:140]
     except Exception as exc:  # noqa: BLE001
