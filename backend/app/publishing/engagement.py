@@ -636,6 +636,12 @@ def _triple_csdn_article(user_id: str, page: Any, url: str, *, dry_run: bool = F
     title_el = page.locator("h1").first
     title = " ".join((title_el.inner_text() if title_el.count() else "").split())[:80]
     result["title"] = title
+    def has_captcha() -> bool:
+        try:
+            return "请完成安全验证" in page.inner_text("body")
+        except Exception:  # noqa: BLE001
+            return False
+
     try:
         like = page.locator("#is-like").first
         if like.count():
@@ -646,11 +652,20 @@ def _triple_csdn_article(user_id: str, page: Any, url: str, *, dry_run: bool = F
             else:
                 like.click(timeout=3000)
                 page.wait_for_timeout(1200)
+                if has_captcha():
+                    result["like"] = "captcha_required"
+                    result["status"] = "captcha_required"
+                    return result
                 after_cls = like.get_attribute("class") or ""
                 after_text = " ".join((like.inner_text() or "").split())
                 result["like"] = "liked" if ("is-active" in after_cls or after_text != before_text) else "clicked_unverified"
+        else:
+            result["like"] = "no_button"
     except Exception as exc:  # noqa: BLE001
         result["like"] = f"error:{safe_error(exc)[:80]}"
+        if has_captcha():
+            result["status"] = "captcha_required"
+            return result
     try:
         col = page.locator("#blog_detail_zk_collection").first
         if col.count():
@@ -662,6 +677,10 @@ def _triple_csdn_article(user_id: str, page: Any, url: str, *, dry_run: bool = F
             else:
                 col.click(timeout=3000)
                 page.wait_for_timeout(1000)
+                if has_captcha():
+                    result["collect"] = "captcha_required"
+                    result["status"] = "captcha_required"
+                    return result
                 after_cls = col.get_attribute("class") or ""
                 after_count = " ".join((count_el.inner_text() or "").split()) if count_el.count() else ""
                 result["collect"] = "collected" if (after_cls != before_cls or after_count != before_count) else "clicked_unverified"
