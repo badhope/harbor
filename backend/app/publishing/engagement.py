@@ -497,33 +497,35 @@ def _csdn_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[st
     is a legacy page that redirects to an empty message center). Unread
     conversations carry ``.unread-num`` on the conversation item; inside a
     thread, messages from the peer are ``.chatMsg .msg-item`` while our own
-    messages also carry ``.msg-item-right``.
+    messages also carry ``.msg-item-right``. When no unread badge remains
+    (for example after an interrupted click), fall back to today's human
+    conversations whose last message is still unanswered.
     """
     page.goto("https://im.csdn.net/chat", wait_until="domcontentloaded", timeout=30000)
     page.wait_for_timeout(3200)
-    total_unread = page.locator(".msg-item .unread-num").count()
-    if not total_unread:
-        return {"status": "no_unread"}
+    items = page.locator(".msg-item")
+    total = min(items.count(), 12)
+    unread_idx = [
+        i for i in range(total)
+        if items.nth(i).locator(".unread-num").count()
+        and not any(skip in " ".join((items.nth(i).inner_text() or "").split()) for skip in ("系统通知", "官方", "CSDN官方"))
+    ]
+    if not unread_idx:
+        unread_idx = [
+            i for i in range(total)
+            if not any(skip in " ".join((items.nth(i).inner_text() or "").split()) for skip in ("系统通知", "官方", "CSDN官方"))
+        ][:5]
+    if not unread_idx:
+        return {"status": "no_conversations"}
+    today = _now().strftime("%m-%d")
     attempts = 0
-    for _ in range(min(total_unread, 5)):
-        items = page.locator(".msg-item")
-        target = None
-        for idx in range(items.count()):
-            item = items.nth(idx)
-            if not item.locator(".unread-num").count():
-                continue
-            label = " ".join((item.inner_text() or "").split())
-            if any(skip in label for skip in ("系统通知", "官方", "CSDN官方")):
-                continue
-            target = item
-            break
-        if target is None:
-            break
-        peer = ""
+    for idx in unread_idx[:5]:
+        item = items.nth(idx)
         try:
-            who = target.locator(".who-msg").first
+            peer = ""
+            who = item.locator(".who-msg").first
             peer = (who.inner_text() or "").strip() if who.count() else ""
-            target.click(timeout=3000)
+            item.click(timeout=3000)
             page.wait_for_timeout(2400)
             attempts += 1
             info = page.evaluate(
@@ -533,10 +535,13 @@ def _csdn_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[st
                     if (!last) return null;
                     const lines = (last.innerText || "").trim().split(String.fromCharCode(10)).map(s => s.trim()).filter(Boolean);
                     const text = lines.length > 1 ? lines.slice(1).join(String.fromCharCode(10)) : lines.join(String.fromCharCode(10));
-                    return {ours: last.classList.contains("msg-item-right"), text: text.slice(0, 700)};
+                    return {ours: last.classList.contains("msg-item-right"), date: lines[0] || "", text: text.slice(0, 700)};
                 }"""
             )
             if not info or info.get("ours") or not info.get("text"):
+                continue
+            date_line = str(info.get("date") or "")
+            if not any(mark in date_line for mark in (today, "刚刚")):
                 continue
             text = info["text"]
             if any(word in text for word in ("购买地址", "加微信", "手机号", "免费领取", "使用手册")):
@@ -575,8 +580,7 @@ def _csdn_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[st
         except Exception as exc:  # noqa: BLE001
             logger.warning("CSDN DM reply attempt failed: %s", str(exc)[:120])
             continue
-    return {"status": "no_unread_human" if attempts == 0 else "unread_unanswered"}
-
+    return {"status": "unread_unanswered" if attempts else "no_unread_human"}
 
 def _csdn_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
     results: dict[str, Any] = {}
