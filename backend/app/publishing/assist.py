@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import re
 import time
 from collections.abc import AsyncIterator
@@ -31,7 +32,7 @@ _MIN_POLISH_CHARS = 20
 _MIN_DRAFT_CHARS = 40
 _ATTEMPT_TIMEOUT_FLOOR = 15.0
 _ATTEMPT_TIMEOUT_CEILING = 75.0
-_MAX_ATTEMPTS = 5
+_MAX_ATTEMPTS = 6
 
 
 class AssistError(RuntimeError):
@@ -204,13 +205,6 @@ def _model_candidates(config: Any, requested: str | None) -> list[tuple[str, Any
     }
     if not by_name:
         raise ModelUnavailableError("尚未配置可用模型")
-    if requested:
-        first = requested.strip()
-        if first not in by_name:
-            raise ValueError(f"模型 {first} 不存在")
-    else:
-        first = str(getattr(models[0], "name", "")).strip()
-
     ordered: list[str] = []
 
     def add(name: str) -> None:
@@ -220,7 +214,21 @@ def _model_candidates(config: Any, requested: str | None) -> list[tuple[str, Any
         for fallback in getattr(by_name[name], "fallbacks", None) or []:
             add(str(fallback))
 
-    add(first)
+    if requested:
+        first = requested.strip()
+        if first not in by_name:
+            raise ValueError(f"模型 {first} 不存在")
+        add(first)
+    else:
+        # Prefer the operator-selected high-quality free models for writing
+        # while the global chat model order stays untouched.
+        priority = [
+            item.strip()
+            for item in (os.getenv("HARBOR_PUBLISHING_MODELS") or "").split(",")
+            if item.strip()
+        ]
+        for name in priority:
+            add(name)
     for model in models:
         add(str(getattr(model, "name", "")).strip())
     return [(name, by_name[name]) for name in ordered[:_MAX_ATTEMPTS]]

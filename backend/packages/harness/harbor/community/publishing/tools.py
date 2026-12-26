@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Literal
@@ -70,6 +71,71 @@ async def publishing_daily_run_tool(
             dry_run=bool(dry_run),
             force=bool(force),
         )
+    except Exception as exc:  # noqa: BLE001
+        return json.dumps({"ok": False, "error": str(exc)[:240]}, ensure_ascii=False)
+    return json.dumps(result, ensure_ascii=False)
+
+
+@tool("publishing_weekly_review", parse_docstring=True)
+async def publishing_weekly_review_tool(
+    runtime: Runtime,
+    dry_run: bool = False,
+) -> str:
+    """Collect CNBlogs/CSDN/Juejin article metrics and produce the weekly traffic review.
+
+    The review stores a private snapshot and Markdown report under the user's
+    publishing/analytics directory, computes high/low-performing topic words
+    and updates the guidance block used by subsequent daily publishing runs.
+    Use this from a Harbor weekly scheduled task; it only reads the platforms'
+    own dashboards and never publishes or edits articles.
+
+    Args:
+        dry_run: When true, collect and compute the review without overwriting the saved report or daily guidance.
+    """
+    user_id = resolve_runtime_user_id(runtime)
+    if not user_id:
+        return json.dumps({"ok": False, "error": "user context is unavailable"}, ensure_ascii=False)
+    try:
+        from app.publishing.analytics import weekly_review
+    except Exception as exc:  # noqa: BLE001
+        return json.dumps({"ok": False, "error": f"analytics backend unavailable: {exc}"}, ensure_ascii=False)
+    try:
+        result = await asyncio.to_thread(weekly_review, str(user_id), dry_run=bool(dry_run))
+    except Exception as exc:  # noqa: BLE001
+        return json.dumps({"ok": False, "error": str(exc)[:240]}, ensure_ascii=False)
+    return json.dumps(result, ensure_ascii=False)
+
+
+@tool("publishing_engage_run", parse_docstring=True)
+async def publishing_engage_run_tool(
+    runtime: Runtime,
+    platform: Literal["cnblogs", "csdn", "juejin"],
+    dry_run: bool = False,
+    force: bool = False,
+) -> str:
+    """Run the migrated daily interaction workflow for one platform.
+
+    Covers Juejin sign-in, follow-back, feed likes, one varied 沸点 and DM
+    digest; CSDN traffic-coupon use, comment quick-reply when a real question
+    exists, follow-back and message digest; CNBlogs comment and message digest.
+    Every action is bounded and writes a per-day state so a second trigger
+    skips. Use from Harbor scheduled tasks; article publishing is handled by
+    publishing_daily_run instead.
+
+    Args:
+        platform: Target platform: cnblogs, csdn or juejin.
+        dry_run: Inspect pages and report what would happen without clicking action buttons or saving completion state.
+        force: Re-run even if today's interaction state is already completed.
+    """
+    user_id = resolve_runtime_user_id(runtime)
+    if not user_id:
+        return json.dumps({"ok": False, "error": "user context is unavailable"}, ensure_ascii=False)
+    try:
+        from app.publishing.engagement import run_engagement
+    except Exception as exc:  # noqa: BLE001
+        return json.dumps({"ok": False, "error": f"engagement backend unavailable: {exc}"}, ensure_ascii=False)
+    try:
+        result = await asyncio.to_thread(run_engagement, str(user_id), platform, dry_run=bool(dry_run), force=bool(force))
     except Exception as exc:  # noqa: BLE001
         return json.dumps({"ok": False, "error": str(exc)[:240]}, ensure_ascii=False)
     return json.dumps(result, ensure_ascii=False)

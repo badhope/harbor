@@ -1,6 +1,6 @@
 [project]
 name = "harbor"
-version = "0.4.0"
+version = "0.5.0"
 description = "LangGraph-based AI agent system with sandbox execution capabilities"
 readme = "README.md"
 requires-python = ">=3.12"

@@ -271,3 +271,21 @@ a failed preflight or publish is recorded and never retried automatically, so
 a timeout cannot create a duplicate post. `dry_run=true` generates drafts and
 runs preflight without publishing or marking the day complete. Scheduled
 interactions such as check-ins, comments and likes remain separate workflows.
+
+
+## Traffic review and daily interactions
+
+The `publishing_weekly_review` tool reads the account's own metrics with the
+saved browser sessions: CNBlogs posts API, CSDN article list API and Juejin
+article list API (views, comments, likes, collects, plus Juejin display
+counts). It writes a private snapshot and Markdown report under
+`publishing/analytics/` and stores `latest.json` with a data-driven guidance
+block. Daily publishing injects that guidance into its prompt, and Juejin
+automatically drops to one slot per day when the latest two 48h display counts
+are below 100.
+
+The `publishing_engage_run` tool runs the migrated daily interaction workflow:
+Juejin sign-in, follow-back, AI-feed likes, one varied boiling-point post and
+DM digest; CSDN traffic-coupon use, question triage/quick reply, follow-back
+and message digest; CNBlogs comment/message digest. Each platform gets its own
+Harbor scheduled task and writes a per-day state so repeated triggers skip.

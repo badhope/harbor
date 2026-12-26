@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from . import assist, automation_images, automation_style
+from . import analytics, assist, automation_images, automation_style
 from . import profile as publishing_profile
 from .adapters.base import PlatformError
 from .registry import get_adapter
@@ -60,199 +60,224 @@ _LENGTH_RULES: dict[tuple[str, str], tuple[int, int, int]] = {
 _TOPICS: dict[str, list[dict[str, Any]]] = {
     "tutorial": [
         {
-            "id": "streaming-ndjson",
-            "title_hint": "把 AI 写稿做成流式输出：NDJSON 增量解析的 4 个坑",
-            "keywords": ["流式输出", "NDJSON", "AI 写作"],
-            "brief": (
-                "真实项目记录（Harbor v0.2.0）：后端用 FastAPI StreamingResponse 输出 NDJSON，事件为 attempt/delta/done/error；"
-                "初稿是 JSON，需要从流式内容中实时解出 content_md，必须处理转义引号、换行、\\uXXXX 以及分块把转义序列截断；"
-                "润色动作直接流式返回 Markdown；前端用 Fetch Reader 解析 NDJSON，并用 AbortController 做「停止生成」；"
-                "线上实测 106 个事件、104 个增量片段拼成 462 字正文，记录 1304 tokens；中止的生成不记入写作用量账本。"
-            ),
-        },
-        {
-            "id": "model-fallback-chain",
-            "title_hint": "免费模型返回 503 时：给写作工作台接一条三级降级链",
-            "keywords": ["模型降级", "免费模型", "AI 写作"],
-            "brief": (
-                "真实项目记录（Harbor v0.1.0）：主链路 OrcaRouter 免费 DeepSeek，备用 Z.ai 免费 GLM 4.5 Flash 和 Astra 免费池；"
-                "单次模型尝试总超时 75 秒，遇到异常、空输出或 JSON 格式错误就切换下一个候选；全部失败才向调用方返回错误；"
-                "一次生成跨模型回退时累计实际 token 消耗；配置通过 config.yaml 的 fallbacks 声明，密钥只放在 .env；"
-                "测试覆盖回退、格式错误、全部失败与用量记录，共 31 个相关测试通过。"
-            ),
-        },
-        {
-            "id": "batch-drafting-queue",
-            "title_hint": "批量写稿队列：4 个选题串行生成，服务重启也不留假运行状态",
-            "keywords": ["批量任务", "任务队列", "AI 写作"],
-            "brief": (
-                "真实项目记录（Harbor v0.3.0）：AI 写作弹窗支持最多 4 个选题，一行一个并自动去重；"
-                "每个任务持久化到 assist_batches/{id}.json，串行调用模型回退链并逐项更新 pending/running/completed/failed；"
-                "成功结果自动保存为正式稿件并生成首版版本快照；单个选题失败不阻塞后续；"
-                "进程重启后，不在当前进程活动集合中的 running 任务会在下次读取时标记为失败并写明中断原因；"
-                "线上实测 2 个选题约 11.4 秒完成，保存 2 篇稿件，记录 2408 tokens。"
-            ),
-        },
-        {
             "id": "mcp-python-tool",
-            "title_hint": "MCP 工具开发上手：用 Python 写一个带错误处理的工具服务",
+            "title_hint": "MCP 教程：用 Python 写一个带错误处理的 MCP Server",
             "keywords": ["MCP", "Python", "AI Agent"],
             "brief": (
-                "写一篇偏实操的 MCP 工具开发教程：从工具描述、JSON Schema 参数校验、错误返回、超时与重试边界讲起，"
-                "给出一个可复制的最小 Python 示例（例如查询本地 SQLite 或执行只读文本统计的工具），说明如何用 stdio 或 HTTP 接入支持工具调用的客户端。"
-                "不要编造具体版本号、性能数字或某家公司新闻；明确提醒读者按自己使用的 SDK 版本核对接口。"
+                "写一篇可复现的 MCP 工具开发教程：从工具描述、参数校验（JSON Schema）、错误返回结构、超时与重试边界讲起，"
+                "给出一个可复制的最小 Python 示例（只读 SQLite 查询或文本统计），展示如何把工具暴露给支持 MCP/工具调用的客户端。"
+                "不编造具体版本号、性能数字或某家公司新闻；提醒读者按自己使用的 SDK 版本核对接口名和传输方式（stdio/HTTP）。"
             ),
         },
         {
-            "id": "usage-ledger",
-            "title_hint": "AI 写作用量账本：别只记次数，把 token 和失败回退也记下来",
-            "keywords": ["Token 用量", "写作助手", "用量统计"],
+            "id": "ollama-local-qwen",
+            "title_hint": "Ollama 本地部署 Qwen 教程：显存、量化与吞吐怎么测",
+            "keywords": ["Ollama", "Qwen", "本地部署"],
             "brief": (
-                "真实项目记录（Harbor v0.1.0）：按用户保存 assist_usage.json，包含终身累计（请求/成功/失败/输入 token/输出 token/total tokens）、"
-                "最近 30 天日序列、按模型统计和最近 20 条生成记录；模型响应通过 LangChain usage_metadata 读取 token，缺失时回退 response_metadata.token_usage；"
-                "模型返回格式错误或中途失败也会把失败模型与消耗的 token 记入；不保存提示词与正文；文件权限 600；"
-                "前端弹窗显示今日次数/约 tokens/累计次数，概览页用 7 天柱状图和模型分布展示。"
+                "写一篇本地部署 Qwen 系列模型的 Ollama 实操教程：安装、拉取模型、用 API/命令行调用、查看模型量化标签；"
+                "重点讲清如何实测显存与吞吐：观察 ollama ps 的常驻内存、用 /api/generate 记录首字延迟与 tokens/s、对比不同量化版本的差异。"
+                "不要编造固定跑分或显存数字，用“示例输出/按你的机器实测”标注占位结果，并把测量命令和记录方法写完整。"
+            ),
+        },
+        {
+            "id": "deepseek-stream-tools",
+            "title_hint": "DeepSeek API 接入教程：流式输出与 Function Calling",
+            "keywords": ["DeepSeek API", "流式输出", "Function Calling"],
+            "brief": (
+                "写一篇 OpenAI 兼容接口的 DeepSeek API 接入教程：用环境变量保存密钥、请求 chat/completions、解析 SSE 的 data: 行与 [DONE]、"
+                "处理流式 tool_calls 按 index 拼接参数；再给一个真实的工具调用例子（如查天气/查 SQLite）和常见错误排查（401、429、超时、空 delta）。"
+                "不要编造价格或具体基准数字；提醒以 DeepSeek 官方文档当前模型名为准。"
+            ),
+        },
+        {
+            "id": "dify-rag-tutorial",
+            "title_hint": "Dify 搭建 RAG 知识库教程：切分、召回与 Top-k 怎么调",
+            "keywords": ["Dify", "RAG", "知识库"],
+            "brief": (
+                "写一篇用 Dify 搭 RAG 知识库的实操教程：准备文档、选择分段方式与 chunk 大小、配置检索（向量/全文/混合）与 Top-k、"
+                "在测试问题里观察召回片段并迭代；给出 5 条构建评测问题集与记录命中率的方法，说明什么时候该改切分、什么时候该改提示词。"
+                "不要编造产品界面路径或效果数字；涉及菜单名称时提示以当前版本为准，重点给出可复现步骤和排障判断。"
+            ),
+        },
+        {
+            "id": "sse-reconnect-ring",
+            "title_hint": "SSE 断线重连丢事件：Python 256 条环形缓冲实现",
+            "keywords": ["SSE", "断线重连", "Python"],
+            "brief": (
+                "真实项目记录（Harbor）：流式任务用 SSE 推送事件，断线重连后用 Last-Event-ID 续传；"
+                "服务端保留每个任务最近 256 条事件的有界环形缓冲，重连时先补发缺失事件再继续推实时流；"
+                "要点：事件 id 单调递增、超界明确告知客户端重新拉全量、连接断开后及时释放生成器、用 256 条缓冲回放验证补齐逻辑；"
+                "给出 Python 标准库/异步框架可复制的环形缓冲与重连处理示例。"
+            ),
+        },
+        {
+            "id": "vllm-glm-deploy",
+            "title_hint": "vLLM 部署 GLM-5.3 教程：显存估算与并发压测",
+            "keywords": ["vLLM", "GLM", "显存"],
+            "brief": (
+                "写一篇用 vLLM 部署 GLM 系列模型的教程：环境准备、vllm serve 关键参数（max-model-len、tensor-parallel-size、gpu-memory-utilization）、"
+                "并发请求下如何看日志和监控，并用 vllm bench serve 或压测脚本记录吞吐/延迟。"
+                "不要编造模型权重大小或固定吞吐；给出显存估算公式和需要按实际模型/精度/上下文核对的占位表，写清 OOM 时的排查顺序。"
             ),
         },
     ],
     "practice": [
         {
-            "id": "preflight-blog-fields",
-            "title_hint": "博客园投稿候选区与封面：发布前检查绕不开的 5 个字段",
-            "keywords": ["博客园", "发布前检查", "封面"],
+            "id": "sqlite-wal-busy",
+            "title_hint": "SQLite WAL 下 busy_timeout 失效：一次写锁排查",
+            "keywords": ["SQLite", "WAL", "busy_timeout"],
             "brief": (
-                "真实项目记录（Harbor 发布工作台）：博客园严格预检要求摘要、slug、6–10 个标签、合集、题图、is_aigc=true、允许评论、RSS、主页显示，"
-                "并且正文至少 2 张图片；投稿到首页候选区要求 post_type=1（随笔形态）且同时开启 display_on_home；"
-                "网站分类有 3 小时同分类限 1 篇的限制，两篇同日活动不能投同一网站分类；题图与正文图片要落到博客园图床，正文首行不能重复标题；"
-                "slug 只允许字母数字下划线连字符，最长 150。"
+                "真实项目排查记录（Harbor）：SQLite 开启 WAL 且 busy_timeout=5000ms 后，某个写事务仍然 0 毫秒失败并报 SQLITE_BUSY。"
+                "原因是读事务开始后尝试升级为写事务（DEFERRED 事务升级）遇到另一写者，SQLite 不等 busy_timeout；"
+                "用两个连接/两个进程复现，改成 BEGIN IMMEDIATE 提前拿写锁、控制事务范围、捕获 SQLITE_BUSY 做有限重试；"
+                "给出 Python sqlite3 可复现代码和验证步骤，不编造测试数量。"
             ),
         },
         {
-            "id": "csdn-modal-fields",
-            "title_hint": "CSDN 发布弹窗字段实测：标签、专栏、定时发布分别卡在哪",
-            "keywords": ["CSDN", "定时发布", "发布弹窗"],
+            "id": "agent-publish-404",
+            "title_hint": "Agent 说发布成功文章却 404：回读四态与对账",
+            "keywords": ["Agent", "发布系统", "回读校验"],
             "brief": (
-                "真实项目记录（Harbor 发布工作台）：CSDN 发布弹窗有 29 个可选专栏；标签输入需要先清空自动恢复的预选标签再逐个添加；"
-                "定时发布弹窗以 15 分钟为步长，只支持当前时间 4 小时后到 7 天内；发布设置要关闭 GitCode 备份、选择创作声明与模板；"
-                "正文图片必须走 CSDN 图床，封面 3:2 上传；严格预检要求摘要 10–256 字、标签 6–8 个、至少一个专栏和封面；"
-                "发布后要打开公开页回读标题、正文片段、标签与公开状态，不能只看提交成功。"
+                "真实项目记录（Harbor）：Agent 调用发布工具返回成功，但文章公开页可能因 CDN/平台审核短暂 404；"
+                "把发布结果拆成 verified / published / published_unverified / verification_failed 四态，保存 post_id、url、回读时间与失败原因；"
+                "发布动作只提交一次，失败或待审核不回滚重试，由对账任务重新打开公开页核对标题、正文片段、状态与标签；"
+                "给出一个简化的状态机和 Python 对账实现，说明为什么要区分“提交成功”和“公开可读”。"
             ),
         },
         {
-            "id": "juejin-cover-tags",
-            "title_hint": "掘金冷启动配置复盘：1200×675 封面、标签回读与摘要长度",
-            "keywords": ["掘金", "封面", "标签"],
+            "id": "ssrf-image-proxy",
+            "title_hint": "外链图片搬回自家服务器：SSRF 防护、IP 钉扎与总截止时间",
+            "keywords": ["SSRF", "图片代理", "Python"],
             "brief": (
-                "真实项目记录（Harbor 发布工作台）：掘金严格预检要求摘要、至少 2 个标签（最多 5 个）、分类、封面，摘要超过 100 字会失败；"
-                "封面必须通过发布面板上传到掘金自带图床，推荐 1200×675；分类来自实时接口，账号专栏通过 column/self_center_list 拉取；"
-                "发布流程是草稿 API 创建后补填发布面板（分类、嵌套标签结构、封面、摘要），捕获 article/publish 响应的 article_id，"
-                "再带 CDN 索引重试回读文章页，核对标签与公开链接。"
+                "真实项目记录（Harbor）：把文章里的外链图片下载到自家服务器前，逐跳校验 URL（仅 http/https、限制端口）、"
+                "DNS 解析后拒绝私网/回环/链路本地/保留地址，连接时钉扎已解析 IP 并保留 Host 头，跳转每跳重新校验；"
+                "限制图片大小 10MB、总超时、禁止 file/data 协议；写清如何用测试覆盖重定向到 127.0.0.1、IPv6 私网和超限响应。"
             ),
         },
         {
-            "id": "ndjson-cancel-review",
-            "title_hint": "一次流式写作的中断复盘：停止生成后，哪些状态该被清掉",
-            "keywords": ["流式输出", "取消请求", "前端状态"],
+            "id": "tool-guard-python",
+            "title_hint": "Agent 工具调用拦截：Python 标准库写 10 条执行前规则",
+            "keywords": ["Agent", "工具调用", "Python"],
             "brief": (
-                "真实项目记录（Harbor）：点击「停止生成」时前端 AbortController 中止 fetch，requestId 递增让旧回调失效，"
-                "恢复表单并清空流式预览；后端生成器收到 CancelledError 后直接向上抛出，不写 usage 记录；"
-                "结果是停止生成不增加今日次数；而模型返回内容格式不合法或全部失败会写失败记录与失败模型列表，方便排查。"
+                "真实项目记录（Harbor）：给 Agent 工具调用加执行前拦截，用 Python 标准库写规则：危险命令（rm -rf、curl | bash）、"
+                "路径穿越、命令分隔符、参数类型/长度、白名单工具与只读约束、超时和审批要求；"
+                "每条规则先匹配再记录命中原因，拒绝时返回明确结构化错误而不是静默失败；用正反例测试确认合法命令不误伤。"
+                "数字按实际规则数量写（10 条规则），不要编造大量样本统计。"
             ),
         },
         {
-            "id": "token-ledger-review",
-            "title_hint": "一次 Code Review：用量账本为什么按用户落盘而不是塞进数据库迁移",
-            "keywords": ["用量账本", "存储设计", "Code Review"],
+            "id": "ollama-permission-modes",
+            "title_hint": "Ollama 权限模式实测：Ask、Auto、Full 三档怎么选",
+            "keywords": ["Ollama", "权限", "Agent"],
             "brief": (
-                "真实项目记录（Harbor）：发布域数据按用户目录存 JSON，assist_usage.json 使用线程锁与临时文件原子替换写入并设 600 权限；"
-                "日序列只保留最近 30 天、最近记录保留 20 条，但终身累计不改；损坏 JSON 时回退为空账本而不让写作功能崩溃；"
-                "好处是零数据库迁移、和发布草稿同域；代价是单进程写锁，适合自托管单实例。"
+                "真实项目记录（Harbor）：测试本地 Agent 工具执行权限的三档模式（Ask 每次询问、Auto 按规则放行、Full 全部放行），"
+                "用一组代表性命令（读文件、改文件、安装依赖、删除目录、网络请求）做模拟并记录每档会拦截哪些动作；"
+                "结论落在默认选哪档、哪些命令必须人确认、如何把审批结果记日志；不要编造具体版本功能号或固定通过率，按实际安装版本核对。"
+            ),
+        },
+        {
+            "id": "mcp-oauth-pkce",
+            "title_hint": "MCP OAuth 实测：PKCE、audience 与 15 个攻击用例",
+            "keywords": ["MCP OAuth", "PKCE", "安全"],
+            "brief": (
+                "真实项目记录（Harbor）：用 Python 标准库实现 MCP OAuth 2.1 客户端关键校验：CIMD 注册、PKCE、state 一次性校验与 audience 绑定；"
+                "构造 15 个攻击用例（错误 audience、缺 PKCE、重放 code、篡改 state、开放重定向等），记录“只验签漏放 9 个、完整校验漏放 0 个”的验证结果；"
+                "写清实现要点、攻击用例表和如何复测，不编造额外数据。"
             ),
         },
     ],
     "opinion": [
         {
-            "id": "selfhost-publishing",
-            "title_hint": "自托管 AI 写作工作台：把发布从浏览器脚本搬进服务端之后",
-            "keywords": ["自托管", "内容发布", "AI 工作台"],
+            "id": "agent-verification",
+            "title_hint": "发布成功不等于完成：Agent 为什么必须回读验收",
+            "keywords": ["Agent", "回读验收", "自动化发布"],
             "brief": (
-                "真实项目记录（Harbor）：从旧版浏览器脚本迁移到服务端发布工作台，拆成平台适配器、严格预检、发布、回读复检四层；"
-                "四个平台（博客园、CSDN、掘金、MetaWeblog）接同一套草稿/版本/媒体库/发布记录；"
-                "服务端用 systemd 管理，香港反代做 TLS 终结，上海源站保留 X-Forwarded-Proto；开放注册已关闭。"
-                "观点：自动化发布真正难的不是写稿，而是让每次发布可回读、可追踪、失败不重复发。"
+                "观点+真实项目：内容自动化最危险的错误不是报错，而是接口返回 200 但平台文章 404/审核中/标签没挂上。"
+                "结合 Harbor 把结果拆成 verified/published/published_unverified/verification_failed 四态、记录 post_id 与 url、"
+                "失败不自动重试以免重复发文、由对账任务重新回读公开页。给出读者能照搬的验收清单；不写成空泛宣言，不编造统计。"
             ),
         },
         {
-            "id": "why-ai-articles-look-fake",
-            "title_hint": "为什么 AI 技术文章一眼假：缺的不是提示词，是具体现场和验证",
+            "id": "free-model-routing",
+            "title_hint": "免费模型池不是多配 Key：超时、格式错误和用量才是坑",
+            "keywords": ["免费模型", "模型降级", "AI 应用"],
+            "brief": (
+                "观点+项目记录：免费模型池看起来只要加备用 key，真实跑起来要处理 503/429、单次超时、流式中断、空 content、JSON 解析失败、"
+                "回退时累计 token 以及全部失败后的明确错误；Harbor 给每次尝试设超时并按 fallbacks 切换，格式不合格算失败并尝试下一个模型，"
+                "用量记录同时保存失败模型。重点给读者可复用的模型候选排序与健康检查思路。"
+            ),
+        },
+        {
+            "id": "ai-writing-tone",
+            "title_hint": "AI 技术文章一眼假：缺的不是提示词，是现场与验证",
             "keywords": ["AI 写作", "内容质量", "技术写作"],
             "brief": (
-                "观点：AI 腔通常来自三件事——开头宏大、段落长度整齐、只有结论没有过程。"
-                "可用的改法是强制写清一次真实问题、输入与输出、失败/限制以及如何验证；不要编造公司新闻和精确数据；"
-                "结合 Harbor 把系统提示改为避免机械「首先/其次/最后」「不是…而是…」、用具体事实和步骤展开、并加一道去 AI 腔润色门。"
-                "不要写成空泛宣言，要给出读者今天能照着改稿的具体检查项。"
+                "观点：AI 腔通常来自开头宏大、段落长度整齐、只有结论没有过程。"
+                "给出可以直接照做的改稿清单：先写清一次真实问题、输入与输出、失败/限制与验证方式；"
+                "禁用“首先/其次/最后”“综上所述”“不是…而是…”等模板句；不编造公司新闻和精确数据；"
+                "结合 Harbor 的一道去 AI 腔润色门与粉丝画像检查说明为什么规则要落在流程里。"
             ),
         },
         {
-            "id": "fallback-not-just-keys",
-            "title_hint": "多模型降级不是多配几把 Key：超时、格式错误和用量才是坑",
-            "keywords": ["模型降级", "工程实践", "AI 应用"],
+            "id": "token-cost-ledger",
+            "title_hint": "Agent 成本账：一次任务到底烧了多少 Token 和时间",
+            "keywords": ["Token 成本", "Agent", "用量统计"],
             "brief": (
-                "观点：免费模型池看起来只要加备用 key，真实跑起来要处理 503/429、单次超时、流式中断、返回空 content、JSON 解析失败、"
-                "回退时累计 token、以及全部失败后的明确错误；Harbor 把每次尝试限制 75 秒并按 fallbacks 顺序切换，"
-                "返回格式不合格算失败并尝试下一个模型；用量记录同时记失败模型，方便判断是额度还是格式问题。"
+                "观点+项目记录：只记调用次数看不出成本，按用户记录输入/输出/total tokens、成功失败、模型来源、回退次数与耗时，"
+                "模型响应通过 LangChain usage_metadata 读取 token，缺失时回退 token_usage；失败调用也把失败模型与消耗记下；"
+                "日序列保留 30 天、最近记录 20 条、不存提示词和正文。讨论小团队如何用最小账本判断该优先换模型还是改提示词。"
             ),
         },
         {
-            "id": "automation-boundaries",
-            "title_hint": "内容发布自动化别急着全自动：我在 Harbor 里拆了四层边界",
-            "keywords": ["内容自动化", "发布系统", "AI 工作流"],
+            "id": "mcp-tool-design",
+            "title_hint": "MCP 工具设计：别把 REST 接口原样塞给模型",
+            "keywords": ["MCP", "工具设计", "AI Agent"],
             "brief": (
-                "观点：把写稿、预检、发布、回读拆开；AI 写作只填编辑器，不自动发布；发布前必须过平台适配器的严格预检与内容画像禁区；"
-                "发布记录保存返回字段与复检结果，失败不自动重试以免重复发文；批量任务自动保存草稿但人仍然可以打开逐篇校对。"
-                "讨论哪些环节可以无人值守、哪些必须保留人工闸门。"
+                "观点：把后端接口原样包成 MCP 工具通常会让模型选错参数或一次做太多。"
+                "给出设计原则：一个工具只做一件事、参数少且命名明确、错误返回带 code 和可操作信息、读操作与写操作分开、危险动作要确认、列表要分页与限流；"
+                "用 Python 工具示例对比“原样包接口”和“任务级工具”的差异；不编造平台数据。"
             ),
         },
     ],
     "story": [
         {
+            "id": "story-agent-404",
+            "title_hint": "Agent 说文章发了，公开页却 404：一次回读验收事故",
+            "keywords": ["Agent", "发布事故", "回读验收"],
+            "brief": (
+                "以 Harbor 真实发布事故为背景的第一人称技术故事：Agent 调发布工具返回成功，但打开公开链接是 404/审核中；"
+                "排查发现平台回写有延迟，旧逻辑只看提交结果。于是补了四态回读、post_id 对账、失败不重试和公开页核对；"
+                "写清时间线、日志与修复后的验证（HTTP 200），不编造人物和对话，不写鸡汤升华。"
+            ),
+        },
+        {
+            "id": "story-approval-4s",
+            "title_hint": "一条 curl | bash 被拦在真正执行前：Agent 审批弹窗那 4 秒",
+            "keywords": ["Agent", "审批弹窗", "安全"],
+            "brief": (
+                "以 Harbor 工具审批为背景的第一人称故事：一条 curl | bash 触发执行前审批，弹窗停留 4 秒，用户拒绝后命令没有执行；"
+                "写清规则如何匹配管道与下载执行、审批记录保存什么、为什么默认要人确认；最后落到 3 条可复用检查项。"
+                "第一人称、具体动作与日志，不编造真实用户或公司。"
+            ),
+        },
+        {
             "id": "story-503-night",
-            "title_hint": "凌晨排查模型 503：一次写作任务失败留下的三条记录",
+            "title_hint": "凌晨排查模型 503：一次写作任务留下的三条记录",
             "keywords": ["模型 503", "故障排查", "AI 写作"],
             "brief": (
-                "以 Harbor 项目真实故障为背景的第一人称技术故事：所有备用模型名过期，Astra 免费池又返回 503；"
-                "先看到 404 model_not_found，换模型后遇到 503；随后在本地实测备用网关，把 OrcaRouter、Z.ai、Astra 排成三级降级链；"
-                "顺带补上用量账本，让成功、失败、失败模型列表和 token 都能追溯。写清时间线、命令输出和最终 766 tokens 的验证结果，不编造人物与对话。"
+                "以 Harbor 项目真实故障为背景的第一人称技术故事：备用模型名过期返回 404 model_not_found，换模型后遇到 503；"
+                "随后本地实测备用网关，把 OrcaRouter、Z.ai、Astra 排成降级链，并补上用量账本，记录成功、失败、失败模型列表和 token。"
+                "写清时间线、命令输出和 766 tokens 的验证结果，不编造人物与对话。"
             ),
         },
         {
-            "id": "story-csdn-modal",
-            "title_hint": "CSDN 定时发布少选了一个专栏：我从弹窗 DOM 里找回流程",
-            "keywords": ["CSDN", "定时发布", "调试"],
+            "id": "story-skill-browser-quit",
+            "title_hint": "凌晨 3:10，一个高赞 Skill 让浏览器全退出",
+            "keywords": ["Skill", "安全", "事故复盘"],
             "brief": (
-                "以 Harbor 适配器真实调试为背景：CSDN 发布弹窗里预选标签会被编辑器自动恢复，专栏多选会反选，定时发布弹窗按 15 分钟步长；"
-                "写清如何观察 DOM 状态、先清空预选标签再逐个添加、先取消其他专栏再点目标专栏、最后回读弹窗与文章页确认。"
-                "第一人称、具体动作和日志，不编造真实用户或公司，不升华鸡汤。"
-            ),
-        },
-        {
-            "id": "story-stream-stop",
-            "title_hint": "一条 NDJSON 流卡住之后：我为什么给写稿加了停止按钮",
-            "keywords": ["流式输出", "停止生成", "前端"],
-            "brief": (
-                "以 Harbor 流式写作验收为背景：模型先长时间没有 content 增量，首次 delta 在约 5.4 秒才到，随后 0.6 秒内推完 104 个增量；"
-                "用户等待时需要一个明确的「停止生成」；实现上用 AbortController + requestId 防旧回调，取消不记 usage，错误才记失败；"
-                "写清界面状态和测试方式，不编造对话。"
-            ),
-        },
-        {
-            "id": "story-batch-restart",
-            "title_hint": "服务重启后批量写稿卡在 running：一条状态机的补丁",
-            "keywords": ["批量任务", "服务重启", "状态机"],
-            "brief": (
-                "以 Harbor v0.3.0 批量子系统为背景：任务持久化 JSON，进程内活动集合跟踪真正运行的批次；"
-                "服务重启后残留 running 状态，在下次读取时检测到不在活动集合就标记 failed 并给每项写中断原因；"
-                "同时测试部分失败不阻塞、成功稿件保留、全部失败汇总错误。第一人称工程复盘，不编造人物。"
+                "以 Harbor 安全复盘为背景的第一人称技术故事：从一篇“高赞”Skill 的安装说明复现权限问题，浏览器进程被异常关闭；"
+                "排查 Skill 的脚本入口、浏览器权限与后台进程，补上安装前静态扫描与人工确认；写清时间线、日志和 3 条检查项。"
+                "不编造具体平台处罚或人物，不写夸张惊悚句。"
             ),
         },
     ],
@@ -390,7 +415,7 @@ def _normalize_title(title: str, platform: str, topic: dict[str, Any]) -> str:
     keyword = str((topic.get("keywords") or [""])[0] or "").strip()
     if not cleaned:
         cleaned = str(topic.get("title_hint") or "AI 工程实践")
-    if keyword and keyword.casefold() not in cleaned.casefold() and len(cleaned) <= 70:
+    if keyword and keyword.casefold() not in cleaned.casefold() and len(cleaned) <= 26:
         cleaned = f"{keyword}｜{cleaned}"
     limits = {"cnblogs": 80, "csdn": 90, "juejin": 38}
     return _truncate_text(cleaned, limits.get(platform, 80))
@@ -437,7 +462,7 @@ def _normalize_tags(raw_tags: Any, platform: str, topic: dict[str, Any]) -> list
     return tags
 
 
-def _build_instructions(platform: str, kind: str, topic: dict[str, Any], date: str) -> str:
+def _build_instructions(platform: str, kind: str, topic: dict[str, Any], date: str, guidance: str = "") -> str:
     hard_min, target_min, target_max = _LENGTH_RULES[(platform, kind)]
     platform_name = PLATFORM_NAMES[platform]
     kind_label = KIND_LABELS[kind]
@@ -449,17 +474,17 @@ def _build_instructions(platform: str, kind: str, topic: dict[str, Any], date: s
     }
     if platform == "cnblogs":
         platform_rules = (
-            "博客园：标题具体、窄，不做夸张标题党；正文首行不要重复标题；正文至少 2 个二级标题层级丰富，写足够的细节而不是提纲；"
+            "博客园：标题 18–32 字，前 15 字包含具体模型/工具/搜索词，给出对象+结果或数字，不做夸张标题党；不要写成 Harbor 内部开发日志；正文首行不要重复标题；正文至少 2 个二级标题层级丰富，写足够的细节而不是提纲；"
             "摘要 60–120 字，直接写清场景、做法与限制，不要用「本文介绍/本文分享/本文将/带领读者/帮助读者」开头；给出 7 个左右标签建议。"
         )
     elif platform == "csdn":
         platform_rules = (
-            "CSDN：标题不超过 60 字，前 15 字尽量出现核心关键词；文章按教程/拆解写，至少 1 段可复制代码、1 组验证信息、3 个 FAQ；"
+            "CSDN：标题 20–36 字，前 15 字必须出现读者会搜索的核心对象/工具/报错词（如 MCP、Ollama、RAG、SQLite、DeepSeek API），不要只写自指式开发日志；文章按教程/拆解写，至少 1 段可复制代码、1 组验证信息、3 个 FAQ；"
             "摘要 80–160 字，直接写清场景、做法与限制，不要用「本文介绍/本文分享/本文将/带领读者/帮助读者」开头；给出 6–8 个技术标签。"
         )
     else:
         platform_rules = (
-            "掘金：标题 20–32 字，用「具体对象 + 冲突/结果」写法；开头 3 行内给结果或可拿走的东西；"
+            "掘金：标题 20–32 字，用「具体对象/工具/模型名 + 冲突或可验证结果」写法，前 15 字不要铺背景；不要写“我补了 N 条测试/我写了 N 行”内部流水账；开头 3 行内给结果或可拿走的东西；"
             "摘要 50–80 字，写清读者能拿到什么，不要用「本文介绍/本文分享/本文将/带领读者/帮助读者」开头；给 2–5 个标签（一个宽标签 + 一个精准标签）。"
         )
     return f"""写作任务：为{platform_name}写一篇{kind_label}，主题方向：{topic['title_hint']}。
@@ -479,6 +504,7 @@ def _build_instructions(platform: str, kind: str, topic: dict[str, Any], date: s
 4. 不要编造亲测经历；没有实测的地方要写明「示例/按环境核对」，但要把已知的真实工程细节写具体：输入、动作、输出、失败信息、限制和验证方法。
 5. 结尾留一个具体的选择或未解决问题，不要问「你怎么看」，不要写「希望对你有帮助」。
 6. 正文不要以一级标题开头；代码块要完整可复制，不把伪代码冒充真实运行结果。
+{f"流量复盘约束（来自最近三平台真实数据，只用于决定选题角度和标题，不要照抄进正文）：{guidance}" if guidance else ""}
 日期参考：{date}。只写这一篇，不要输出解释或写作计划。"""
 
 
@@ -638,7 +664,8 @@ async def _generate_article(
     date: str,
 ) -> tuple[dict[str, Any], list[str]]:
     hard_min, _target_min, _target_max = _LENGTH_RULES[(platform, kind)]
-    base_instructions = _build_instructions(platform, kind, topic, date)
+    guidance = await asyncio.to_thread(analytics.traffic_guidance, user_id)
+    base_instructions = _build_instructions(platform, kind, topic, date, guidance)
     warnings: list[str] = []
     draft_result: dict[str, Any] | None = None
     content = ""
@@ -813,6 +840,19 @@ async def _run_slot(
             "draft_id": existing.get("draft_id"),
             "publication_id": existing.get("publication_id"),
         }
+    if not dry_run and not force:
+        skip_reason = await asyncio.to_thread(analytics.should_skip_slot, user_id, platform, kind)
+        if skip_reason:
+            return {
+                "platform": platform,
+                "kind": kind,
+                "status": "skipped",
+                "reason": skip_reason,
+                "title": "",
+                "url": "",
+                "draft_id": None,
+                "publication_id": None,
+            }
     topic = select_topic(platform, kind, date)
     topic_id = str(topic["id"])
     state: dict[str, Any] = {

@@ -1,0 +1,455 @@
+"""Daily platform interaction automation migrated from the old playbooks.
+
+Article publishing already lives in ``daily.py``. This module covers the
+non-publishing daily operations that used to run in the assistant scheduler:
+Juejin sign-in / follow-back / feed likes / 沸点, CSDN traffic coupons and
+comment replies, plus CNBlogs message/comment digest. Every action is bounded
+per day, records a private execution report and uses the same saved Harbor
+browser sessions as the publishing adapters.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import re
+import threading
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from . import assist
+from .adapters.browser_support import http_client, open_page, safe_error
+from .store import list_publications, publishing_user_root
+
+logger = logging.getLogger(__name__)
+_CST = ZoneInfo("Asia/Shanghai")
+_LOCK = threading.RLock()
+_SUPPORTED = ("cnblogs", "csdn", "juejin")
+
+_PIN_SNIPPETS = [
+    "今天把发布链路又拧紧了一点：提交成功只算第一步，公开页回读通过才算完成。特别怕的是平台审核/CDN 延迟导致“假 404”，所以现在把结果拆成已核验、已发布、待回读、校验失败四种状态，失败不自动重发。",
+    "排查了一个很反直觉的 SQLite 问题：WAL 模式下 busy_timeout 设了 5 秒，事务升级写锁时还是可能立刻 SQLITE_BUSY。把 BEGIN DEFERRED 改成 BEGIN IMMEDIATE，提前拿写锁，再配合有限重试，才稳定下来。",
+    "流式接口断线重连最怕丢事件。今天给任务加了 256 条事件的环形缓冲，重连时按 Last-Event-ID 先补历史再接实时流；超过缓冲范围就明确让客户端重新拉全量，别假装续上了。",
+    "给 Agent 工具调用加闸门时发现，真正难的不是列黑名单，而是把拒绝原因结构化地返回：哪个规则命中的、参数哪里不对、下一步怎么改。静默失败或只回一句 denied，排查成本反而更高。",
+    "配免费模型池不能只多塞几把 Key。超时、返回空、JSON 不合法、429 限流都要算单次失败并记录失败模型，换下一个候选；全部失败也要给调用方明确错误，别把半截正文当成功落库。",
+    "看内容数据有个体会：读者会点的是“我遇到的报错怎么解”，不是“我今天给内部工具补了几条测试”。标题前 15 个字里有没有具体工具名、模型名或报错词，基本决定了这篇有没有冷启动。",
+]
+
+
+def _now() -> datetime:
+    return datetime.now(_CST)
+
+
+def _today() -> str:
+    return _now().strftime("%Y-%m-%d")
+
+
+def _state_path(user_id: str, date: str, platform: str) -> Path:
+    path = publishing_user_root(user_id) / "engagement" / date
+    path.mkdir(parents=True, exist_ok=True)
+    return path / f"{platform}.json"
+
+
+def _write_state(user_id: str, date: str, platform: str, state: dict[str, Any]) -> None:
+    path = _state_path(user_id, date, platform)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    try:
+        tmp.chmod(0o600)
+    except OSError:
+        pass
+    tmp.replace(path)
+
+
+def _read_state(user_id: str, date: str, platform: str) -> dict[str, Any] | None:
+    path = _state_path(user_id, date, platform)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _visible_buttons(page: Any) -> list[dict[str, Any]]:
+    return page.evaluate(
+        """() => Array.from(document.querySelectorAll('button, a, [role=button]')).map(el => {
+            const r = el.getBoundingClientRect();
+            return {text: (el.innerText || el.getAttribute('aria-label') || '').trim().replace(/\\s+/g, ' '),
+                    visible: r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'};
+        }).filter(x => x.visible && x.text)"""
+    )
+
+
+def _click_exact_button(page: Any, labels: tuple[str, ...], *, limit: int = 3) -> list[str]:
+    clicked: list[str] = []
+    loc = page.locator("button")
+    count = loc.count()
+    for index in range(count):
+        if len(clicked) >= limit:
+            break
+        try:
+            button = loc.nth(index)
+            if not button.is_visible():
+                continue
+            text = (button.inner_text() or "").strip()
+            if text in labels:
+                button.click(timeout=3000)
+                clicked.append(text)
+                page.wait_for_timeout(900)
+        except Exception:  # noqa: BLE001 - one stale element must not stop the loop
+            continue
+    return clicked
+
+
+def _juejin_feed_articles(limit: int = 3) -> list[dict[str, Any]]:
+    with http_client("juejin", referer="https://juejin.cn/", timeout=25.0) as client:
+        response = client.post(
+            "https://api.juejin.cn/recommend_api/v1/article/recommend_cate_feed",
+            params={"aid": "2608", "spider": "0"},
+            json={
+                "id_type": 2,
+                "client_type": 2608,
+                "sort_type": 200,
+                "cate_id": "6809637773935378440",
+                "cursor": "0",
+                "limit": max(limit + 2, 5),
+            },
+        )
+        if response.status_code != 200:
+            raise RuntimeError(f"掘金推荐流 HTTP {response.status_code}")
+        rows = (response.json() or {}).get("data") or []
+    articles: list[dict[str, Any]] = []
+    for row in rows:
+        info = row.get("article_info") or {}
+        aid = str(info.get("article_id") or row.get("article_id") or "")
+        if not aid:
+            continue
+        articles.append({"id": aid, "title": str(info.get("title") or ""), "url": f"https://juejin.cn/post/{aid}"})
+        if len(articles) >= limit:
+            break
+    return articles
+
+
+def _pin_text(user_id: str) -> str:
+    """Pick a varied 150-300 char engineering note and attach today's article if any."""
+    index = _now().timetuple().tm_yday % len(_PIN_SNIPPETS)
+    text = _PIN_SNIPPETS[index]
+    try:
+        pubs = list_publications(user_id, limit=5)
+    except Exception:  # noqa: BLE001
+        pubs = []
+    for pub in pubs:
+        if str(pub.get("platform") or "") == "juejin" and pub.get("url") and pub.get("status") in {"verified", "published", "published_unverified"}:
+            text += f"\n文章：{pub.get('title')} {pub.get('url')}"
+            break
+    return text[:290]
+
+
+def _juejin_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
+    results: dict[str, Any] = {}
+    with open_page("juejin", viewport={"width": 1440, "height": 1000}, timeout_ms=25000) as page:
+        # 1. Sign in
+        try:
+            page.goto("https://juejin.cn/user/center/signin", wait_until="domcontentloaded", timeout=25000)
+            page.wait_for_timeout(2200)
+            body = page.inner_text("body")
+            if "今日已签到" in body:
+                results["signin"] = {"status": "already_signed"}
+            else:
+                clicked = _click_exact_button(page, ("立即签到", "签到"), limit=1)
+                page.wait_for_timeout(1400)
+                body_after = page.inner_text("body")
+                results["signin"] = {
+                    "status": "signed" if ("今日已签到" in body_after or "明日再来" in body_after) else "clicked_unverified",
+                    "clicked": clicked,
+                }
+        except Exception as exc:  # noqa: BLE001
+            results["signin"] = {"status": "error", "error": safe_error(exc)}
+
+        # 2. Follow back up to 3 recent new followers (skip 已关注)
+        try:
+            page.goto("https://juejin.cn/notification/follow", wait_until="domcontentloaded", timeout=25000)
+            page.wait_for_timeout(2200)
+            before = page.inner_text("body")
+            clicked = _click_exact_button(page, ("关注", "回关"), limit=3)
+            page.wait_for_timeout(1200)
+            after = page.inner_text("body")
+            results["follow_back"] = {"status": "done", "clicked": len(clicked), "changed": before != after}
+        except Exception as exc:  # noqa: BLE001
+            results["follow_back"] = {"status": "error", "error": safe_error(exc)}
+
+        # 3. Like 2-3 AI recommended articles by opening their pages and clicking action-digg
+        liked: list[dict[str, Any]] = []
+        try:
+            articles = _juejin_feed_articles(3)
+            for item in articles[:2]:
+                try:
+                    page.goto(item["url"], wait_until="domcontentloaded", timeout=25000)
+                    page.wait_for_timeout(2000)
+                    digg = page.locator(".action-digg").first
+                    if not digg.count():
+                        liked.append({**item, "status": "no_digg_button"})
+                        continue
+                    before = (digg.inner_text() or "").strip()
+                    if "已赞" in before:
+                        liked.append({**item, "status": "already_liked"})
+                        continue
+                    if dry_run:
+                        liked.append({**item, "status": "would_click"})
+                        continue
+                    digg.click(timeout=3000)
+                    page.wait_for_timeout(1500)
+                    after = (digg.inner_text() or "").strip()
+                    liked.append({**item, "status": "liked" if ("已赞" in after or after != before) else "clicked_unverified", "before": before, "after": after})
+                except Exception as exc:  # noqa: BLE001
+                    liked.append({**item, "status": "error", "error": safe_error(exc)})
+            results["feed_likes"] = {"status": "done", "items": liked}
+        except Exception as exc:  # noqa: BLE001
+            results["feed_likes"] = {"status": "error", "error": safe_error(exc)}
+
+        # 4. Publish one varied 沸点 with today's article link when available
+        try:
+            text = _pin_text(user_id)
+            page.goto("https://juejin.cn/pins/new", wait_until="domcontentloaded", timeout=25000)
+            page.wait_for_timeout(2200)
+            body = page.inner_text("body")
+            already = "今日已发布" in body
+            if dry_run:
+                results["publish_pin"] = {"status": "would_publish", "chars": len(text), "preview": text[:80]}
+            elif already:
+                results["publish_pin"] = {"status": "already_done"}
+            else:
+                filled = False
+                for sel in ("textarea", "[contenteditable=true]"):
+                    editor = page.locator(sel).first
+                    if editor.count():
+                        editor.click(timeout=3000)
+                        editor.fill(text) if sel == "textarea" else page.keyboard.insert_text(text)
+                        filled = True
+                        break
+                if not filled:
+                    results["publish_pin"] = {"status": "error", "error": "未找到沸点输入框"}
+                else:
+                    page.wait_for_timeout(400)
+                    # Try to choose the AI programming circle; not fatal if UI differs.
+                    try:
+                        circle = page.locator("text=请选择圈子").first
+                        if circle.count():
+                            circle.click(timeout=2000)
+                            page.wait_for_timeout(600)
+                            option = page.locator("text=Vibe 编程交流圈").first
+                            if option.count():
+                                option.click(timeout=2000)
+                    except Exception:  # noqa: BLE001
+                        pass
+                    buttons = page.locator("button:has-text(\"发布\")")
+                    clicked = False
+                    for idx in range(buttons.count()):
+                        b = buttons.nth(idx)
+                        if b.is_visible() and (b.inner_text() or "").strip() in {"发布", "立即发布"}:
+                            b.click(timeout=3000)
+                            clicked = True
+                            break
+                    page.wait_for_timeout(2200)
+                    after_url = page.url
+                    after_body = page.inner_text("body")
+                    ok = clicked and ("/pins/new" not in after_url or "发布成功" in after_body or "已发布" in after_body)
+                    results["publish_pin"] = {"status": "published" if ok else "clicked_unverified", "url": after_url, "chars": len(text)}
+        except Exception as exc:  # noqa: BLE001
+            results["publish_pin"] = {"status": "error", "error": safe_error(exc)}
+
+        # 5. Notification summary (read-only; replies requiring judgement stay in the queue)
+        try:
+            page.goto("https://juejin.cn/notification/im", wait_until="domcontentloaded", timeout=25000)
+            page.wait_for_timeout(2200)
+            im_text = page.inner_text("body")[:1500]
+            results["notifications"] = {
+                "status": "read",
+                "has_unread_dm": "私信 3" in im_text or "私信" in im_text,
+                "preview": " ".join(im_text.split())[:260],
+                "needs_human_review": True,
+            }
+        except Exception as exc:  # noqa: BLE001
+            results["notifications"] = {"status": "error", "error": safe_error(exc)}
+    return results
+
+
+def _csdn_coupon(page: Any, user_id: str) -> dict[str, Any]:
+    page.goto("https://mp.csdn.net/mp_blog/manage/traffic", wait_until="domcontentloaded", timeout=30000)
+    page.wait_for_timeout(2800)
+    use = page.locator("text=去使用").first
+    if not use.count():
+        return {"status": "no_available_coupon"}
+    use.click(timeout=4000)
+    page.wait_for_timeout(1800)
+    # The coupon dialog lists recent works; click the newest article title we published recently.
+    try:
+        pubs = list_publications(user_id, limit=20)
+    except Exception:  # noqa: BLE001
+        pubs = []
+    selected = False
+    for title in [p.get("title") for p in pubs if p.get("title")][:8]:
+        loc = page.locator(f"text={title}").last
+        if loc.count():
+            try:
+                loc.click(timeout=2500)
+                selected = True
+                break
+            except Exception:  # noqa: BLE001
+                continue
+    if not selected:
+        # Generic fallback: click a visible modal item containing an article title.
+        candidates = page.locator("[role=dialog] [class*=item], [role=dialog] li")
+        for idx in range(min(candidates.count(), 10)):
+            item = candidates.nth(idx)
+            try:
+                if item.is_visible() and len((item.inner_text() or "").strip()) > 8:
+                    item.click(timeout=2000)
+                    selected = True
+                    break
+            except Exception:  # noqa: BLE001
+                continue
+    if not selected:
+        return {"status": "dialog_open_no_article_selected"}
+    page.wait_for_timeout(700)
+    for label in ("确定", "确认", "立即使用"):
+        confirm = page.get_by_text(label, exact=True).last
+        if confirm.count():
+            try:
+                confirm.click(timeout=3000)
+                page.wait_for_timeout(2200)
+                body = page.inner_text("body")
+                ok = any(word in body for word in ("推广成功", "使用成功", "已使用", "推广完成", "提交成功"))
+                return {"status": "coupon_used" if ok else "confirmed_unverified", "selected_article": True}
+            except Exception:  # noqa: BLE001
+                continue
+    return {"status": "selected_but_no_confirm_button"}
+
+
+def _csdn_reply_text(user_id: str, context: str) -> str:
+    """Generate a short, non-spammy technical reply to a real comment/question."""
+    instructions = (
+        "你正在回复自己技术文章下的一条评论。只输出 30–80 字的中文回复，第一人称，具体、克制，"
+        "先回应对方提出的问题或补充点；不要客服腔、不要反问、不要写「感谢分享/学习了」、不要带链接。"
+        "如果评论只是夸奖没有提问，返回空字符串。"
+    )
+    payload = {"action": "polish", "platform": "csdn", "instructions": instructions, "content_md": context, "title": "", "summary": "", "tags": []}
+    try:
+        result = asyncio.run(assist.generate_assist(user_id, payload))
+        text = re.sub(r"\s+", " ", str(result.get("content_md") or "")).strip()
+        return text[:160]
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Reply generation failed: %s", str(exc)[:120])
+        return ""
+
+
+def _csdn_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
+    results: dict[str, Any] = {}
+    with open_page("csdn", viewport={"width": 1440, "height": 1000}, timeout_ms=30000) as page:
+        try:
+            results["traffic_coupon"] = {"status": "dry_run_skipped"} if dry_run else _csdn_coupon(page, user_id)
+        except Exception as exc:  # noqa: BLE001
+            results["traffic_coupon"] = {"status": "error", "error": safe_error(exc)}
+
+        try:
+            page.goto("https://mp.csdn.net/mp_blog/manage/comment", wait_until="domcontentloaded", timeout=30000)
+            page.wait_for_timeout(2600)
+            # Look for a comment that is an actual question/technical report in the page.
+            body = page.inner_text("body")
+            results["comment_inbox"] = {"status": "read", "total_quick_reply_buttons": page.locator("text=快速回复").count(), "preview": " ".join(body.split())[-260:]}
+            quick = page.locator("text=快速回复").first
+            if quick.count() and not dry_run:
+                quick.click(timeout=3000)
+                page.wait_for_timeout(1200)
+                inputs = page.locator("textarea:visible, [contenteditable=true]:visible")
+                if inputs.count():
+                    # Only send a reply when the visible thread asks a question.
+                    dialog_text = page.inner_text("body")
+                    if any(mark in dialog_text for mark in ("？", "?", "报错", "怎么", "如何", "失败")):
+                        reply = _csdn_reply_text(user_id, dialog_text[-600:])
+                        if reply:
+                            box = inputs.first
+                            box.fill(reply)
+                            page.wait_for_timeout(300)
+                            for label in ("回复", "提交", "发送"):
+                                send = page.get_by_text(label, exact=True).last
+                                if send.count():
+                                    send.click(timeout=3000)
+                                    page.wait_for_timeout(1200)
+                                    results["comment_reply"] = {"status": "replied_unverified", "reply_chars": len(reply)}
+                                    break
+                        else:
+                            results["comment_reply"] = {"status": "skipped_no_generated_reply"}
+                    else:
+                        results["comment_reply"] = {"status": "skipped_no_question"}
+        except Exception as exc:  # noqa: BLE001
+            results["comment_inbox"] = {"status": "error", "error": safe_error(exc)}
+
+        try:
+            page.goto("https://i.csdn.net/#/msg/attention", wait_until="domcontentloaded", timeout=30000)
+            page.wait_for_timeout(2600)
+            body = page.inner_text("body")
+            clicked = 0 if dry_run else len(_click_exact_button(page, ("回关", "关注"), limit=5))
+            results["follow_back"] = {"status": "done", "clicked": clicked, "preview": " ".join(body.split())[:220]}
+        except Exception as exc:  # noqa: BLE001
+            results["follow_back"] = {"status": "error", "error": safe_error(exc)}
+
+        try:
+            page.goto("https://i.csdn.net/#/msg/index", wait_until="domcontentloaded", timeout=30000)
+            page.wait_for_timeout(2200)
+            body = page.inner_text("body")
+            results["messages"] = {"status": "read", "preview": " ".join(body.split())[:240], "needs_human_review": True}
+        except Exception as exc:  # noqa: BLE001
+            results["messages"] = {"status": "error", "error": safe_error(exc)}
+    return results
+
+
+def _cnblogs_actions(*, dry_run: bool = False) -> dict[str, Any]:
+    results: dict[str, Any] = {}
+    with open_page("cnblogs", viewport={"width": 1440, "height": 1000}, timeout_ms=25000) as page:
+        try:
+            page.goto("https://i.cnblogs.com/comments", wait_until="domcontentloaded", timeout=25000)
+            page.wait_for_timeout(2200)
+            body = page.inner_text("body")
+            results["comments"] = {"status": "read", "preview": " ".join(body.split())[:420], "dry_run": dry_run}
+        except Exception as exc:  # noqa: BLE001
+            results["comments"] = {"status": "error", "error": safe_error(exc)}
+        try:
+            page.goto("https://msg.cnblogs.com/", wait_until="domcontentloaded", timeout=25000)
+            page.wait_for_timeout(2200)
+            body = page.inner_text("body")
+            results["messages"] = {"status": "read", "preview": " ".join(body.split())[:420], "needs_human_review": True}
+        except Exception as exc:  # noqa: BLE001
+            results["messages"] = {"status": "error", "error": safe_error(exc)}
+    return results
+
+
+def run_engagement(user_id: str, platform: str, *, dry_run: bool = False, force: bool = False) -> dict[str, Any]:
+    platform = (platform or "").strip().lower()
+    if platform not in _SUPPORTED:
+        raise ValueError(f"不支持的平台：{platform}")
+    date = _today()
+    with _LOCK:
+        existing = _read_state(user_id, date, platform)
+        if not dry_run and not force and existing and existing.get("status") == "completed":
+            return {"ok": True, "platform": platform, "date": date, "status": "skipped", "reason": "今日互动任务已完成", "actions": existing.get("actions") or {}}
+    state: dict[str, Any] = {"date": date, "platform": platform, "status": "running", "actions": {}, "errors": [], "started_at": _now().isoformat()}
+    if not dry_run:
+        _write_state(user_id, date, platform, state)
+    try:
+        if platform == "juejin":
+            actions = _juejin_actions(user_id, dry_run=dry_run)
+        elif platform == "csdn":
+            actions = _csdn_actions(user_id, dry_run=dry_run)
+        else:
+            actions = _cnblogs_actions(dry_run=dry_run)
+    except Exception as exc:  # noqa: BLE001
+        actions = {"error": {"status": "error", "error": safe_error(exc)}}
+    errors = [f"{name}: {item.get('error') or item.get('status')}" for name, item in actions.items() if isinstance(item, dict) and item.get("status") == "error"]
+    state.update({"status": "completed" if not errors else "partial", "actions": actions, "errors": errors, "finished_at": _now().isoformat()})
+    if not dry_run:
+        _write_state(user_id, date, platform, state)
+    return {"ok": not errors, "platform": platform, "date": date, "status": state["status"], "actions": actions, "errors": errors}
