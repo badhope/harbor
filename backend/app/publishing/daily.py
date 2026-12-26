@@ -399,6 +399,11 @@ def _normalize_title(title: str, platform: str, topic: dict[str, Any]) -> str:
 def _normalize_summary(summary: str, platform: str, topic: dict[str, Any], title: str) -> str:
     limits = {"cnblogs": 160, "csdn": 220, "juejin": 96}
     cleaned = " ".join(str(summary or "").split()).strip()
+    cleaned = re.sub(
+        r"^(?:本文|这篇文章)(?:主要)?(?:将)?(?:介绍|分享|聚焦|围绕|梳理)?[：:，,、\s]*",
+        "",
+        cleaned,
+    ).strip()
     if len(cleaned) < 20:
         cleaned = f"围绕「{title}」整理可复现的步骤、坑点与验证方式，内容来自真实工程实践。"
     cleaned = _truncate_text(cleaned, limits.get(platform, 160))
@@ -421,7 +426,7 @@ def _normalize_tags(raw_tags: Any, platform: str, topic: dict[str, Any]) -> list
     seen: set[str] = set()
     for item in candidates:
         cleaned = item[:40]
-        key = cleaned.casefold()
+        key = re.sub(r"\s+", "", cleaned).casefold()
         if not cleaned or key in seen:
             continue
         seen.add(key)
@@ -444,17 +449,17 @@ def _build_instructions(platform: str, kind: str, topic: dict[str, Any], date: s
     if platform == "cnblogs":
         platform_rules = (
             "博客园：标题具体、窄，不做夸张标题党；正文首行不要重复标题；正文至少 2 个二级标题层级丰富，写足够的细节而不是提纲；"
-            "摘要 60–120 字；给出 7 个左右标签建议。"
+            "摘要 60–120 字，直接写清场景、做法与限制，不要用「本文介绍/本文分享/本文将」开头；给出 7 个左右标签建议。"
         )
     elif platform == "csdn":
         platform_rules = (
             "CSDN：标题不超过 60 字，前 15 字尽量出现核心关键词；文章按教程/拆解写，至少 1 段可复制代码、1 组验证信息、3 个 FAQ；"
-            "摘要 80–160 字；给出 6–8 个技术标签。"
+            "摘要 80–160 字，直接写清场景、做法与限制，不要用「本文介绍/本文分享/本文将」开头；给出 6–8 个技术标签。"
         )
     else:
         platform_rules = (
             "掘金：标题 20–32 字，用「具体对象 + 冲突/结果」写法；开头 3 行内给结果或可拿走的东西；"
-            "摘要 50–80 字，写清读者能拿到什么；给 2–5 个标签（一个宽标签 + 一个精准标签）。"
+            "摘要 50–80 字，写清读者能拿到什么，不要用「本文介绍/本文分享/本文将」开头；给 2–5 个标签（一个宽标签 + 一个精准标签）。"
         )
     return f"""写作任务：为{platform_name}写一篇{kind_label}，主题方向：{topic['title_hint']}。
 核心关键词：{', '.join(topic.get('keywords') or [])}。
