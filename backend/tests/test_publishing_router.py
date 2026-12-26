@@ -752,3 +752,37 @@ def test_assist_usage_endpoint_returns_summary_for_read_permission(
     )
     assert unauthenticated.status_code == 403
 
+
+def test_assist_stream_endpoint_returns_ndjson_events_and_checks_permission(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    async def fake_stream(user_id: str, payload: dict[str, Any]):
+        assert user_id == "user-a"
+        assert payload["action"] == "polish"
+        yield {"type": "attempt", "attempt": 1, "model": "m", "model_label": "模型 M"}
+        yield {"type": "delta", "text": "第一段"}
+        yield {"type": "delta", "text": "第二段"}
+        yield {"type": "done", "result": {"action": "polish", "model": "m", "model_label": "模型 M",
+                                          "content_md": "第一段第二段", "warnings": [], "attempts": 1}}
+
+    monkeypatch.setattr(assist, "generate_assist_stream", fake_stream)
+    with client.stream(
+        "POST",
+        "/api/publishing/assist/stream",
+        json={"action": "polish", "content_md": "原始足够长的正文内容。"},
+        headers=_headers(),
+    ) as response:
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("application/x-ndjson")
+        assert response.headers.get("x-accel-buffering") == "no"
+        events = [json.loads(line) for line in response.iter_lines() if line.strip()]
+    assert [event["type"] for event in events] == ["attempt", "delta", "delta", "done"]
+    assert events[-1]["result"]["content_md"] == "第一段第二段"
+
+    denied = client.post(
+        "/api/publishing/assist/stream",
+        json={"action": "polish", "content_md": "原始足够长的正文内容。"},
+        headers=_headers(permissions="publishing:read"),
+    )
+    assert denied.status_code == 403
+

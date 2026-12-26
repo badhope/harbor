@@ -12,6 +12,7 @@ import json
 import logging
 import re
 import time
+from collections.abc import AsyncIterator
 from typing import Any, Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -236,13 +237,35 @@ def _safe_error(exc: Exception) -> str:
     return message[:180]
 
 
-async def _invoke_candidate(name: str, messages: list[Any], config: Any, model_cfg: Any) -> str:
+def _attempt_timeout(model_cfg: Any) -> float:
     raw_timeout = getattr(model_cfg, "request_timeout", None) or 60.0
     try:
         timeout = float(raw_timeout)
     except (TypeError, ValueError):
         timeout = 60.0
-    timeout = max(_ATTEMPT_TIMEOUT_FLOOR, min(timeout, _ATTEMPT_TIMEOUT_CEILING))
+    return max(_ATTEMPT_TIMEOUT_FLOOR, min(timeout, _ATTEMPT_TIMEOUT_CEILING))
+
+
+def _extract_usage(response: Any) -> dict[str, int]:
+    usage = getattr(response, "usage_metadata", None)
+    if not isinstance(usage, dict):
+        metadata = getattr(response, "response_metadata", None)
+        token_usage = metadata.get("token_usage") if isinstance(metadata, dict) else None
+        usage = token_usage if isinstance(token_usage, dict) else {}
+    prompt_tokens = _safe_int(usage.get("input_tokens") or usage.get("prompt_tokens"))
+    completion_tokens = _safe_int(usage.get("output_tokens") or usage.get("completion_tokens"))
+    total_tokens = _safe_int(usage.get("total_tokens")) or prompt_tokens + completion_tokens
+    if not (prompt_tokens or completion_tokens or total_tokens):
+        return {}
+    return {
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "total_tokens": total_tokens,
+    }
+
+
+async def _invoke_candidate(name: str, messages: list[Any], config: Any, model_cfg: Any) -> dict[str, Any]:
+    timeout = _attempt_timeout(model_cfg)
 
     async def _call() -> Any:
         model = await asyncio.to_thread(
@@ -255,20 +278,87 @@ async def _invoke_candidate(name: str, messages: list[Any], config: Any, model_c
 
     response = await asyncio.wait_for(_call(), timeout=timeout)
     content = _normalize_content(getattr(response, "content", response))
-    usage = getattr(response, "usage_metadata", None)
-    if not isinstance(usage, dict):
-        metadata = getattr(response, "response_metadata", None)
-        token_usage = metadata.get("token_usage") if isinstance(metadata, dict) else None
-        usage = token_usage if isinstance(token_usage, dict) else {}
-    prompt_tokens = _safe_int(usage.get("input_tokens") or usage.get("prompt_tokens"))
-    completion_tokens = _safe_int(usage.get("output_tokens") or usage.get("completion_tokens"))
-    total_tokens = _safe_int(usage.get("total_tokens")) or prompt_tokens + completion_tokens
+    usage = _extract_usage(response)
     return {
         "content": content,
-        "prompt_tokens": prompt_tokens,
-        "completion_tokens": completion_tokens,
-        "total_tokens": total_tokens,
+        "prompt_tokens": usage.get("prompt_tokens", 0),
+        "completion_tokens": usage.get("completion_tokens", 0),
+        "total_tokens": usage.get("total_tokens", 0),
     }
+
+
+async def _stream_candidate(
+    name: str,
+    messages: list[Any],
+    config: Any,
+    model_cfg: Any,
+    usage_out: dict[str, int],
+) -> AsyncIterator[str]:
+    timeout = _attempt_timeout(model_cfg)
+    model = await asyncio.to_thread(
+        create_chat_model,
+        name,
+        app_config=config,
+        attach_tracing=False,
+    )
+    iterator = model.astream(messages).__aiter__()
+    deadline = time.monotonic() + timeout
+    try:
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("模型流式响应超时")
+            try:
+                chunk = await asyncio.wait_for(iterator.__anext__(), timeout=remaining)
+            except StopAsyncIteration:
+                break
+            usage = _extract_usage(chunk)
+            if usage:
+                usage_out.update(usage)
+            text = _normalize_content(getattr(chunk, "content", ""))
+            if text:
+                yield text
+    finally:
+        aclose = getattr(iterator, "aclose", None)
+        if aclose is not None:
+            try:
+                await aclose()
+            except Exception:  # noqa: BLE001 - best-effort stream cleanup
+                pass
+
+
+def _extract_partial_json_string(raw: str, key: str) -> str:
+    """Extract a decoded JSON string value as far as it has streamed in."""
+    match = re.search(r'"' + re.escape(key) + r'"\s*:\s*"', raw)
+    if not match:
+        return ""
+    index = match.end()
+    length = len(raw)
+    out: list[str] = []
+    simple_escapes = {'"': '"', "\\": "\\", "/": "/", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t"}
+    while index < length:
+        char = raw[index]
+        if char == '"':
+            break
+        if char == "\\":
+            if index + 1 >= length:
+                break
+            escape = raw[index + 1]
+            if escape == "u":
+                if index + 6 > length:
+                    break
+                hex_digits = raw[index + 2 : index + 6]
+                if not re.fullmatch(r"[0-9a-fA-F]{4}", hex_digits):
+                    break
+                out.append(chr(int(hex_digits, 16)))
+                index += 6
+                continue
+            out.append(simple_escapes.get(escape, escape))
+            index += 2
+            continue
+        out.append(char)
+        index += 1
+    return "".join(out)
 
 
 def _parse_action_response(action: AssistAction, text: str) -> dict[str, Any] | None:
@@ -306,8 +396,41 @@ def _parse_action_response(action: AssistAction, text: str) -> dict[str, Any] | 
     }
 
 
-async def generate_assist(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
-    """Generate or polish draft content using the configured model fallback chain."""
+def _result_from_parsed(
+    action: AssistAction,
+    payload: dict[str, Any],
+    parsed: dict[str, Any],
+    profile: dict[str, Any],
+    model: str,
+    model_label: str,
+    attempts: int,
+) -> dict[str, Any]:
+    warnings: list[str] = []
+    check_draft = {
+        "title": parsed.get("title") or payload.get("title") or "",
+        "summary": parsed.get("summary") or payload.get("summary") or "",
+        "content_md": parsed.get("content_md") or payload.get("content_md") or "",
+        "tags": parsed.get("tags") or payload.get("tags") or [],
+    }
+    profile_errors, profile_warnings = publishing_profile.check_content_against_profile(check_draft, profile)
+    warnings.extend(profile_errors)
+    warnings.extend(profile_warnings)
+    result: dict[str, Any] = {
+        "action": action,
+        "model": model,
+        "model_label": model_label,
+        "warnings": list(dict.fromkeys(warnings)),
+        "attempts": attempts,
+    }
+    for key in ("title", "summary", "content_md", "tags"):
+        if key in parsed:
+            result[key] = parsed[key]
+    return result
+
+
+async def _prepare_run(
+    user_id: str, payload: dict[str, Any]
+) -> tuple[AssistAction, str, list[Any], Any, list[tuple[str, Any]], dict[str, Any]]:
     action = str(payload.get("action") or "").strip().lower()
     if action not in {"draft", "polish", "metadata"}:
         raise ValueError("不支持的写作动作")
@@ -315,12 +438,27 @@ async def generate_assist(user_id: str, payload: dict[str, Any]) -> dict[str, An
     content_md = str(payload.get("content_md") or "").strip()
     if action_typed in {"polish", "metadata"} and not content_md:
         raise ValueError("请先填写正文，再使用该写作动作")
-
     platform = str(payload.get("platform") or "cnblogs")
     profile = await asyncio.to_thread(publishing_profile.get_profile, user_id)
     messages = _build_messages(action_typed, payload, profile)
     config = await asyncio.to_thread(get_app_config)
     candidates = _model_candidates(config, payload.get("model"))
+    return action_typed, platform, messages, config, candidates, profile
+
+
+def _usage_from_candidate_result(invoked: Any) -> tuple[str, int, int, int]:
+    if isinstance(invoked, dict):
+        raw = str(invoked.get("content") or "")
+        prompt_tokens = _safe_int(invoked.get("prompt_tokens"))
+        completion_tokens = _safe_int(invoked.get("completion_tokens"))
+        total_tokens = _safe_int(invoked.get("total_tokens")) or prompt_tokens + completion_tokens
+        return raw, prompt_tokens, completion_tokens, total_tokens
+    return str(invoked or ""), 0, 0, 0
+
+
+async def generate_assist(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """Generate or polish draft content using the configured model fallback chain."""
+    action_typed, platform, messages, config, candidates, profile = await _prepare_run(user_id, payload)
     started = time.monotonic()
     last_error = ""
     attempts = 0
@@ -341,14 +479,7 @@ async def generate_assist(user_id: str, payload: dict[str, Any]) -> dict[str, An
             last_error = _safe_error(exc)
             logger.warning("Publishing assist candidate %s failed: %s", name, last_error)
             continue
-        if isinstance(invoked, dict):
-            raw = str(invoked.get("content") or "")
-            attempt_prompt = _safe_int(invoked.get("prompt_tokens"))
-            attempt_completion = _safe_int(invoked.get("completion_tokens"))
-            attempt_total = _safe_int(invoked.get("total_tokens")) or attempt_prompt + attempt_completion
-        else:
-            raw = str(invoked or "")
-            attempt_prompt = attempt_completion = attempt_total = 0
+        raw, attempt_prompt, attempt_completion, attempt_total = _usage_from_candidate_result(invoked)
         prompt_tokens += attempt_prompt
         completion_tokens += attempt_completion
         total_tokens += attempt_total
@@ -358,26 +489,7 @@ async def generate_assist(user_id: str, payload: dict[str, Any]) -> dict[str, An
             last_error = "模型返回内容为空或格式不符合要求"
             logger.warning("Publishing assist candidate %s returned invalid output", name)
             continue
-        warnings: list[str] = []
-        check_draft = {
-            "title": parsed.get("title") or payload.get("title") or "",
-            "summary": parsed.get("summary") or payload.get("summary") or "",
-            "content_md": parsed.get("content_md") or payload.get("content_md") or "",
-            "tags": parsed.get("tags") or payload.get("tags") or [],
-        }
-        profile_errors, profile_warnings = publishing_profile.check_content_against_profile(check_draft, profile)
-        warnings.extend(profile_errors)
-        warnings.extend(profile_warnings)
-        result: dict[str, Any] = {
-            "action": action_typed,
-            "model": name,
-            "model_label": last_label,
-            "warnings": list(dict.fromkeys(warnings)),
-            "attempts": attempts,
-        }
-        for key in ("title", "summary", "content_md", "tags"):
-            if key in parsed:
-                result[key] = parsed[key]
+        result = _result_from_parsed(action_typed, payload, parsed, profile, name, last_label, attempts)
         await asyncio.to_thread(
             assist_usage.record_generation,
             user_id,
@@ -412,3 +524,100 @@ async def generate_assist(user_id: str, payload: dict[str, Any]) -> dict[str, An
         error=last_error,
     )
     raise ModelUnavailableError(f"模型暂时不可用：{last_error or '请稍后重试'}")
+
+
+async def generate_assist_stream(user_id: str, payload: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
+    """Stream writing-assistant progress, deltas, and a final result as NDJSON events."""
+    started = time.monotonic()
+    try:
+        action_typed, platform, messages, config, candidates, profile = await _prepare_run(user_id, payload)
+    except ValueError as exc:
+        yield {"type": "error", "message": str(exc), "status": 400}
+        return
+
+    attempts = 0
+    prompt_tokens = 0
+    completion_tokens = 0
+    total_tokens = 0
+    failed_models: list[str] = []
+    last_error = ""
+    last_name = ""
+    last_label = ""
+    for name, model_cfg in candidates:
+        attempts += 1
+        last_name = name
+        last_label = str(getattr(model_cfg, "display_name", None) or name)
+        yield {"type": "attempt", "attempt": attempts, "model": name, "model_label": last_label}
+        usage_out = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+        chunks: list[str] = []
+        emitted_content = 0
+        try:
+            async for chunk in _stream_candidate(name, messages, config, model_cfg, usage_out):
+                chunks.append(chunk)
+                if action_typed == "polish":
+                    yield {"type": "delta", "text": chunk}
+                elif action_typed == "draft":
+                    raw_so_far = "".join(chunks)
+                    partial = _extract_partial_json_string(raw_so_far, "content_md")
+                    if len(partial) > emitted_content:
+                        yield {"type": "delta", "text": partial[emitted_content:]}
+                        emitted_content = len(partial)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - try the next configured candidate
+            failed_models.append(name)
+            last_error = _safe_error(exc)
+            prompt_tokens += _safe_int(usage_out.get("prompt_tokens"))
+            completion_tokens += _safe_int(usage_out.get("completion_tokens"))
+            total_tokens += _safe_int(usage_out.get("total_tokens"))
+            logger.warning("Publishing assist stream candidate %s failed: %s", name, last_error)
+            continue
+
+        prompt_tokens += _safe_int(usage_out.get("prompt_tokens"))
+        completion_tokens += _safe_int(usage_out.get("completion_tokens"))
+        total_tokens += _safe_int(usage_out.get("total_tokens")) or (
+            _safe_int(usage_out.get("prompt_tokens")) + _safe_int(usage_out.get("completion_tokens"))
+        )
+        raw = "".join(chunks)
+        parsed = _parse_action_response(action_typed, raw)
+        if parsed is None:
+            failed_models.append(name)
+            last_error = "模型返回内容为空或格式不符合要求"
+            logger.warning("Publishing assist stream candidate %s returned invalid output", name)
+            continue
+        result = _result_from_parsed(action_typed, payload, parsed, profile, name, last_label, attempts)
+        await asyncio.to_thread(
+            assist_usage.record_generation,
+            user_id,
+            action=action_typed,
+            platform=platform,
+            model=name,
+            model_label=last_label,
+            success=True,
+            attempts=attempts,
+            duration_ms=int((time.monotonic() - started) * 1000),
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=total_tokens,
+            failed_models=failed_models,
+        )
+        yield {"type": "done", "result": result}
+        return
+
+    await asyncio.to_thread(
+        assist_usage.record_generation,
+        user_id,
+        action=action_typed,
+        platform=platform,
+        model=last_name or "unavailable",
+        model_label=last_label or "unavailable",
+        success=False,
+        attempts=attempts,
+        duration_ms=int((time.monotonic() - started) * 1000),
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        total_tokens=total_tokens,
+        failed_models=failed_models,
+        error=last_error,
+    )
+    yield {"type": "error", "message": f"模型暂时不可用：{last_error or '请稍后重试'}", "status": 503}

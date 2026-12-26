@@ -9,6 +9,7 @@ second scheduler or chat runtime.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import re
@@ -18,6 +19,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.gateway.authz import require_permission
@@ -657,6 +659,28 @@ async def assist_writing(request: Request, payload: AssistRequest) -> AssistResp
     except assist.ModelUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return AssistResponse(**result)
+
+
+@router.post("/assist/stream")
+@require_permission("publishing", "write")
+async def assist_writing_stream(request: Request, payload: AssistRequest) -> StreamingResponse:
+    user_id = _user_id()
+
+    async def event_stream():
+        try:
+            async for event in assist.generate_assist_stream(user_id, payload.model_dump()):
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - surface stream failures as one NDJSON event
+            logger.exception("Publishing assist stream failed")
+            yield json.dumps({"type": "error", "message": "生成失败，请稍后重试"}, ensure_ascii=False) + "\n"
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/assist/usage", response_model=AssistUsageResponse)

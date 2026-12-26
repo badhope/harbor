@@ -7,6 +7,7 @@ import type {
   PublishingAccount,
   PublishingAssistInput,
   PublishingAssistResult,
+  PublishingAssistStreamEvent,
   PublishingAssistUsage,
   PublishingDraft,
   PublishingDraftInput,
@@ -307,4 +308,60 @@ export async function assistPublishingDraft(
 export async function fetchPublishingAssistUsage(): Promise<PublishingAssistUsage> {
   const response = await fetch(publishingUrl("/assist/usage"));
   return parseOrThrow(response, "加载 AI 写作用量失败");
+}
+
+export async function assistPublishingDraftStream(
+  payload: PublishingAssistInput,
+  options: {
+    signal?: AbortSignal;
+    onEvent: (event: PublishingAssistStreamEvent) => void;
+  },
+): Promise<void> {
+  const response = await fetch(publishingUrl("/assist/stream"), {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(payload),
+    signal: options.signal,
+  });
+  if (!response.ok) {
+    await throwGatewayApiError(response, "AI 写作生成失败");
+  }
+  if (!response.body) {
+    throw new Error("当前浏览器不支持流式生成");
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let terminal = false;
+  const emitLine = (line: string) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    try {
+      const event = JSON.parse(trimmed) as PublishingAssistStreamEvent;
+      if (event.type === "done" || event.type === "error") terminal = true;
+      options.onEvent(event);
+    } catch {
+      // Ignore an incomplete or non-JSON line; the next chunk will be parsed.
+    }
+  };
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let newlineIndex = buffer.indexOf("\n");
+      while (newlineIndex >= 0) {
+        emitLine(buffer.slice(0, newlineIndex));
+        buffer = buffer.slice(newlineIndex + 1);
+        newlineIndex = buffer.indexOf("\n");
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) emitLine(buffer);
+  } finally {
+    reader.releaseLock();
+  }
+  if (!terminal) {
+    throw new Error("生成连接中断，请重新尝试");
+  }
 }

@@ -227,6 +227,17 @@ export interface PublishingAssistResult {
   attempts: number;
 }
 
+export type PublishingAssistStreamEvent =
+  | {
+      type: "attempt";
+      attempt: number;
+      model: string;
+      model_label: string;
+    }
+  | { type: "delta"; text: string }
+  | { type: "done"; result: PublishingAssistResult }
+  | { type: "error"; message: string; status?: number };
+
 export interface PublishingAssistUsageCounters {
   requests: number;
   succeeded: number;

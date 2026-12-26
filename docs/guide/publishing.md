@@ -190,6 +190,19 @@ result. Draft, polish, and metadata prompts include the per-user publishing
 profile (voice, taboos, preferred tags, extra rules), and taboo hits or
 missing preferred tags are returned as writing notes.
 
+## Streaming generation
+
+The AI writing dialog uses `POST /api/publishing/assist/stream`, which returns
+newline-delimited JSON events (`attempt`, `delta`, `done`, `error`) with proxy
+buffering disabled. Draft responses stream the `content_md` field as it is
+decoded from the model's JSON; polishing streams Markdown directly. If a model
+fails before producing a usable result, the assistant emits another `attempt`
+event for the next configured fallback model and resets the live preview. The
+**Stop** action aborts the request and restores the form; aborted generations
+are not counted in the usage ledger. The original non-streaming
+`POST /api/publishing/assist` endpoint remains available for clients that do
+not need streaming.
+
 ## AI writing usage
 
 Each generation is recorded per user in `publishing/assist_usage.json`:

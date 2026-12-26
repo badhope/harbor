@@ -202,3 +202,141 @@ async def test_generate_assist_records_tokens_and_fallback_usage(monkeypatch: py
     assert summary["recent"][0]["failed_models"] == ["primary"]
     assert summary["recent"][0]["duration_ms"] >= 0
 
+
+
+def test_extract_partial_json_string_handles_partial_escapes():
+    raw = '{"title":"标题","content_md":"## 第一段\\n\\n包含\\"引号\\"和\\u4e2d文'
+    assert assist._extract_partial_json_string(raw, "content_md") == '## 第一段\n\n包含"引号"和中文'
+    assert assist._extract_partial_json_string('{"title":"只有标题"', "content_md") == ""
+    assert assist._extract_partial_json_string('{"content_md":"abc\\', "content_md") == "abc"
+
+
+@pytest.mark.asyncio
+async def test_generate_assist_stream_draft_yields_incremental_content(monkeypatch: pytest.MonkeyPatch):
+    config = _config(_model("primary", label="主模型"))
+    monkeypatch.setattr(assist, "get_app_config", lambda: config)
+    monkeypatch.setattr(publishing_profile, "get_profile", lambda user_id: {})
+    payload_json = json.dumps(
+        {
+            "title": "流式标题",
+            "summary": "流式摘要",
+            "content_md": "## 流式正文\n\n第一段内容，包含\"引号\"与\n换行，并且继续写下去以便验证流式输出的完整性。\n\n第二段内容已经足够长，可以正常通过正文长度校验。",
+            "tags": ["Harbor", "流式"],
+        },
+        ensure_ascii=False,
+    )
+    # Split mid-escape and mid-key to exercise incremental extraction.
+    parts = [payload_json[:25], payload_json[25:70], payload_json[70:120], payload_json[120:]]
+
+    async def fake_stream(name, messages, cfg, model_cfg, usage_out):
+        for chunk in parts:
+            yield chunk
+        usage_out.update({"prompt_tokens": 100, "completion_tokens": 150, "total_tokens": 250})
+
+    monkeypatch.setattr(assist, "_stream_candidate", fake_stream)
+    events = [
+        event
+        async for event in assist.generate_assist_stream(
+            "user-a",
+            {"action": "draft", "platform": "csdn", "instructions": "写流式测试"},
+        )
+    ]
+    assert events[0] == {"type": "attempt", "attempt": 1, "model": "primary", "model_label": "主模型"}
+    deltas = "".join(event["text"] for event in events if event["type"] == "delta")
+    assert deltas == "## 流式正文\n\n第一段内容，包含\"引号\"与\n换行，并且继续写下去以便验证流式输出的完整性。\n\n第二段内容已经足够长，可以正常通过正文长度校验。"
+    done = [event for event in events if event["type"] == "done"]
+    assert len(done) == 1
+    assert done[0]["result"]["title"] == "流式标题"
+    assert done[0]["result"]["tags"] == ["Harbor", "流式"]
+    summary = assist_usage.get_usage_summary("user-a")
+    assert summary["today"]["succeeded"] == 1
+    assert summary["today"]["total_tokens"] == 250
+    assert summary["recent"][0]["action"] == "draft"
+
+
+@pytest.mark.asyncio
+async def test_generate_assist_stream_falls_back_and_records_failed_attempt(monkeypatch: pytest.MonkeyPatch):
+    config = _config(_model("primary", ["backup"], "主模型"), _model("backup", label="备用模型"))
+    monkeypatch.setattr(assist, "get_app_config", lambda: config)
+    monkeypatch.setattr(publishing_profile, "get_profile", lambda user_id: {})
+    calls: list[str] = []
+
+    async def fake_stream(name, messages, cfg, model_cfg, usage_out):
+        calls.append(name)
+        if name == "primary":
+            yield '{"title":"坏的"'
+            raise RuntimeError("stream interrupted")
+        yield json.dumps(
+            {
+                "title": "备用模型生成的标题",
+                "summary": "备用模型生成的摘要",
+                "content_md": "## 正文\n\n这是备用模型生成的足够长的正文内容，用来验证回退后的最终结果可以被正确解析。",
+                "tags": ["备用"],
+            },
+            ensure_ascii=False,
+        )
+        usage_out.update({"prompt_tokens": 11, "completion_tokens": 22, "total_tokens": 33})
+
+    monkeypatch.setattr(assist, "_stream_candidate", fake_stream)
+    events = [
+        event
+        async for event in assist.generate_assist_stream(
+            "user-a",
+            {"action": "draft", "platform": "cnblogs", "instructions": "写测试"},
+        )
+    ]
+    attempts = [event for event in events if event["type"] == "attempt"]
+    assert [event["model"] for event in attempts] == ["primary", "backup"]
+    done = [event for event in events if event["type"] == "done"]
+    assert done[0]["result"]["model"] == "backup"
+    assert done[0]["result"]["attempts"] == 2
+    assert calls == ["primary", "backup"]
+    summary = assist_usage.get_usage_summary("user-a")
+    assert summary["recent"][0]["failed_models"] == ["primary"]
+    assert summary["recent"][0]["attempts"] == 2
+
+
+@pytest.mark.asyncio
+async def test_generate_assist_stream_polish_deltas_and_error_event(monkeypatch: pytest.MonkeyPatch):
+    config = _config(_model("primary", ["backup"], "主模型"), _model("backup"))
+    monkeypatch.setattr(assist, "get_app_config", lambda: config)
+    monkeypatch.setattr(publishing_profile, "get_profile", lambda user_id: {})
+    polish_parts = ["## 标题\n\n", "润色后的第一段内容，", "保留所有步骤和代码示例。"]
+
+    async def fake_stream(name, messages, cfg, model_cfg, usage_out):
+        for chunk in polish_parts:
+            yield chunk
+        usage_out.update({"prompt_tokens": 20, "completion_tokens": 30, "total_tokens": 50})
+
+    monkeypatch.setattr(assist, "_stream_candidate", fake_stream)
+    events = [
+        event
+        async for event in assist.generate_assist_stream(
+            "user-a",
+            {"action": "polish", "platform": "cnblogs", "content_md": "原始正文，包含步骤和代码示例。"},
+        )
+    ]
+    deltas = "".join(event["text"] for event in events if event["type"] == "delta")
+    assert deltas == "".join(polish_parts)
+    assert events[-1]["type"] == "done"
+    assert events[-1]["result"]["content_md"] == "".join(polish_parts)
+
+    async def always_fail(name, messages, cfg, model_cfg, usage_out):
+        if False:
+            yield ""
+        raise RuntimeError("503 upstream down")
+
+    monkeypatch.setattr(assist, "_stream_candidate", always_fail)
+    error_events = [
+        event
+        async for event in assist.generate_assist_stream(
+            "user-b",
+            {"action": "metadata", "platform": "csdn", "content_md": "足够长的原始正文内容。"},
+        )
+    ]
+    assert error_events[-1]["type"] == "error"
+    assert error_events[-1]["status"] == 503
+    assert "模型暂时不可用" in error_events[-1]["message"]
+    summary_b = assist_usage.get_usage_summary("user-b")
+    assert summary_b["today"]["failed"] == 1
+    assert summary_b["recent"][0]["success"] is False

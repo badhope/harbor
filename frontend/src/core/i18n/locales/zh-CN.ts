@@ -3248,6 +3248,11 @@ export const zhCN: Translations = {
     aiUsageEmptyTitle: "还没有写作记录",
     aiUsageEmptyHint: "打开稿件里的「AI 写作」生成一次，这里就会记录次数与模型分布。",
     aiUsageLoading: "加载写作用量…",
+    aiStop: "停止生成",
+    aiStreamChars: (count: number) => `已生成 ${count} 字`,
+    aiStreamingWithModel: (label: string) => `正在由 ${label} 生成…`,
+    aiStreamingHint: "正在连接模型并实时接收内容，可以随时停止生成。",
+    aiStreamingMetadataHint: "正在阅读正文并提炼标题、摘要与标签…",
   },
   login: {
     signInTitle: "登录你的账号",

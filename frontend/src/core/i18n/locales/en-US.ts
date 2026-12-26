@@ -3455,6 +3455,11 @@ export const enUS: Translations = {
     aiUsageEmptyTitle: "No AI writing yet",
     aiUsageEmptyHint: "Open AI writing in a draft and generate once to see counts and model mix here.",
     aiUsageLoading: "Loading AI writing usage…",
+    aiStop: "Stop",
+    aiStreamChars: (count: number) => `${count} chars written`,
+    aiStreamingWithModel: (label: string) => `Generating with ${label}…`,
+    aiStreamingHint: "Connecting to the model and streaming content live. You can stop at any time.",
+    aiStreamingMetadataHint: "Reading the body and extracting title, summary, and tags…",
   },
   login: {
     signInTitle: "Sign in to your account",

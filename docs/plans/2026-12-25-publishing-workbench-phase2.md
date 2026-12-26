@@ -92,6 +92,16 @@
 - [x] 提示词去模板化：系统提示加入避免机械使用「首先/其次/最后」「第一/第二/第三」、避免重复「不是……而是……」句式与段落长度机械一致的约束。
 - [x] 验证：后端 `tests/test_publishing_assist.py` + `tests/test_publishing_assist_usage.py` + `tests/test_publishing_router.py` 共 26 passed；前端 ESLint / tsc / 生产构建通过；线上真实生成记录 token 与次数，概览卡片与弹窗用量条真实回显；桌面与 390px 无横向溢出；CI 纳入新增测试文件。
 
+
+## Phase 9：AI 写作流式输出与停止生成（v0.2.0，2026-12-26）
+
+- [x] 流式模型调用：`assist._stream_candidate` 使用 LangChain `astream`，单次尝试总超时 75 秒，逐块读取并累计 token 用量，异常时关闭流后切换下一个候选模型。
+- [x] 流式生成器：新增 `assist.generate_assist_stream(user_id, payload)`，输出 NDJSON 事件：`attempt`（当前模型与尝试次数）、`delta`（增量内容）、`done`（最终结构化结果）或 `error`（错误信息与状态码）；模型失败/格式错误照常走 fallback 并记录 usage，不再抛异常中断事件流。
+- [x] 增量内容提取：`draft` 通过 `_extract_partial_json_string` 从流式 JSON 中实时解出 `content_md`（支持转义引号、换行与 `\uXXXX`，处理分块截断）；`polish` 直接输出 Markdown 增量；`metadata` 显示生成状态提示。
+- [x] 流式接口：新增 `POST /api/publishing/assist/stream`（`publishing:write`），返回 `application/x-ndjson`，带 `Cache-Control: no-cache` 与 `X-Accel-Buffering: no` 以关闭反向代理缓冲；保留原非流式 `/assist` 接口兼容。
+- [x] 前端流式消费：`assistPublishingDraftStream` 用 Fetch Reader 解析 NDJSON，支持 AbortSignal 取消；弹窗生成时折叠表单，显示当前模型、实时字数与正文预览，底部「停止生成」取消请求并恢复表单；成功后转为结果预览并刷新写作用量。
+- [x] 验证：后端新增增量 JSON 提取、draft 流式、polish 流式、模型中断回退、全部失败事件与 NDJSON 路由权限测试，共 31 passed；前端 ESLint / tsc / 生产构建通过；线上真实流式响应逐事件到达且 UI 可见实时预览、可停止生成；桌面与 390px 验收无横向溢出；更新 publishing 指南与项目记忆。
+
 ## 验收边界
 
 - 开发期验证：后端单测与目标测试、前端类型检查/ESLint/构建、真实登录的本地接口与浏览器冒烟（含本机假 MetaWeblog 服务）。

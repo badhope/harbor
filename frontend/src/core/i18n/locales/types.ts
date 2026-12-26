@@ -2893,6 +2893,11 @@ export interface Translations {
     aiUsageEmptyTitle: string;
     aiUsageEmptyHint: string;
     aiUsageLoading: string;
+    aiStop: string;
+    aiStreamChars: (count: number) => string;
+    aiStreamingWithModel: (label: string) => string;
+    aiStreamingHint: string;
+    aiStreamingMetadataHint: string;
   };
   login: {
     signInTitle: string;

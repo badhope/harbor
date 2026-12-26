@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2, Sparkles, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/core/i18n/hooks";
-import { assistPublishingDraft, fetchPublishingAssistUsage } from "@/core/publishing/api";
+import { assistPublishingDraftStream, fetchPublishingAssistUsage } from "@/core/publishing/api";
 import { formatTokenCount } from "@/core/publishing/format";
 import type {
   PublishingAssistAction,
@@ -68,19 +68,28 @@ export function PublishingAiWritingDialog({
   const [result, setResult] = useState<PublishingAssistResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [streamText, setStreamText] = useState("");
+  const [attemptLabel, setAttemptLabel] = useState("");
   const [editingBrief, setEditingBrief] = useState(true);
   const requestIdRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (open) return;
     requestIdRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
     setAction("draft");
     setInstructions("");
     setResult(null);
     setError(null);
     setLoading(false);
+    setStreamText("");
+    setAttemptLabel("");
     setEditingBrief(true);
   }, [open]);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const actionLabels: Record<PublishingAssistAction, string> = {
     draft: pt.aiActionDraft,
@@ -103,33 +112,75 @@ export function PublishingAiWritingDialog({
     setAction(next);
     setResult(null);
     setError(null);
+    setStreamText("");
+    setAttemptLabel("");
+    setEditingBrief(true);
+  }
+
+  function cancelGeneration() {
+    requestIdRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setLoading(false);
+    setStreamText("");
+    setAttemptLabel("");
     setEditingBrief(true);
   }
 
   async function generate() {
     const requestId = ++requestIdRef.current;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     setError(null);
     setResult(null);
+    setStreamText("");
+    setAttemptLabel("");
+    setEditingBrief(false);
     try {
-      const response = await assistPublishingDraft({
-        action,
-        instructions: instructions.trim(),
-        platform,
-        title,
-        summary,
-        content_md: contentMd,
-        tags,
-      });
-      if (requestId !== requestIdRef.current) return;
-      setResult(response);
-      setEditingBrief(false);
+      await assistPublishingDraftStream(
+        {
+          action,
+          instructions: instructions.trim(),
+          platform,
+          title,
+          summary,
+          content_md: contentMd,
+          tags,
+        },
+        {
+          signal: controller.signal,
+          onEvent: (event) => {
+            if (requestId !== requestIdRef.current) return;
+            if (event.type === "attempt") {
+              setAttemptLabel(event.model_label);
+              setStreamText("");
+            } else if (event.type === "delta") {
+              setStreamText((previous) => previous + event.text);
+            } else if (event.type === "done") {
+              setResult(event.result);
+              setStreamText("");
+              setEditingBrief(false);
+            } else if (event.type === "error") {
+              setError(event.message);
+              setEditingBrief(true);
+            }
+          },
+        },
+      );
     } catch (err) {
-      if (requestId !== requestIdRef.current) return;
+      if (requestId !== requestIdRef.current || controller.signal.aborted) {
+        return;
+      }
       setError(err instanceof Error && err.message ? err.message : pt.aiErrorFallback);
+      setEditingBrief(true);
     } finally {
       if (requestId === requestIdRef.current) {
         setLoading(false);
+      }
+      if (abortRef.current === controller) {
+        abortRef.current = null;
       }
       void queryClient.invalidateQueries({
         queryKey: ["publishing", "assist-usage"],
@@ -183,7 +234,7 @@ export function PublishingAiWritingDialog({
         </DialogHeader>
 
         <div className="space-y-5 pt-1">
-          {result && !editingBrief ? (
+          {(loading || result) && !editingBrief ? (
             <div className="flex flex-col gap-3 rounded-[18px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)]/70 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="text-[14px] font-medium text-[var(--harbor-muted-fg)]">
@@ -197,7 +248,8 @@ export function PublishingAiWritingDialog({
                 type="button"
                 variant="outline"
                 onClick={() => setEditingBrief(true)}
-                className="h-10 shrink-0 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none"
+                disabled={loading}
+                className="h-10 shrink-0 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none disabled:opacity-50"
               >
                 {pt.aiEditBrief}
               </Button>
@@ -258,6 +310,34 @@ export function PublishingAiWritingDialog({
                 {error}
               </AlertDescription>
             </Alert>
+          ) : null}
+
+          {loading ? (
+            <div className="space-y-3 rounded-[22px] border border-[var(--harbor-accent)]/25 bg-[var(--harbor-accent-soft)]/45 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2 text-[15px] font-medium text-[var(--harbor-accent-strong)]">
+                  <Loader2 className="size-[18px] animate-spin" />
+                  {attemptLabel ? pt.aiStreamingWithModel(attemptLabel) : pt.aiGenerating}
+                </span>
+                {streamText ? (
+                  <span className="text-[13px] text-[var(--harbor-muted-fg)]">
+                    {pt.aiStreamChars(streamText.length)}
+                  </span>
+                ) : null}
+              </div>
+              {streamText ? (
+                <Textarea
+                  readOnly
+                  value={streamText}
+                  rows={8}
+                  className="max-h-[300px] min-h-[180px] rounded-[16px] border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] p-4 font-mono text-[14px] leading-7 shadow-none"
+                />
+              ) : (
+                <p className="text-[14px] leading-7 text-[var(--harbor-muted-fg)]">
+                  {action === "metadata" ? pt.aiStreamingMetadataHint : pt.aiStreamingHint}
+                </p>
+              )}
+            </div>
           ) : null}
 
           {result ? (
@@ -382,21 +462,20 @@ export function PublishingAiWritingDialog({
           <Button
             type="button"
             variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={loading}
+            onClick={loading ? cancelGeneration : () => onOpenChange(false)}
             className="h-12 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-6 text-[15px] shadow-none"
           >
-            {result ? pt.close : pt.aiCancel}
+            {loading ? <Square className="size-4" /> : null}
+            {loading ? pt.aiStop : result ? pt.close : pt.aiCancel}
           </Button>
-          {result ? null : (
+          {result || loading ? null : (
             <Button
               type="button"
               onClick={() => void generate()}
-              disabled={loading}
               className="h-12 rounded-full bg-[var(--harbor-cta)] px-7 text-[16px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)]"
             >
-              {loading ? <Loader2 className="size-[18px] animate-spin" /> : <Sparkles className="size-[18px]" />}
-              {loading ? pt.aiGenerating : pt.aiGenerate}
+              <Sparkles className="size-[18px]" />
+              {pt.aiGenerate}
             </Button>
           )}
         </DialogFooter>
