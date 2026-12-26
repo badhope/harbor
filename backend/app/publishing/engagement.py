@@ -15,7 +15,7 @@ import json
 import logging
 import re
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -30,14 +30,17 @@ _LOCK = threading.RLock()
 _SUPPORTED = ("cnblogs", "csdn", "juejin")
 
 _PIN_SNIPPETS = [
-    "今天把发布链路又拧紧了一点：提交成功只算第一步，公开页回读通过才算完成。特别怕的是平台审核/CDN 延迟导致“假 404”，所以现在把结果拆成已核验、已发布、待回读、校验失败四种状态，失败不自动重发。",
-    "排查了一个很反直觉的 SQLite 问题：WAL 模式下 busy_timeout 设了 5 秒，事务升级写锁时还是可能立刻 SQLITE_BUSY。把 BEGIN DEFERRED 改成 BEGIN IMMEDIATE，提前拿写锁，再配合有限重试，才稳定下来。",
-    "流式接口断线重连最怕丢事件。今天给任务加了 256 条事件的环形缓冲，重连时按 Last-Event-ID 先补历史再接实时流；超过缓冲范围就明确让客户端重新拉全量，别假装续上了。",
-    "给 Agent 工具调用加闸门时发现，真正难的不是列黑名单，而是把拒绝原因结构化地返回：哪个规则命中的、参数哪里不对、下一步怎么改。静默失败或只回一句 denied，排查成本反而更高。",
-    "配免费模型池不能只多塞几把 Key。超时、返回空、JSON 不合法、429 限流都要算单次失败并记录失败模型，换下一个候选；全部失败也要给调用方明确错误，别把半截正文当成功落库。",
-    "看内容数据有个体会：读者会点的是“我遇到的报错怎么解”，不是“我今天给内部工具补了几条测试”。标题前 15 个字里有没有具体工具名、模型名或报错词，基本决定了这篇有没有冷启动。",
+    "今天又把发布流程拧了一遍：接口返回成功不算数，公开页能打开才算。",
+    "SQLite WAL 下 busy_timeout 设 5 秒照样立刻报 BUSY，改成 BEGIN IMMEDIATE 才稳。",
+    "流式接口断线重连，靠 Last-Event-ID 补事件比重新拉一遍省事多了。",
+    "给 Agent 工具调用加拦截，拒绝原因一定要结构化返回，不然后面查起来很痛苦。",
+    "免费模型池不能只看数量，遇到 429 要尽快换下一个，别让整个任务跟着卡住。",
+    "最近看数据，读者点的都是具体报错怎么解决，不是内部开发流水账。",
+    "回读这事真不能省：平台说发布成功，文章可能还在草稿箱。",
+    "调 Agent 的审批弹窗，最烦的不是弹窗，是不知道那条命令到底执行没执行。",
+    "把定时任务的重试间隔改短之后，终于不会因为一个 429 卡住整个晚上了。",
+    "今天翻了一遍旧文章，标题里没写清工具名和报错的，阅读量是真的低。",
 ]
-
 
 def _now() -> datetime:
     return datetime.now(_CST)
@@ -148,28 +151,52 @@ def _pin_text(user_id: str) -> str:
     return text[:290]
 
 
-_PROMPT_ECHO_MARKERS = (
+_HUMAN_REPLY_BANNED = (
+    "你好", "看到你的", "刚读了", "欢迎回关", "互相交流", "期待", "感谢分享", "学习了",
+    "干货", "扎实", "收获良多", "祝你", "希望", "作为", "首先", "其次", "最后",
+    "综上", "总之", "不仅", "而且", "无论", "让我们", "这篇文章", "加油", "～",
     "你在", "只输出", "中文回复", "第一人称", "不客服腔", "不要带链接", "不要列三点",
-    "CSDN 私信", "私信里回复", "kimi-k4", "kimi", "glm-", "deepseek", "系统提示", "指令",
+    "kimi-k4", "kimi", "glm-", "deepseek", "系统提示", "指令", "prompt",
 )
 
 
-def _sanitize_generated_reply(text: str, *, max_chars: int = 110) -> str:
-    """Reject prompt echoes / runaway generations so we never DM prompt text."""
-    clean = re.sub(r"\s+", " ", str(text or "")).strip().strip('"“”')
-    if not clean or len(clean) > max_chars:
+def _pick_variant(options: tuple[str, ...], context: str) -> str:
+    return options[sum(ord(ch) for ch in context) % len(options)]
+
+
+def _sanitize_generated_reply(text: str, *, max_chars: int = 48) -> str:
+    """Keep replies short and human; reject prompt echoes, essays and cut sentences."""
+    clean = re.sub(r"https?://\S+", "", str(text or ""))
+    clean = clean.replace("**", "").replace("`", "")
+    clean = re.sub(r"\s+", " ", clean).strip().strip('"“”')
+    clean = re.sub(r"^(?:回复|评论)[：:]\s*", "", clean)
+    if not clean or len(clean) > max_chars or len(clean) < 2:
         return ""
-    low = clean.lower()
-    if any(marker.lower() in low for marker in _PROMPT_ECHO_MARKERS):
+    if "\n" in clean or any(marker.lower() in clean.lower() for marker in _HUMAN_REPLY_BANNED):
+        return ""
+    if clean.endswith(("，", ",", "、", "：", ":", "；", ";", "—", "-", "（", "(")):
+        return ""
+    if clean.count("「") != clean.count("」") or clean.count("“") != clean.count("”"):
         return ""
     return clean
 
 
+def _short_fallback_reply(context: str, *, allow_empty: bool = False) -> str:
+    low = context.lower()
+    if any(word in low for word in ("互三", "三连", "新文", "互赞", "回访", "串门", "已关注", "谢谢支持")):
+        return _pick_variant(("收到，回访了。", "看了，已经三连。", "好，稍后回访。", "收到，晚点去看看。", "看了，写得挺细。"), context)
+    if any(mark in context for mark in ("？", "?", "怎么", "如何", "报错", "失败")):
+        return _pick_variant(("这个我回头确认下，晚点回你。", "看着像配置问题，我查一下再回。", "收到，我先看下具体报错。"), context)
+    if any(word in context for word in ("谢谢", "感谢", "支持", "赞", "收藏", "写得好", "不错", "有用")):
+        return _pick_variant(("谢谢支持。", "谢谢，后面继续写。", "多谢，后面有新的再发。"), context)
+    return "" if allow_empty else "收到。"
+
+
 def _generate_dm_reply(user_id: str, context: str) -> str:
     instructions = (
-        "你在掘金私信里回复一位同方向开发者，只输出 25–70 字的中文回复，第一人称，自然、具体、不客服腔；"
-        "先回应对方最新一句，能落到自己的实际计划或提问；不要带链接、不要给三条建议、不要写「感谢关注」套话；"
-        "如果对方只是广告或索要手机号，返回空字符串。"
+        "回一条私信，只输出一句 12–35 个汉字，像微信里随手聊天：先接对方最新一句，口语，短句。"
+        "禁止问候、自我介绍、文章链接、夸一大段、总结、排比、「～」和感叹号连用；"
+        "不要写「看到你的留言/刚读了/欢迎回关/互相交流/期待」。对方是广告或要手机号就返回空字符串。"
     )
     payload = {
         "action": "polish",
@@ -177,16 +204,17 @@ def _generate_dm_reply(user_id: str, context: str) -> str:
         "instructions": instructions,
         "title": "",
         "summary": "",
-        "content_md": context[-1800:],
+        "content_md": context[-900:],
         "tags": [],
     }
     try:
         result = _sync_assist(user_id, payload)
-        text = _sanitize_generated_reply(str(result.get("content_md") or ""), max_chars=100)
-        return text
+        text = _sanitize_generated_reply(str(result.get("content_md") or ""), max_chars=42)
+        if text:
+            return text
     except Exception as exc:  # noqa: BLE001
         logger.warning("Juejin DM reply generation failed: %s", str(exc)[:120])
-        return ""
+    return _short_fallback_reply(context)
 
 
 def _juejin_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[str, Any]:
@@ -235,6 +263,37 @@ def _juejin_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[
     after = page.inner_text("body")
     ok = reply[:16] in after
     return {"status": "replied" if ok else "sent_unverified", "peer": chosen_name, "reply_chars": len(reply)}
+
+
+def _short_article_comment(user_id: str, title: str, excerpt: str = "", *, platform: str = "juejin") -> str:
+    instructions = (
+        "你刚看完这篇文章，留一条 12–35 个汉字的短评论，只说一个具体点：补一句自己的经验，或提一个具体问题。"
+        "像普通读者随手评论，不夸作者，不写「学习了/感谢分享/写得好/干货/收获良多/太扎实」，不总结全文，不带链接，不自我介绍；只输出评论正文。"
+    )
+    payload = {
+        "action": "polish",
+        "platform": platform,
+        "instructions": instructions,
+        "title": title,
+        "summary": "",
+        "content_md": f"文章标题：{title}\n\n文章节选：\n{excerpt[:1200]}",
+        "tags": [],
+    }
+    try:
+        result = _sync_assist(user_id, payload)
+        text = _sanitize_generated_reply(str(result.get("content_md") or ""), max_chars=42)
+        if text:
+            return text
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Short article comment generation failed: %s", str(exc)[:120])
+    low = (title + excerpt).lower()
+    if any(word in low for word in ("sqlite", "数据库")):
+        return "这个排查顺序挺实用，回头照着复现一下。"
+    if any(word in low for word in ("agent", "mcp", "模型")):
+        return "这个思路可以，回头拿我的场景试一下。"
+    if any(word in low for word in ("arp", "linux", "网络", "mtu")):
+        return "链路这段讲得挺清楚，ARP 缓存那节也补上了。"
+    return "看完了，第二步那个细节挺关键。"
 
 
 def _juejin_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
@@ -304,6 +363,53 @@ def _juejin_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
             results["feed_likes"] = {"status": "done", "items": liked}
         except Exception as exc:  # noqa: BLE001
             results["feed_likes"] = {"status": "error", "error": safe_error(exc)}
+
+        # 3b. Leave one short, specific comment on a recommended article
+        try:
+            feed_articles = articles if "articles" in locals() and articles else _juejin_feed_articles(3)
+            if not feed_articles:
+                results["article_comment"] = {"status": "no_articles"}
+            else:
+                target = feed_articles[0]
+                page.goto(target["url"], wait_until="domcontentloaded", timeout=25000)
+                page.wait_for_timeout(2200)
+                excerpt = ""
+                try:
+                    art = page.locator("article").first
+                    excerpt = " ".join((art.inner_text() if art.count() else page.inner_text("body")).split())[:900]
+                except Exception:  # noqa: BLE001
+                    excerpt = ""
+                comment = _short_article_comment(user_id, target["title"], excerpt, platform="juejin")
+                if not comment:
+                    results["article_comment"] = {"status": "skipped_no_comment_text", "url": target["url"]}
+                elif dry_run:
+                    results["article_comment"] = {"status": "would_comment", "url": target["url"], "comment": comment[:60]}
+                else:
+                    ri = page.locator(".rich-input").first
+                    if not ri.count():
+                        results["article_comment"] = {"status": "no_comment_box", "url": target["url"]}
+                    else:
+                        ri.scroll_into_view_if_needed()
+                        ri.click(timeout=3000)
+                        page.wait_for_timeout(350)
+                        page.keyboard.insert_text(comment)
+                        page.wait_for_timeout(350)
+                        submit_btn = page.locator(".submit-btn").first
+                        if not submit_btn.count():
+                            results["article_comment"] = {"status": "no_submit_button", "url": target["url"]}
+                        else:
+                            submit_btn.evaluate("e => e.click()")
+                            page.wait_for_timeout(2600)
+                            body_after = page.inner_text("body")
+                            ok = comment in body_after
+                            results["article_comment"] = {
+                                "status": "commented" if ok else "clicked_unverified",
+                                "url": target["url"],
+                                "comment_chars": len(comment),
+                                "preview": comment[:60],
+                            }
+        except Exception as exc:  # noqa: BLE001
+            results["article_comment"] = {"status": "error", "error": safe_error(exc)}
 
         # 4. Publish one varied 沸点 with today's article link when available
         try:
@@ -460,28 +566,27 @@ def _sync_assist(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def _csdn_reply_text(user_id: str, context: str) -> str:
-    """Generate a short, non-spammy technical reply to a real comment/question."""
+    """One short human reply to a reader question or blog message."""
     instructions = (
-        "你正在回复自己技术文章下的一条评论。只输出 30–80 字的中文回复，第一人称，具体、克制，"
-        "先回应对方提出的问题或补充点；不要客服腔、不要反问、不要写「感谢分享/学习了」、不要带链接。"
-        "如果评论只是夸奖没有提问，返回空字符串。"
+        "回一条读者评论或私信，只输出一句 10–40 个汉字，像随手打字：直接给判断、做法或反问，口语短句。"
+        "不问候、不客服腔、不总结、不列点、不带链接、不用「～」；"
+        "不要写「感谢分享/学习了/希望对你有帮助/看到你的留言/刚读了」；对方只是夸奖就返回空字符串。"
     )
-    payload = {"action": "polish", "platform": "csdn", "instructions": instructions, "content_md": context, "title": "", "summary": "", "tags": []}
+    payload = {"action": "polish", "platform": "csdn", "instructions": instructions, "content_md": context[-900:], "title": "", "summary": "", "tags": []}
     try:
         result = _sync_assist(user_id, payload)
-        text = _sanitize_generated_reply(str(result.get("content_md") or ""), max_chars=110)
-        return text
+        return _sanitize_generated_reply(str(result.get("content_md") or ""), max_chars=46)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Reply generation failed: %s", str(exc)[:120])
         return ""
 
 
 def _csdn_dm_reply_text(user_id: str, context: str) -> str:
-    """Generate a short natural reply to a CSDN private message."""
+    """One short human reply to a CSDN private message."""
     instructions = (
-        "你在 CSDN 私信里回复一位开发者，只输出 20–70 字的中文回复，第一人称，语气像平时回私信，简短自然，不客服腔。"
-        "先回应对方最新一句；如果对方是来互相点赞、互三或分享新文，就实在地回应，例如已经回访、哪篇看了，不要每次都写「感谢支持」套话；"
-        "不要带链接、不要列三点、不要自我介绍。如果对方只是广告或索要手机号，返回空字符串。"
+        "回一条 CSDN 私信，只输出一句 12–35 个汉字，像平时回微信：接对方最新一句，口语，短句。"
+        "不要问候、不要自我介绍、不要带链接、不要夸一大段、不要总结、不要用「～」；"
+        "不要写「看到你的留言/刚读了/欢迎回关/互相交流/期待/感谢支持」。对方是广告或要手机号就返回空字符串。"
     )
     payload = {
         "action": "polish",
@@ -489,22 +594,108 @@ def _csdn_dm_reply_text(user_id: str, context: str) -> str:
         "instructions": instructions,
         "title": "",
         "summary": "",
-        "content_md": context[-1600:],
+        "content_md": context[-900:],
         "tags": [],
     }
     try:
         result = _sync_assist(user_id, payload)
-        text = _sanitize_generated_reply(str(result.get("content_md") or ""), max_chars=100)
+        text = _sanitize_generated_reply(str(result.get("content_md") or ""), max_chars=42)
         if text:
             return text
     except Exception as exc:  # noqa: BLE001
         logger.warning("CSDN DM reply generation failed: %s", str(exc)[:120])
-    low = context.lower()
-    if any(word in low for word in ("互三", "三连", "新文", "互赞", "回访", "串门")):
-        return "收到～ 已经回访啦，后面有新文再互相串门。"
-    if any(word in context for word in ("？", "?", "怎么", "如何", "报错", "失败")):
-        return "看到你的留言了，这个点我回头整理一下具体做法再回复你。"
-    return ""
+    return _short_fallback_reply(context)
+
+
+_CSDN_ARTICLE_URL_RE = re.compile(r"https?://[^\s\"'<>]*csdn\.net/[^\s\"'<>]*?article/details/\d+")
+
+
+def _extract_csdn_article_links(text: str, *, limit: int = 2) -> list[str]:
+    links: list[str] = []
+    for raw in _CSDN_ARTICLE_URL_RE.findall(text or ""):
+        clean = raw.split("?")[0].split("#")[0].rstrip(".,) ")
+        if clean not in links:
+            links.append(clean)
+        if len(links) >= limit:
+            break
+    return links
+
+
+def _triple_csdn_article(user_id: str, page: Any, url: str, *, dry_run: bool = False) -> dict[str, Any]:
+    """Like + collect + short comment on one CSDN article with readback checks."""
+    result: dict[str, Any] = {"url": url}
+    if dry_run:
+        result["status"] = "would_triple"
+        return result
+    page.goto(url, wait_until="domcontentloaded", timeout=30000)
+    page.wait_for_timeout(3000)
+    title_el = page.locator("h1").first
+    title = " ".join((title_el.inner_text() if title_el.count() else "").split())[:80]
+    result["title"] = title
+    try:
+        like = page.locator("#is-like").first
+        if like.count():
+            before_cls = like.get_attribute("class") or ""
+            before_text = " ".join((like.inner_text() or "").split())
+            if "is-active" in before_cls:
+                result["like"] = "already"
+            else:
+                like.click(timeout=3000)
+                page.wait_for_timeout(1200)
+                after_cls = like.get_attribute("class") or ""
+                after_text = " ".join((like.inner_text() or "").split())
+                result["like"] = "liked" if ("is-active" in after_cls or after_text != before_text) else "clicked_unverified"
+    except Exception as exc:  # noqa: BLE001
+        result["like"] = f"error:{safe_error(exc)[:80]}"
+    try:
+        col = page.locator("#blog_detail_zk_collection").first
+        if col.count():
+            before_cls = col.get_attribute("class") or ""
+            count_el = page.locator("#get-collection").first
+            before_count = " ".join((count_el.inner_text() or "").split()) if count_el.count() else ""
+            if "un-collection" not in before_cls:
+                result["collect"] = "already"
+            else:
+                col.click(timeout=3000)
+                page.wait_for_timeout(1000)
+                after_cls = col.get_attribute("class") or ""
+                after_count = " ".join((count_el.inner_text() or "").split()) if count_el.count() else ""
+                result["collect"] = "collected" if (after_cls != before_cls or after_count != before_count) else "clicked_unverified"
+    except Exception as exc:  # noqa: BLE001
+        result["collect"] = f"error:{safe_error(exc)[:80]}"
+    try:
+        excerpt = ""
+        content_el = page.locator("#content_views").first
+        if content_el.count():
+            excerpt = " ".join(content_el.inner_text().split())[:500]
+        comment = _short_article_comment(user_id, title, excerpt, platform="csdn")
+        if not comment:
+            result["comment"] = {"status": "skipped_no_comment_text"}
+        else:
+            trigger = page.locator(".tool-item-comment .go-side-comment").first
+            if trigger.count():
+                trigger.click(timeout=3000)
+                page.wait_for_timeout(1600)
+            box = page.locator("#comment_content").first
+            if not box.count():
+                result["comment"] = {"status": "no_box", "text": comment}
+            else:
+                box.fill(comment)
+                page.wait_for_timeout(300)
+                submit = page.locator("input.btn-comment-input, input.btn-comment[type=submit]").first
+                if not submit.count():
+                    result["comment"] = {"status": "no_submit", "text": comment}
+                else:
+                    submit.evaluate("e => e.click()")
+                    page.wait_for_timeout(2400)
+                    body = page.inner_text("body")
+                    result["comment"] = {
+                        "status": "commented" if comment in body else "clicked_unverified",
+                        "text": comment,
+                    }
+    except Exception as exc:  # noqa: BLE001
+        result["comment"] = {"status": "error", "error": safe_error(exc)[:100]}
+    return result
 
 
 def _csdn_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[str, Any]:
@@ -535,10 +726,12 @@ def _csdn_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[st
     if not unread_idx:
         return {"status": "no_conversations"}
     today = _now().strftime("%m-%d")
+    yesterday = (_now() - timedelta(days=1)).strftime("%m-%d")
     attempts = 0
     for idx in unread_idx[:5]:
         item = items.nth(idx)
         try:
+            was_unread = bool(item.locator(".unread-num").count())
             peer = ""
             who = item.locator(".who-msg").first
             peer = (who.inner_text() or "").strip() if who.count() else ""
@@ -558,16 +751,43 @@ def _csdn_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[st
             if not info or info.get("ours") or not info.get("text"):
                 continue
             date_line = str(info.get("date") or "")
-            if not any(mark in date_line for mark in (today, "刚刚")):
+            if not was_unread and not any(mark in date_line for mark in (today, yesterday, "刚刚")):
                 continue
             text = info["text"]
             if any(word in text for word in ("购买地址", "加微信", "手机号", "免费领取", "使用手册")):
                 continue
+            links = _extract_csdn_article_links(text)
+            mutual = bool(links) and any(word in text for word in ("互三", "三连", "新文", "回访", "互赞", "已关注", "支持", "赞", "收藏", "评论"))
             if dry_run:
-                return {"status": "would_reply", "peer": peer, "incoming_chars": len(text)}
-            reply = _csdn_dm_reply_text(user_id, text)
+                return {"status": "would_reply", "peer": peer, "incoming_chars": len(text), "would_triple": links[:2] if mutual else []}
+            tripled: list[dict[str, Any]] = []
+            if mutual:
+                chat_url = page.url
+                for link in links[:2]:
+                    try:
+                        tripled.append(_triple_csdn_article(user_id, page, link))
+                    except Exception as exc:  # noqa: BLE001
+                        tripled.append({"url": link, "status": "error", "error": safe_error(exc)[:100]})
+                try:
+                    page.goto(chat_url, wait_until="domcontentloaded", timeout=30000)
+                    page.wait_for_timeout(2600)
+                except Exception:  # noqa: BLE001
+                    pass
+            if tripled:
+                like_ok = all(t.get("like") in {"liked", "already"} for t in tripled)
+                collect_ok = all(t.get("collect") in {"collected", "already"} for t in tripled)
+                comment_ok = all(isinstance(t.get("comment"), dict) and t["comment"].get("status") == "commented" for t in tripled)
+                count = len(tripled)
+                if like_ok and collect_ok and comment_ok:
+                    reply = "看了，赞+藏+评了。" if count == 1 else f"看了，{count}篇都赞+藏+评了。"
+                elif like_ok and collect_ok:
+                    reply = "看了，赞+藏了。" if count == 1 else f"看了，{count}篇都赞+藏了。"
+                else:
+                    reply = _csdn_dm_reply_text(user_id, text)
+            else:
+                reply = _csdn_dm_reply_text(user_id, text)
             if not reply:
-                return {"status": "skipped_no_generated_reply", "peer": peer}
+                return {"status": "skipped_no_generated_reply", "peer": peer, "tripled": tripled}
             box = page.locator("#messageText").first
             if not box.count():
                 return {"status": "no_textarea", "peer": peer}
@@ -592,6 +812,8 @@ def _csdn_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[st
                 "status": "replied" if verified else "sent_unverified",
                 "peer": peer,
                 "reply_chars": len(reply),
+                "reply_preview": reply[:60],
+                "tripled": tripled,
                 "incoming_preview": text[:100],
             }
         except Exception as exc:  # noqa: BLE001
@@ -713,8 +935,8 @@ def _save_seen_articles(user_id: str, seen: dict[str, str]) -> None:
 
 def _generate_cnblogs_comment(user_id: str, title: str, body: str) -> str:
     instructions = (
-        "你刚读完一篇博客园技术文章，要留一条 30–80 字的评论。只评一个具体技术点：补一个自己的工程经验、指出一个可验证的细节，或提一个具体问题；"
-        "不写「学习了/感谢分享/写得好」这类水评，不带链接，不自我介绍，不写三段式套话，直接输出评论正文。"
+        "你刚看完一篇博客园技术文章，留一条 12–35 个汉字的短评论，只说一个具体点：补一句自己的经验，或提一个具体问题。"
+        "像随手评论，不夸作者，不写「学习了/感谢分享/写得好/干货/收获良多」，不总结全文，不带链接，不自我介绍；只输出评论正文。"
     )
     payload = {
         "action": "polish",
@@ -722,16 +944,113 @@ def _generate_cnblogs_comment(user_id: str, title: str, body: str) -> str:
         "instructions": instructions,
         "title": title,
         "summary": "",
-        "content_md": f"文章标题：{title}\n\n文章节选：\n{body[:1800]}",
+        "content_md": f"文章标题：{title}\n\n文章节选：\n{body[:1500]}",
         "tags": [],
     }
     try:
         result = _sync_assist(user_id, payload)
-        text = re.sub(r"\s+", " ", str(result.get("content_md") or "")).strip()
-        return text[:140]
+        return _sanitize_generated_reply(str(result.get("content_md") or ""), max_chars=42)
     except Exception as exc:  # noqa: BLE001
         logger.warning("CNBlogs comment generation failed: %s", str(exc)[:120])
         return ""
+
+
+def _cnblogs_comment_seen_path(user_id: str) -> Path:
+    path = publishing_user_root(user_id) / "engagement" / "cnblogs_comment_replies.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _load_json_dict(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (FileNotFoundError, OSError, ValueError):
+        return {}
+
+
+def _save_json_dict(path: Path, data: dict[str, Any]) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _cnblogs_reply_recent_comments(user_id: str, page: Any, *, dry_run: bool = False) -> dict[str, Any]:
+    """Reply briefly to recent reader comments on our own CNBlogs posts."""
+    seen_path = _cnblogs_comment_seen_path(user_id)
+    seen = _load_json_dict(seen_path)
+    page.goto("https://msg.cnblogs.com/inbox", wait_until="domcontentloaded", timeout=25000)
+    page.wait_for_timeout(2200)
+    rows = page.evaluate(
+        """() => Array.from(document.querySelectorAll("tr")).map(tr => {
+            const a = tr.querySelector("a");
+            return {text: (tr.innerText || "").trim().replace(/\s+/g, " "), href: a ? a.href : null};
+        }).filter(x => x.href && x.href.includes("/item/") && x.text.includes("[博客评论通知]"))"""
+    )
+    if not rows:
+        return {"status": "no_comment_notifications"}
+    checked: list[dict[str, Any]] = []
+    for row in rows[:5]:
+        href = str(row.get("href") or "")
+        cid = href.rsplit("/", 1)[-1]
+        if cid in seen:
+            continue
+        page.goto(href, wait_until="domcontentloaded", timeout=25000)
+        page.wait_for_timeout(1700)
+        raw_detail = page.inner_text("body")
+        detail = " ".join(raw_detail.split())
+        name_match = re.search(r"评论者[：:]\s*([^\s]+)", detail)
+        url_match = re.search(r"URL[：:]\s*(https?://www\.cnblogs\.com/badhope/p/\d+[^\s]*)", detail)
+        if not name_match or not url_match:
+            continue
+        name = name_match.group(1)
+        url = url_match.group(1)
+        anchor = url.split("#", 1)[1] if "#" in url else ""
+        detail_pos = raw_detail.find("评论者")
+        comment_text = " ".join(raw_detail[: max(0, detail_pos)].split())[-520:]
+        if dry_run:
+            return {"status": "would_reply", "commenter": name, "url": url, "comment_chars": len(comment_text)}
+        page.goto(url, wait_until="domcontentloaded", timeout=30000)
+        page.wait_for_timeout(2300)
+        placeholder = page.locator("#blog-comments-placeholder").first
+        page_comments = " ".join((placeholder.inner_text() if placeholder.count() else page.inner_text("body")).split())
+        if f"@{name}" in page_comments:
+            seen[cid] = {"date": _now().isoformat(), "status": "already_replied", "commenter": name}
+            _save_json_dict(seen_path, seen)
+            checked.append({"commenter": name, "status": "already_replied"})
+            continue
+        reply = _csdn_reply_text(user_id, comment_text) or _short_fallback_reply(comment_text)
+        if not reply:
+            checked.append({"commenter": name, "status": "skipped_no_reply_text"})
+            continue
+        if anchor:
+            body_el = page.locator(f"#comment_body_{anchor}").first
+            if body_el.count():
+                holder = body_el.locator("xpath=ancestor::*[.//a[contains(normalize-space(.), '回复')]][1]")
+                reply_link = holder.locator("a").filter(has_text="回复").first
+                if reply_link.count():
+                    reply_link.click(timeout=3000)
+                    page.wait_for_timeout(700)
+        box = page.locator("#tbCommentBody").first
+        if not box.count():
+            checked.append({"commenter": name, "status": "no_comment_box"})
+            continue
+        box.fill(reply)
+        page.wait_for_timeout(300)
+        submit = page.locator("#btn_comment_submit").first
+        if not submit.count():
+            checked.append({"commenter": name, "status": "no_submit_button"})
+            continue
+        submit.click(timeout=3000)
+        page.wait_for_timeout(2200)
+        after = page.inner_text("body")
+        ok = reply[:12] in after or "评论发表成功" in after
+        seen[cid] = {"date": _now().isoformat(), "status": "replied" if ok else "clicked_unverified", "commenter": name, "reply_chars": len(reply)}
+        _save_json_dict(seen_path, seen)
+        checked.append({"commenter": name, "status": "replied" if ok else "clicked_unverified", "reply_chars": len(reply)})
+        if ok:
+            return {"status": "replied", "commenter": name, "reply_chars": len(reply), "checked": checked}
+    return {"status": "done" if checked else "nothing_pending", "checked": checked}
 
 
 def _cnblogs_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
@@ -789,6 +1108,11 @@ def _cnblogs_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
                     results["message_reply"] = {"status": "skipped_no_question"}
         except Exception as exc:  # noqa: BLE001
             results["messages"] = {"status": "error", "error": safe_error(exc)}
+
+        try:
+            results["comment_reply"] = _cnblogs_reply_recent_comments(user_id, page, dry_run=dry_run)
+        except Exception as exc:  # noqa: BLE001
+            results["comment_reply"] = {"status": "error", "error": safe_error(exc)}
 
         try:
             seen = _load_seen_articles(user_id)

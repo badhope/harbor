@@ -107,7 +107,7 @@ def test_model_priority_env_orders_writing_models(monkeypatch: pytest.MonkeyPatc
 def test_pin_text_and_daily_topics_are_traffic_oriented(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     from app.publishing import daily, engagement
     text = engagement._pin_text("user-a")
-    assert 80 <= len(text) <= 300
+    assert 20 <= len(text) <= 300
     topics = [t["id"] for t in daily._TOPICS["tutorial"]]
     assert "mcp-python-tool" in topics and "ollama-local-qwen" in topics
     instructions = daily._build_instructions(

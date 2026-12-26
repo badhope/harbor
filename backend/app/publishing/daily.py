@@ -411,15 +411,23 @@ def _truncate_text(text: str, limit: int) -> str:
 
 
 def _normalize_title(title: str, platform: str, topic: dict[str, Any]) -> str:
-    cleaned = " ".join(str(title or "").split()).strip().strip("#").strip('"“”「」')
-    cleaned = re.sub(r"^System\s*\d+\s*[:：]\s*", "", cleaned, flags=re.IGNORECASE).strip()
+    cleaned = " ".join(str(title or "").split()).strip().strip("#*").strip('"“”「」')
+    cleaned = re.sub(r"^(?:System\s*\d+|Harbor\s*内容工作室|内容工作室|Harbor)\s*[:：]\s*", "", cleaned, flags=re.IGNORECASE).strip()
+    cleaned = re.sub(r"^(?:标题|Title)\s*[:：]\s*", "", cleaned, flags=re.IGNORECASE).strip()
     keyword = str((topic.get("keywords") or [""])[0] or "").strip()
     if not cleaned:
         cleaned = str(topic.get("title_hint") or "AI 工程实践")
     if keyword and keyword.casefold() not in cleaned.casefold() and len(cleaned) <= 26:
         cleaned = f"{keyword}｜{cleaned}"
     limits = {"cnblogs": 80, "csdn": 90, "juejin": 38}
-    return _truncate_text(cleaned, limits.get(platform, 80))
+    limit = limits.get(platform, 80)
+    if len(cleaned) > limit:
+        cut = cleaned[:limit]
+        index = max(cut.rfind(sep) for sep in ("，", ",", "；", ";", "。", "！", "？", " ", "：", ":"))
+        if index >= limit // 2:
+            cut = cut[:index]
+        cleaned = cut.rstrip("，,；;、：: ")
+    return cleaned
 
 
 def _normalize_summary(summary: str, platform: str, topic: dict[str, Any], title: str) -> str:
@@ -498,14 +506,15 @@ def _build_instructions(platform: str, kind: str, topic: dict[str, Any], date: s
 建议结构：{structures.get(kind, structures['tutorial'])}。
 {platform_rules}
 
-去 AI 腔硬要求：
+去 AI 腔与人味硬要求：
 1. 开头 100 字内出现具体场景、故障、动作或结果，不要用「在当今」「随着……的发展」「本文将」「看完这篇」开头。
-2. 禁止机械使用「首先/其次/最后」「其一/其二」「综上所述/总而言之/由此可见/值得注意的是」，禁止连续使用「不是……而是……」句式。
-3. 段落长短交错，每段尽量不超过 4 行；不要每段都用「观点 + 三个并列要点 + 总结」；少用加粗和口号。
-4. 不要编造亲测经历；没有实测的地方要写明「示例/按环境核对」，但要把已知的真实工程细节写具体：输入、动作、输出、失败信息、限制和验证方法。
-5. 结尾留一个具体的选择或未解决问题，不要问「你怎么看」，不要写「希望对你有帮助」。
-6. 正文不要以一级标题开头；代码块要完整可复制，不把伪代码冒充真实运行结果。
-7. 摘要只陈述素材确认过的事实，不要把推测原因写成已证实结论；标题不要带「System 404」之类程序前缀。
+2. 禁止机械使用「首先/其次/最后」「其一/其二」「一方面/另一方面」「综上所述/总而言之/由此可见/值得注意的是/不难发现」，禁止连续使用「不是……而是……」「不仅……而且……」「既……又……」句式。
+3. 段落像真人：每段 1–3 句，平均句长 20 字左右；长段和单句成段交错，不要每段都三句、连续三段等长；**哪有人说话一段一大段？禁止五句以上的大段和连续 bullet 清单**，一段只推进一个点。
+4. 禁止空泛词：赋能、抓手、闭环、护城河、极大提升、显著优化、未来可期、一文讲透、深度解析、多维度、全方位；少用加粗、排比、对偶和感叹号。
+5. 不要编造亲测经历；没有实测的地方写明「示例/按环境核对」，但把已知的真实工程细节写具体：输入、动作、输出、失败信息、限制和验证方法。
+6. 结尾留一个具体的选择或未解决问题，不要问「你怎么看」，不要写「希望对你有帮助」或强行升华。
+7. 正文不要以一级标题开头；代码块要完整可复制，不把伪代码冒充真实运行结果；标题只写一个窄题，不要带「System 404」「Harbor 内容工作室」之类前缀。
+8. 摘要两句话以内，只陈述素材确认过的事实，不要把推测写成已证实结论；不要用「本文介绍/本文分享/本文将」。
 {f"流量复盘约束（来自最近三平台真实数据，只用于决定选题角度和标题，不要照抄进正文）：{guidance}" if guidance else ""}
 日期参考：{date}。只写这一篇，不要输出解释或写作计划。"""
 
