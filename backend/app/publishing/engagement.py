@@ -289,10 +289,14 @@ def _short_article_comment(user_id: str, title: str, excerpt: str = "", *, platf
     low = (title + excerpt).lower()
     if any(word in low for word in ("sqlite", "数据库")):
         return "这个排查顺序挺实用，回头照着复现一下。"
+    if any(word in low for word in ("进程", "fork", "pcb", "僵尸", "孤儿")):
+        return "fork 两个返回值那段讲明白了，僵尸和孤儿进程也区分得清楚。"
+    if any(word in low for word in ("系统调用", "冯诺依曼", "操作系统")):
+        return "从冯诺依曼到系统调用这部分串得挺清楚，配图也直观。"
     if any(word in low for word in ("agent", "mcp", "模型")):
         return "这个思路可以，回头拿我的场景试一下。"
     if any(word in low for word in ("arp", "linux", "网络", "mtu")):
-        return "链路这段讲得挺清楚，ARP 缓存那节也补上了。"
+        return "ARP 缓存那节补上了，MTU 分片和 1460 的换算讲得也清楚。"
     return "看完了，第二步那个细节挺关键。"
 
 
@@ -621,7 +625,7 @@ def _extract_csdn_article_links(text: str, *, limit: int = 2) -> list[str]:
     return links
 
 
-def _triple_csdn_article(user_id: str, page: Any, url: str, *, dry_run: bool = False) -> dict[str, Any]:
+def _triple_csdn_article(user_id: str, page: Any, url: str, *, dry_run: bool = False, comment_text: str | None = None) -> dict[str, Any]:
     """Like + collect + short comment on one CSDN article with readback checks."""
     result: dict[str, Any] = {"url": url}
     if dry_run:
@@ -668,18 +672,23 @@ def _triple_csdn_article(user_id: str, page: Any, url: str, *, dry_run: bool = F
         content_el = page.locator("#content_views").first
         if content_el.count():
             excerpt = " ".join(content_el.inner_text().split())[:500]
-        comment = _short_article_comment(user_id, title, excerpt, platform="csdn")
+        comment = comment_text or _short_article_comment(user_id, title, excerpt, platform="csdn")
         if not comment:
             result["comment"] = {"status": "skipped_no_comment_text"}
         else:
             trigger = page.locator(".tool-item-comment .go-side-comment").first
-            if trigger.count():
-                trigger.click(timeout=3000)
-                page.wait_for_timeout(1600)
             box = page.locator("#comment_content").first
-            if not box.count():
+            for _ in range(2):
+                if box.count() and box.is_visible():
+                    break
+                if trigger.count():
+                    trigger.evaluate("e => e.click()")
+                    page.wait_for_timeout(1500)
+                box = page.locator("#comment_content").first
+            if not box.count() or not box.is_visible():
                 result["comment"] = {"status": "no_box", "text": comment}
             else:
+                box.click(timeout=3000)
                 box.fill(comment)
                 page.wait_for_timeout(300)
                 submit = page.locator("input.btn-comment-input, input.btn-comment[type=submit]").first
@@ -783,7 +792,7 @@ def _csdn_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[st
                 elif like_ok and collect_ok:
                     reply = "看了，赞+藏了。" if count == 1 else f"看了，{count}篇都赞+藏了。"
                 else:
-                    reply = _csdn_dm_reply_text(user_id, text)
+                    reply = _pick_variant(("收到，晚点回访。", "好，稍后回访。", "收到，晚点去看看。"), text)
             else:
                 reply = _csdn_dm_reply_text(user_id, text)
             if not reply:
@@ -984,7 +993,7 @@ def _cnblogs_reply_recent_comments(user_id: str, page: Any, *, dry_run: bool = F
     rows = page.evaluate(
         """() => Array.from(document.querySelectorAll("tr")).map(tr => {
             const a = tr.querySelector("a");
-            return {text: (tr.innerText || "").trim().replace(/\s+/g, " "), href: a ? a.href : null};
+            return {text: (tr.innerText || "").trim().split(String.fromCharCode(10)).join(" ").replace(/[ \t]+/g, " "), href: a ? a.href : null};
         }).filter(x => x.href && x.href.includes("/item/") && x.text.includes("[博客评论通知]"))"""
     )
     if not rows:
