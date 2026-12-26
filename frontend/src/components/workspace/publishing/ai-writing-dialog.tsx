@@ -479,9 +479,11 @@ export function PublishingAiWritingDialog({
                   })}
                 </div>
 
-                <p className="text-[13px] leading-5 text-[var(--harbor-muted-fg)]">
-                  {pt.aiBatchBackgroundHint}
-                </p>
+                {batch.status === "running" ? (
+                  <p className="text-[13px] leading-5 text-[var(--harbor-muted-fg)]">
+                    {pt.aiBatchBackgroundHint}
+                  </p>
+                ) : null}
 
                 {batch.status !== "running" ? (
                   <div className="flex justify-end">
