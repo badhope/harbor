@@ -319,3 +319,31 @@ Harbor scheduled task and writes a per-day state so repeated triggers skip.
   articles (titles/summaries); remaining `bottom_30d` entries stay in the weekly
   review queue. Full-body rewrites remain a separate follow-up when metadata
   changes alone do not lift traffic.
+
+## Human-style replies and remaining interaction migrations (2026-12-27)
+
+- All DM/comment generation now goes through `_sanitize_generated_reply`:
+  one short sentence, at most 42–46 Chinese characters, no links, no greetings,
+  no self-intro, no "看到你的留言/刚读了/欢迎回关/～", no prompt echoes, and no
+  cut-off endings. Fallbacks are short concrete lines such as `收到，回访了。`.
+- Juejin engagement now also posts one short comment (`_short_article_comment`)
+  on a recommended article: `.rich-input` + `.submit-btn` (clicked with JS since
+  the tooltip wrapper intercepts pointer events), then verifies the comment text
+  on the page. 沸点 snippets were shortened to one casual engineering sentence.
+- CSDN private-message handling now extracts article links from mutual-like
+  messages and calls `_triple_csdn_article` (like `#is-like`, collect
+  `#blog_detail_zk_collection`, side comment `#comment_content`). CSDN currently
+  raises a slider captcha (`请完成安全验证`) on the first like/comment action in
+  this session; the flow detects it, stops instead of claiming success, and sends
+  a truthful short reply (`收到，晚点回访。`). The code is ready for sessions
+  without captcha, but CSDN triple is not yet verified end-to-end because of it.
+- CNBlogs `comment_reply` reads own-post comment notifications from
+  `msg.cnblogs.com/inbox`, opens the article anchor, skips comments already
+  answered with `@name`, and otherwise replies via `#tbCommentBody` with a short
+  line. Latest notifications were already answered, so the run reported
+  `already_replied` twice; the reply path is implemented behind that guard.
+- Article prompts (`assist.py`, `daily.py`) and `automation_style.py` now enforce
+  1–3 sentence paragraphs, mixed short/long paragraphs, no AI filler words,
+  no balanced slogans, no multi-link long DM templates, and titles without
+  `System 404` / `Harbor 内容工作室` prefixes. Two bad CSDN titles were fixed:
+  `173105876` and `173106147`.
