@@ -118,6 +118,13 @@
 - [x] 幂等与验证：每日状态落盘，已完成时段自动跳过，预检或发布失败不自动重试；新增 `tests/test_publishing_daily.py`，发布中枢全套后端测试 54 passed，ruff 通过。
 - [x] 线上部署与验收（2026-12-26）：v0.4.0（`06fa3d7`）已部署到上海机 `/opt/harbor`，上传 Noto Sans CJK 粗体/常规字体并重启 `harbor.service`；服务器配置注册 `publishing_daily_run`。线上 Harbor 创建 6 个定时任务（Asia/Shanghai）：博客园 16:40、掘金 12:30/13:10、CSDN 20:35/20:55/21:15；临时干跑任务实测调度器调用工具成功，CSDN 教程任务手动触发真实发布成功（文章 `173104152`，因平台“审核中”回读记为 `published_unverified`，公开页 HTTP 200），其余时段按 cron 自动执行且日内状态幂等。豆包助手 3 个旧发布定时任务已删除，其余 4 个无关任务保留；签到/评论/点赞/沸点等互动动作尚未迁移，需后续单独接入。
 
+## Phase 12：流量复盘、强模型与互动迁移（v0.5.0，2026-12-26）
+
+- [x] 三平台流量采集与周报：新增 `analytics.py` 与 `publishing_weekly_review` 工具，使用已保存会话读取博客园 135 篇、CSDN 779 篇、掘金 178 篇的阅读/点赞/评论/收藏与掘金展现数据；周报保存 `publishing/analytics/reports/{date}.md` 并写 `latest.json` 指导每日写作。实测：7 天成熟文中位 博客园 32.5（-7.1%）、CSDN 375.5（+2.9%）、掘金 25（-55.8%，近 2 篇 48h 展现中位 12）；掘金自动降为每天 1 篇。已创建每周日 21:30 的「每周三平台流量复盘」Harbor 定时任务。
+- [x] 写作模型升级：写作助手支持 `HARBOR_PUBLISHING_MODELS` 优先队列（最多 6 次回退），服务器与本地新增 GLM-5.3、Kimi K4、DeepSeek V4、DeepSeek R2、Qwen3.8 27B、GLM-5.3 Flash 六个 Astra 免费强模型；实测 metadata 由 `xingji-glm-5.3` 一次成功、5.0s。
+- [x] 选题与标题按流量重构：每日选题库从 Harbor 内部开发日志改为 MCP/Ollama/DeepSeek API/Dify RAG/SSE/SQLite WAL/SSRF/MCP OAuth 等有搜索需求的方向；标题约束前 15 字出现搜索词，每日提示注入最新流量复盘约束；新增 `test_publishing_analytics.py`，相关测试 21 passed。
+- [~] 互动迁移：新增 `publishing_engage_run` 与 `publishing_resource_pack` 工具并注册；已建 4 个互动/周报定时任务和 1 个 CSDN 资源包任务（Harbor 共 11 个定时任务）。实测掘金真实执行：已签到、回关、点赞 2 篇、沸点发布成功；CSDN 流量券已真实使用 1 张，评论无提问时安全跳过，粉丝页巡检；博客园评论/消息巡检与有提问时的消息回复已接。**尚未完全迁移**：CSDN 资源包自动上传仍为 `clicked_unverified`（包已生成校验，提交表单的分类/标签未过），掘金/CSDN 私信自动回复、博客园主动评论尚未自动化，这些不计入已完成。
+
 ## 验收边界
 
 - 开发期验证：后端单测与目标测试、前端类型检查/ESLint/构建、真实登录的本地接口与浏览器冒烟（含本机假 MetaWeblog 服务）。
