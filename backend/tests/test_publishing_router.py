@@ -14,7 +14,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.gateway.authz import AuthContext, Permissions
 from app.gateway.routers import publishing
-from app.publishing import assist, assist_usage, cnblogs
+from app.publishing import assist, assist_batches, assist_usage, cnblogs
 from app.publishing.store import publishing_user_root
 from harbor.config import paths as paths_module
 from harbor.config.paths import Paths
@@ -782,6 +782,88 @@ def test_assist_stream_endpoint_returns_ndjson_events_and_checks_permission(
     denied = client.post(
         "/api/publishing/assist/stream",
         json={"action": "polish", "content_md": "原始足够长的正文内容。"},
+        headers=_headers(permissions="publishing:read"),
+    )
+    assert denied.status_code == 403
+
+
+def test_assist_batch_routes_create_poll_and_validate(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    sample_batch = {
+        "id": "a" * 32,
+        "status": "running",
+        "platform": "cnblogs",
+        "instructions": "简短一点",
+        "topics": ["选题一", "选题二"],
+        "items": [
+            {"index": 0, "topic": "选题一", "status": "pending", "draft_id": None,
+             "title": "", "error": "", "started_at": None, "finished_at": None},
+            {"index": 1, "topic": "选题二", "status": "pending", "draft_id": None,
+             "title": "", "error": "", "started_at": None, "finished_at": None},
+        ],
+        "created_at": "2026-12-26T00:00:00Z",
+        "updated_at": "2026-12-26T00:00:00Z",
+        "error": "",
+    }
+    started: list[tuple[str, str]] = []
+
+    def fake_create(user_id: str, *, platform: str, instructions: str, topics: list[str]) -> dict[str, Any]:
+        assert user_id == "user-a"
+        assert platform == "cnblogs"
+        assert instructions == "简短一点"
+        assert topics == ["选题一", "选题二"]
+        return sample_batch
+
+    monkeypatch.setattr(assist_batches, "create_batch", fake_create)
+    monkeypatch.setattr(assist_batches, "start_batch_task", lambda user_id, batch_id: started.append((user_id, batch_id)))
+    created = client.post(
+        "/api/publishing/assist/batches",
+        json={"platform": "cnblogs", "instructions": "简短一点", "topics": [" 选题一 ", "选题一", "选题二"]},
+        headers=_headers(),
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["status"] == "running"
+    assert body["generated_draft_ids"] == []
+    assert started == [("user-a", "a" * 32)]
+
+    finished = {
+        **sample_batch,
+        "status": "completed",
+        "items": [
+            {**sample_batch["items"][0], "status": "completed", "draft_id": "b" * 32, "title": "生成标题一"},
+            {**sample_batch["items"][1], "status": "completed", "draft_id": "c" * 32, "title": "生成标题二"},
+        ],
+    }
+    monkeypatch.setattr(assist_batches, "get_batch", lambda user_id, batch_id: finished if batch_id == "a" * 32 else None)
+    monkeypatch.setattr(assist_batches, "get_latest_batch", lambda user_id: finished)
+    polled = client.get(f"/api/publishing/assist/batches/{'a' * 32}", headers=_headers(permissions="publishing:read"))
+    assert polled.status_code == 200
+    assert polled.json()["status"] == "completed"
+    assert polled.json()["generated_draft_ids"] == ["b" * 32, "c" * 32]
+    latest = client.get("/api/publishing/assist/batches/latest", headers=_headers(permissions="publishing:read"))
+    assert latest.status_code == 200
+    assert latest.json()["id"] == "a" * 32
+    assert client.get("/api/publishing/assist/batches/latest", headers=_headers()).json()["id"] == "a" * 32
+    missing = client.get(f"/api/publishing/assist/batches/{'d' * 32}", headers=_headers())
+    assert missing.status_code == 404
+
+    too_many = client.post(
+        "/api/publishing/assist/batches",
+        json={"topics": ["1", "2", "3", "4", "5"]},
+        headers=_headers(),
+    )
+    assert too_many.status_code == 422
+    blank = client.post(
+        "/api/publishing/assist/batches",
+        json={"topics": [" ", ""]},
+        headers=_headers(),
+    )
+    assert blank.status_code == 422
+    denied = client.post(
+        "/api/publishing/assist/batches",
+        json={"topics": ["选题一"]},
         headers=_headers(permissions="publishing:read"),
     )
     assert denied.status_code == 403

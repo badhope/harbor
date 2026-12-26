@@ -16,10 +16,17 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/core/i18n/hooks";
-import { assistPublishingDraftStream, fetchPublishingAssistUsage } from "@/core/publishing/api";
+import {
+  assistPublishingDraftStream,
+  createPublishingAssistBatch,
+  fetchLatestPublishingAssistBatch,
+  fetchPublishingAssistBatch,
+  fetchPublishingAssistUsage,
+} from "@/core/publishing/api";
 import { formatTokenCount } from "@/core/publishing/format";
 import type {
   PublishingAssistAction,
+  PublishingAssistBatchStatus,
   PublishingAssistResult,
 } from "@/core/publishing/types";
 
@@ -30,7 +37,23 @@ export interface PublishingAiApplyPatch {
   tags?: string[];
 }
 
-const ACTIONS: PublishingAssistAction[] = ["draft", "polish", "metadata"];
+type DialogAction = PublishingAssistAction | "batch";
+
+const ACTIONS: DialogAction[] = ["draft", "polish", "metadata", "batch"];
+
+function parseBatchTopics(value: string): string[] {
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of value.split(/\n/)) {
+    const item = raw.replace(/\s+/g, " ").trim();
+    if (!item) continue;
+    const key = item.toLocaleLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(item);
+  }
+  return result;
+}
 
 export function PublishingAiWritingDialog({
   open,
@@ -42,6 +65,7 @@ export function PublishingAiWritingDialog({
   contentMd,
   tags,
   onApply,
+  onOpenDraft,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -52,6 +76,7 @@ export function PublishingAiWritingDialog({
   contentMd: string;
   tags: string[];
   onApply: (patch: PublishingAiApplyPatch) => void;
+  onOpenDraft?: (draftId: string) => void;
 }) {
   const { t } = useI18n();
   const pt = t.publishing;
@@ -63,8 +88,10 @@ export function PublishingAiWritingDialog({
     staleTime: 0,
   });
   const usage = usageQuery.data;
-  const [action, setAction] = useState<PublishingAssistAction>("draft");
+  const [action, setAction] = useState<DialogAction>("draft");
   const [instructions, setInstructions] = useState("");
+  const [batchTopics, setBatchTopics] = useState("");
+  const [batchId, setBatchId] = useState<string | null>(null);
   const [result, setResult] = useState<PublishingAssistResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -73,41 +100,82 @@ export function PublishingAiWritingDialog({
   const [editingBrief, setEditingBrief] = useState(true);
   const requestIdRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  const handledBatchRef = useRef<string | null>(null);
+  const latestBatchQuery = useQuery({
+    queryKey: ["publishing", "assist-batch-latest"],
+    queryFn: fetchLatestPublishingAssistBatch,
+    enabled: open,
+    staleTime: 0,
+  });
+  const batchQuery = useQuery({
+    queryKey: ["publishing", "assist-batch", batchId],
+    queryFn: () => fetchPublishingAssistBatch(batchId!),
+    enabled: Boolean(batchId),
+    refetchInterval: (query) =>
+      query.state.data?.status === "running" ? 1500 : false,
+  });
+  const batch = batchQuery.data ?? null;
+
+  useEffect(() => {
+    if (!open || batchId) return;
+    const latest = latestBatchQuery.data;
+    if (latest?.status === "running") {
+      setAction("batch");
+      setBatchId(latest.id);
+      setBatchTopics(latest.topics.join("\n"));
+      setInstructions(latest.instructions);
+      setEditingBrief(false);
+      queryClient.setQueryData(["publishing", "assist-batch", latest.id], latest);
+    }
+  }, [open, batchId, latestBatchQuery.data, queryClient]);
+
+  useEffect(() => {
+    if (!batch || batch.status === "running") return;
+    if (handledBatchRef.current === batch.id) return;
+    handledBatchRef.current = batch.id;
+    void queryClient.invalidateQueries({ queryKey: ["publishing", "drafts"] });
+    void queryClient.invalidateQueries({ queryKey: ["publishing", "assist-usage"] });
+  }, [batch, queryClient]);
 
   useEffect(() => {
     if (open) return;
     requestIdRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
-    setAction("draft");
-    setInstructions("");
-    setResult(null);
-    setError(null);
     setLoading(false);
     setStreamText("");
     setAttemptLabel("");
     setEditingBrief(true);
-  }, [open]);
+    if (!batchId) {
+      setAction("draft");
+      setInstructions("");
+      setResult(null);
+      setError(null);
+    }
+  }, [open, batchId]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  const actionLabels: Record<PublishingAssistAction, string> = {
+  const actionLabels: Record<DialogAction, string> = {
     draft: pt.aiActionDraft,
     polish: pt.aiActionPolish,
     metadata: pt.aiActionMetadata,
+    batch: pt.aiActionBatch,
   };
-  const actionHints: Record<PublishingAssistAction, string> = {
+  const actionHints: Record<DialogAction, string> = {
     draft: pt.aiActionDraftHint,
     polish: pt.aiActionPolishHint,
     metadata: pt.aiActionMetadataHint,
+    batch: pt.aiActionBatchHint,
   };
   const instructionPlaceholders: Record<PublishingAssistAction, string> = {
     draft: pt.aiInstructionsPlaceholderDraft,
     polish: pt.aiInstructionsPlaceholderPolish,
     metadata: pt.aiInstructionsPlaceholderMetadata,
   };
+  const parsedBatchTopics = parseBatchTopics(batchTopics);
 
-  function changeAction(next: PublishingAssistAction) {
+  function changeAction(next: DialogAction) {
     if (next === action || loading) return;
     setAction(next);
     setResult(null);
@@ -128,6 +196,7 @@ export function PublishingAiWritingDialog({
   }
 
   async function generate() {
+    if (action === "batch") return;
     const requestId = ++requestIdRef.current;
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -188,6 +257,68 @@ export function PublishingAiWritingDialog({
     }
   }
 
+  async function startBatch() {
+    const topics = parseBatchTopics(batchTopics);
+    if (topics.length === 0) {
+      setError(pt.aiBatchEmptyError);
+      setEditingBrief(true);
+      return;
+    }
+    if (topics.length > 4) {
+      setError(pt.aiBatchLimitError);
+      setEditingBrief(true);
+      return;
+    }
+    const requestId = ++requestIdRef.current;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setStreamText("");
+    setAttemptLabel("");
+    setEditingBrief(false);
+    try {
+      const created = await createPublishingAssistBatch({
+        platform,
+        instructions: instructions.trim(),
+        topics,
+      });
+      if (requestId !== requestIdRef.current) return;
+      handledBatchRef.current = null;
+      queryClient.setQueryData(["publishing", "assist-batch", created.id], created);
+      setBatchId(created.id);
+      setLoading(false);
+    } catch (err) {
+      if (requestId !== requestIdRef.current) return;
+      setError(err instanceof Error && err.message ? err.message : pt.aiErrorFallback);
+      setEditingBrief(true);
+    } finally {
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
+      void queryClient.invalidateQueries({ queryKey: ["publishing", "assist-batch-latest"] });
+    }
+  }
+
+  function resetBatch() {
+    setBatchId(null);
+    setResult(null);
+    setError(null);
+    setStreamText("");
+    setAttemptLabel("");
+    setEditingBrief(true);
+    handledBatchRef.current = null;
+    setAction("batch");
+  }
+
+  function handleOpenDraft(draftId: string) {
+    if (onOpenDraft) {
+      onOpenDraft(draftId);
+      onOpenChange(false);
+    }
+  }
+
   function applyResult() {
     if (!result) return;
     const patch: PublishingAiApplyPatch = {};
@@ -198,6 +329,27 @@ export function PublishingAiWritingDialog({
     onApply(patch);
     onOpenChange(false);
   }
+
+  const batchStatusLabels: Record<PublishingAssistBatchStatus, string> = {
+    running: pt.aiBatchStatusRunning,
+    completed: pt.aiBatchStatusCompleted,
+    partial: pt.aiBatchStatusPartial,
+    failed: pt.aiBatchStatusFailed,
+  };
+  const batchDoneCount = batch
+    ? batch.items.filter((item) => item.status === "completed" || item.status === "failed").length
+    : 0;
+  const batchTotal = batch?.items.length ?? 0;
+  const batchProgress = batchTotal > 0 ? Math.round((batchDoneCount / batchTotal) * 100) : 0;
+  const batchSummaryText =
+    action === "batch"
+      ? parsedBatchTopics.length > 0
+        ? pt.aiBatchSummary(
+            parsedBatchTopics.length,
+            `${parsedBatchTopics.slice(0, 2).join("；")}${parsedBatchTopics.length > 2 ? "…" : ""}`,
+          )
+        : pt.aiActionBatchHint
+      : instructions.trim() || actionHints[action];
 
   const hasContentField = typeof result?.content_md === "string";
   const hasMetadataField =
@@ -234,6 +386,124 @@ export function PublishingAiWritingDialog({
         </DialogHeader>
 
         <div className="space-y-5 pt-1">
+          {batchId ? (
+            batch ? (
+              <div className="space-y-4 rounded-[22px] border border-[var(--harbor-accent)]/25 bg-[var(--harbor-accent-soft)]/45 p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-[18px] font-semibold text-[var(--harbor-ink)]">
+                      {pt.aiBatchTitle} · {platformName}
+                    </h3>
+                    <p className="mt-1 text-[14px] leading-6 text-[var(--harbor-muted-fg)]">
+                      {pt.aiBatchProgress(batchDoneCount, batchTotal)}
+                    </p>
+                  </div>
+                  <span
+                    className={
+                      batch.status === "completed"
+                        ? "rounded-full border border-[var(--harbor-accent)]/30 bg-[var(--harbor-accent-soft)] px-3 py-1.5 text-[13px] font-medium text-[var(--harbor-accent-strong)]"
+                        : batch.status === "failed"
+                          ? "rounded-full border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-[13px] font-medium text-destructive"
+                          : "rounded-full border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)] px-3 py-1.5 text-[13px] font-medium text-[var(--harbor-text-soft)]"
+                    }
+                  >
+                    {batchStatusLabels[batch.status]}
+                  </span>
+                </div>
+
+                {batch.status === "running" ? (
+                  <div className="h-2.5 overflow-hidden rounded-full bg-[var(--harbor-border)]">
+                    <span
+                      className="block h-full rounded-full bg-[var(--harbor-accent)] transition-all"
+                      style={{ width: `${Math.max(4, batchProgress)}%` }}
+                    />
+                  </div>
+                ) : null}
+
+                {batch.error ? (
+                  <p className="rounded-[14px] border border-[#c7a86a]/35 bg-[#c7a86a]/10 px-4 py-2.5 text-[14px] leading-6 text-[#765a24]">
+                    {batch.error}
+                  </p>
+                ) : null}
+
+                <div className="space-y-2.5">
+                  {batch.items.map((item) => {
+                    const statusText =
+                      item.status === "completed"
+                        ? pt.aiBatchItemCompleted
+                        : item.status === "running"
+                          ? pt.aiBatchItemRunning
+                          : item.status === "failed"
+                            ? pt.aiBatchItemFailed
+                            : pt.aiBatchItemPending;
+                    return (
+                      <div
+                        key={item.index}
+                        className="flex flex-col gap-3 rounded-[16px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-[15px] leading-6 font-medium text-[var(--harbor-ink)]">
+                            {item.topic}
+                          </p>
+                          <p className="mt-1 text-[13px] leading-5 text-[var(--harbor-muted-fg)]">
+                            {item.status === "completed" && item.title
+                              ? `${statusText} · ${item.title}`
+                              : statusText}
+                          </p>
+                          {item.status === "failed" && item.error ? (
+                            <p className="mt-1 text-[13px] leading-5 break-words text-destructive">
+                              {item.error}
+                            </p>
+                          ) : null}
+                        </div>
+                        {item.status === "completed" && item.draft_id ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => handleOpenDraft(item.draft_id!)}
+                            disabled={!onOpenDraft}
+                            className="h-10 shrink-0 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
+                          >
+                            {pt.aiBatchOpenDraft}
+                          </Button>
+                        ) : (
+                          <span className="inline-flex shrink-0 items-center gap-2 text-[13px] text-[var(--harbor-muted-fg)]">
+                            {item.status === "running" ? (
+                              <Loader2 className="size-4 animate-spin text-[var(--harbor-accent-strong)]" />
+                            ) : null}
+                            {statusText}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <p className="text-[13px] leading-5 text-[var(--harbor-muted-fg)]">
+                  {pt.aiBatchBackgroundHint}
+                </p>
+
+                {batch.status !== "running" ? (
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={resetBatch}
+                      className="h-11 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-5 text-[15px] shadow-none"
+                    >
+                      {pt.aiBatchAgain}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <div className="flex items-center gap-3 rounded-[22px] border border-[var(--harbor-accent)]/25 bg-[var(--harbor-accent-soft)]/45 p-5 text-[15px] text-[var(--harbor-accent-strong)]">
+                <Loader2 className="size-[18px] animate-spin" />
+                {pt.aiBatchCreating}
+              </div>
+            )
+          ) : (
+            <>
           {(loading || result) && !editingBrief ? (
             <div className="flex flex-col gap-3 rounded-[18px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)]/70 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
@@ -241,7 +511,7 @@ export function PublishingAiWritingDialog({
                   {actionLabels[action]} · {platformName}
                 </p>
                 <p className="mt-1 line-clamp-2 text-[15px] leading-7 text-[var(--harbor-ink)]">
-                  {instructions.trim() || actionHints[action]}
+                  {batchSummaryText}
                 </p>
               </div>
               <Button
@@ -283,24 +553,76 @@ export function PublishingAiWritingDialog({
             </p>
           </div>
 
-          <div className="space-y-2.5">
-            <label
-              htmlFor="publishing-ai-instructions"
-              className="block text-[16px] font-medium text-[var(--harbor-ink)]"
-            >
-              {pt.aiInstructionsLabel}
-            </label>
-            <Textarea
-              id="publishing-ai-instructions"
-              value={instructions}
-              onChange={(event) => setInstructions(event.target.value)}
-              placeholder={instructionPlaceholders[action]}
-              rows={4}
-              maxLength={2000}
-              disabled={loading}
-              className="min-h-[128px] rounded-[16px] border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 py-3 text-[16px] leading-8 shadow-none"
-            />
-          </div>
+          {action === "batch" ? (
+            <>
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="publishing-ai-batch-topics"
+                    className="block text-[16px] font-medium text-[var(--harbor-ink)]"
+                  >
+                    {pt.aiBatchTopicsLabel}
+                  </label>
+                  <span
+                    className={
+                      parsedBatchTopics.length > 4
+                        ? "text-[13px] font-medium text-destructive"
+                        : "text-[13px] text-[var(--harbor-muted-fg)]"
+                    }
+                  >
+                    {pt.aiBatchTopicCount(parsedBatchTopics.length, 4)}
+                  </span>
+                </div>
+                <Textarea
+                  id="publishing-ai-batch-topics"
+                  value={batchTopics}
+                  onChange={(event) => setBatchTopics(event.target.value)}
+                  placeholder={pt.aiBatchTopicsPlaceholder}
+                  rows={5}
+                  maxLength={1000}
+                  disabled={loading}
+                  className="min-h-[150px] rounded-[16px] border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 py-3 text-[16px] leading-8 shadow-none"
+                />
+              </div>
+              <div className="space-y-2.5">
+                <label
+                  htmlFor="publishing-ai-instructions"
+                  className="block text-[16px] font-medium text-[var(--harbor-ink)]"
+                >
+                  {pt.aiBatchSharedLabel}
+                </label>
+                <Textarea
+                  id="publishing-ai-instructions"
+                  value={instructions}
+                  onChange={(event) => setInstructions(event.target.value)}
+                  placeholder={pt.aiBatchSharedPlaceholder}
+                  rows={3}
+                  maxLength={2000}
+                  disabled={loading}
+                  className="min-h-[110px] rounded-[16px] border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 py-3 text-[16px] leading-8 shadow-none"
+                />
+              </div>
+            </>
+          ) : (
+            <div className="space-y-2.5">
+              <label
+                htmlFor="publishing-ai-instructions"
+                className="block text-[16px] font-medium text-[var(--harbor-ink)]"
+              >
+                {pt.aiInstructionsLabel}
+              </label>
+              <Textarea
+                id="publishing-ai-instructions"
+                value={instructions}
+                onChange={(event) => setInstructions(event.target.value)}
+                placeholder={instructionPlaceholders[action]}
+                rows={4}
+                maxLength={2000}
+                disabled={loading}
+                className="min-h-[128px] rounded-[16px] border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 py-3 text-[16px] leading-8 shadow-none"
+              />
+            </div>
+          )}
             </>
           )}
 
@@ -334,7 +656,11 @@ export function PublishingAiWritingDialog({
                 />
               ) : (
                 <p className="text-[14px] leading-7 text-[var(--harbor-muted-fg)]">
-                  {action === "metadata" ? pt.aiStreamingMetadataHint : pt.aiStreamingHint}
+                  {action === "batch"
+                    ? pt.aiBatchCreating
+                    : action === "metadata"
+                      ? pt.aiStreamingMetadataHint
+                      : pt.aiStreamingHint}
                 </p>
               )}
             </div>
@@ -450,11 +776,13 @@ export function PublishingAiWritingDialog({
               </p>
             </div>
           ) : null}
+            </>
+          )}
         </div>
 
         <DialogFooter
           className={
-            result
+            result || batchId
               ? "gap-3 pt-2 sm:justify-start"
               : "gap-3 pt-2 sm:justify-between"
           }
@@ -466,16 +794,16 @@ export function PublishingAiWritingDialog({
             className="h-12 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-6 text-[15px] shadow-none"
           >
             {loading ? <Square className="size-4" /> : null}
-            {loading ? pt.aiStop : result ? pt.close : pt.aiCancel}
+            {loading ? pt.aiStop : result || batchId ? pt.close : pt.aiCancel}
           </Button>
-          {result || loading ? null : (
+          {result || loading || batchId ? null : (
             <Button
               type="button"
-              onClick={() => void generate()}
+              onClick={() => void (action === "batch" ? startBatch() : generate())}
               className="h-12 rounded-full bg-[var(--harbor-cta)] px-7 text-[16px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)]"
             >
               <Sparkles className="size-[18px]" />
-              {pt.aiGenerate}
+              {action === "batch" ? pt.aiBatchStart : pt.aiGenerate}
             </Button>
           )}
         </DialogFooter>

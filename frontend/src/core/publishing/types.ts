@@ -227,6 +227,39 @@ export interface PublishingAssistResult {
   attempts: number;
 }
 
+export type PublishingAssistBatchStatus = "running" | "completed" | "partial" | "failed";
+export type PublishingAssistBatchItemStatus = "pending" | "running" | "completed" | "failed";
+
+export interface PublishingAssistBatchItem {
+  index: number;
+  topic: string;
+  status: PublishingAssistBatchItemStatus;
+  draft_id?: string | null;
+  title?: string;
+  error?: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+}
+
+export interface PublishingAssistBatch {
+  id: string;
+  status: PublishingAssistBatchStatus;
+  platform: string;
+  instructions: string;
+  topics: string[];
+  items: PublishingAssistBatchItem[];
+  generated_draft_ids: string[];
+  created_at: string;
+  updated_at: string;
+  error?: string;
+}
+
+export interface PublishingAssistBatchInput {
+  platform: string;
+  instructions: string;
+  topics: string[];
+}
+
 export type PublishingAssistStreamEvent =
   | {
       type: "attempt";

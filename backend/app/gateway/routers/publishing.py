@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.gateway.authz import require_permission
 from app.gateway.persistent_writes import run_drained_write
-from app.publishing import assist, assist_usage, cnblogs, registry
+from app.publishing import assist, assist_batches, assist_usage, cnblogs, registry
 from app.publishing import profile as publishing_profile
 from app.publishing.adapters.base import PlatformError
 from app.publishing.store import (
@@ -201,6 +201,61 @@ class AssistUsageResponse(BaseModel):
     daily: list[AssistDailyUsage]
     models: list[AssistModelUsage]
     recent: list[AssistRecentUsage]
+
+
+class AssistBatchCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    platform: str = Field(default="cnblogs", max_length=32)
+    instructions: str = Field(default="", max_length=2000)
+    topics: list[str] = Field(min_length=1, max_length=assist_batches.MAX_BATCH_TOPICS)
+
+    @field_validator("topics")
+    @classmethod
+    def _validate_topics(cls, values: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for raw in values:
+            item = " ".join(str(raw or "").split()).strip()
+            if not item:
+                continue
+            if len(item) > 200:
+                raise ValueError("单个选题不能超过 200 字")
+            key = item.casefold()
+            if key in seen:
+                continue
+            seen.add(key)
+            cleaned.append(item)
+        if not cleaned:
+            raise ValueError("请至少填写一个选题")
+        if len(cleaned) > assist_batches.MAX_BATCH_TOPICS:
+            raise ValueError(f"最多支持 {assist_batches.MAX_BATCH_TOPICS} 个选题")
+        return cleaned
+
+
+class AssistBatchItemResponse(BaseModel):
+    index: int
+    topic: str
+    status: str
+    draft_id: str | None = None
+    title: str = ""
+    error: str = ""
+    started_at: str | None = None
+    finished_at: str | None = None
+
+
+class AssistBatchResponse(BaseModel):
+    id: str
+    status: str
+    platform: str
+    instructions: str
+    topics: list[str]
+    items: list[AssistBatchItemResponse]
+    generated_draft_ids: list[str] = Field(default_factory=list)
+    created_at: str
+    updated_at: str
+    error: str = ""
+
 
 
 class DraftFields(BaseModel):
@@ -681,6 +736,55 @@ async def assist_writing_stream(request: Request, payload: AssistRequest) -> Str
         media_type="application/x-ndjson",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+def _batch_public(batch: dict[str, Any]) -> dict[str, Any]:
+    return {
+        **batch,
+        "generated_draft_ids": [
+            str(item.get("draft_id"))
+            for item in (batch.get("items") or [])
+            if item.get("draft_id")
+        ],
+    }
+
+
+@router.post("/assist/batches", response_model=AssistBatchResponse, status_code=201)
+@require_permission("publishing", "write")
+async def create_assist_batch(
+    request: Request, payload: AssistBatchCreateRequest
+) -> AssistBatchResponse:
+    user_id = _user_id()
+    try:
+        batch = await asyncio.to_thread(
+            assist_batches.create_batch,
+            user_id,
+            platform=payload.platform,
+            instructions=payload.instructions,
+            topics=payload.topics,
+        )
+    except assist_batches.BatchConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    assist_batches.start_batch_task(user_id, str(batch["id"]))
+    return AssistBatchResponse(**_batch_public(batch))
+
+
+@router.get("/assist/batches/latest", response_model=AssistBatchResponse | None)
+@require_permission("publishing", "read")
+async def get_latest_assist_batch(request: Request) -> AssistBatchResponse | None:
+    batch = await asyncio.to_thread(assist_batches.get_latest_batch, _user_id())
+    return AssistBatchResponse(**_batch_public(batch)) if batch is not None else None
+
+
+@router.get("/assist/batches/{batch_id}", response_model=AssistBatchResponse)
+@require_permission("publishing", "read")
+async def get_assist_batch(request: Request, batch_id: str) -> AssistBatchResponse:
+    batch = await asyncio.to_thread(assist_batches.get_batch, _user_id(), batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="批量任务不存在")
+    return AssistBatchResponse(**_batch_public(batch))
 
 
 @router.get("/assist/usage", response_model=AssistUsageResponse)

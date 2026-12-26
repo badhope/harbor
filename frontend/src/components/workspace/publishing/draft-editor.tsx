@@ -224,6 +224,7 @@ export function PublishingDraftEditor({
   onOpenMedia,
   onStrictChange,
   onLoadOptions,
+  onOpenDraft,
 }: {
   state: DraftEditorState | null;
   revision?: number;
@@ -249,6 +250,7 @@ export function PublishingDraftEditor({
   onOpenMedia: () => void;
   onStrictChange: (value: boolean) => void;
   onLoadOptions: (silent?: boolean) => void;
+  onOpenDraft?: (draftId: string) => void;
 }) {
   const { t } = useI18n();
   const pt = t.publishing;
@@ -1401,6 +1403,7 @@ export function PublishingDraftEditor({
         summary={state.summary}
         contentMd={state.content_md}
         tags={splitList(state.tagsText)}
+        onOpenDraft={onOpenDraft}
         onApply={(patch) => {
           const next: Partial<DraftEditorState> = {};
           if (patch.title !== undefined) next.title = patch.title;

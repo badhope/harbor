@@ -102,6 +102,14 @@
 - [x] 前端流式消费：`assistPublishingDraftStream` 用 Fetch Reader 解析 NDJSON，支持 AbortSignal 取消；弹窗生成时折叠表单，显示当前模型、实时字数与正文预览，底部「停止生成」取消请求并恢复表单；成功后转为结果预览并刷新写作用量。
 - [x] 验证：后端新增增量 JSON 提取、draft 流式、polish 流式、模型中断回退、全部失败事件与 NDJSON 路由权限测试，共 31 passed；前端 ESLint / tsc / 生产构建通过；线上真实流式响应逐事件到达且 UI 可见实时预览、可停止生成；桌面与 390px 验收无横向溢出；更新 publishing 指南与项目记忆。
 
+
+## Phase 10：批量写稿编排（v0.3.0，2026-12-26）
+
+- [x] 批量任务存储与运行器：新增 `backend/app/publishing/assist_batches.py`，按用户将任务写入 `publishing/assist_batches/{id}.json`；支持最多 4 个选题、自动去重与 200 字长度限制；串行调用现有 `assist.generate_assist`（继承流式/非流式共用模型回退、画像、usage 记录），成功后将结果按平台默认字段通过 `create_draft` 保存为正式稿件并写入版本历史，单个选题失败不阻塞后续选题；状态 `running / completed / partial / failed`，进程重启后残留的 running 任务自动标记中断并给出原因。
+- [x] 批量任务接口：`POST /api/publishing/assist/batches`（201，`publishing:write`，同一用户已有运行中任务返回 409）、`GET /api/publishing/assist/batches/latest` 与 `GET /api/publishing/assist/batches/{batch_id}`（`publishing:read`）；返回逐项状态、生成稿件 ID、错误原因与进度。
+- [x] 前端批量写稿：AI 写作弹窗新增第四个动作「批量初稿」，支持每行一个选题（实时计数/最多 4 个）、共享写作要求、创建任务；任务面板展示状态、进度条、逐项结果与错误，已完成项提供「打开稿件」并自动切换到写稿台选中该稿；轮询任务直到终态，完成后自动刷新稿件列表与写作用量；关闭弹窗后任务在后台继续，重新打开会自动接续最近运行中的任务；支持「再写一批」。中英文文案同步。
+- [x] 验证：新增批量队列单元测试（去重/冲突/全成功顺序生成/部分失败保留成功稿/全失败/重启恢复）与路由测试（创建/轮询/最新/404/参数校验/权限），后端共 36 passed；前端 ESLint / tsc / 生产构建通过；线上真实运行 2 个选题批量任务，自动生成并保存 2 篇稿件，打开稿件/进度面板与 390px 移动端验收通过；更新 publishing 指南与项目记忆。
+
 ## 验收边界
 
 - 开发期验证：后端单测与目标测试、前端类型检查/ESLint/构建、真实登录的本地接口与浏览器冒烟（含本机假 MetaWeblog 服务）。

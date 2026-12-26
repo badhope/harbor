@@ -5,6 +5,8 @@ import { getBackendBaseURL } from "@/core/config";
 import type {
   Publication,
   PublishingAccount,
+  PublishingAssistBatch,
+  PublishingAssistBatchInput,
   PublishingAssistInput,
   PublishingAssistResult,
   PublishingAssistStreamEvent,
@@ -364,4 +366,30 @@ export async function assistPublishingDraftStream(
   if (!terminal) {
     throw new Error("生成连接中断，请重新尝试");
   }
+}
+
+export async function createPublishingAssistBatch(
+  payload: PublishingAssistBatchInput,
+): Promise<PublishingAssistBatch> {
+  const response = await fetch(publishingUrl("/assist/batches"), {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(payload),
+  });
+  return parseOrThrow(response, "创建批量写稿任务失败");
+}
+
+export async function fetchPublishingAssistBatch(
+  batchId: string,
+): Promise<PublishingAssistBatch> {
+  const response = await fetch(
+    publishingUrl(`/assist/batches/${encodeURIComponent(batchId)}`),
+  );
+  return parseOrThrow(response, "加载批量写稿任务失败");
+}
+
+export async function fetchLatestPublishingAssistBatch(): Promise<PublishingAssistBatch | null> {
+  const response = await fetch(publishingUrl("/assist/batches/latest"));
+  if (response.status === 204) return null;
+  return parseOrThrow(response, "加载最近批量写稿任务失败");
 }

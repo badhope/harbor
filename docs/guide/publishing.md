@@ -203,6 +203,25 @@ are not counted in the usage ledger. The original non-streaming
 `POST /api/publishing/assist` endpoint remains available for clients that do
 not need streaming.
 
+## Batch drafting
+
+The AI writing dialog's **Batch drafts** action accepts up to four topics
+(one per line) plus a shared brief. Creating a batch persists a job under
+`publishing/assist_batches/` and runs the topics sequentially in the
+background through the same model fallback chain, profile rules, streaming
+writer core and usage ledger as a single draft. Each successful topic is
+saved as a normal draft (with its first version snapshot) so it can be edited
+and published like any other draft; a failed topic records its error and does
+not stop the remaining topics. Batch statuses are `running`, `completed`,
+`partial` and `failed`; jobs left running by a Gateway restart are marked
+interrupted on next read. The dialog polls the job, shows per-topic status,
+and can open any completed draft directly in the studio; closing the dialog
+does not stop the background job.
+
+Endpoints: `POST /api/publishing/assist/batches` (`publishing:write`, one
+running batch per user), `GET /api/publishing/assist/batches/latest`, and
+`GET /api/publishing/assist/batches/{batch_id}` (`publishing:read`).
+
 ## AI writing usage
 
 Each generation is recorded per user in `publishing/assist_usage.json`:

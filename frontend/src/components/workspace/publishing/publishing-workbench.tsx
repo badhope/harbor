@@ -203,6 +203,23 @@ export function PublishingWorkbench() {
     setSelectedId(draft.id);
   }
 
+  async function handleOpenDraftById(draftId: string) {
+    if (dirty && form && form.id !== draftId) {
+      const saved = await saveCurrent();
+      if (!saved) return;
+    }
+    optionsRequestRef.current += 1;
+    setPublishError(null);
+    setPreflight(null);
+    setOptions(null);
+    setLoadingOptions(false);
+    setSelectedId(draftId);
+    setActiveTab("studio");
+    window.sessionStorage.setItem("harbor-publishing-tab", "studio");
+    void queryClient.invalidateQueries({ queryKey: ["publishing", "draft", draftId] });
+    invalidateDrafts();
+  }
+
   async function handleCreate() {
     if (creating) return;
     if (dirty && form) {
@@ -651,6 +668,7 @@ export function PublishingWorkbench() {
               setPreflight(null);
             }}
             onLoadOptions={(silent) => void handleLoadOptions(silent)}
+            onOpenDraft={(draftId) => void handleOpenDraftById(draftId)}
           />
         </div>
       ) : null}
