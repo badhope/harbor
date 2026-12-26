@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -15,7 +16,8 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/core/i18n/hooks";
-import { assistPublishingDraft } from "@/core/publishing/api";
+import { assistPublishingDraft, fetchPublishingAssistUsage } from "@/core/publishing/api";
+import { formatTokenCount } from "@/core/publishing/format";
 import type {
   PublishingAssistAction,
   PublishingAssistResult,
@@ -53,6 +55,14 @@ export function PublishingAiWritingDialog({
 }) {
   const { t } = useI18n();
   const pt = t.publishing;
+  const queryClient = useQueryClient();
+  const usageQuery = useQuery({
+    queryKey: ["publishing", "assist-usage"],
+    queryFn: fetchPublishingAssistUsage,
+    enabled: open,
+    staleTime: 0,
+  });
+  const usage = usageQuery.data;
   const [action, setAction] = useState<PublishingAssistAction>("draft");
   const [instructions, setInstructions] = useState("");
   const [result, setResult] = useState<PublishingAssistResult | null>(null);
@@ -121,6 +131,9 @@ export function PublishingAiWritingDialog({
       if (requestId === requestIdRef.current) {
         setLoading(false);
       }
+      void queryClient.invalidateQueries({
+        queryKey: ["publishing", "assist-usage"],
+      });
     }
   }
 
@@ -154,6 +167,19 @@ export function PublishingAiWritingDialog({
           <DialogDescription className="text-[15px] leading-7 text-[var(--harbor-muted-fg)]">
             {pt.aiWritingDescription}
           </DialogDescription>
+          {usage ? (
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-[13px] leading-5 text-[var(--harbor-muted-fg)]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--harbor-accent)]/25 bg-[var(--harbor-accent-soft)]/60 px-3 py-1 font-medium text-[var(--harbor-accent-strong)]">
+                {pt.aiUsageToday(usage.today.requests)}
+              </span>
+              <span className="rounded-full border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)]/70 px-3 py-1">
+                {pt.aiUsageTokens(formatTokenCount(usage.today.total_tokens))}
+              </span>
+              <span className="rounded-full border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)]/70 px-3 py-1">
+                {pt.aiUsageTotal(usage.totals.requests)}
+              </span>
+            </div>
+          ) : null}
         </DialogHeader>
 
         <div className="space-y-5 pt-1">

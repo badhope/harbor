@@ -19,6 +19,7 @@ import {
   createPublishingDraft,
   deletePublishingDraft,
   fetchPublishingAccounts,
+  fetchPublishingAssistUsage,
   fetchPublishingDrafts,
   fetchPublishingDraft,
   fetchPublishingOptions,
@@ -114,6 +115,12 @@ export function PublishingWorkbench() {
   const publicationsQuery = useQuery({
     queryKey: ["publishing", "publications"],
     queryFn: () => fetchPublishingPublications(30),
+  });
+  const assistUsageQuery = useQuery({
+    queryKey: ["publishing", "assist-usage"],
+    queryFn: fetchPublishingAssistUsage,
+    enabled: activeTab === "overview",
+    staleTime: 30_000,
   });
   const draftQuery = useQuery({
     queryKey: ["publishing", "draft", selectedId],
@@ -676,6 +683,8 @@ export function PublishingWorkbench() {
           publications={publications}
           accounts={accountsQuery.data ?? []}
           platforms={platformsQuery.data ?? []}
+          assistUsage={assistUsageQuery.data ?? null}
+          assistUsageLoading={assistUsageQuery.isLoading}
         />
       ) : null}
 

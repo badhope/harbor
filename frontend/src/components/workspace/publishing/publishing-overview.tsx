@@ -6,12 +6,15 @@ import {
   PenLine,
   Send,
   ShieldCheck,
+  Sparkles,
   X,
 } from "lucide-react";
 
 import { useI18n } from "@/core/i18n/hooks";
+import { formatTokenCount } from "@/core/publishing/format";
 import type {
   Publication,
+  PublishingAssistUsage,
   PublishingAccount,
   PublishingDraftSummary,
   PublishingPlatform,
@@ -90,16 +93,160 @@ function VerifiedRing({ rate }: { rate: number }) {
   );
 }
 
+function AssistUsageCard({
+  usage,
+  loading,
+}: {
+  usage: PublishingAssistUsage | null;
+  loading: boolean;
+}) {
+  const { t } = useI18n();
+  const pt = t.publishing;
+  const todayRequests = usage?.today.requests ?? 0;
+  const totalRequests = usage?.totals.requests ?? 0;
+  const totalTokens = usage?.totals.total_tokens ?? 0;
+  const successRate =
+    usage && totalRequests > 0
+      ? Math.round((usage.totals.succeeded / totalRequests) * 100)
+      : 0;
+  const daily = usage?.daily ?? [];
+  const maxDaily = Math.max(1, ...daily.map((day) => day.requests));
+  const models = (usage?.models ?? []).slice(0, 3);
+  const maxModel = Math.max(1, ...models.map((item) => item.requests));
+
+  return (
+    <div className="rounded-[26px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)]/92 p-7 backdrop-blur lg:col-span-12">
+      <div className="grid gap-7 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <div>
+          <div className="flex items-center gap-3">
+            <span className="flex size-12 items-center justify-center rounded-full bg-[var(--harbor-accent-soft)] text-[var(--harbor-accent-strong)]">
+              <Sparkles className="size-5" />
+            </span>
+            <p className="text-[16px] font-medium text-[var(--harbor-muted-fg)]">
+              {pt.aiUsageTitle}
+            </p>
+          </div>
+          <div className="mt-5 flex items-end gap-2.5">
+            <span className="font-landing-serif text-[46px] leading-none font-medium text-[var(--harbor-ink)]">
+              {todayRequests}
+            </span>
+            <span className="pb-1.5 text-[15px] text-[var(--harbor-muted-fg)]">
+              {pt.aiUsageTodayUnit}
+            </span>
+          </div>
+          <p className="mt-3 max-w-lg text-[15px] leading-7 text-[var(--harbor-muted-fg)]">
+            {pt.aiUsageDescription}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2.5 text-[14px] text-[var(--harbor-text-soft)]">
+            <span className="rounded-full border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)]/70 px-3.5 py-1.5">
+              {pt.aiUsageTotal(totalRequests)}
+            </span>
+            <span className="rounded-full border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)]/70 px-3.5 py-1.5">
+              {pt.aiUsageTokens(formatTokenCount(totalTokens))}
+            </span>
+            <span className="rounded-full border border-[var(--harbor-border-soft)] bg-[var(--harbor-surface)]/70 px-3.5 py-1.5">
+              {pt.aiUsageSuccessRate(successRate)}
+            </span>
+          </div>
+        </div>
+
+        <div className="min-h-[150px]">
+          {loading && !usage ? (
+            <p className="flex h-full items-center text-[15px] text-[var(--harbor-muted-fg)]">
+              {pt.aiUsageLoading}
+            </p>
+          ) : !usage || totalRequests === 0 ? (
+            <div className="flex h-full flex-col justify-center rounded-[20px] border border-dashed border-[var(--harbor-border-strong)] bg-[var(--harbor-surface)]/50 px-6 py-7">
+              <p className="text-[17px] font-medium text-[var(--harbor-ink)]">
+                {pt.aiUsageEmptyTitle}
+              </p>
+              <p className="mt-2 text-[15px] leading-7 text-[var(--harbor-muted-fg)]">
+                {pt.aiUsageEmptyHint}
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-7 sm:grid-cols-2">
+              <div>
+                <p className="text-[14px] font-medium text-[var(--harbor-muted-fg)]">
+                  {pt.aiUsageWeekTitle}
+                </p>
+                <div className="mt-4 flex h-[112px] items-end gap-1.5 sm:gap-2.5">
+                  {daily.map((day) => (
+                    <div
+                      key={day.date}
+                      className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
+                    >
+                      <span className="text-[12px] font-medium text-[var(--harbor-muted-fg)]">
+                        {day.requests > 0 ? day.requests : ""}
+                      </span>
+                      <span
+                        className={
+                          day.requests > 0
+                            ? "w-full rounded-t-[8px] bg-[var(--harbor-accent)]/70"
+                            : "w-full rounded-t-[8px] bg-[var(--harbor-border)]"
+                        }
+                        style={{
+                          height:
+                            day.requests > 0
+                              ? `${20 + (day.requests / maxDaily) * 64}%`
+                              : "10%",
+                        }}
+                      />
+                      <span className="text-[11px] text-[var(--harbor-muted-fg)] sm:text-[12px]">
+                        {day.date.slice(5)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="text-[14px] font-medium text-[var(--harbor-muted-fg)]">
+                  {pt.aiUsageModelsTitle}
+                </p>
+                <div className="mt-4 space-y-4">
+                  {models.map((item) => (
+                    <div key={item.model}>
+                      <div className="flex items-center justify-between gap-3 text-[14px]">
+                        <span className="min-w-0 truncate font-medium text-[var(--harbor-ink)]">
+                          {item.model_label}
+                        </span>
+                        <span className="shrink-0 text-[var(--harbor-muted-fg)]">
+                          {pt.aiUsageCount(item.requests)} · {formatTokenCount(item.total_tokens)} tokens
+                        </span>
+                      </div>
+                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--harbor-border)]">
+                        <span
+                          className="block h-full rounded-full bg-[var(--harbor-accent)]/65"
+                          style={{ width: `${Math.max(4, (item.requests / maxModel) * 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function PublishingOverview({
   drafts,
   publications,
   accounts,
   platforms,
+  assistUsage,
+  assistUsageLoading = false,
 }: {
   drafts: PublishingDraftSummary[];
   publications: Publication[];
   accounts: PublishingAccount[];
   platforms: PublishingPlatform[];
+  assistUsage?: PublishingAssistUsage | null;
+  assistUsageLoading?: boolean;
 }) {
   const { t } = useI18n();
   const pt = t.publishing;
@@ -225,6 +372,8 @@ export function PublishingOverview({
               </div>
             </div>
           </div>
+
+          <AssistUsageCard usage={assistUsage ?? null} loading={assistUsageLoading} />
         </div>
       </div>
     </section>

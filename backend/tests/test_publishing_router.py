@@ -14,7 +14,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.gateway.authz import AuthContext, Permissions
 from app.gateway.routers import publishing
-from app.publishing import assist, cnblogs
+from app.publishing import assist, assist_usage, cnblogs
 from app.publishing.store import publishing_user_root
 from harbor.config import paths as paths_module
 from harbor.config.paths import Paths
@@ -667,4 +667,88 @@ def test_assist_endpoint_maps_model_unavailable_to_503(client: TestClient, monke
     )
     assert response.status_code == 503
     assert "模型暂时不可用" in response.json()["detail"]
+
+
+def test_assist_usage_endpoint_returns_summary_for_read_permission(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    sample = {
+        "today": {
+            "date": "2026-12-26",
+            "requests": 2,
+            "succeeded": 2,
+            "failed": 0,
+            "prompt_tokens": 100,
+            "completion_tokens": 200,
+            "total_tokens": 300,
+        },
+        "totals": {
+            "requests": 5,
+            "succeeded": 4,
+            "failed": 1,
+            "prompt_tokens": 500,
+            "completion_tokens": 600,
+            "total_tokens": 1100,
+        },
+        "daily": [
+            {
+                "date": "2026-12-26",
+                "requests": 2,
+                "succeeded": 2,
+                "failed": 0,
+                "prompt_tokens": 100,
+                "completion_tokens": 200,
+                "total_tokens": 300,
+            }
+        ],
+        "models": [
+            {
+                "model": "orca-free-deepseek",
+                "model_label": "Orca 免费 · DeepSeek",
+                "requests": 5,
+                "succeeded": 4,
+                "failed": 1,
+                "prompt_tokens": 500,
+                "completion_tokens": 600,
+                "total_tokens": 1100,
+            }
+        ],
+        "recent": [
+            {
+                "id": "abc",
+                "created_at": "2026-12-26T00:00:00Z",
+                "date": "2026-12-26",
+                "action": "metadata",
+                "platform": "cnblogs",
+                "model": "orca-free-deepseek",
+                "model_label": "Orca 免费 · DeepSeek",
+                "success": True,
+                "attempts": 1,
+                "duration_ms": 1200,
+                "prompt_tokens": 100,
+                "completion_tokens": 200,
+                "total_tokens": 300,
+                "failed_models": [],
+                "error": "",
+            }
+        ],
+    }
+
+    monkeypatch.setattr(assist_usage, "get_usage_summary", lambda user_id: sample)
+    response = client.get(
+        "/api/publishing/assist/usage",
+        headers=_headers(permissions="publishing:read"),
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["today"]["requests"] == 2
+    assert body["totals"]["total_tokens"] == 1100
+    assert body["models"][0]["model"] == "orca-free-deepseek"
+    assert body["recent"][0]["action"] == "metadata"
+
+    unauthenticated = client.get(
+        "/api/publishing/assist/usage",
+        headers={"x-test-permissions": "none"},
+    )
+    assert unauthenticated.status_code == 403
 

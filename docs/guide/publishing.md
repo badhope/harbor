@@ -190,6 +190,18 @@ result. Draft, polish, and metadata prompts include the per-user publishing
 profile (voice, taboos, preferred tags, extra rules), and taboo hits or
 missing preferred tags are returned as writing notes.
 
+## AI writing usage
+
+Each generation is recorded per user in `publishing/assist_usage.json`:
+lifetime request/success/failure counts, prompt and completion token totals,
+a rolling 30-day daily series, per-model totals, and the latest 20 outcomes
+(including failed attempts and which fallback models were skipped). Prompts
+and generated content are never stored in the ledger, and the file is written
+with owner-only permissions. The AI writing dialog shows today's count,
+approximate tokens, and lifetime count; the **Overview** tab adds an **AI
+writing usage** card with a 7-day bar chart and model mix. Data is exposed by
+`GET /api/publishing/assist/usage` (requires `publishing:read`).
+
 ## Data and scope
 
 Draft, credential, profile, and publication files are stored per user under

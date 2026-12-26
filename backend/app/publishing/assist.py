@@ -11,6 +11,7 @@ import asyncio
 import json
 import logging
 import re
+import time
 from typing import Any, Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -18,6 +19,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from harbor.config.app_config import get_app_config
 from harbor.models import create_chat_model
 
+from . import assist_usage
 from . import profile as publishing_profile
 
 logger = logging.getLogger(__name__)
@@ -119,6 +121,7 @@ def _system_prompt(profile: dict[str, Any]) -> str:
     rules = [
         "你是 Harbor 内容工作室的中文技术写作者。",
         "直接写具体事实、步骤、取舍与可验证结果；避免模板化开头、空洞总结、口号式排比和过度营销语气。",
+        "不要机械使用「首先/其次/最后」「第一/第二/第三」分段，不要反复使用「不是……而是……」句式，段落长度随内容自然变化。",
         "不要编造不存在的命令、数据、链接、人物或经历；不确定的信息用自然方式提示读者核实。",
         "只输出要求的正文或 JSON，不要输出解释、前言或 Markdown 代码围栏包裹整段结果。",
     ]
@@ -220,6 +223,13 @@ def _model_candidates(config: Any, requested: str | None) -> list[tuple[str, Any
     return [(name, by_name[name]) for name in ordered[:_MAX_ATTEMPTS]]
 
 
+def _safe_int(value: Any) -> int:
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
 def _safe_error(exc: Exception) -> str:
     message = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
     message = re.sub(r"\b(?:sk|ghp|Bearer)[-_A-Za-z0-9.]{8,}", "[redacted]", message)
@@ -244,7 +254,21 @@ async def _invoke_candidate(name: str, messages: list[Any], config: Any, model_c
         return await model.ainvoke(messages)
 
     response = await asyncio.wait_for(_call(), timeout=timeout)
-    return _normalize_content(getattr(response, "content", response))
+    content = _normalize_content(getattr(response, "content", response))
+    usage = getattr(response, "usage_metadata", None)
+    if not isinstance(usage, dict):
+        metadata = getattr(response, "response_metadata", None)
+        token_usage = metadata.get("token_usage") if isinstance(metadata, dict) else None
+        usage = token_usage if isinstance(token_usage, dict) else {}
+    prompt_tokens = _safe_int(usage.get("input_tokens") or usage.get("prompt_tokens"))
+    completion_tokens = _safe_int(usage.get("output_tokens") or usage.get("completion_tokens"))
+    total_tokens = _safe_int(usage.get("total_tokens")) or prompt_tokens + completion_tokens
+    return {
+        "content": content,
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "total_tokens": total_tokens,
+    }
 
 
 def _parse_action_response(action: AssistAction, text: str) -> dict[str, Any] | None:
@@ -292,22 +316,45 @@ async def generate_assist(user_id: str, payload: dict[str, Any]) -> dict[str, An
     if action_typed in {"polish", "metadata"} and not content_md:
         raise ValueError("请先填写正文，再使用该写作动作")
 
+    platform = str(payload.get("platform") or "cnblogs")
     profile = await asyncio.to_thread(publishing_profile.get_profile, user_id)
     messages = _build_messages(action_typed, payload, profile)
     config = await asyncio.to_thread(get_app_config)
     candidates = _model_candidates(config, payload.get("model"))
+    started = time.monotonic()
     last_error = ""
     attempts = 0
+    prompt_tokens = 0
+    completion_tokens = 0
+    total_tokens = 0
+    failed_models: list[str] = []
+    last_name = ""
+    last_label = ""
     for name, model_cfg in candidates:
         attempts += 1
+        last_name = name
+        last_label = str(getattr(model_cfg, "display_name", None) or name)
         try:
-            raw = await _invoke_candidate(name, messages, config, model_cfg)
+            invoked = await _invoke_candidate(name, messages, config, model_cfg)
         except Exception as exc:  # noqa: BLE001 - try the next configured candidate
+            failed_models.append(name)
             last_error = _safe_error(exc)
             logger.warning("Publishing assist candidate %s failed: %s", name, last_error)
             continue
+        if isinstance(invoked, dict):
+            raw = str(invoked.get("content") or "")
+            attempt_prompt = _safe_int(invoked.get("prompt_tokens"))
+            attempt_completion = _safe_int(invoked.get("completion_tokens"))
+            attempt_total = _safe_int(invoked.get("total_tokens")) or attempt_prompt + attempt_completion
+        else:
+            raw = str(invoked or "")
+            attempt_prompt = attempt_completion = attempt_total = 0
+        prompt_tokens += attempt_prompt
+        completion_tokens += attempt_completion
+        total_tokens += attempt_total
         parsed = _parse_action_response(action_typed, raw)
         if parsed is None:
+            failed_models.append(name)
             last_error = "模型返回内容为空或格式不符合要求"
             logger.warning("Publishing assist candidate %s returned invalid output", name)
             continue
@@ -324,12 +371,44 @@ async def generate_assist(user_id: str, payload: dict[str, Any]) -> dict[str, An
         result: dict[str, Any] = {
             "action": action_typed,
             "model": name,
-            "model_label": str(getattr(model_cfg, "display_name", None) or name),
+            "model_label": last_label,
             "warnings": list(dict.fromkeys(warnings)),
             "attempts": attempts,
         }
         for key in ("title", "summary", "content_md", "tags"):
             if key in parsed:
                 result[key] = parsed[key]
+        await asyncio.to_thread(
+            assist_usage.record_generation,
+            user_id,
+            action=action_typed,
+            platform=platform,
+            model=name,
+            model_label=last_label,
+            success=True,
+            attempts=attempts,
+            duration_ms=int((time.monotonic() - started) * 1000),
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=total_tokens,
+            failed_models=failed_models,
+        )
         return result
+
+    await asyncio.to_thread(
+        assist_usage.record_generation,
+        user_id,
+        action=action_typed,
+        platform=platform,
+        model=last_name or "unavailable",
+        model_label=last_label or "unavailable",
+        success=False,
+        attempts=attempts,
+        duration_ms=int((time.monotonic() - started) * 1000),
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        total_tokens=total_tokens,
+        failed_models=failed_models,
+        error=last_error,
+    )
     raise ModelUnavailableError(f"模型暂时不可用：{last_error or '请稍后重试'}")

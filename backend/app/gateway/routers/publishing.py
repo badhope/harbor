@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.gateway.authz import require_permission
 from app.gateway.persistent_writes import run_drained_write
-from app.publishing import assist, cnblogs, registry
+from app.publishing import assist, assist_usage, cnblogs, registry
 from app.publishing import profile as publishing_profile
 from app.publishing.adapters.base import PlatformError
 from app.publishing.store import (
@@ -155,6 +155,50 @@ class AssistResponse(BaseModel):
     tags: list[str] | None = None
     warnings: list[str] = Field(default_factory=list)
     attempts: int = 1
+
+
+class AssistUsageCounters(BaseModel):
+    requests: int = 0
+    succeeded: int = 0
+    failed: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+
+
+class AssistDailyUsage(AssistUsageCounters):
+    date: str
+
+
+class AssistModelUsage(AssistUsageCounters):
+    model: str
+    model_label: str
+
+
+class AssistRecentUsage(BaseModel):
+    id: str
+    created_at: str
+    date: str = ""
+    action: str
+    platform: str
+    model: str
+    model_label: str
+    success: bool
+    attempts: int = 1
+    duration_ms: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+    failed_models: list[str] = Field(default_factory=list)
+    error: str = ""
+
+
+class AssistUsageResponse(BaseModel):
+    today: AssistDailyUsage
+    totals: AssistUsageCounters
+    daily: list[AssistDailyUsage]
+    models: list[AssistModelUsage]
+    recent: list[AssistRecentUsage]
 
 
 class DraftFields(BaseModel):
@@ -613,6 +657,13 @@ async def assist_writing(request: Request, payload: AssistRequest) -> AssistResp
     except assist.ModelUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return AssistResponse(**result)
+
+
+@router.get("/assist/usage", response_model=AssistUsageResponse)
+@require_permission("publishing", "read")
+async def get_assist_usage(request: Request) -> AssistUsageResponse:
+    summary = await asyncio.to_thread(assist_usage.get_usage_summary, _user_id())
+    return AssistUsageResponse(**summary)
 
 
 @router.get("/drafts", response_model=list[DraftSummary])

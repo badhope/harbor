@@ -2,14 +2,23 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-from app.publishing import assist
+from app.publishing import assist, assist_usage
 from app.publishing import profile as publishing_profile
+from harbor.config import paths as paths_module
+from harbor.config.paths import Paths
 
+
+@pytest.fixture(autouse=True)
+def _isolated_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(paths_module, "_paths", Paths(base_dir=tmp_path))
+    yield
 
 def _config(*models: Any) -> Any:
     return SimpleNamespace(models=list(models))
@@ -142,3 +151,54 @@ async def test_generate_assist_raises_when_all_models_fail(monkeypatch: pytest.M
             {"action": "metadata", "content_md": "足够长的正文内容，用于测试模型全部失败。", "platform": "csdn"},
         )
     assert "模型暂时不可用" in str(exc_info.value)
+    summary = assist_usage.get_usage_summary("user-a")
+    assert summary["today"]["requests"] == 1
+    assert summary["today"]["failed"] == 1
+    assert summary["recent"][0]["success"] is False
+    assert summary["recent"][0]["attempts"] == 2
+    assert summary["recent"][0]["failed_models"] == ["primary", "backup"]
+
+
+@pytest.mark.asyncio
+async def test_generate_assist_records_tokens_and_fallback_usage(monkeypatch: pytest.MonkeyPatch):
+    config = _config(_model("primary", ["backup"], "主模型"), _model("backup", label="备用模型"))
+    monkeypatch.setattr(assist, "get_app_config", lambda: config)
+    monkeypatch.setattr(publishing_profile, "get_profile", lambda user_id: {})
+
+    async def fake_invoke(name: str, messages: list[Any], cfg: Any, model_cfg: Any) -> dict[str, Any]:
+        if name == "primary":
+            raise RuntimeError("429 rate limited")
+        return {
+            "content": json.dumps(
+                {
+                    "title": "生成结果标题",
+                    "summary": "生成结果摘要",
+                    "content_md": "## 正文\n\n这是一段足够长的生成正文内容，用来验证 token 和用量记录。",
+                    "tags": ["Harbor", "写作"],
+                },
+                ensure_ascii=False,
+            ),
+            "prompt_tokens": 120,
+            "completion_tokens": 80,
+            "total_tokens": 200,
+        }
+
+    monkeypatch.setattr(assist, "_invoke_candidate", fake_invoke)
+    result = await assist.generate_assist(
+        "user-a",
+        {"action": "metadata", "content_md": "用于提炼元信息的原始正文内容。", "platform": "juejin", "instructions": "更具体"},
+    )
+    assert result["model"] == "backup"
+    summary = assist_usage.get_usage_summary("user-a")
+    assert summary["today"]["requests"] == 1
+    assert summary["today"]["succeeded"] == 1
+    assert summary["today"]["failed"] == 0
+    assert summary["today"]["prompt_tokens"] == 120
+    assert summary["today"]["completion_tokens"] == 80
+    assert summary["today"]["total_tokens"] == 200
+    assert summary["totals"]["total_tokens"] == 200
+    assert summary["models"][0]["model"] == "backup"
+    assert summary["models"][0]["model_label"] == "备用模型"
+    assert summary["recent"][0]["failed_models"] == ["primary"]
+    assert summary["recent"][0]["duration_ms"] >= 0
+

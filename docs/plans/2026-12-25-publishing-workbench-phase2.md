@@ -81,6 +81,17 @@
 - [x] 工作台前端：编辑器内容步骤新增「AI 写作」入口，打开独立 AI 写作弹窗；提供三个动作、写作要求输入、生成中/失败状态、结果预览（标题/摘要/标签/正文）、模型来源与提示；支持「填入编辑器」，保存稿件后才写入版本历史。
 - [x] 验证：后端新增写作辅助单测与路由权限/503 测试；前端 tsc / ESLint / 生产构建通过；真实 Orca 免费模型生成初稿/润色/摘要通过；更新 publishing 指南与项目记忆，版本递增至 `0.0.9`。
 
+
+## Phase 8：AI 写作用量与可视化统计（v0.1.0，2026-12-26）
+
+- [x] 版本策略切换：Harbor 从 0.0.x 切换到语义化版本 `0.1.0`（v0.1.0），后端两处 pyproject、uv.lock 与前端 package.json 保持一致。
+- [x] 用量账本：新增 `backend/app/publishing/assist_usage.py`，按用户保存 `publishing/assist_usage.json`：终身累计（请求/成功/失败/输入/输出/total tokens）、最近 30 天每日统计、按模型统计、最近 20 条生成记录；生成失败也记录，保留失败原因与失败模型列表；不保存提示词与正文，文件权限 600。
+- [x] token 采集：`assist._invoke_candidate` 从 LangChain 响应读取 `usage_metadata`（缺失时回退 `response_metadata.token_usage`）；一次生成跨模型回退时累计实际消耗的 tokens（包括返回格式不合法的尝试）。
+- [x] 用量接口：新增 `GET /api/publishing/assist/usage`（`publishing:read`），返回今日、累计、7 日曲线、模型分布与最近记录。
+- [x] 工作台界面：AI 写作弹窗顶部展示今日次数/约 tokens/累计次数，生成后自动刷新；概览页新增「AI 写作用量」卡片，展示今日次数、累计、成功率、token 总量、近 7 天柱状图和模型分布进度条；中英文文案同步。
+- [x] 提示词去模板化：系统提示加入避免机械使用「首先/其次/最后」「第一/第二/第三」、避免重复「不是……而是……」句式与段落长度机械一致的约束。
+- [x] 验证：后端 `tests/test_publishing_assist.py` + `tests/test_publishing_assist_usage.py` + `tests/test_publishing_router.py` 共 26 passed；前端 ESLint / tsc / 生产构建通过；线上真实生成记录 token 与次数，概览卡片与弹窗用量条真实回显；桌面与 390px 无横向溢出；CI 纳入新增测试文件。
+
 ## 验收边界
 
 - 开发期验证：后端单测与目标测试、前端类型检查/ESLint/构建、真实登录的本地接口与浏览器冒烟（含本机假 MetaWeblog 服务）。

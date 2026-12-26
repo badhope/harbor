@@ -227,6 +227,50 @@ export interface PublishingAssistResult {
   attempts: number;
 }
 
+export interface PublishingAssistUsageCounters {
+  requests: number;
+  succeeded: number;
+  failed: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+}
+
+export interface PublishingAssistDailyUsage extends PublishingAssistUsageCounters {
+  date: string;
+}
+
+export interface PublishingAssistModelUsage extends PublishingAssistUsageCounters {
+  model: string;
+  model_label: string;
+}
+
+export interface PublishingAssistRecentUsage {
+  id: string;
+  created_at: string;
+  date: string;
+  action: PublishingAssistAction;
+  platform: string;
+  model: string;
+  model_label: string;
+  success: boolean;
+  attempts: number;
+  duration_ms: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  failed_models: string[];
+  error: string;
+}
+
+export interface PublishingAssistUsage {
+  today: PublishingAssistDailyUsage;
+  totals: PublishingAssistUsageCounters;
+  daily: PublishingAssistDailyUsage[];
+  models: PublishingAssistModelUsage[];
+  recent: PublishingAssistRecentUsage[];
+}
+
 export interface PublishingMedia {
   id: string;
   platform: string;

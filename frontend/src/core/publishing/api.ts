@@ -7,6 +7,7 @@ import type {
   PublishingAccount,
   PublishingAssistInput,
   PublishingAssistResult,
+  PublishingAssistUsage,
   PublishingDraft,
   PublishingDraftInput,
   PublishingDraftSummary,
@@ -301,4 +302,9 @@ export async function assistPublishingDraft(
     body: JSON.stringify(payload),
   });
   return parseOrThrow(response, "AI 写作生成失败");
+}
+
+export async function fetchPublishingAssistUsage(): Promise<PublishingAssistUsage> {
+  const response = await fetch(publishingUrl("/assist/usage"));
+  return parseOrThrow(response, "加载 AI 写作用量失败");
 }

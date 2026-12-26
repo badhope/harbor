@@ -2880,6 +2880,19 @@ export interface Translations {
     aiResultEmpty: string;
     aiAppliedHint: string;
     aiEditBrief: string;
+    aiUsageToday: (count: number) => string;
+    aiUsageCount: (count: number) => string;
+    aiUsageTokens: (value: string) => string;
+    aiUsageTotal: (count: number) => string;
+    aiUsageTitle: string;
+    aiUsageTodayUnit: string;
+    aiUsageDescription: string;
+    aiUsageWeekTitle: string;
+    aiUsageModelsTitle: string;
+    aiUsageSuccessRate: (rate: number) => string;
+    aiUsageEmptyTitle: string;
+    aiUsageEmptyHint: string;
+    aiUsageLoading: string;
   };
   login: {
     signInTitle: string;
