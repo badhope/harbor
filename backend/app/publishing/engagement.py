@@ -148,6 +148,78 @@ def _pin_text(user_id: str) -> str:
     return text[:290]
 
 
+def _generate_dm_reply(user_id: str, context: str) -> str:
+    instructions = (
+        "你在掘金私信里回复一位同方向开发者，只输出 25–70 字的中文回复，第一人称，自然、具体、不客服腔；"
+        "先回应对方最新一句，能落到自己的实际计划或提问；不要带链接、不要给三条建议、不要写「感谢关注」套话；"
+        "如果对方只是广告或索要手机号，返回空字符串。"
+    )
+    payload = {
+        "action": "polish",
+        "platform": "juejin",
+        "instructions": instructions,
+        "title": "",
+        "summary": "",
+        "content_md": context[-1800:],
+        "tags": [],
+    }
+    try:
+        result = _sync_assist(user_id, payload)
+        text = re.sub(r"\s+", " ", str(result.get("content_md") or "")).strip()
+        return text[:160]
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Juejin DM reply generation failed: %s", str(exc)[:120])
+        return ""
+
+
+def _juejin_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[str, Any]:
+    page.goto("https://juejin.cn/notification/im", wait_until="networkidle", timeout=30000)
+    page.wait_for_timeout(2200)
+    names = page.locator(".username")
+    if not names.count():
+        return {"status": "no_conversations"}
+    chosen_name = ""
+    chat_text = ""
+    for idx in range(min(names.count(), 6)):
+        name = (names.nth(idx).inner_text() or "").strip()
+        if not name:
+            continue
+        try:
+            names.nth(idx).click(timeout=2500)
+            page.wait_for_timeout(1200)
+            body = page.inner_text("body")
+        except Exception:  # noqa: BLE001
+            continue
+        if "按 Enter 发送消息" not in body:
+            continue
+        # Ignore obvious ads/spam threads.
+        tail = body[-1400:]
+        if any(word in tail for word in ("购买地址", "使用手册", "加微信", "免费领取", "手机号")):
+            continue
+        if len(tail) < 80:
+            continue
+        chosen_name, chat_text = name, tail
+        break
+    if not chosen_name:
+        return {"status": "no_suitable_conversation"}
+    if dry_run:
+        return {"status": "would_reply", "peer": chosen_name, "context_chars": len(chat_text)}
+    reply = _generate_dm_reply(user_id, chat_text)
+    if not reply:
+        return {"status": "skipped_no_generated_reply", "peer": chosen_name}
+    box = page.locator("textarea.msg-textarea").first
+    if not box.count():
+        return {"status": "no_textarea", "peer": chosen_name}
+    box.click(timeout=3000)
+    box.fill(reply)
+    page.wait_for_timeout(300)
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(1800)
+    after = page.inner_text("body")
+    ok = reply[:16] in after
+    return {"status": "replied" if ok else "sent_unverified", "peer": chosen_name, "reply_chars": len(reply)}
+
+
 def _juejin_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
     results: dict[str, Any] = {}
     with open_page("juejin", viewport={"width": 1440, "height": 1000}, timeout_ms=25000) as page:
@@ -267,14 +339,16 @@ def _juejin_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
         except Exception as exc:  # noqa: BLE001
             results["publish_pin"] = {"status": "error", "error": safe_error(exc)}
 
-        # 5. Notification summary (read-only; replies requiring judgement stay in the queue)
+        # 5. Reply once to a recent non-spam DM thread, then record a digest.
         try:
-            page.goto("https://juejin.cn/notification/im", wait_until="domcontentloaded", timeout=25000)
-            page.wait_for_timeout(2200)
+            results["dm_reply"] = _juejin_dm_reply(user_id, page, dry_run=dry_run)
+        except Exception as exc:  # noqa: BLE001
+            results["dm_reply"] = {"status": "error", "error": safe_error(exc)}
+        try:
             im_text = page.inner_text("body")[:1500]
             results["notifications"] = {
                 "status": "read",
-                "has_unread_dm": "私信 3" in im_text or "私信" in im_text,
+                "has_unread_dm": "私信" in im_text,
                 "preview": " ".join(im_text.split())[:260],
                 "needs_human_review": True,
             }
