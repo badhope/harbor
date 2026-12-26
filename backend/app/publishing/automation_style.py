@@ -23,6 +23,34 @@ _AI_PATTERNS: list[re.Pattern[str]] = [
 ]
 
 
+def _paragraph_style_issues(text: str) -> list[str]:
+    """Catch essay-like uniform paragraphs even when no template phrase hit."""
+    cleaned = re.sub(r"```.*?```", "", text or "", flags=re.DOTALL)
+    paragraphs = []
+    for raw in re.split(r"\n\s*\n", cleaned):
+        para = " ".join(line.strip() for line in raw.splitlines() if line.strip()).strip()
+        if not para or len(para) < 40:
+            continue
+        if para.startswith(("#", "-", "*", ">", "|", "1.", "2.", "3.", "4.", "5.")):
+            continue
+        paragraphs.append(para)
+    issues: list[str] = []
+    long_paragraphs = 0
+    sentence_counts: list[int] = []
+    for para in paragraphs:
+        count = len(re.findall(r"[。！？!?]", para)) or 1
+        sentence_counts.append(count)
+        if len(para) >= 180 and count >= 5:
+            long_paragraphs += 1
+    if long_paragraphs:
+        issues.append(f"大段落（{long_paragraphs} 段超过 5 句）")
+    if len(sentence_counts) >= 4:
+        uniform = sum(1 for n in sentence_counts if 3 <= n <= 5) / len(sentence_counts)
+        if uniform >= 0.65:
+            issues.append("段落长度过于整齐")
+    return issues
+
+
 def find_ai_style_hits(text: str) -> list[str]:
     """Return distinct template-like phrases found outside fenced code blocks."""
     cleaned = re.sub(r"```.*?```", "", text or "", flags=re.DOTALL)
@@ -32,6 +60,9 @@ def find_ai_style_hits(text: str) -> list[str]:
             snippet = match.group(0).strip()
             if snippet and snippet not in hits:
                 hits.append(snippet)
+    for issue in _paragraph_style_issues(text):
+        if issue not in hits:
+            hits.append(issue)
     return hits
 
 
