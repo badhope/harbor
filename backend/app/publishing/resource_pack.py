@@ -251,4 +251,4 @@ def run_resource_pack(user_id: str, *, date: str | None = None, dry_run: bool = 
     upload = {"status": "dry_run_ready", "title": built["title"], "zip_bytes": built["zip_bytes"]} if dry_run else upload_pack(built)
     state = {"date": day, "pack": built, "upload": upload}
     state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
-    return {"ok": upload.get("status") in {"submitted", "dry_run_ready", "clicked_unverified"}, "status": upload.get("status"), **state}
+    return {"ok": upload.get("status") in {"submitted", "dry_run_ready"}, "status": upload.get("status"), **state}
