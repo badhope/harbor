@@ -531,8 +531,8 @@ def _csdn_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[st
                     const recs = Array.from(document.querySelectorAll(".chatMsg .msg-item"));
                     const last = recs[recs.length - 1];
                     if (!last) return null;
-                    const lines = (last.innerText || "").trim().split("\n").map(s => s.trim()).filter(Boolean);
-                    const text = lines.length > 1 ? lines.slice(1).join("\n") : lines.join("\n");
+                    const lines = (last.innerText || "").trim().split(String.fromCharCode(10)).map(s => s.trim()).filter(Boolean);
+                    const text = lines.length > 1 ? lines.slice(1).join(String.fromCharCode(10)) : lines.join(String.fromCharCode(10));
                     return {ours: last.classList.contains("msg-item-right"), text: text.slice(0, 700)};
                 }"""
             )
