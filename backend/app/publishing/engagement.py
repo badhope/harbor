@@ -751,7 +751,7 @@ def _csdn_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[st
             if not info or info.get("ours") or not info.get("text"):
                 continue
             date_line = str(info.get("date") or "")
-            if not was_unread and not any(mark in date_line for mark in (today, yesterday, "刚刚")):
+            if not was_unread and not any(mark in date_line for mark in (today, yesterday, "刚刚", "昨天")):
                 continue
             text = info["text"]
             if any(word in text for word in ("购买地址", "加微信", "手机号", "免费领取", "使用手册")):
