@@ -229,23 +229,28 @@ def upload_pack(result: dict[str, Any], *, dry_run: bool = False) -> dict[str, A
             if add_btn.count():
                 add_btn.click(timeout=2500)
                 page.wait_for_timeout(500)
-            inputs = page.locator("input[type=text]:visible")
-            tag_input = None
-            for idx in range(inputs.count()):
-                ph = (inputs.nth(idx).get_attribute("placeholder") or "").lower()
-                if "agent" in ph and "异步" not in ph:
-                    tag_input = inputs.nth(idx)
+            tag_input = page.locator(".dynamicTags input").first
+            for tag in result["tags"][:5]:
+                if not tag_input.count():
                     break
-            if tag_input is not None:
-                for tag in result["tags"][:5]:
-                    tag_input.fill(tag)
-                    page.wait_for_timeout(700)
-                    sug = page.locator(".cknow-sug").filter(has_text=tag).first
-                    if sug.count():
-                        sug.click(timeout=2000)
-                    else:
-                        page.keyboard.press("Enter")
-                    page.wait_for_timeout(350)
+                tag_input.click(timeout=2000)
+                tag_input.fill(tag)
+                page.wait_for_timeout(800)
+                options = page.locator(".el-autocomplete-suggestion__list li:visible")
+                picked = False
+                for idx in range(options.count()):
+                    option = options.nth(idx)
+                    if tag.casefold() in (option.inner_text() or "").casefold():
+                        option.click(timeout=1500)
+                        picked = True
+                        break
+                if not picked:
+                    page.keyboard.press("Enter")
+                page.wait_for_timeout(400)
+                # Re-open the editor for the next tag if the plus button came back.
+                if page.locator(".new-tag-btn:visible").count():
+                    page.locator(".new-tag-btn:visible").click(timeout=2000)
+                    page.wait_for_timeout(300)
         except Exception:  # noqa: BLE001
             pass
         try:
