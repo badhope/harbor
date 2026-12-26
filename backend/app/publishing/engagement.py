@@ -174,10 +174,14 @@ def _juejin_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
             page.goto("https://juejin.cn/notification/follow", wait_until="domcontentloaded", timeout=25000)
             page.wait_for_timeout(2200)
             before = page.inner_text("body")
-            clicked = _click_exact_button(page, ("关注", "回关"), limit=3)
-            page.wait_for_timeout(1200)
-            after = page.inner_text("body")
-            results["follow_back"] = {"status": "done", "clicked": len(clicked), "changed": before != after}
+            if dry_run:
+                candidates = [b["text"] for b in _visible_buttons(page) if b["text"] in {"关注", "回关"}]
+                results["follow_back"] = {"status": "would_click", "candidates": len(candidates)}
+            else:
+                clicked = _click_exact_button(page, ("关注", "回关"), limit=3)
+                page.wait_for_timeout(1200)
+                after = page.inner_text("body")
+                results["follow_back"] = {"status": "done", "clicked": len(clicked), "changed": before != after}
         except Exception as exc:  # noqa: BLE001
             results["follow_back"] = {"status": "error", "error": safe_error(exc)}
 
@@ -189,7 +193,9 @@ def _juejin_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
                 try:
                     page.goto(item["url"], wait_until="domcontentloaded", timeout=25000)
                     page.wait_for_timeout(2000)
-                    digg = page.locator(".action-digg").first
+                    digg = page.locator(".action-digg, [class*='digg']").first
+                    if not digg.count():
+                        digg = page.get_by_text("点赞", exact=True).first
                     if not digg.count():
                         liked.append({**item, "status": "no_digg_button"})
                         continue
@@ -285,14 +291,27 @@ def _csdn_coupon(page: Any, user_id: str) -> dict[str, Any]:
         return {"status": "no_available_coupon"}
     use.click(timeout=4000)
     page.wait_for_timeout(1800)
-    # The coupon dialog lists recent works; click the newest article title we published recently.
+    # Find the visible coupon modal that actually contains the article picker and confirm button.
     try:
         pubs = list_publications(user_id, limit=20)
     except Exception:  # noqa: BLE001
         pubs = []
+    titles = [str(p.get("title") or "") for p in pubs if p.get("title")]
+    dialogs = page.locator("[role=dialog]")
+    chosen = None
+    for index in range(dialogs.count()):
+        dialog = dialogs.nth(index)
+        try:
+            if dialog.is_visible() and "确定" in (dialog.inner_text() or "") and ("作品" in (dialog.inner_text() or "") or len(titles) > 0):
+                chosen = dialog
+                break
+        except Exception:  # noqa: BLE001
+            continue
+    if chosen is None:
+        return {"status": "dialog_not_found"}
     selected = False
-    for title in [p.get("title") for p in pubs if p.get("title")][:8]:
-        loc = page.locator(f"text={title}").last
+    for title in titles[:8]:
+        loc = chosen.get_by_text(title, exact=False).first
         if loc.count():
             try:
                 loc.click(timeout=2500)
@@ -301,9 +320,8 @@ def _csdn_coupon(page: Any, user_id: str) -> dict[str, Any]:
             except Exception:  # noqa: BLE001
                 continue
     if not selected:
-        # Generic fallback: click a visible modal item containing an article title.
-        candidates = page.locator("[role=dialog] [class*=item], [role=dialog] li")
-        for idx in range(min(candidates.count(), 10)):
+        candidates = chosen.locator("li, [class*=item]")
+        for idx in range(min(candidates.count(), 12)):
             item = candidates.nth(idx)
             try:
                 if item.is_visible() and len((item.inner_text() or "").strip()) > 8:
@@ -315,18 +333,17 @@ def _csdn_coupon(page: Any, user_id: str) -> dict[str, Any]:
     if not selected:
         return {"status": "dialog_open_no_article_selected"}
     page.wait_for_timeout(700)
-    for label in ("确定", "确认", "立即使用"):
-        confirm = page.get_by_text(label, exact=True).last
-        if confirm.count():
-            try:
-                confirm.click(timeout=3000)
-                page.wait_for_timeout(2200)
-                body = page.inner_text("body")
-                ok = any(word in body for word in ("推广成功", "使用成功", "已使用", "推广完成", "提交成功"))
-                return {"status": "coupon_used" if ok else "confirmed_unverified", "selected_article": True}
-            except Exception:  # noqa: BLE001
-                continue
-    return {"status": "selected_but_no_confirm_button"}
+    confirm = chosen.get_by_text("确定", exact=True).last
+    if not confirm.count():
+        return {"status": "selected_but_no_confirm_button"}
+    try:
+        confirm.click(timeout=3000)
+        page.wait_for_timeout(2200)
+        body = page.inner_text("body")
+        ok = any(word in body for word in ("推广成功", "使用成功", "已使用", "推广完成", "提交成功"))
+        return {"status": "coupon_used" if ok else "confirmed_unverified", "selected_article": True}
+    except Exception as exc:  # noqa: BLE001
+        return {"status": "error", "error": safe_error(exc)}
 
 
 def _csdn_reply_text(user_id: str, context: str) -> str:
@@ -389,11 +406,15 @@ def _csdn_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
             results["comment_inbox"] = {"status": "error", "error": safe_error(exc)}
 
         try:
-            page.goto("https://i.csdn.net/#/msg/attention", wait_until="domcontentloaded", timeout=30000)
+            page.goto("https://blog.csdn.net/weixin_56622231?type=sub&subType=fans", wait_until="domcontentloaded", timeout=30000)
             page.wait_for_timeout(2600)
             body = page.inner_text("body")
-            clicked = 0 if dry_run else len(_click_exact_button(page, ("回关", "关注"), limit=5))
-            results["follow_back"] = {"status": "done", "clicked": clicked, "preview": " ".join(body.split())[:220]}
+            if dry_run:
+                candidates = [b["text"] for b in _visible_buttons(page) if b["text"] in {"回关", "关注"}]
+                results["follow_back"] = {"status": "would_click", "candidates": len(candidates), "preview": " ".join(body.split())[:160]}
+            else:
+                clicked = _click_exact_button(page, ("回关", "关注"), limit=5)
+                results["follow_back"] = {"status": "done", "clicked": len(clicked), "preview": " ".join(body.split())[:220]}
         except Exception as exc:  # noqa: BLE001
             results["follow_back"] = {"status": "error", "error": safe_error(exc)}
 
