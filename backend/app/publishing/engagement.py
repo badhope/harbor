@@ -802,6 +802,8 @@ def _csdn_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[st
                 continue
             links = _extract_csdn_article_links(text)
             mutual = bool(links) and any(word in text for word in ("互三", "三连", "新文", "回访", "互赞", "已关注", "支持", "赞", "收藏", "评论"))
+            if not was_unread and not mutual and not any(mark in text for mark in ("？", "?", "怎么", "如何", "报错", "失败", "谢谢", "感谢")):
+                continue
             if dry_run:
                 return {"status": "would_reply", "peer": peer, "incoming_chars": len(text), "would_triple": links[:2] if mutual else []}
             tripled: list[dict[str, Any]] = []

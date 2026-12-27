@@ -347,3 +347,18 @@ Harbor scheduled task and writes a per-day state so repeated triggers skip.
   no balanced slogans, no multi-link long DM templates, and titles without
   `System 404` / `Harbor 内容工作室` prefixes. Two bad CSDN titles were fixed:
   `173105876` and `173106147`.
+
+## Model pool refresh and low-traffic body rewrite (2026-12-27 morning)
+
+- The GrexLabs aliases (`glm-5.3-GX`, `kimi-k4-GX`, `deepseek-v4-GX`, `deepseek-r2-GX`) now return
+  403 on the Astro free key, and `Qwen3.8-27B-OVH` rejects prompts over 1000 chars (anonymous
+  upstream limit). Working long-context models verified: `xingji-free-deepseek`
+  (`deepseek-v4.1-flash-OR`), `auto-flm-free` (`auto-FLM-free`), `zl-auto-free`
+  (`zl-auto-free`), plus `zai-free-glm` / `orca-free-deepseek` as slow backups. Publishing
+  priority is now `xingji-free-deepseek → auto-flm-free → zl-auto-free → xingji-qwen3.8-27b → …`;
+  model definitions and fallbacks were updated in server/local `config.yaml` and `.env`.
+- One low-traffic CNBlogs article (`24015057`) got a full human-style pass: kept all code
+  blocks and facts (6/6 fences preserved), rewrote long AI-style paragraphs into 1–3 sentence
+  paragraphs, updated via the edit page and verified the new opening on the public article.
+- CSDN slider captcha still blocks likes/comments in this browser session at 08:46; the
+  interaction code detects `请完成安全验证`, stops and replies truthfully with a short line.
