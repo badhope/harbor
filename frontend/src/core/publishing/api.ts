@@ -21,6 +21,8 @@ import type {
   PublishingPlatform,
   PublishingOperations,
   PublishingProfile,
+  PublishingTemplate,
+  PublishingTemplateInput,
   PublishingTopics,
   PublishingProfileInput,
   PlatformCredentialsInput,
@@ -419,4 +421,35 @@ export async function generatePublishingCover(
     body: JSON.stringify(payload),
   });
   return parseOrThrow(response, "生成封面失败");
+}
+
+
+export async function fetchPublishingTemplates(): Promise<PublishingTemplate[]> {
+  const response = await fetch(publishingUrl("/templates"));
+  const data = await parseOrThrow<{ templates: PublishingTemplate[] }>(
+    response,
+    "加载模板库失败",
+  );
+  return data.templates;
+}
+
+export async function createPublishingTemplate(
+  payload: PublishingTemplateInput,
+): Promise<PublishingTemplate> {
+  const response = await fetch(publishingUrl("/templates"), {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(payload),
+  });
+  return parseOrThrow(response, "保存模板失败");
+}
+
+export async function deletePublishingTemplate(
+  templateId: string,
+): Promise<void> {
+  const response = await fetch(
+    publishingUrl(`/templates/${encodeURIComponent(templateId)}`),
+    { method: "DELETE" },
+  );
+  await parseOrThrow<void>(response, "删除模板失败");
 }

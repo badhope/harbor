@@ -39,6 +39,7 @@ import type {
   PublishingDraftSummary,
   Publication,
   PublishingPlatform,
+  PublishingTemplate,
   PublishingMedia,
   PublishingPreflight,
 } from "@/core/publishing/types";
@@ -57,6 +58,7 @@ import { PublishingOperationsCenter } from "./operations-center";
 import { PublishingProfileDialog } from "./profile-dialog";
 import { PublishingHistory } from "./publication-history";
 import { PublishingOverview } from "./publishing-overview";
+import { PublishingTemplateDialog } from "./template-dialog";
 import { PublishingVersionHistoryDialog } from "./version-history-dialog";
 
 export function PublishingWorkbench() {
@@ -76,6 +78,7 @@ export function PublishingWorkbench() {
   const [publishError, setPublishError] = useState<string | null>(null);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [triggeringTaskId, setTriggeringTaskId] = useState<string | null>(null);
+  const [templateOpen, setTemplateOpen] = useState(false);
   const [retryTarget, setRetryTarget] = useState<Publication | null>(null);
   const [retryingPublication, setRetryingPublication] = useState(false);
   const [options, setOptions] = useState<PlatformOptions | null>(null);
@@ -488,6 +491,19 @@ export function PublishingWorkbench() {
     );
   }
 
+  function handleApplyTemplate(template: PublishingTemplate) {
+    if (!form) return;
+    handleChange({
+      title: template.title,
+      summary: template.summary,
+      content_md: template.content_md,
+      tagsText: template.tags.join(", "),
+      type: template.type,
+    });
+    setTemplateOpen(false);
+    toast.success(pt.templateApplied);
+  }
+
   async function handleGenerateCover() {
     const current = form;
     if (!current) return;
@@ -761,6 +777,7 @@ export function PublishingWorkbench() {
             onPreflight={() => void handlePreflight()}
             onOpenHistory={() => setHistoryOpen(true)}
             onOpenMedia={() => setMediaOpen(true)}
+            onOpenTemplates={() => setTemplateOpen(true)}
             onGenerateCover={
               form &&
               (form.platform === "cnblogs" ||
@@ -862,6 +879,14 @@ export function PublishingWorkbench() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <PublishingTemplateDialog
+        open={templateOpen}
+        onOpenChange={setTemplateOpen}
+        currentDraft={form ? payloadFromEditorState(form) : null}
+        platforms={platformsQuery.data ?? []}
+        onApply={handleApplyTemplate}
+      />
 
       <PublishingVersionHistoryDialog
         draftId={form?.id ?? null}

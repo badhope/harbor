@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BookOpen,
   Check,
   History,
   Images,
@@ -222,6 +223,7 @@ export function PublishingDraftEditor({
   onPreflight,
   onOpenHistory,
   onOpenMedia,
+  onOpenTemplates,
   onGenerateCover,
   onStrictChange,
   onLoadOptions,
@@ -249,6 +251,7 @@ export function PublishingDraftEditor({
   onPreflight: () => void;
   onOpenHistory: () => void;
   onOpenMedia: () => void;
+  onOpenTemplates?: () => void;
   onGenerateCover?: () => Promise<void>;
   onStrictChange: (value: boolean) => void;
   onLoadOptions: (silent?: boolean) => void;
@@ -615,6 +618,18 @@ export function PublishingDraftEditor({
               <Sparkles className="size-4" />
               {pt.aiWriting}
             </Button>
+            {onOpenTemplates ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onOpenTemplates}
+                disabled={busy}
+                className="h-11 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-5 text-[15px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
+              >
+                <BookOpen className="size-4" />
+                {pt.templates}
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="outline"

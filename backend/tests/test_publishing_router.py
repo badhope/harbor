@@ -946,3 +946,43 @@ def test_generate_cover_uploads_and_saves_media(client: TestClient, monkeypatch)
         headers=_headers(permissions="none"),
     )
     assert denied.status_code == 403
+
+
+def test_publishing_templates_crud_and_user_isolation(client: TestClient):
+    created = client.post(
+        "/api/publishing/templates",
+        json={
+            "name": "实测教程模板",
+            "description": "适合工具实测教程",
+            "platform": "juejin",
+            "type": "article",
+            "title": "工具名实测：问题、步骤与结论",
+            "summary": "一句话说明复现环境与结论",
+            "content_md": "## 复现环境\n\n## 步骤\n\n## 结论",
+            "tags": ["Agent", "工具实测", "Agent"],
+        },
+        headers=_headers(),
+    )
+    assert created.status_code == 201, created.text
+    template = created.json()
+    assert template["name"] == "实测教程模板"
+    assert template["tags"] == ["Agent", "工具实测"]
+    assert template["platform"] == "juejin"
+
+    listed = client.get("/api/publishing/templates", headers=_headers())
+    assert listed.status_code == 200
+    assert [item["id"] for item in listed.json()["templates"]] == [template["id"]]
+
+    # Other users cannot see or delete another user's template.
+    other = client.get("/api/publishing/templates", headers=_headers(user="user-b"))
+    assert other.status_code == 200
+    assert other.json()["templates"] == []
+    assert client.delete(f"/api/publishing/templates/{template['id']}", headers=_headers(user="user-b")).status_code == 404
+
+    denied = client.post("/api/publishing/templates", json={"name": "x"}, headers=_headers(permissions="none"))
+    assert denied.status_code == 403
+    assert client.delete(f"/api/publishing/templates/{template['id']}", headers=_headers(permissions="none")).status_code == 403
+
+    deleted = client.delete(f"/api/publishing/templates/{template['id']}", headers=_headers())
+    assert deleted.status_code == 204
+    assert client.get("/api/publishing/templates", headers=_headers()).json()["templates"] == []

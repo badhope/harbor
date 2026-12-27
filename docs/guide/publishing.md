@@ -383,3 +383,5 @@ account no longer repeatedly triggers CSDN risk-control captcha.
 - AI 写作弹窗接入 `GET /api/publishing/topics` 选题库（初稿一键填入选题 brief，批量初稿追加选题）；运营复盘页「自动任务档期」支持立即运行已启用的发布相关定时任务。
 
 - 写稿台题图支持「生成封面」，调用 `POST /api/publishing/covers` 按平台主题生成封面并保存到媒体库；失败发布记录支持带确认弹窗的「重试发布」。
+
+- 写稿台新增「模板」入口：模板文件存于 `publishing/templates/{id}.json`，支持 `GET/POST/DELETE /api/publishing/templates`，可将当前稿件保存为模板、套用标题/摘要/正文/标签/类型或删除。

@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.gateway.authz import require_permission
 from app.gateway.persistent_writes import run_drained_write
-from app.publishing import assist, assist_batches, assist_usage, automation_images, cnblogs, daily, operations, registry
+from app.publishing import assist, assist_batches, assist_usage, automation_images, cnblogs, daily, operations, registry, templates
 from app.publishing import profile as publishing_profile
 from app.publishing.adapters.base import PlatformError
 from app.publishing.store import (
@@ -132,6 +132,50 @@ def _clean_string_list(values: list[str], *, field_name: str, max_items: int = 2
     if len(cleaned) > max_items:
         raise ValueError(f"{field_name} 最多 {max_items} 项")
     return cleaned
+
+
+class TemplateCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=300)
+    platform: str = Field(default="cnblogs", max_length=32)
+    type: Literal["article", "post"] = "article"
+    title: str = Field(default="", max_length=200)
+    summary: str = Field(default="", max_length=1000)
+    content_md: str = Field(default="", max_length=100_000)
+    tags: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("name")
+    @classmethod
+    def _require_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("模板名称不能为空")
+        return cleaned
+
+    @field_validator("tags")
+    @classmethod
+    def _clean_tags(cls, value: list[str]) -> list[str]:
+        return _clean_string_list(value, field_name="tags", max_items=20)
+
+
+class TemplateResponse(BaseModel):
+    id: str
+    name: str
+    description: str = ""
+    platform: str = "cnblogs"
+    type: str = "article"
+    title: str = ""
+    summary: str = ""
+    content_md: str = ""
+    tags: list[str] = Field(default_factory=list)
+    created_at: str
+    updated_at: str
+
+
+class TemplateListResponse(BaseModel):
+    templates: list[TemplateResponse] = Field(default_factory=list)
 
 
 class CoverGenerateRequest(BaseModel):
@@ -844,6 +888,34 @@ async def get_operations_overview(request: Request) -> OperationsResponse:
 @require_permission("publishing", "read")
 async def list_publishing_topics(request: Request) -> dict[str, Any]:
     return daily.list_topics()
+
+
+@router.get("/templates", response_model=TemplateListResponse)
+@require_permission("publishing", "read")
+async def list_publishing_templates(request: Request) -> TemplateListResponse:
+    records = await asyncio.to_thread(templates.list_templates, _user_id())
+    return TemplateListResponse(templates=[TemplateResponse(**record) for record in records])
+
+
+@router.post("/templates", response_model=TemplateResponse, status_code=201)
+@require_permission("publishing", "write")
+async def create_publishing_template(request: Request, payload: TemplateCreateRequest) -> TemplateResponse:
+    try:
+        saved = await run_drained_write("Save publishing template", templates.create_template, (), _user_id(), payload.model_dump())
+    except templates.TemplateLimitExceeded as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return TemplateResponse(**saved)
+
+
+@router.delete("/templates/{template_id}", status_code=204)
+@require_permission("publishing", "write")
+async def delete_publishing_template(request: Request, template_id: str) -> Response:
+    deleted = await run_drained_write("Delete publishing template", templates.delete_template, (), _user_id(), template_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="模板不存在")
+    return Response(status_code=204)
 
 
 @router.get("/drafts", response_model=list[DraftSummary])

@@ -187,6 +187,31 @@ export interface PlatformOptions {
 }
 
 
+export interface PublishingTemplate {
+  id: string;
+  name: string;
+  description: string;
+  platform: string;
+  type: DraftType;
+  title: string;
+  summary: string;
+  content_md: string;
+  tags: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PublishingTemplateInput {
+  name: string;
+  description?: string;
+  platform?: string;
+  type?: DraftType;
+  title?: string;
+  summary?: string;
+  content_md?: string;
+  tags?: string[];
+}
+
 export interface PublishingCoverInput {
   title: string;
   subtitle?: string;
