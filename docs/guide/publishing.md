@@ -381,3 +381,5 @@ account no longer repeatedly triggers CSDN risk-control captcha.
 - 运营复盘页同时聚合发布相关定时任务（角色、平台、cron、下次运行时间、最近错误），并在账号会话异常或任务上次失败时在顶部告警。
 
 - AI 写作弹窗接入 `GET /api/publishing/topics` 选题库（初稿一键填入选题 brief，批量初稿追加选题）；运营复盘页「自动任务档期」支持立即运行已启用的发布相关定时任务。
+
+- 写稿台题图支持「生成封面」，调用 `POST /api/publishing/covers` 按平台主题生成封面并保存到媒体库；失败发布记录支持带确认弹窗的「重试发布」。

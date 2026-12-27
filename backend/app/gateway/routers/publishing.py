@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.gateway.authz import require_permission
 from app.gateway.persistent_writes import run_drained_write
-from app.publishing import assist, assist_batches, assist_usage, cnblogs, daily, operations, registry
+from app.publishing import assist, assist_batches, assist_usage, automation_images, cnblogs, daily, operations, registry
 from app.publishing import profile as publishing_profile
 from app.publishing.adapters.base import PlatformError
 from app.publishing.store import (
@@ -132,6 +132,26 @@ def _clean_string_list(values: list[str], *, field_name: str, max_items: int = 2
     if len(cleaned) > max_items:
         raise ValueError(f"{field_name} 最多 {max_items} 项")
     return cleaned
+
+
+class CoverGenerateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=120)
+    subtitle: str = Field(default="", max_length=200)
+    platform: Literal["cnblogs", "csdn", "juejin"] = "cnblogs"
+
+    @field_validator("title", "subtitle")
+    @classmethod
+    def _strip_text(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("title")
+    @classmethod
+    def _require_title(cls, value: str) -> str:
+        if not value:
+            raise ValueError("标题不能为空")
+        return value
 
 
 class AssistRequest(BaseModel):
@@ -1045,6 +1065,69 @@ async def publish_draft_record(
     }
     saved = await run_drained_write("Save publication record", create_publication, (), _user_id(), record)
     return _publication_response(saved)
+
+
+@router.post("/covers", response_model=MediaResponse, status_code=201)
+@require_permission("publishing", "write")
+async def generate_cover_media(request: Request, payload: CoverGenerateRequest) -> MediaResponse:
+    platform = payload.platform
+    theme = platform
+    width, height = (1200, 800) if platform == "csdn" else (1200, 675)
+    badge = {
+        "cnblogs": "Agent 上线实战",
+        "csdn": "AI Agent 工程化",
+        "juejin": "AGENT 落地实录",
+    }[platform]
+    brand = {
+        "cnblogs": "badhope · 博客园",
+        "csdn": "badhope · CSDN",
+        "juejin": "badhope · 掘金技术社区",
+    }[platform]
+    fd, temp_name = tempfile.mkstemp(prefix="harbor-cover-", suffix=".png")
+    os.close(fd)
+    temp_path = Path(temp_name)
+    try:
+        try:
+            await asyncio.to_thread(
+                automation_images.generate_cover,
+                payload.title.strip(),
+                payload.subtitle.strip(),
+                temp_path,
+                width=width,
+                height=height,
+                theme=theme,
+                badge=badge,
+                brand=brand,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Cover generation failed: %s", exc)
+            raise HTTPException(status_code=500, detail="封面生成失败，请检查中文字体与图片环境") from exc
+        upload_name = f"cover-{platform}.png"
+        try:
+            uploaded = await asyncio.to_thread(cnblogs.upload_image, temp_path, name=upload_name)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        content = temp_path.read_bytes()
+    finally:
+        try:
+            temp_path.unlink()
+        except FileNotFoundError:
+            pass
+
+    record = {
+        "platform": "cnblogs",
+        "platform_name": "博客园",
+        "url": uploaded["url"],
+        "image_id": uploaded.get("image_id"),
+        "width": uploaded.get("width"),
+        "height": uploaded.get("height"),
+        "bytes": uploaded.get("bytes", len(content)),
+        "name": uploaded.get("name") or upload_name,
+        "mime": uploaded.get("mime") or "image/png",
+        "original_name": f"cover-{platform}.png",
+    }
+    saved = await run_drained_write("Save generated cover", create_media, (), _user_id(), record)
+    return _media_response(saved)
 
 
 @router.get("/media", response_model=MediaListResponse)

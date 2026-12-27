@@ -222,6 +222,7 @@ export function PublishingDraftEditor({
   onPreflight,
   onOpenHistory,
   onOpenMedia,
+  onGenerateCover,
   onStrictChange,
   onLoadOptions,
   onOpenDraft,
@@ -248,6 +249,7 @@ export function PublishingDraftEditor({
   onPreflight: () => void;
   onOpenHistory: () => void;
   onOpenMedia: () => void;
+  onGenerateCover?: () => Promise<void>;
   onStrictChange: (value: boolean) => void;
   onLoadOptions: (silent?: boolean) => void;
   onOpenDraft?: (draftId: string) => void;
@@ -256,6 +258,7 @@ export function PublishingDraftEditor({
   const pt = t.publishing;
   const [step, setStep] = useState<EditorStep>("content");
   const [aiOpen, setAiOpen] = useState(false);
+  const [generatingCover, setGeneratingCover] = useState(false);
   const [coverPreviewFailedUrl, setCoverPreviewFailedUrl] = useState("");
   const loadAttemptedRef = useRef("");
   const needsPlatformOptions =
@@ -459,6 +462,16 @@ export function PublishingDraftEditor({
   const selectedCollections = splitList(state.collectionsText);
   const useCategorySelect =
     (isCSDN || isJuejin) && categoryOptions.length > 0;
+  async function handleGenerateCover() {
+    if (!onGenerateCover || generatingCover) return;
+    setGeneratingCover(true);
+    try {
+      await onGenerateCover();
+    } finally {
+      setGeneratingCover(false);
+    }
+  }
+
   const coverPreview = state.featured_image.trim();
   const showCoverPreview =
     /^https?:\/\//.test(coverPreview) && coverPreviewFailedUrl !== coverPreview;
@@ -918,6 +931,18 @@ export function PublishingDraftEditor({
                         <Images className="size-4" />
                         {pt.chooseCover}
                       </Button>
+                      {onGenerateCover ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => void handleGenerateCover()}
+                          disabled={busy || generatingCover || !state.title.trim()}
+                          className="h-12 shrink-0 rounded-[14px] border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[15px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
+                        >
+                          <Sparkles className={generatingCover ? "size-4 animate-spin" : "size-4"} />
+                          {generatingCover ? pt.generatingCover : pt.generateCover}
+                        </Button>
+                      ) : null}
                     </div>
                     {coverHint ? (
                       <span className="block text-[14px] leading-6 text-[var(--harbor-muted-fg)]">

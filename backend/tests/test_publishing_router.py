@@ -897,3 +897,52 @@ def test_topics_endpoint_exposes_curated_topic_library(client: TestClient):
     assert first["brief"]
     denied = client.get("/api/publishing/topics", headers=_headers(permissions="none"))
     assert denied.status_code == 403
+
+
+def test_generate_cover_uploads_and_saves_media(client: TestClient, monkeypatch):
+    from app.gateway.routers import publishing as publishing_router
+
+    captured = {}
+
+    def fake_generate(title, subtitle, out_path, **kwargs):
+        captured.update({"title": title, "subtitle": subtitle, **kwargs})
+        out_path.write_bytes(b"fake-png")
+        return out_path
+
+    uploaded_calls = []
+
+    def fake_upload(path, *, name):
+        uploaded_calls.append((path.name, name))
+        return {"url": "https://img.example.com/cover.png", "width": 1200, "height": 675, "bytes": 8, "name": name, "mime": "image/png"}
+
+    monkeypatch.setattr(publishing_router.automation_images, "generate_cover", fake_generate)
+    monkeypatch.setattr(publishing_router.cnblogs, "upload_image", fake_upload)
+
+    response = client.post(
+        "/api/publishing/covers",
+        json={"title": "MCP 工具开发教程", "subtitle": "从零跑通最小工具服务", "platform": "juejin"},
+        headers=_headers(),
+    )
+    assert response.status_code == 201, response.text
+    data = response.json()
+    assert data["url"] == "https://img.example.com/cover.png"
+    assert data["width"] == 1200
+    assert data["original_name"] == "cover-juejin.png"
+    assert captured["title"] == "MCP 工具开发教程"
+    assert captured["theme"] == "juejin"
+    assert captured["width"] == 1200 and captured["height"] == 675
+    assert uploaded_calls and uploaded_calls[0][1] == "cover-juejin.png"
+
+    media = client.get("/api/publishing/media", headers=_headers())
+    assert media.status_code == 200
+    assert any(item["url"] == "https://img.example.com/cover.png" for item in media.json()["media"])
+
+    blank = client.post("/api/publishing/covers", json={"title": " ", "platform": "cnblogs"}, headers=_headers())
+    assert blank.status_code == 422
+
+    denied = client.post(
+        "/api/publishing/covers",
+        json={"title": "标题", "platform": "cnblogs"},
+        headers=_headers(permissions="none"),
+    )
+    assert denied.status_code == 403

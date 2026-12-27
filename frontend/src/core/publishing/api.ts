@@ -11,6 +11,7 @@ import type {
   PublishingAssistResult,
   PublishingAssistStreamEvent,
   PublishingAssistUsage,
+  PublishingCoverInput,
   PublishingDraft,
   PublishingDraftInput,
   PublishingDraftSummary,
@@ -406,4 +407,16 @@ export async function fetchPublishingOperations(): Promise<PublishingOperations>
 export async function fetchPublishingTopics(): Promise<PublishingTopics> {
   const response = await fetch(publishingUrl("/topics"));
   return parseOrThrow(response, "加载选题库失败");
+}
+
+
+export async function generatePublishingCover(
+  payload: PublishingCoverInput,
+): Promise<PublishingMedia> {
+  const response = await fetch(publishingUrl("/covers"), {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(payload),
+  });
+  return parseOrThrow(response, "生成封面失败");
 }

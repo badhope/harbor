@@ -67,12 +67,14 @@ export function PublishingHistory({
   verifyingId,
   onVerify,
   onOpenDraft,
+  onRetry,
 }: {
   publications: Publication[];
   loading: boolean;
   verifyingId: string | null;
   onVerify: (publicationId: string) => void;
   onOpenDraft?: (draftId: string) => void;
+  onRetry?: (record: Publication) => void;
 }) {
   const { t } = useI18n();
   const pt = t.publishing;
@@ -170,6 +172,16 @@ export function PublishingHistory({
                           className="h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
                         >
                           {pt.openDraft}
+                        </Button>
+                      ) : null}
+                      {record.draft_id && onRetry && record.status === "failed" && !record.post_id ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => onRetry(record)}
+                          className="h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
+                        >
+                          {pt.retryPublish}
                         </Button>
                       ) : null}
                       {record.url ? (

@@ -26,6 +26,7 @@ import {
   fetchPublishingOptions,
   fetchPublishingPlatforms,
   fetchPublishingPublications,
+  generatePublishingCover,
   preflightPublishingDraft,
   publishPublishingDraft,
   restorePublishingDraftVersion,
@@ -36,6 +37,7 @@ import type {
   PlatformOptions,
   PublishingAccount,
   PublishingDraftSummary,
+  Publication,
   PublishingPlatform,
   PublishingMedia,
   PublishingPreflight,
@@ -74,6 +76,8 @@ export function PublishingWorkbench() {
   const [publishError, setPublishError] = useState<string | null>(null);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [triggeringTaskId, setTriggeringTaskId] = useState<string | null>(null);
+  const [retryTarget, setRetryTarget] = useState<Publication | null>(null);
+  const [retryingPublication, setRetryingPublication] = useState(false);
   const [options, setOptions] = useState<PlatformOptions | null>(null);
   const [loadingOptions, setLoadingOptions] = useState(false);
   const optionsRequestRef = useRef(0);
@@ -484,6 +488,63 @@ export function PublishingWorkbench() {
     );
   }
 
+  async function handleGenerateCover() {
+    const current = form;
+    if (!current) return;
+    const title = current.title.trim();
+    if (!title) {
+      toast.error(pt.coverTitleRequired);
+      return;
+    }
+    if (
+      current.platform !== "cnblogs" &&
+      current.platform !== "csdn" &&
+      current.platform !== "juejin"
+    ) {
+      toast.error(pt.coverPlatformUnsupported);
+      return;
+    }
+    try {
+      const media = await generatePublishingCover({
+        title,
+        subtitle: current.summary.trim(),
+        platform: current.platform,
+      });
+      handleChange({ featured_image: media.url });
+      void queryClient.invalidateQueries({ queryKey: ["publishing", "media"] });
+      toast.success(pt.coverGenerated);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : pt.coverGenerateFailed,
+      );
+    }
+  }
+
+  async function confirmRetryPublication() {
+    const target = retryTarget;
+    if (!target || retryingPublication) return;
+    if (!target.draft_id) {
+      toast.error(pt.retryDraftMissing);
+      return;
+    }
+    setRetryingPublication(true);
+    try {
+      const result = await publishPublishingDraft(target.draft_id, strict);
+      invalidatePublications();
+      invalidateDrafts();
+      setRetryTarget(null);
+      if (result.status === "failed" || result.status === "verification_failed") {
+        toast.error(result.error ?? pt.publishFailed);
+      } else {
+        toast.success(pt.publishSuccess);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : pt.publishFailed);
+    } finally {
+      setRetryingPublication(false);
+    }
+  }
+
   async function handleTriggerTask(taskId: string) {
     if (triggeringTaskId) return;
     setTriggeringTaskId(taskId);
@@ -700,6 +761,14 @@ export function PublishingWorkbench() {
             onPreflight={() => void handlePreflight()}
             onOpenHistory={() => setHistoryOpen(true)}
             onOpenMedia={() => setMediaOpen(true)}
+            onGenerateCover={
+              form &&
+              (form.platform === "cnblogs" ||
+                form.platform === "csdn" ||
+                form.platform === "juejin")
+                ? handleGenerateCover
+                : undefined
+            }
             onStrictChange={(value) => {
               setStrict(value);
               setPreflight(null);
@@ -730,6 +799,7 @@ export function PublishingWorkbench() {
           verifyingId={verifyingId}
           onVerify={(id) => void handleVerify(id)}
           onOpenDraft={(draftId) => void handleOpenDraftById(draftId)}
+          onRetry={(record) => setRetryTarget(record)}
         />
       ) : null}
 
@@ -757,6 +827,41 @@ export function PublishingWorkbench() {
           assistUsageLoading={assistUsageQuery.isLoading}
         />
       ) : null}
+
+      <Dialog open={Boolean(retryTarget)} onOpenChange={(open) => { if (!open && !retryingPublication) setRetryTarget(null); }}>
+        <DialogContent className="max-w-md rounded-[24px] p-6">
+          <DialogHeader>
+            <DialogTitle>{pt.retryConfirmTitle}</DialogTitle>
+            <DialogDescription className="text-[14px] leading-6">
+              {pt.retryConfirmDescription}
+            </DialogDescription>
+          </DialogHeader>
+          {retryTarget ? (
+            <p className="rounded-xl bg-[var(--harbor-bg)] px-3.5 py-3 text-[14px] leading-6 text-[var(--harbor-ink)]">
+              {retryTarget.draft_title || retryTarget.title || pt.untitled}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={retryingPublication}
+              onClick={() => setRetryTarget(null)}
+              className="h-11 rounded-full px-5 text-[15px]"
+            >
+              {pt.close}
+            </Button>
+            <Button
+              type="button"
+              disabled={retryingPublication}
+              onClick={() => void confirmRetryPublication()}
+              className="h-11 rounded-full bg-[var(--harbor-cta)] px-5 text-[15px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)]"
+            >
+              {retryingPublication ? pt.retryingPublish : pt.retryConfirmAction}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <PublishingVersionHistoryDialog
         draftId={form?.id ?? null}

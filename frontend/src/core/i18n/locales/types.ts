@@ -2839,6 +2839,18 @@ export interface Translations {
     metaweblogStatusDraft: string;
     metaweblogStatusHint: string;
     chooseCover: string;
+    generateCover: string;
+    generatingCover: string;
+    coverGenerated: string;
+    coverGenerateFailed: string;
+    coverTitleRequired: string;
+    coverPlatformUnsupported: string;
+    retryPublish: string;
+    retryConfirmTitle: string;
+    retryConfirmDescription: string;
+    retryConfirmAction: string;
+    retryingPublish: string;
+    retryDraftMissing: string;
     loadOptions: string;
     loadingOptions: string;
     optionsLoaded: string;

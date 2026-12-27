@@ -187,6 +187,12 @@ export interface PlatformOptions {
 }
 
 
+export interface PublishingCoverInput {
+  title: string;
+  subtitle?: string;
+  platform: "cnblogs" | "csdn" | "juejin";
+}
+
 export interface PublishingTopic {
   id: string;
   title_hint: string;
