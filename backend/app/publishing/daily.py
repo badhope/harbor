@@ -355,6 +355,23 @@ def _asset_dir(user_id: str, date: str) -> Path:
     return publishing_user_root(user_id) / "automation" / "assets" / date
 
 
+def list_topics() -> dict[str, Any]:
+    """Return the curated daily publishing topic library for the workbench."""
+    kinds: dict[str, list[dict[str, Any]]] = {}
+    for kind, items in _TOPICS.items():
+        kinds[kind] = [
+            {
+                "id": str(item.get("id") or ""),
+                "title_hint": str(item.get("title_hint") or item.get("title") or ""),
+                "keywords": [str(keyword) for keyword in (item.get("keywords") or [])],
+                "brief": str(item.get("brief") or ""),
+            }
+            for item in items
+            if isinstance(item, dict)
+        ]
+    return {"kinds": kinds, "kind_labels": {kind: KIND_LABELS.get(kind, kind) for kind in _TOPICS}, "platform_kinds": PLATFORM_KINDS}
+
+
 def select_topic(platform: str, kind: str, date: str | None = None) -> dict[str, Any]:
     entries = _TOPICS.get(kind) or _TOPICS["tutorial"]
     day = datetime.strptime(_local_date(date), "%Y-%m-%d").toordinal()

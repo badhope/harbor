@@ -2676,6 +2676,9 @@ export interface Translations {
     operationsRoleWeekly: string;
     operationsRoleResource: string;
     operationsRoleOther: string;
+    operationsRunNow: string;
+    operationsRunTriggered: string;
+    operationsRunFailed: string;
     weeklyPace: string;
     platformReadiness: string;
     editorStepContent: string;
@@ -2933,6 +2936,8 @@ export interface Translations {
     aiActionPolishHint: string;
     aiActionMetadataHint: string;
     aiInstructionsLabel: string;
+    aiTopicLibrary: string;
+    aiTopicLibraryHint: string;
     aiInstructionsPlaceholderDraft: string;
     aiInstructionsPlaceholderPolish: string;
     aiInstructionsPlaceholderMetadata: string;

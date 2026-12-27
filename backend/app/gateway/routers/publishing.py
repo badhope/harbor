@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.gateway.authz import require_permission
 from app.gateway.persistent_writes import run_drained_write
-from app.publishing import assist, assist_batches, assist_usage, cnblogs, operations, registry
+from app.publishing import assist, assist_batches, assist_usage, cnblogs, daily, operations, registry
 from app.publishing import profile as publishing_profile
 from app.publishing.adapters.base import PlatformError
 from app.publishing.store import (
@@ -818,6 +818,12 @@ async def get_operations_overview(request: Request) -> OperationsResponse:
         logger.warning("Could not load publishing scheduled tasks for operations overview", exc_info=True)
         data["scheduled_tasks"] = []
     return OperationsResponse(**data)
+
+
+@router.get("/topics")
+@require_permission("publishing", "read")
+async def list_publishing_topics(request: Request) -> dict[str, Any]:
+    return daily.list_topics()
 
 
 @router.get("/drafts", response_model=list[DraftSummary])

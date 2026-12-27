@@ -3021,6 +3021,9 @@ export const zhCN: Translations = {
     operationsRoleWeekly: "流量复盘",
     operationsRoleResource: "资源包",
     operationsRoleOther: "定时任务",
+    operationsRunNow: "立即运行",
+    operationsRunTriggered: "已触发运行，稍后会刷新运行状态。",
+    operationsRunFailed: "触发运行失败",
     weeklyPace: "近 7 天发布节奏",
     platformReadiness: "平台连接",
     editorStepContent: "写内容",
@@ -3286,6 +3289,8 @@ export const zhCN: Translations = {
     aiActionPolishHint: "保留事实、代码和结构，只改善表达与节奏。",
     aiActionMetadataHint: "根据现有正文提炼标题、摘要与标签。",
     aiInstructionsLabel: "写作要求 / 主题",
+    aiTopicLibrary: "从选题库选一个…",
+    aiTopicLibraryHint: "选题来自每日自动发布题库，选中后仍可继续修改写作要求。",
     aiInstructionsPlaceholderDraft:
       "例如：写一篇面向开发者的 Harbor 发布工作台实测教程，重点讲发布前准备、常见失败处理和发布后回读校验，给出真实命令，2500 字左右。",
     aiInstructionsPlaceholderPolish:

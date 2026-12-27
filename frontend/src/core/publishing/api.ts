@@ -20,6 +20,7 @@ import type {
   PublishingPlatform,
   PublishingOperations,
   PublishingProfile,
+  PublishingTopics,
   PublishingProfileInput,
   PlatformCredentialsInput,
   PlatformOptions,
@@ -399,4 +400,10 @@ export async function fetchLatestPublishingAssistBatch(): Promise<PublishingAssi
 export async function fetchPublishingOperations(): Promise<PublishingOperations> {
   const response = await fetch(publishingUrl("/operations"));
   return parseOrThrow(response, "加载运营数据失败");
+}
+
+
+export async function fetchPublishingTopics(): Promise<PublishingTopics> {
+  const response = await fetch(publishingUrl("/topics"));
+  return parseOrThrow(response, "加载选题库失败");
 }

@@ -187,6 +187,19 @@ export interface PlatformOptions {
 }
 
 
+export interface PublishingTopic {
+  id: string;
+  title_hint: string;
+  keywords: string[];
+  brief: string;
+}
+
+export interface PublishingTopics {
+  kinds: Record<string, PublishingTopic[]>;
+  kind_labels: Record<string, string>;
+  platform_kinds: Record<string, string[]>;
+}
+
 export interface PublishingDraftVersionSummary {
   revision: number;
   title: string;

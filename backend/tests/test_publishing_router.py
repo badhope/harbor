@@ -882,3 +882,18 @@ def test_operations_endpoint_returns_empty_overview_for_new_user_and_checks_perm
 
     denied = client.get("/api/publishing/operations", headers=_headers(permissions="none"))
     assert denied.status_code == 403
+
+
+def test_topics_endpoint_exposes_curated_topic_library(client: TestClient):
+    response = client.get("/api/publishing/topics", headers=_headers())
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert "tutorial" in data["kinds"]
+    topics = data["kinds"]["tutorial"]
+    assert any(item["id"] == "mcp-python-tool" for item in topics)
+    first = next(item for item in topics if item["id"] == "mcp-python-tool")
+    assert first["title_hint"]
+    assert first["keywords"]
+    assert first["brief"]
+    denied = client.get("/api/publishing/topics", headers=_headers(permissions="none"))
+    assert denied.status_code == 403

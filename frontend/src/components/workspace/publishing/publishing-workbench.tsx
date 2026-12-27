@@ -40,6 +40,7 @@ import type {
   PublishingMedia,
   PublishingPreflight,
 } from "@/core/publishing/types";
+import { triggerScheduledTask } from "@/core/scheduled-tasks/api";
 
 import { PublishingAccountCard } from "./account-card";
 import {
@@ -72,6 +73,7 @@ export function PublishingWorkbench() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [triggeringTaskId, setTriggeringTaskId] = useState<string | null>(null);
   const [options, setOptions] = useState<PlatformOptions | null>(null);
   const [loadingOptions, setLoadingOptions] = useState(false);
   const optionsRequestRef = useRef(0);
@@ -482,6 +484,22 @@ export function PublishingWorkbench() {
     );
   }
 
+  async function handleTriggerTask(taskId: string) {
+    if (triggeringTaskId) return;
+    setTriggeringTaskId(taskId);
+    try {
+      await triggerScheduledTask(taskId);
+      toast.success(pt.operationsRunTriggered);
+      void operationsQuery.refetch();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : pt.operationsRunFailed,
+      );
+    } finally {
+      setTriggeringTaskId(null);
+    }
+  }
+
   async function handleVerify(publicationId: string) {
     if (verifyingId) return;
     setVerifyingId(publicationId);
@@ -724,6 +742,8 @@ export function PublishingWorkbench() {
           onRefresh={() => {
             void operationsQuery.refetch();
           }}
+          onTriggerTask={(taskId) => void handleTriggerTask(taskId)}
+          triggeringTaskId={triggeringTaskId}
         />
       ) : null}
 

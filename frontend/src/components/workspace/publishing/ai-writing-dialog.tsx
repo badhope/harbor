@@ -22,6 +22,7 @@ import {
   fetchLatestPublishingAssistBatch,
   fetchPublishingAssistBatch,
   fetchPublishingAssistUsage,
+  fetchPublishingTopics,
 } from "@/core/publishing/api";
 import { formatTokenCount } from "@/core/publishing/format";
 import type {
@@ -98,6 +99,16 @@ export function PublishingAiWritingDialog({
   const [streamText, setStreamText] = useState("");
   const [attemptLabel, setAttemptLabel] = useState("");
   const [editingBrief, setEditingBrief] = useState(true);
+  const topicsQuery = useQuery({
+    queryKey: ["publishing", "topics"],
+    queryFn: fetchPublishingTopics,
+    enabled: open && (action === "draft" || action === "batch"),
+    staleTime: 5 * 60_000,
+  });
+  const topicOptions = Object.entries(topicsQuery.data?.kinds ?? {}).flatMap(
+    ([kind, items]) =>
+      items.map((topic) => ({ ...topic, key: `${kind}:${topic.id}` })),
+  );
   const requestIdRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const handledBatchRef = useRef<string | null>(null);
@@ -585,6 +596,34 @@ export function PublishingAiWritingDialog({
                   disabled={loading}
                   className="min-h-[150px] rounded-[16px] border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 py-3 text-[16px] leading-8 shadow-none"
                 />
+                <select
+                  aria-label={pt.aiTopicLibrary}
+                  value=""
+                  disabled={loading || topicOptions.length === 0}
+                  onChange={(event) => {
+                    const chosen = topicOptions.find((item) => item.key === event.target.value);
+                    if (!chosen) return;
+                    const existing = parseBatchTopics(batchTopics);
+                    if (existing.includes(chosen.title_hint)) return;
+                    if (existing.length >= 4) {
+                      setError(pt.aiBatchLimitError);
+                      return;
+                    }
+                    setError(null);
+                    setBatchTopics([...existing, chosen.title_hint].join("\n"));
+                  }}
+                  className="h-11 w-full rounded-[14px] border border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3 text-[15px] text-[var(--harbor-ink)] disabled:opacity-60"
+                >
+                  <option value="">{pt.aiTopicLibrary}</option>
+                  {topicOptions.map((topic) => (
+                    <option key={topic.key} value={topic.key}>
+                      {topic.title_hint}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[13px] leading-6 text-[var(--harbor-muted-fg)]">
+                  {pt.aiTopicLibraryHint}
+                </p>
               </div>
               <div className="space-y-2.5">
                 <label
@@ -623,6 +662,32 @@ export function PublishingAiWritingDialog({
                 disabled={loading}
                 className="min-h-[128px] rounded-[16px] border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 py-3 text-[16px] leading-8 shadow-none"
               />
+              {action === "draft" ? (
+                <>
+                  <select
+                    aria-label={pt.aiTopicLibrary}
+                    value=""
+                    disabled={loading || topicOptions.length === 0}
+                    onChange={(event) => {
+                      const chosen = topicOptions.find((item) => item.key === event.target.value);
+                      if (!chosen) return;
+                      setInstructions(`${chosen.title_hint}\n\n${chosen.brief}`);
+                      setError(null);
+                    }}
+                    className="h-11 w-full rounded-[14px] border border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3 text-[15px] text-[var(--harbor-ink)] disabled:opacity-60"
+                  >
+                    <option value="">{pt.aiTopicLibrary}</option>
+                    {topicOptions.map((topic) => (
+                      <option key={topic.key} value={topic.key}>
+                        {topic.title_hint}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[13px] leading-6 text-[var(--harbor-muted-fg)]">
+                    {pt.aiTopicLibraryHint}
+                  </p>
+                </>
+              ) : null}
             </div>
           )}
             </>

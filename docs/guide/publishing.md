@@ -379,3 +379,5 @@ account no longer repeatedly triggers CSDN risk-control captcha.
 - 原始浏览器 `preview`、`report_path`、`zip_path` 不返回前端；发布记录新增打开稿件入口，定时记录展示计划时间。
 
 - 运营复盘页同时聚合发布相关定时任务（角色、平台、cron、下次运行时间、最近错误），并在账号会话异常或任务上次失败时在顶部告警。
+
+- AI 写作弹窗接入 `GET /api/publishing/topics` 选题库（初稿一键填入选题 brief，批量初稿追加选题）；运营复盘页「自动任务档期」支持立即运行已启用的发布相关定时任务。

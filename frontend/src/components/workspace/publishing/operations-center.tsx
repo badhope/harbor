@@ -6,8 +6,10 @@ import {
   CalendarClock,
   CircleAlert,
   ExternalLink,
+  Loader2,
   MessageCircle,
   Package,
+  Play,
   RefreshCw,
   Sparkles,
   TrendingDown,
@@ -452,12 +454,16 @@ export function PublishingOperationsCenter({
   loading,
   refreshing,
   onRefresh,
+  onTriggerTask,
+  triggeringTaskId,
 }: {
   operations: PublishingOperations | null;
   accounts: PublishingAccount[];
   loading: boolean;
   refreshing: boolean;
   onRefresh: () => void;
+  onTriggerTask: (taskId: string) => void;
+  triggeringTaskId: string | null;
 }) {
   const { t } = useI18n();
   const pt = t.publishing;
@@ -633,7 +639,23 @@ export function PublishingOperationsCenter({
                           {task.cron ? <span className="font-mono text-[12px]">{task.cron}</span> : null}
                         </p>
                       </div>
-                      <StatusPill status={task.status} label={statusLabel(task.status, pt)} />
+                      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                        <StatusPill status={task.status} label={statusLabel(task.status, pt)} />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={triggeringTaskId === task.id || task.status !== "enabled"}
+                          onClick={() => onTriggerTask(task.id)}
+                          className="h-8 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3 text-[13px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
+                        >
+                          {triggeringTaskId === task.id ? (
+                            <Loader2 className="size-3.5 animate-spin" />
+                          ) : (
+                            <Play className="size-3.5" />
+                          )}
+                          {pt.operationsRunNow}
+                        </Button>
+                      </div>
                     </div>
                     <p className="mt-2 text-[13px] leading-6 text-[var(--harbor-muted-fg)]">
                       {task.next_run_at

@@ -3216,6 +3216,9 @@ export const enUS: Translations = {
     operationsRoleWeekly: "Traffic review",
     operationsRoleResource: "Resource pack",
     operationsRoleOther: "Scheduled task",
+    operationsRunNow: "Run now",
+    operationsRunTriggered: "Run triggered; status refreshes shortly.",
+    operationsRunFailed: "Could not trigger the task",
     weeklyPace: "Last 7 days",
     platformReadiness: "Platform health",
     editorStepContent: "Write",
@@ -3493,6 +3496,8 @@ export const enUS: Translations = {
     aiActionPolishHint: "Keep facts, code, and structure while improving clarity.",
     aiActionMetadataHint: "Extract a title, summary, and tags from the body.",
     aiInstructionsLabel: "Writing brief / topic",
+    aiTopicLibrary: "Pick a topic from the library…",
+    aiTopicLibraryHint: "Topics come from the daily publishing library; you can still edit the brief after selecting.",
     aiInstructionsPlaceholderDraft:
       "e.g. Write a hands-on Harbor publishing tutorial for developers, covering preflight, failure handling, and post-publish verification with real commands, around 2500 Chinese characters.",
     aiInstructionsPlaceholderPolish:
