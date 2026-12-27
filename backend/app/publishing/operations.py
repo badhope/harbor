@@ -353,6 +353,76 @@ def _load_upcoming(user_id: str, *, now: datetime | None = None) -> list[dict[st
     return items[:12]
 
 
+
+ROLE_LABELS = {
+    "daily": "自动发稿",
+    "engage": "互动巡检",
+    "weekly": "流量复盘",
+    "resource": "资源包",
+    "other": "定时任务",
+}
+
+
+def summarize_scheduled_tasks(tasks: list[dict[str, Any]], *, now: datetime | None = None) -> list[dict[str, Any]]:
+    """Keep publishing-related scheduled tasks and expose only UI-safe schedule fields."""
+    current = now or datetime.now(UTC)
+    results: list[dict[str, Any]] = []
+    for task in tasks:
+        if not isinstance(task, dict):
+            continue
+        prompt = _text(task.get("prompt"), 4000)
+        title = _text(task.get("title"), 200)
+        haystack = f"{title} {prompt}"
+        if "publishing_" not in haystack and not any(word in title for word in ("发布", "发稿", "互动", "流量复盘", "资源包")):
+            continue
+        role = "other"
+        if "publishing_daily_run" in prompt:
+            role = "daily"
+        elif "publishing_engage_run" in prompt:
+            role = "engage"
+        elif "publishing_weekly_review" in prompt:
+            role = "weekly"
+        elif "publishing_resource_pack" in prompt:
+            role = "resource"
+        platform = None
+        import re
+        match = re.search(r'platform="([a-z]+)"', prompt) or re.search(r'platform=([a-z]+)', prompt)
+        if match:
+            platform = match.group(1)
+        elif title.startswith("CSDN"):
+            platform = "csdn"
+        elif title.startswith("掘金"):
+            platform = "juejin"
+        elif title.startswith("博客园"):
+            platform = "cnblogs"
+        schedule_spec = task.get("schedule_spec") if isinstance(task.get("schedule_spec"), dict) else {}
+        cron = _text(schedule_spec.get("cron"), 100) or None
+        status = _text(task.get("status"), 32) or "unknown"
+        next_run = _text(task.get("next_run_at"), 64) or None
+        parsed_next = _datetime(next_run)
+        if next_run and parsed_next is not None and parsed_next < current:
+            next_run = None
+        results.append(
+            {
+                "id": _text(task.get("id"), 64),
+                "title": title,
+                "role": role,
+                "role_label": ROLE_LABELS.get(role, title or "定时任务"),
+                "platform": platform,
+                "platform_label": PLATFORM_LABELS.get(platform, platform or ""),
+                "cron": cron,
+                "timezone": _text(task.get("timezone"), 64) or "Asia/Shanghai",
+                "status": status,
+                "next_run_at": next_run,
+                "last_run_at": _text(task.get("last_run_at"), 64) or None,
+                "last_error": _text(task.get("last_error"), 500) or None,
+                "active_run_status": _text(task.get("active_run_status"), 32) or None,
+            }
+        )
+    results.sort(key=lambda item: (item["next_run_at"] is None, str(item["next_run_at"] or ""), str(item["title"] or "")))
+    return results[:30]
+
+
 def load_operations(user_id: str, *, now: datetime | None = None) -> dict[str, Any]:
     """Return the safe operations overview for one user. Never raises on missing/corrupt files."""
     root = publishing_user_root(user_id)

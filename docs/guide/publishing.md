@@ -377,3 +377,5 @@ account no longer repeatedly triggers CSDN risk-control captcha.
 - 工作台新增「运营复盘 / Operations」页签，接口 `GET /api/publishing/operations` 聚合 `analytics/latest.json`、`analytics/rewrites.json`、最新 `engagement/<date>/*.json`、`automation/runs/`、`resources/<date>/state.json` 以及未来排期（稿件 `publish_at` 与定时发布记录）。
 - 展示平台近 7 天阅读、成熟文中位、相对 30 天中位趋势、建议日更、高/低流量主题与低流量文章；同时展示互动巡检动作结果、自动发布最近运行、资源包状态和待发布排期。
 - 原始浏览器 `preview`、`report_path`、`zip_path` 不返回前端；发布记录新增打开稿件入口，定时记录展示计划时间。
+
+- 运营复盘页同时聚合发布相关定时任务（角色、平台、cron、下次运行时间、最近错误），并在账号会话异常或任务上次失败时在顶部告警。

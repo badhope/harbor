@@ -17,11 +17,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/core/i18n/hooks";
 import type {
+  PublishingAccount,
   PublishingOperations,
   PublishingOperationsAction,
   PublishingOperationsArticle,
   PublishingOperationsPlatform,
   PublishingOperationsRun,
+  PublishingOperationsScheduledTask,
 } from "@/core/publishing/types";
 
 type StatusKind =
@@ -45,6 +47,8 @@ function statusKind(status: string): StatusKind {
   if (value.includes("unverified")) return "unverified";
   if (value === "verified") return "verified";
   if (value === "published") return "published";
+  if (value === "enabled") return "scheduled";
+  if (value === "paused" || value === "disabled") return "skipped";
   if (value.includes("scheduled")) return "scheduled";
   if (value.includes("running")) return "running";
   if (value.includes("partial")) return "partial";
@@ -153,6 +157,24 @@ function statusLabel(status: string, pt: ReturnType<typeof useI18n>["t"]["publis
       return pt.operationsStatusPartial;
     default:
       return pt.operationsStatusNeutral;
+  }
+}
+
+function roleLabel(
+  task: PublishingOperationsScheduledTask,
+  pt: ReturnType<typeof useI18n>["t"]["publishing"],
+): string {
+  switch (task.role) {
+    case "daily":
+      return pt.operationsRoleDaily;
+    case "engage":
+      return pt.operationsRoleEngage;
+    case "weekly":
+      return pt.operationsRoleWeekly;
+    case "resource":
+      return pt.operationsRoleResource;
+    default:
+      return pt.operationsRoleOther;
   }
 }
 
@@ -426,11 +448,13 @@ function AutomationBlock({ operations }: { operations: PublishingOperations }) {
 
 export function PublishingOperationsCenter({
   operations,
+  accounts,
   loading,
   refreshing,
   onRefresh,
 }: {
   operations: PublishingOperations | null;
+  accounts: PublishingAccount[];
   loading: boolean;
   refreshing: boolean;
   onRefresh: () => void;
@@ -438,6 +462,12 @@ export function PublishingOperationsCenter({
   const { t } = useI18n();
   const pt = t.publishing;
   const analytics = operations?.analytics ?? null;
+  const disconnectedAccounts = accounts.filter(
+    (account) => !account.authenticated && account.configured,
+  );
+  const failedTasks = (operations?.scheduled_tasks ?? []).filter(
+    (task) => Boolean(task.last_error),
+  );
   const hasAny =
     Boolean(analytics?.platforms.length) ||
     Boolean(operations?.engagement?.platforms.length) ||
@@ -477,6 +507,23 @@ export function PublishingOperationsCenter({
           {pt.operationsRefresh}
         </Button>
       </section>
+
+      {disconnectedAccounts.length > 0 || failedTasks.length > 0 ? (
+        <section className="space-y-3">
+          {disconnectedAccounts.length > 0 ? (
+            <p className="flex items-start gap-2.5 rounded-2xl border border-destructive/20 bg-destructive/5 px-4 py-3.5 text-[14px] leading-6 text-destructive">
+              <CircleAlert className="mt-0.5 size-4 shrink-0" />
+              {pt.operationsAccountAlert(disconnectedAccounts.length)}
+            </p>
+          ) : null}
+          {failedTasks.length > 0 ? (
+            <p className="flex items-start gap-2.5 rounded-2xl border border-amber-500/25 bg-amber-500/8 px-4 py-3.5 text-[14px] leading-6 text-amber-900">
+              <CircleAlert className="mt-0.5 size-4 shrink-0" />
+              {pt.operationsTaskAlert(failedTasks.length)}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       {loading && !operations ? (
         <p className="rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] px-6 py-12 text-center text-[15px] text-[var(--harbor-muted-fg)]">
@@ -557,6 +604,54 @@ export function PublishingOperationsCenter({
             <EngagementBlock operations={operations!} />
             <AutomationBlock operations={operations!} />
           </div>
+
+          <section className="rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-6">
+            <div className="flex items-center gap-3">
+              <span className="flex size-11 items-center justify-center rounded-2xl bg-[var(--harbor-accent-soft)] text-[var(--harbor-accent-strong)]">
+                <CalendarClock className="size-5" />
+              </span>
+              <h2 className="font-landing-serif text-[22px] font-medium text-[var(--harbor-ink)]">
+                {pt.operationsScheduleTitle}
+              </h2>
+            </div>
+            {!operations?.scheduled_tasks?.length ? (
+              <p className="mt-5 rounded-2xl border border-dashed border-[var(--harbor-border-strong)] px-4 py-6 text-[14px] leading-6 text-[var(--harbor-muted-fg)]">
+                {pt.operationsScheduleEmpty}
+              </p>
+            ) : (
+              <div className="mt-5 grid gap-3 md:grid-cols-2">
+                {operations.scheduled_tasks.slice(0, 8).map((task) => (
+                  <div key={task.id} className="rounded-2xl border border-[var(--harbor-border-soft)] bg-[var(--harbor-bg)] p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[15px] leading-6 font-semibold text-[var(--harbor-ink)]">
+                          {task.title}
+                        </p>
+                        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[var(--harbor-muted-fg)]">
+                          <span>{roleLabel(task, pt)}</span>
+                          {task.platform_label ? <span>{task.platform_label}</span> : null}
+                          {task.cron ? <span className="font-mono text-[12px]">{task.cron}</span> : null}
+                        </p>
+                      </div>
+                      <StatusPill status={task.status} label={statusLabel(task.status, pt)} />
+                    </div>
+                    <p className="mt-2 text-[13px] leading-6 text-[var(--harbor-muted-fg)]">
+                      {task.next_run_at
+                        ? pt.operationsNextRun(formatTime(task.next_run_at))
+                        : task.last_run_at
+                          ? pt.operationsLastRun(formatTime(task.last_run_at))
+                          : pt.operationsNoNextRun}
+                    </p>
+                    {task.last_error ? (
+                      <p className="mt-1 text-[13px] leading-6 break-words text-destructive">
+                        {pt.operationsLastError(task.last_error.slice(0, 160))}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
 
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-6">

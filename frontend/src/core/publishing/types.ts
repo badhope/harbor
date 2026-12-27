@@ -450,6 +450,22 @@ export interface PublishingOperationsRun {
   updated_at: string | null;
 }
 
+export interface PublishingOperationsScheduledTask {
+  id: string;
+  title: string;
+  role: "daily" | "engage" | "weekly" | "resource" | "other";
+  role_label: string;
+  platform: string | null;
+  platform_label: string;
+  cron: string | null;
+  timezone: string;
+  status: string;
+  next_run_at: string | null;
+  last_run_at: string | null;
+  last_error: string | null;
+  active_run_status: string | null;
+}
+
 export interface PublishingOperations {
   generated_at: string;
   analytics: PublishingOperationsAnalytics | null;
@@ -480,5 +496,6 @@ export interface PublishingOperations {
     status: string;
     url: string;
   }>;
+  scheduled_tasks: PublishingOperationsScheduledTask[];
 }
 

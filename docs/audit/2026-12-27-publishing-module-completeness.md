@@ -52,3 +52,16 @@ Harbor 的定位是自托管内容运营与自动发布中枢。一个完整的�
 - 新增后端 `app/publishing/operations.py` 与 `GET /api/publishing/operations`（`publishing:read` 权限），只读聚合并清洗输出。
 - 新增前端 `PublishingOperationsCenter`、运营复盘页签、中英文文案与类型；发布记录新增打开稿件按钮。
 - 测试：`tests/test_publishing_operations.py` + 发布路由测试 22 passed；全量发布测试后续复跑；前端 ESLint、`tsc --noEmit`、`next build` 均通过。
+
+
+## 五、2026-12-28 继续补齐（P1 第一阶段）
+
+### 已完成
+1. **内容日历联动调度器**：`GET /api/publishing/operations` 现在同时读取当前用户 `scheduled_tasks`，只保留发布相关任务并解析 role（自动发稿/互动巡检/流量复盘/资源包）、平台、cron、下次运行时间、最近错误，剔除原始 prompt；运营复盘页新增「自动任务档期」卡片，按下次运行时间排序显示，账号登录态异常或定时任务上次失败时页面顶部给出告警条。
+2. **线上故障修复**：排查任务错误时发现 2026-12-27 全部 11 个发布/互动定时任务都因默认模型 `xingji-qwen3.8-27b`（Qwen3.8-27B-OVH，匿名请求 >1000 字符限制）返回 400 而失败；已把默认模型顺序调整为 `xingji-free-deepseek → auto-flm-free → zl-auto-free → orca-free-deepseek → zai-free-glm → xingji-qwen3.8-27b`，并给默认模型补齐 fallback 链；服务器与本地 `config.yaml` 同步（config.yaml 不入库，服务器保留备份 `config.yaml.bak-2026-12-28-model`）。
+
+### 下一阶段仍待做
+- 统一互动收件箱（人工查看/回复）与失败重试确认流；
+- 运营页直接触发流量采集/互动/资源包任务（走幂等任务队列与运行状态）；
+- AI 封面入口、模板/选题库；
+- P2 多平台分发矩阵、标题 A/B、协作审核、报表导出/Webhook。

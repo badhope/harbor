@@ -718,6 +718,7 @@ export function PublishingWorkbench() {
       {activeTab === "operations" ? (
         <PublishingOperationsCenter
           operations={operationsQuery.data ?? null}
+          accounts={accountsQuery.data ?? []}
           loading={operationsQuery.isLoading}
           refreshing={operationsQuery.isFetching}
           onRefresh={() => {

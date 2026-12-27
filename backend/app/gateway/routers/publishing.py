@@ -549,6 +549,7 @@ class OperationsResponse(BaseModel):
     automation: dict[str, Any] = Field(default_factory=dict)
     resources: dict[str, Any] | None = None
     upcoming: list[dict[str, Any]] = Field(default_factory=list)
+    scheduled_tasks: list[dict[str, Any]] = Field(default_factory=list)
 
 
 def _summary(draft: dict[str, Any]) -> DraftSummary:
@@ -806,7 +807,16 @@ async def get_assist_usage(request: Request) -> AssistUsageResponse:
 @router.get("/operations", response_model=OperationsResponse)
 @require_permission("publishing", "read")
 async def get_operations_overview(request: Request) -> OperationsResponse:
-    data = await asyncio.to_thread(operations.load_operations, _user_id())
+    user_id = _user_id()
+    data = await asyncio.to_thread(operations.load_operations, user_id)
+    try:
+        repo = getattr(request.app.state, "scheduled_task_repo", None)
+        if repo is not None:
+            tasks = await repo.list_by_user(user_id, include_latest_occurrence=False)
+            data["scheduled_tasks"] = operations.summarize_scheduled_tasks(tasks)
+    except Exception:
+        logger.warning("Could not load publishing scheduled tasks for operations overview", exc_info=True)
+        data["scheduled_tasks"] = []
     return OperationsResponse(**data)
 
 

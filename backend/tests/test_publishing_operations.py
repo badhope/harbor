@@ -191,3 +191,50 @@ def test_load_operations_includes_only_future_schedule_items():
     assert result["engagement"] is None
     assert result["resources"] is None
     assert result["automation"]["recent_runs"] == []
+
+
+def test_summarize_scheduled_tasks_filters_publishing_tasks_and_parses_role_platform():
+    now = datetime(2026, 12, 28, 2, 0, tzinfo=UTC)
+    tasks = [
+        {
+            "id": "task-daily",
+            "title": "CSDN 每日教程",
+            "prompt": '请只调用一次工具 publishing_daily_run，参数 platform="csdn", kind="tutorial", dry_run=false。',
+            "schedule_type": "cron",
+            "schedule_spec": {"cron": "35 20 * * *"},
+            "timezone": "Asia/Shanghai",
+            "status": "enabled",
+            "next_run_at": "2026-12-28T12:35:00+00:00",
+            "last_run_at": "2026-12-27T12:35:04+00:00",
+            "last_error": "Error code: 400 - prompt too long",
+            "active_run_status": None,
+        },
+        {
+            "id": "task-unrelated",
+            "title": "每日天气提醒",
+            "prompt": "提醒我查看天气",
+            "schedule_spec": {"cron": "0 8 * * *"},
+            "status": "enabled",
+            "next_run_at": "2026-12-28T00:00:00+00:00",
+        },
+        {
+            "id": "task-engage",
+            "title": "博客园每日互动",
+            "prompt": 'publishing_engage_run platform="cnblogs"',
+            "schedule_spec": {"cron": "20 17 * * *"},
+            "status": "paused",
+            "next_run_at": "2026-12-27T09:20:00+00:00",
+            "last_error": "",
+        },
+    ]
+    result = operations.summarize_scheduled_tasks(tasks, now=now)
+    assert [item["id"] for item in result] == ["task-daily", "task-engage"]
+    daily, engage = result
+    assert daily["role"] == "daily" and daily["platform"] == "csdn" and daily["platform_label"] == "CSDN"
+    assert daily["next_run_at"] == "2026-12-28T12:35:00+00:00"
+    assert "prompt too long" in (daily["last_error"] or "")
+    assert engage["role"] == "engage" and engage["platform"] == "cnblogs"
+    assert engage["next_run_at"] is None  # past next_run_at is hidden
+    assert engage["status"] == "paused"
+    # no raw prompt leaks through
+    assert "dry_run" not in json.dumps(result, ensure_ascii=False)
