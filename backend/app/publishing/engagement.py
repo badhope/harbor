@@ -28,6 +28,8 @@ logger = logging.getLogger(__name__)
 _CST = ZoneInfo("Asia/Shanghai")
 _LOCK = threading.RLock()
 _SUPPORTED = ("cnblogs", "csdn", "juejin")
+# CSDN like/collect/comment now triggers a slider captcha; user chose to skip it.
+_CSDN_TRIPLE_ENABLED = False
 
 _PIN_SNIPPETS = [
     "今天又把发布流程拧了一遍：接口返回成功不算数，公开页能打开才算。",
@@ -807,7 +809,7 @@ def _csdn_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[st
             if dry_run:
                 return {"status": "would_reply", "peer": peer, "incoming_chars": len(text), "would_triple": links[:2] if mutual else []}
             tripled: list[dict[str, Any]] = []
-            if mutual:
+            if mutual and _CSDN_TRIPLE_ENABLED:
                 chat_url = page.url
                 for link in links[:2]:
                     try:

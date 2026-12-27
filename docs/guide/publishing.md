@@ -363,3 +363,11 @@ Harbor scheduled task and writes a per-day state so repeated triggers skip.
   into 1–3 sentence paragraphs; titles/summaries were already updated in the earlier round.
 - CSDN slider captcha still blocks likes/comments in this browser session at 08:46; the
   interaction code detects `请完成安全验证`, stops and replies truthfully with a short line.
+
+
+## CSDN triple skipped (2026-12-27)
+
+User chose to skip CSDN mutual like+collect+comment after repeated slider captcha
+(`请完成安全验证`). `_CSDN_TRIPLE_ENABLED = False`; mutual-like DMs now get only a
+truthful short reply (`收到，晚点回访。`) and no article actions are attempted, so
+the account no longer repeatedly triggers CSDN risk-control captcha.
