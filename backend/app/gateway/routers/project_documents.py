@@ -221,7 +221,7 @@ async def upload_project_document(
     await _require_active_project(request, project_id)
     user_id = get_effective_user_id()
     paths = get_paths()
-    max_file_size = _get_upload_limit(config, "max_file_size", DEFAULT_MAX_FILE_SIZE, legacy_key="max_single_file_size")
+    max_file_size = _get_upload_limit(config, "max_file_size", DEFAULT_MAX_FILE_SIZE)
     try:
         staged = await stage_document_bytes(paths, user_id=user_id, project_id=project_id, chunks=_stream_upload(file), max_bytes=max_file_size)
     except ShelfUploadTooLargeError:
@@ -337,7 +337,7 @@ async def promote_thread_file_to_shelf(
         raise _not_found()
 
     await _require_active_project(request, project_id)
-    max_file_size = _get_upload_limit(config, "max_file_size", DEFAULT_MAX_FILE_SIZE, legacy_key="max_single_file_size")
+    max_file_size = _get_upload_limit(config, "max_file_size", DEFAULT_MAX_FILE_SIZE)
     try:
         staged = await stage_document_bytes(paths, user_id=user_id, project_id=project_id, chunks=read_file_chunks(source, chunk_size=UPLOAD_CHUNK_SIZE), max_bytes=max_file_size)
     except ShelfUploadTooLargeError:

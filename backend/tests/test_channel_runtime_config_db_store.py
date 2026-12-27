@@ -4,18 +4,14 @@
 for a sqlite/postgres database: every Gateway instance reads the same rows, the
 UI-entered credentials are stored as ``HARBOR_CREDENTIALS_KEY`` ciphertext,
 a disconnect is a plaintext tombstone with no secrets, and every save bumps the
-provider's ``version`` so a peer notices it. The old JSON file is imported once
-and then deleted, because a plaintext copy left on disk is the leak the table
-closes.
+provider's ``version`` so a peer notices it.
 """
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 import uuid
-from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
@@ -68,19 +64,13 @@ def _cipher(*keys: bytes) -> CredentialsCipher:
     return CredentialsCipher.from_keys(list(keys) or [Fernet.generate_key()])
 
 
-def _store(session_factory, *, cipher: CredentialsCipher | None = None, legacy_path: Path | None = None) -> SqlChannelRuntimeConfigStore:
-    return SqlChannelRuntimeConfigStore(SqlChannelRuntimeConfigRepository(session_factory), cipher=cipher, legacy_path=legacy_path)
+def _store(session_factory, *, cipher: CredentialsCipher | None = None) -> SqlChannelRuntimeConfigStore:
+    return SqlChannelRuntimeConfigStore(SqlChannelRuntimeConfigRepository(session_factory), cipher=cipher)
 
 
 def _row(session_factory, provider: str) -> ChannelRuntimeConfigRow | None:
     with session_factory() as session:
         return session.get(ChannelRuntimeConfigRow, provider)
-
-
-def _write_legacy(path: Path, data: object) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data), encoding="utf-8")
-
 
 # -- storage ---------------------------------------------------------------
 
@@ -180,97 +170,6 @@ def test_without_a_cipher_credentials_are_refused_not_stored_in_plaintext(sessio
     assert _store(session_factory, cipher=_cipher()).can_store_credentials is True
 
 
-# -- one-time import of runtime-config.json --------------------------------
-
-
-def test_import_moves_the_plaintext_file_into_the_table_and_deletes_it(session_factory, tmp_path):
-    legacy = tmp_path / "channels" / "runtime-config.json"
-    _write_legacy(legacy, {"slack": SLACK, "feishu": TOMBSTONE})
-    store = _store(session_factory, cipher=_cipher(), legacy_path=legacy)
-
-    assert store.import_legacy_json() == 2
-
-    assert not legacy.exists()
-    assert store.load_all() == {"slack": SLACK, "feishu": TOMBSTONE}
-    assert "xoxb-secret-token" not in _row(session_factory, "slack").config_ciphertext
-    assert _row(session_factory, "feishu").disconnected is True
-
-
-def test_import_keeps_rows_already_in_the_table(session_factory, tmp_path):
-    cipher = _cipher()
-    _store(session_factory, cipher=cipher).set_provider_config("slack", SLACK)
-    legacy = tmp_path / "runtime-config.json"
-    _write_legacy(legacy, {"slack": {"enabled": True, "bot_token": "stale", "app_token": "stale"}, "telegram": {"enabled": True, "bot_token": "t"}})
-    store = _store(session_factory, cipher=cipher, legacy_path=legacy)
-
-    assert store.import_legacy_json() == 1
-
-    # The table is newer than the file for every provider it already has; the rest is imported.
-    assert store.load_all() == {"slack": SLACK, "telegram": {"enabled": True, "bot_token": "t"}}
-    assert store.versions() == {"slack": 1, "telegram": 1}
-    assert not legacy.exists()
-
-
-def test_replicas_importing_the_same_file_neither_duplicate_nor_fail(session_factory, tmp_path):
-    cipher = _cipher()
-    legacy = tmp_path / "runtime-config.json"
-    _write_legacy(legacy, {"slack": SLACK})
-
-    assert _store(session_factory, cipher=cipher, legacy_path=legacy).import_legacy_json() == 1
-    # The peer finds the file gone (and would find the row present).
-    assert _store(session_factory, cipher=cipher, legacy_path=legacy).import_legacy_json() == 0
-    _write_legacy(legacy, {"slack": SLACK})
-    assert _store(session_factory, cipher=cipher, legacy_path=legacy).import_legacy_json() == 0
-
-    assert _store(session_factory, cipher=cipher).versions() == {"slack": 1}
-
-
-def test_a_corrupt_legacy_file_is_kept(session_factory, tmp_path):
-    legacy = tmp_path / "runtime-config.json"
-    legacy.write_text("{not json", encoding="utf-8")
-
-    assert _store(session_factory, cipher=_cipher(), legacy_path=legacy).import_legacy_json() == 0
-
-    assert legacy.read_text(encoding="utf-8") == "{not json"
-
-
-def test_an_undecodable_legacy_file_is_kept(session_factory, tmp_path, caplog):
-    """A file whose bytes are not UTF-8 is corrupt, not a crash: the import skips and keeps it."""
-    legacy = tmp_path / "runtime-config.json"
-    legacy.write_bytes(b'{"slack": {"enabled": "\xff"}}')
-
-    with caplog.at_level(logging.WARNING, logger="app.channels.runtime_config_store"):
-        assert _store(session_factory, cipher=_cipher(), legacy_path=legacy).import_legacy_json() == 0
-
-    assert legacy.read_bytes() == b'{"slack": {"enabled": "\xff"}}'
-    assert "Corrupt channel runtime config" in caplog.text
-
-
-def test_without_a_cipher_the_import_keeps_the_file(session_factory, tmp_path):
-    legacy = tmp_path / "runtime-config.json"
-    _write_legacy(legacy, {"slack": SLACK})
-
-    assert _store(session_factory, cipher=None, legacy_path=legacy).import_legacy_json() == 0
-
-    assert legacy.exists()
-    assert _row(session_factory, "slack") is None
-
-
-def test_import_skips_malformed_entries(session_factory, tmp_path):
-    legacy = tmp_path / "runtime-config.json"
-    _write_legacy(legacy, {"slack": SLACK, "discord": "not an object", "x" * 65: {"enabled": True}})
-    store = _store(session_factory, cipher=_cipher(), legacy_path=legacy)
-
-    assert store.import_legacy_json() == 1
-
-    assert store.load_all() == {"slack": SLACK}
-
-
-def test_no_legacy_file_is_a_no_op(session_factory, tmp_path):
-    assert _store(session_factory, cipher=_cipher(), legacy_path=tmp_path / "missing.json").import_legacy_json() == 0
-    assert _store(session_factory, cipher=_cipher()).import_legacy_json() == 0
-
-
 # -- selection -------------------------------------------------------------
 
 
@@ -289,12 +188,9 @@ def test_a_sql_database_uses_the_shared_table(tmp_path, monkeypatch):
     import harbor.persistence.engine as engine_module
 
     monkeypatch.setattr(engine_module, "get_session_factory", lambda: object())
-    legacy = tmp_path / "runtime-config.json"
-
-    store = resolve_runtime_config_store(_app_config(tmp_path, "sqlite"), cipher=_cipher(), path=legacy)
+    store = resolve_runtime_config_store(_app_config(tmp_path, "sqlite"), cipher=_cipher(), path=tmp_path / "runtime-config.json")
 
     assert isinstance(store, SqlChannelRuntimeConfigStore)
-    assert store.legacy_path == legacy
 
 
 def test_a_sql_database_without_an_initialised_engine_falls_back_to_the_file(tmp_path, monkeypatch, caplog):

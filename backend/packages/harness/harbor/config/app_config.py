@@ -195,13 +195,6 @@ class LoggingConfig(BaseModel):
     enhance: LoggingEnhanceConfig = Field(default_factory=LoggingEnhanceConfig, description="Request trace correlation logging settings.")
 
 
-def _legacy_config_candidates() -> tuple[Path, ...]:
-    """Return source-tree config.yaml locations for monorepo compatibility."""
-    backend_dir = Path(__file__).resolve().parents[4]
-    repo_root = backend_dir.parent
-    return (backend_dir / "config.yaml", repo_root / "config.yaml")
-
-
 def logging_level_from_config(name: str | None) -> int:
     """Map ``config.yaml`` ``log_level`` string to a :mod:`logging` level constant."""
     mapping = logging.getLevelNamesMapping()
@@ -479,7 +472,6 @@ class AppConfig(BaseModel):
         1. If provided `config_path` argument, use it.
         2. If provided `HARBOR_CONFIG_PATH` environment variable, use it.
         3. Otherwise, search the caller project root.
-        4. Finally, search legacy backend/repository-root defaults for monorepo compatibility.
         """
         if config_path:
             path = Path(config_path)
@@ -495,11 +487,7 @@ class AppConfig(BaseModel):
             project_config = existing_project_file(("config.yaml",))
             if project_config is not None:
                 return project_config
-
-            for path in _legacy_config_candidates():
-                if path.exists():
-                    return path
-            raise FileNotFoundError("`config.yaml` file not found in the project root or legacy backend/repository root locations")
+            raise FileNotFoundError("`config.yaml` file not found in the project root")
 
     @classmethod
     def from_file(cls, config_path: str | None = None) -> Self:

@@ -9,29 +9,16 @@ implementations share the :class:`ChannelStore` protocol:
   replica sharing that database sees the same bindings, so a conversation
   created on one replica continues on the same thread when the next message
   lands on another. This is the store for every non-``memory`` database.
-- :class:`JsonChannelStore` is the historical single file at
-  ``{base_dir}/channels/store.json``, loaded once per process and rewritten
-  atomically on every change. It stays for ``database.backend: memory`` (no
-  database to share) and as the source of the one-time import below. With
-  several Gateway processes each loads its own copy: a binding created on one
-  is invisible to the others and concurrent writers clobber each other's file.
-
-The protocol is async because the SQL store runs on the async engine and must
-never block the Gateway event loop; the JSON store offloads its file I/O through
-``asyncio.to_thread`` for the same reason (anchored by
-``tests/blocking_io/test_channel_thread_binding_store.py``). Callers in a
-synchronous SDK callback (Feishu's lark thread) bridge to the loop through
-``Channel._submit_threadsafe_coroutine_future``.
+- :class:`JsonChannelStore` is the single file at
+  ``{base_dir}/channels/store.json``, used when ``database.backend: memory``
+  (no database to share). With several Gateway processes each loads its own
+  copy: bindings created on one are invisible to the others, so tests and
+  single-process deployments only.
 
 Selection (:func:`resolve_channel_store`) follows ``database.backend``:
 ``memory`` -> JSON; ``sqlite`` / ``postgres`` -> SQL whenever the persistence
 engine is initialised, else JSON with a warning (a bare ``ChannelService``
-without the Gateway lifespan). ``ChannelService.start()`` then runs
-:meth:`SqlChannelStore.import_legacy_json` once: if ``store.json`` exists and the
-table is empty every entry is inserted with ``ON CONFLICT DO NOTHING`` (two
-replicas importing concurrently cannot duplicate or clobber a binding) and the
-file is renamed to ``store.json.migrated``; a populated table leaves the file
-alone, and a missing file is a no-op.
+without the Gateway lifespan).
 """
 
 from __future__ import annotations
@@ -49,12 +36,8 @@ from typing import Any, Protocol
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from harbor.persistence.channel_thread_bindings import ChannelThreadBinding, SqlChannelThreadBindingRepository, binding_key, split_binding_key
-from harbor.persistence.channel_thread_bindings.model import BINDING_KEY_LENGTH, CHANNEL_NAME_LENGTH, CHAT_ID_LENGTH, THREAD_ID_LENGTH, TOPIC_ID_LENGTH, USER_ID_LENGTH
 
 logger = logging.getLogger(__name__)
-
-#: Suffix appended to ``store.json`` once its entries live in the database.
-MIGRATED_SUFFIX = ".migrated"
 
 
 class ChannelStore(Protocol):
@@ -130,7 +113,7 @@ class JsonChannelStore:
 
     def _ensure_loaded(self) -> dict[str, dict[str, Any]]:
         if self._data is None:
-            self._data = _read_legacy_file(self._path, log_missing=False, on_corrupt="Corrupt channel store at %s, starting fresh") or {}
+            self._data = _read_store_file(self._path) or {}
         return self._data
 
     def _save(self) -> None:
@@ -243,18 +226,14 @@ class JsonChannelStore:
 class SqlChannelStore:
     """Database-backed store over ``channel_thread_bindings``, shared by every replica using the database."""
 
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession], *, legacy_path: str | Path | None = None) -> None:
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession], *, channels_dir: str | Path | None = None) -> None:
         self._repo = SqlChannelThreadBindingRepository(session_factory)
-        self._legacy_path = Path(legacy_path) if legacy_path is not None else None
-
-    @property
-    def legacy_path(self) -> Path | None:
-        """The ``store.json`` this store imports from (and whose directory sibling state files use)."""
-        return self._legacy_path
+        self._channels_dir = Path(channels_dir) if channels_dir is not None else None
 
     @property
     def channels_dir(self) -> Path | None:
-        return self._legacy_path.parent if self._legacy_path is not None else None
+        """Directory sibling channel state files (Discord thread map, Buzz seen events) live in."""
+        return self._channels_dir
 
     async def get_thread_id(self, channel_name: str, chat_id: str, topic_id: str | None = None) -> str | None:
         return await self._repo.get_thread_id(binding_key(channel_name, chat_id, topic_id))
@@ -273,128 +252,28 @@ class SqlChannelStore:
     async def list_entries(self, channel_name: str | None = None) -> list[dict[str, Any]]:
         return [binding.to_entry() for binding in await self._repo.list(channel_name)]
 
-    async def import_legacy_json(self) -> int:
-        """Move the entries of ``legacy_path`` into the table once; returns how many rows this call inserted.
 
-        No file, no legacy path or a populated table is a no-op (the file is
-        left where it is in the last case: a populated table is the source of
-        truth and the operator may still want the JSON). A corrupt file is
-        kept and reported. Otherwise every well-formed entry is inserted with
-        ``ON CONFLICT DO NOTHING`` — so two replicas starting together both
-        import without duplicating or clobbering anything — and the file is
-        renamed to ``store.json.migrated``; a rename that fails because a peer
-        already renamed it is tolerated.
-        """
-        path = self._legacy_path
-        if path is None:
-            return 0
-        entries = await asyncio.to_thread(lambda: _read_legacy_file(path, log_missing=True, on_corrupt="Corrupt legacy channel store at %s; skipping the import (file kept)"))
-        if entries is None:
-            return 0
-        if await self._repo.count() > 0:
-            logger.info("Channel thread bindings are already in the database; leaving legacy %s in place without importing it", path)
-            return 0
-        now = time.time()
-        bindings: list[ChannelThreadBinding] = []
-        skipped = 0
-        for key, entry in entries.items():
-            binding = _legacy_binding(key, entry, now)
-            if binding is None:
-                skipped += 1
-                continue
-            bindings.append(binding)
-        if skipped:
-            logger.warning(
-                "Skipping %d malformed or oversized entries in legacy channel store %s (not an object, no thread_id, empty channel/chat, or a component longer than its column)",
-                skipped,
-                path,
-            )
-        inserted = await self._repo.insert_missing(bindings)
-        renamed = await asyncio.to_thread(_rename_migrated, path)
-        logger.info(
-            "Imported %d of %d chat-to-thread bindings from %s into channel_thread_bindings%s",
-            inserted,
-            len(bindings),
-            path,
-            f"; renamed to {path.name}{MIGRATED_SUFFIX}" if renamed else " (file already moved by a peer)",
-        )
-        return inserted
-
-
-def _read_legacy_file(path: Path, *, log_missing: bool, on_corrupt: str) -> dict[str, Any] | None:
-    """Parse ``store.json``; ``None`` when missing or corrupt.
-
-    ``on_corrupt`` is the caller's warning (``%s`` = path): the JSON store starts
-    fresh, the import skips and keeps the file — the two outcomes differ, so the
-    wording is the caller's.
-    """
+def _read_store_file(path: Path) -> dict[str, Any] | None:
+    """Parse ``store.json``; ``None`` when missing or corrupt."""
     try:
         raw = path.read_text(encoding="utf-8")
     except FileNotFoundError:
-        if log_missing:
-            logger.debug("No legacy channel store at %s", path)
         return None
     except UnicodeDecodeError:
-        logger.warning(on_corrupt, path)
+        logger.warning("Corrupt channel store at %s, starting fresh", path)
         return None
     except OSError:
-        logger.warning(on_corrupt, path, exc_info=True)
+        logger.warning("Corrupt channel store at %s, starting fresh", path, exc_info=True)
         return None
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
-        logger.warning(on_corrupt, path)
+        logger.warning("Corrupt channel store at %s, starting fresh", path)
         return None
     if not isinstance(data, dict):
-        logger.warning(on_corrupt, path)
+        logger.warning("Corrupt channel store at %s, starting fresh", path)
         return None
     return data
-
-
-def _legacy_binding(key: str, entry: Any, now: float) -> ChannelThreadBinding | None:
-    """One legacy entry as a binding, or ``None`` when it is malformed or would not fit the table.
-
-    The column bounds are checked here because only PostgreSQL enforces
-    ``String(n)``: an oversized component would fail the whole import batch there
-    (``value too long for type character varying``) and take every IM channel down
-    with ``ChannelService.start()``, while SQLite silently accepts the same row.
-    """
-    if not isinstance(entry, dict) or not isinstance(entry.get("thread_id"), str) or not entry["thread_id"]:
-        return None
-    channel_name, chat_id, topic_id = split_binding_key(key)
-    if not channel_name or not chat_id:
-        return None
-    thread_id = entry["thread_id"]
-    user_id = entry.get("user_id")
-    user_id = user_id if isinstance(user_id, str) else ""
-    if (
-        len(key) > BINDING_KEY_LENGTH
-        or len(channel_name) > CHANNEL_NAME_LENGTH
-        or len(chat_id) > CHAT_ID_LENGTH
-        or (topic_id is not None and len(topic_id) > TOPIC_ID_LENGTH)
-        or len(thread_id) > THREAD_ID_LENGTH
-        or len(user_id) > USER_ID_LENGTH
-    ):
-        return None
-    created_at = _stamp(entry.get("created_at"), now)
-    updated_at = _stamp(entry.get("updated_at"), created_at)
-    return ChannelThreadBinding(key, channel_name, chat_id, topic_id, thread_id, user_id, created_at, updated_at)
-
-
-def _stamp(value: Any, fallback: float) -> float:
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else fallback
-
-
-def _rename_migrated(path: Path) -> bool:
-    """Rename ``store.json`` to ``store.json.migrated``; ``False`` when a peer already did."""
-    try:
-        path.replace(path.with_name(path.name + MIGRATED_SUFFIX))
-    except FileNotFoundError:
-        return False
-    except OSError:
-        logger.warning("Imported legacy channel store %s but could not rename it; the next start finds a populated table and leaves it alone", path, exc_info=True)
-        return False
-    return True
 
 
 _UNRESOLVED = object()
@@ -408,7 +287,7 @@ def resolve_channel_store(app_config: Any | None, *, session_factory: Any = _UNR
     models a configured database whose engine is not initialised, which falls
     back to the JSON file with a warning so a bare ``ChannelService`` keeps
     working. ``path`` is the JSON file (default ``{base_dir}/channels/store.json``),
-    also the SQL store's import source and sibling-state directory.
+    and the directory sibling channel state files live in.
     """
     backend = getattr(getattr(app_config, "database", None), "backend", None)
     store_path = Path(path) if path is not None else default_store_path()
@@ -419,13 +298,12 @@ def resolve_channel_store(app_config: Any | None, *, session_factory: Any = _UNR
             session_factory = get_session_factory()
         if session_factory is not None:
             logger.info("IM chat-to-thread bindings use the shared channel_thread_bindings table (database.backend=%s)", backend)
-            return SqlChannelStore(session_factory, legacy_path=store_path)
+            return SqlChannelStore(session_factory, channels_dir=store_path.parent)
         logger.warning("database.backend=%s but no persistence engine is initialised; IM chat-to-thread bindings fall back to %s for this process", backend, store_path)
     return JsonChannelStore(store_path)
 
 
 __all__ = [
-    "MIGRATED_SUFFIX",
     "ChannelStore",
     "JsonChannelStore",
     "SqlChannelStore",

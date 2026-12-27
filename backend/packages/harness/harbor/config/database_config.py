@@ -35,7 +35,7 @@ import logging
 import os
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 from harbor.config._boolean_guards import reject_boolean
 from harbor.config.postgres_schema import POSTGRES_SCHEMA_PATTERN, validate_postgres_schema
@@ -222,46 +222,6 @@ class DatabaseConfig(BaseModel):
     @classmethod
     def _reject_boolean_command_timeout(cls, value: object, info: ValidationInfo) -> object:
         return reject_boolean(value, info, kind="a number of seconds or null")
-
-    # -- Legacy key migration (not user-configured) --
-
-    @model_validator(mode="before")
-    @classmethod
-    def _migrate_legacy_snapshot_frequency(cls, data: Any) -> Any:
-        """Carry the pre-rename top-level ``checkpoint_delta_snapshot_frequency``
-        key onto ``checkpoint_delta.snapshot_frequency``.
-
-        ``DatabaseConfig`` ignores unknown keys (pydantic ``extra="ignore"``),
-        so without this shim a config.yaml written against the old flat key
-        would silently fall back to the new default cadence instead of the
-        operator's chosen value. An explicitly set nested key always wins.
-        """
-        if not isinstance(data, dict) or "checkpoint_delta_snapshot_frequency" not in data:
-            return data
-        data = dict(data)
-        legacy_value = data.pop("checkpoint_delta_snapshot_frequency")
-        nested = data.get("checkpoint_delta")
-        if isinstance(nested, dict):
-            if "snapshot_frequency" in nested:
-                logger.warning(
-                    "Both database.checkpoint_delta_snapshot_frequency (deprecated) and database.checkpoint_delta.snapshot_frequency are set; the nested key wins.",
-                )
-                return data
-            data["checkpoint_delta"] = {**nested, "snapshot_frequency": legacy_value}
-        elif nested is None:
-            data["checkpoint_delta"] = {"snapshot_frequency": legacy_value}
-        else:
-            # Programmatically constructed CheckpointDeltaConfig instance: the
-            # explicit object wins over the legacy scalar.
-            logger.warning(
-                "Ignoring deprecated database.checkpoint_delta_snapshot_frequency because database.checkpoint_delta is already set.",
-            )
-            return data
-        logger.warning(
-            "database.checkpoint_delta_snapshot_frequency is deprecated; use database.checkpoint_delta.snapshot_frequency instead. Carried the legacy value (%r) forward.",
-            legacy_value,
-        )
-        return data
 
     # -- Derived helpers (not user-configured) --
 

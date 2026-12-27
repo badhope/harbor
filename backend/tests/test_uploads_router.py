@@ -2231,7 +2231,7 @@ def test_upload_limits_endpoint_requires_thread_access():
     assert response.status_code == 404
 
 
-def test_upload_limits_accept_legacy_config_keys():
+def test_upload_limits_ignore_removed_legacy_config_keys():
     cfg = MagicMock()
     cfg.uploads = {
         "max_file_count": 7,
@@ -2241,7 +2241,11 @@ def test_upload_limits_accept_legacy_config_keys():
 
     limits = uploads._get_upload_limits(cfg)
 
-    assert limits == uploads.UploadLimits(max_files=7, max_file_size=123, max_total_size=456)
+    assert limits == uploads.UploadLimits(
+        max_files=uploads.DEFAULT_MAX_FILES,
+        max_file_size=uploads.DEFAULT_MAX_FILE_SIZE,
+        max_total_size=456,
+    )
 
 
 @pytest.mark.parametrize(

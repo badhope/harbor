@@ -365,32 +365,3 @@ async def test_a_takeover_reads_a_disconnect_instead_of_reviving_cached_credenti
     finally:
         await holder.stop()
         await peer.stop()
-
-
-def test_startup_imports_the_legacy_file_before_overlaying_runtime_config(runtime_sessions, tmp_path, monkeypatch):
-    import json
-    from types import SimpleNamespace
-
-    from app.channels import service as service_module
-    from harbor.config import paths as paths_module
-    from harbor.config.channel_connections_config import ChannelConnectionsConfig
-
-    monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
-    monkeypatch.setattr(paths_module, "_paths", None)
-    legacy = tmp_path / "channels" / "runtime-config.json"
-    legacy.parent.mkdir(parents=True, exist_ok=True)
-    legacy.write_text(json.dumps({"qq": {"enabled": True, "app_id": "legacy-app", "client_secret": "legacy-secret"}, "feishu": {"enabled": False, "_runtime_disabled": True}}), encoding="utf-8")
-    store = SqlChannelRuntimeConfigStore(SqlChannelRuntimeConfigRepository(runtime_sessions), cipher=CIPHER, legacy_path=legacy)
-    monkeypatch.setattr(service_module, "resolve_runtime_config_store", lambda app_config, *, cipher: store)
-    app_config = SimpleNamespace(
-        model_extra={"channels": {"feishu": {"enabled": True, "app_id": "file-app", "app_secret": "file-secret"}}},
-        channel_connections=ChannelConnectionsConfig.model_validate({"enabled": True, "qq": {"enabled": True}, "feishu": {"enabled": True}}),
-    )
-
-    service = ChannelService.from_app_config(app_config, credentials_cipher=CIPHER)
-
-    # The very first start after the upgrade already runs on the imported config.
-    assert service._config["qq"] == {"enabled": True, "app_id": "legacy-app", "client_secret": "legacy-secret"}
-    assert "feishu" not in service._config  # the imported disconnect still suppresses config.yaml
-    assert not legacy.exists()
-    assert service._runtime_config_store is store

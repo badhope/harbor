@@ -13,10 +13,9 @@ per provider and overlaid on the ``channels.*`` blocks by
   (``harbor.config.credentials_key``); a disconnect is a plaintext tombstone
   with no secret. Every save bumps the provider's ``version``, which the leader
   lease supervisor in ``ChannelService`` polls to apply a save made on a peer.
-- :class:`ChannelRuntimeConfigStore` is the historical JSON file
-  ``{base_dir}/channels/runtime-config.json`` (plaintext, mode 0600). It stays
-  for ``database.backend: memory`` (one process, nothing to share) and as the
-  source of the SQL store's one-time import, which deletes the file afterwards.
+- :class:`ChannelRuntimeConfigStore` is the JSON file
+  ``{base_dir}/channels/runtime-config.json`` (plaintext, mode 0600) used when
+  ``database.backend: memory`` (one process, nothing to share).
 
 :func:`resolve_runtime_config_store` picks one. Every store call may block (a
 file or a database round trip), so async callers run it in a worker thread.
@@ -271,16 +270,10 @@ class SqlChannelRuntimeConfigStore:
     one error per row version.
     """
 
-    def __init__(self, repo: SqlChannelRuntimeConfigRepository, *, cipher: CredentialsCipher | None, legacy_path: str | Path | None = None) -> None:
+    def __init__(self, repo: SqlChannelRuntimeConfigRepository, *, cipher: CredentialsCipher | None) -> None:
         self._repo = repo
         self._cipher = cipher
-        self._legacy_path = Path(legacy_path) if legacy_path is not None else None
         self._reported: set[tuple[str, int]] = set()
-
-    @property
-    def legacy_path(self) -> Path | None:
-        """The ``runtime-config.json`` that :meth:`import_legacy_json` moves into the table."""
-        return self._legacy_path
 
     @property
     def can_store_credentials(self) -> bool:
@@ -306,52 +299,6 @@ class SqlChannelRuntimeConfigStore:
 
     def versions(self) -> dict[str, int]:
         return self._repo.versions()
-
-    def import_legacy_json(self) -> int:
-        """Move ``runtime-config.json`` into the table once, then delete it; returns how many rows this call inserted.
-
-        Every well-formed entry is inserted with ``ON CONFLICT DO NOTHING``: a
-        provider already in the table keeps its row (it was saved after the
-        table took over, so it is newer than the file), any other provider is
-        imported, and two instances importing the same file at once neither
-        duplicate nor clobber a row. The file is then deleted, not renamed: a
-        plaintext copy left on disk would keep the credentials the table
-        encrypts. No file is a no-op; a corrupt file is kept and reported, and
-        so is a file with credentials while there is no key to encrypt them.
-        """
-        from harbor.persistence.channel_runtime_configs import CHANNEL_RUNTIME_CONFIG_PROVIDER_LENGTH, StoredChannelRuntimeConfig
-
-        path = self._legacy_path
-        if path is None:
-            return 0
-        entries = _read_legacy_file(path)
-        if entries is None:
-            return 0
-        rows: list[StoredChannelRuntimeConfig] = []
-        skipped = 0
-        for provider, config in entries.items():
-            if not isinstance(config, dict) or not provider or len(provider) > CHANNEL_RUNTIME_CONFIG_PROVIDER_LENGTH:
-                skipped += 1
-                continue
-            if runtime_channel_disconnected(config):
-                rows.append(StoredChannelRuntimeConfig(provider=provider, config_ciphertext=None, disconnected=True, version=1))
-                continue
-            if self._cipher is None:
-                logger.error("Channel runtime config %s holds credentials but no credentials key is available to encrypt them; keeping the file and not importing it", path)
-                return 0
-            rows.append(StoredChannelRuntimeConfig(provider=provider, config_ciphertext=self._encrypt(config), disconnected=False, version=1))
-        if skipped:
-            logger.warning("Skipping %d malformed entries in channel runtime config %s (not an object, or an empty or oversized provider name)", skipped, path)
-        inserted = self._repo.insert_missing(rows, now=time.time())
-        removed = _remove_legacy_file(path)
-        logger.info(
-            "Imported %d of %d channel runtime configs from %s into channel_runtime_configs%s",
-            inserted,
-            len(rows),
-            path,
-            "; deleted the plaintext file" if removed else " (file already removed by a peer)",
-        )
-        return inserted
 
     def _encrypt(self, config: dict[str, Any]) -> str:
         if self._cipher is None:
@@ -384,43 +331,6 @@ class SqlChannelRuntimeConfigStore:
             logger.error(message, row.provider)
 
 
-def _read_legacy_file(path: Path) -> dict[str, Any] | None:
-    """Parse ``runtime-config.json``; ``None`` when it is missing, unreadable or not an object (kept in place)."""
-    # Also runs after migration removed the legacy file: a crash-orphaned
-    # credential copy must not survive merely because the store now uses SQL.
-    cleanup_stale_credential_staging(path)
-    try:
-        raw = path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return None
-    except UnicodeDecodeError:
-        logger.warning("Corrupt channel runtime config %s; skipping the import (file kept)", path)
-        return None
-    except OSError:
-        logger.warning("Cannot read channel runtime config %s; skipping the import (file kept)", path, exc_info=True)
-        return None
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError:
-        data = None
-    if not isinstance(data, dict):
-        logger.warning("Corrupt channel runtime config %s; skipping the import (file kept)", path)
-        return None
-    return data
-
-
-def _remove_legacy_file(path: Path) -> bool:
-    """Delete the imported plaintext file; ``False`` when a peer already did."""
-    try:
-        path.unlink()
-    except FileNotFoundError:
-        return False
-    except OSError:
-        logger.warning("Imported channel runtime config %s but could not delete it; it still holds plaintext credentials, remove it by hand", path, exc_info=True)
-        return False
-    return True
-
-
 def default_runtime_config_path() -> Path:
     """``{base_dir}/channels/runtime-config.json`` (resolves ``base_dir`` through realpath: call off the loop)."""
     from harbor.config.paths import get_paths
@@ -449,7 +359,7 @@ def resolve_runtime_config_store(app_config: Any, *, cipher: CredentialsCipher |
             from harbor.persistence.channel_runtime_configs import SqlChannelRuntimeConfigRepository
 
             repo = SqlChannelRuntimeConfigRepository(get_sync_sessionmaker(database.app_sync_sqlalchemy_url))
-            return SqlChannelRuntimeConfigStore(repo, cipher=cipher, legacy_path=store_path)
+            return SqlChannelRuntimeConfigStore(repo, cipher=cipher)
         logger.warning("database.backend=%s but no persistence engine is initialised; IM channel runtime config falls back to %s for this process", backend, store_path)
     return ChannelRuntimeConfigStore(store_path)
 

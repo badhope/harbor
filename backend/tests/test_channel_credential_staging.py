@@ -7,12 +7,11 @@ import logging
 import os
 import time
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 
 from app.channels.message_bus import MessageBus
-from app.channels.runtime_config_store import ChannelRuntimeConfigStore, SqlChannelRuntimeConfigStore
+from app.channels.runtime_config_store import ChannelRuntimeConfigStore
 from app.channels.wechat import WechatChannel
 
 
@@ -174,17 +173,3 @@ def test_unreadable_staging_directory_does_not_prevent_loading_current_credentia
     with monkeypatch.context() as patch:
         patch.setattr(os, "scandir", unreadable)
         assert _load(kind, target)["bot_token"] == "current-token"
-
-
-def test_database_startup_sweeps_staging_even_after_the_legacy_file_was_removed(tmp_path):
-    target = tmp_path / "runtime-config.json"
-    orphan = tmp_path / f".{target.name}.harbor-orphan.tmp"
-    orphan.write_text("plaintext-credential", encoding="utf-8")
-    _age(orphan)
-    repo = Mock()
-    store = SqlChannelRuntimeConfigStore(repo, cipher=None, legacy_path=target)
-
-    assert store.import_legacy_json() == 0
-
-    assert not orphan.exists()
-    repo.insert_missing.assert_not_called()

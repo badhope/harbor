@@ -19,14 +19,13 @@ from app.channels.message_bus import DEFAULT_INBOUND_QUEUE_MAXSIZE, MessageBus
 from app.channels.reply_locale import ReplyLocaleResolver, supported_locale
 from app.channels.runtime_config_store import (
     RuntimeConfigStore,
-    SqlChannelRuntimeConfigStore,
     merge_runtime_channel_configs,
     overlay_runtime_channel_configs,
     provider_binding_enabled,
     resolve_runtime_config_store,
     runtime_channel_disconnected,
 )
-from app.channels.store import ChannelStore, SqlChannelStore, resolve_channel_store
+from app.channels.store import ChannelStore, resolve_channel_store
 from harbor.config.channel_leader_lease_config import CHANNEL_LEADER_LEASE_FIELD, CHANNEL_LEADER_LEASE_KEY, ChannelLeaderLeaseConfig, channel_leader_lease_config
 from harbor.utils.file_io import await_drained
 
@@ -119,15 +118,11 @@ def _prepare_runtime_config(channels_config: dict[str, Any], app_config: AppConf
     """Overlay the web-UI runtime config on ``channels_config`` and return the store it came from.
 
     ``None`` when ``channel_connections`` is off (no runtime config applies).
-    The database store first moves a pre-table ``runtime-config.json`` into
-    the table (idempotent, tolerant of a peer importing concurrently), so the
-    overlay already sees it. Blocks: ``from_app_config`` runs off the loop.
+    Blocks: ``from_app_config`` runs off the loop.
     """
     if not _runtime_config_enabled(app_config):
         return None
     store = resolve_runtime_config_store(app_config, cipher=credentials_cipher)
-    if isinstance(store, SqlChannelRuntimeConfigStore):
-        store.import_legacy_json()
     merge_runtime_channel_configs(channels_config, app_config.channel_connections, store=store)
     return store
 
@@ -331,17 +326,6 @@ class ChannelService:
         async with self._manager_start_lock:
             if generation != self._shutdown_generation or self._running:
                 return
-            if isinstance(self.store, SqlChannelStore):
-                # One-time move of a pre-database ``channels/store.json`` into the
-                # shared table (idempotent; a peer replica importing concurrently is
-                # tolerated). It runs under the start lock, after the generation
-                # check and before the manager starts, so the bindings are in the
-                # table before the first message is routed (a known chat would
-                # otherwise get a second thread), and a stop() that lands during
-                # the import bumps the generation and invalidates this start.
-                await self.store.import_legacy_json()
-                if generation != self._shutdown_generation:
-                    return
             await self.manager.start()
             if generation != self._shutdown_generation:
                 # Keep newer starts waiting until this late start is drained.

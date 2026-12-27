@@ -2,22 +2,17 @@
 
 ``ChannelManager`` resolves and records a conversation's thread on the Gateway
 event loop for every inbound IM message (``_lookup_thread_id`` /
-``_store_thread_id``), and ``ChannelService.start()`` runs the one-time
-``store.json`` import there too. The SQL store runs every statement through the
-async session (aiosqlite / asyncpg); the JSON store keeps the whole file on
-disk and offloads its reads and atomic rewrites through ``asyncio.to_thread``.
-If either regresses onto the loop — a synchronous driver call, a file read or
-rename, a contended ``threading.Lock`` acquired from the loop — the strict
-Blockbuster gate raises ``BlockingError`` here.
-
-The engine and the legacy fixture file are built off the loop: that is test
-fixture work, not the production path under test.
+``_store_thread_id``). The SQL store runs every statement through the async
+session (aiosqlite / asyncpg); the JSON store keeps the whole file on disk and
+offloads its reads and atomic rewrites through ``asyncio.to_thread``. If either
+regresses onto the loop — a synchronous driver call, a file read or rewrite, a
+contended ``threading.Lock`` acquired from the loop — the strict Blockbuster
+gate raises ``BlockingError`` here.
 """
 
 from __future__ import annotations
 
 import asyncio
-import json
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -47,12 +42,6 @@ def _build_sqlite_engine(path: Path) -> AsyncEngine:
         sync_engine.dispose()
     return create_async_engine(f"sqlite+aiosqlite:///{path.as_posix()}")
 
-
-def _write_legacy(path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"slack:C-legacy": {"thread_id": "legacy-thread", "user_id": "U0", "created_at": 1.0, "updated_at": 1.0}}), encoding="utf-8")
-
-
 @pytest_asyncio.fixture(params=["json", "sql"])
 async def store(request, tmp_path) -> AsyncIterator[ChannelStore]:
     engine: AsyncEngine | None = None
@@ -60,7 +49,7 @@ async def store(request, tmp_path) -> AsyncIterator[ChannelStore]:
         store: ChannelStore = JsonChannelStore(tmp_path / "channels" / "store.json")
     else:
         engine = await asyncio.to_thread(_build_sqlite_engine, tmp_path / "bindings.db")
-        store = SqlChannelStore(async_sessionmaker(engine, expire_on_commit=False), legacy_path=tmp_path / "channels" / "store.json")
+        store = SqlChannelStore(async_sessionmaker(engine, expire_on_commit=False), channels_dir=tmp_path / "channels")
     try:
         yield store
     finally:
@@ -94,13 +83,3 @@ async def test_manager_lookup_and_store_do_not_block_loop(store) -> None:
     await manager._store_thread_id(msg, "thread-1")
     assert await manager._lookup_thread_id(msg) == "thread-1"
     assert await lookup_thread_id(msg, repo=None, store=store) == "thread-1"
-
-
-async def test_legacy_import_does_not_block_loop(store, tmp_path) -> None:
-    """``ChannelService.start()`` imports ``store.json`` on the loop: read, insert, rename all offloaded."""
-    if not isinstance(store, SqlChannelStore):
-        pytest.skip("the import exists only for the SQL store")
-    await asyncio.to_thread(_write_legacy, tmp_path / "channels" / "store.json")
-    assert await store.import_legacy_json() == 1
-    assert await store.get_thread_id("slack", "C-legacy") == "legacy-thread"
-    assert await store.import_legacy_json() == 0  # the file was renamed; the no-op path stays off the loop too

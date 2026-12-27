@@ -122,7 +122,6 @@ def agents_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
     monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(tmp_path))
     monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
-    monkeypatch.setattr("harbor.config.app_config._legacy_config_candidates", lambda: ())
     monkeypatch.setattr("harbor.config.paths._paths", None)
     load_agents_api_config_from_dict({"enabled": True})
     reads = _ConfigRead(HTTPException(status_code=422, detail="Unknown model 'missing'."))

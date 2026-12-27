@@ -213,9 +213,7 @@ class TestResolveConfigPath:
         assert "HARBOR_PROJECT_ROOT" in failure.fix
 
     def test_no_config_anywhere_is_a_plain_missing_config(self, tmp_path, runtime_path_env):
-        from harbor.config import app_config
 
-        runtime_path_env.setattr(app_config, "_legacy_config_candidates", lambda: ())
         runtime_path_env.setenv("HARBOR_PROJECT_ROOT", str(tmp_path))
 
         path, failure = doctor.resolve_config_path()
@@ -1390,13 +1388,7 @@ class TestCheckSandbox:
 
 
 def _fake_checkout(tmp_path: Path, monkeypatch) -> Path:
-    """Point doctor at an empty checkout under ``tmp_path``.
-
-    The harness's legacy config fallback is pinned to the same checkout, so
-    whether the real repository has a ``config.yaml`` cannot leak in.
-    """
-    from harbor.config import app_config
-
+    """Point doctor at an empty checkout under ``tmp_path``."""
     repo_root = tmp_path / "repo"
     scripts_dir = repo_root / "scripts"
     scripts_dir.mkdir(parents=True)
@@ -1405,11 +1397,6 @@ def _fake_checkout(tmp_path: Path, monkeypatch) -> Path:
 
     monkeypatch.chdir(repo_root)
     monkeypatch.setattr(doctor, "__file__", str(fake_doctor))
-    monkeypatch.setattr(
-        app_config,
-        "_legacy_config_candidates",
-        lambda: (repo_root / "backend" / "config.yaml", repo_root / "config.yaml"),
-    )
     return repo_root
 
 

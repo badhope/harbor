@@ -44,7 +44,6 @@ pytestmark = pytest.mark.asyncio
 def _isolate_agent_store_config(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
     monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(tmp_path))
-    monkeypatch.setattr("harbor.config.app_config._legacy_config_candidates", lambda: ())
 
 
 async def test_create_agent_does_not_block_event_loop(tmp_path: Path, monkeypatch) -> None:

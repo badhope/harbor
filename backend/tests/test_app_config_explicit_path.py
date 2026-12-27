@@ -90,12 +90,6 @@ def isolated_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Point ambient resolution at an empty tmp project root (no config.yaml)."""
     monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
     monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(tmp_path))
-    # Avoid legacy monorepo candidates finding the checkout's config.yaml.
-    monkeypatch.setattr(
-        app_config_module,
-        "_legacy_config_candidates",
-        lambda: (),
-    )
     _reset_singletons()
     yield tmp_path
     _reset_singletons()

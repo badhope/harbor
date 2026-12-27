@@ -7,11 +7,10 @@ from harbor.persistence.channel_thread_bindings.model import (
     binding_key,
     split_binding_key,
 )
-from harbor.persistence.channel_thread_bindings.sql import IMPORT_BATCH_SIZE, SqlChannelThreadBindingRepository
+from harbor.persistence.channel_thread_bindings.sql import SqlChannelThreadBindingRepository
 
 __all__ = [
     "BINDING_KEY_LENGTH",
-    "IMPORT_BATCH_SIZE",
     "ChannelThreadBinding",
     "ChannelThreadBindingRow",
     "SqlChannelThreadBindingRepository",

@@ -113,39 +113,12 @@ class TestUserDir:
     def test_user_dir(self, paths: Paths):
         assert paths.user_dir("alice") == paths.base_dir / "users" / "alice"
 
-    def test_prepare_user_dir_migrates_unique_legacy_unsafe_bucket(self, paths: Paths):
-        from harbor.config.paths import make_safe_user_id
-
+    def test_prepare_user_dir_returns_the_safe_id_without_creating_dirs(self, paths: Paths):
         raw = "user@example.com"
-        safe = make_safe_user_id(raw)
-        legacy_dir = paths.base_dir / "users" / "user-example-com-63a710569261a24b"
-        legacy_dir.mkdir(parents=True)
-        (legacy_dir / "memory.json").write_text('{"legacy": true}\n', encoding="utf-8")
-
-        assert paths.prepare_user_dir_for_raw_id(raw) == safe
-
-        current_dir = paths.user_dir(safe)
-        assert current_dir.exists()
-        assert not legacy_dir.exists()
-        assert (current_dir / "memory.json").read_text(encoding="utf-8") == '{"legacy": true}\n'
-
-    def test_prepare_user_dir_never_migrates_another_users_bucket(self, paths: Paths):
-        """A different raw ID with the same sanitized prefix has a different legacy digest."""
-        import hashlib
-
-        from harbor.config.paths import make_safe_user_id
-
-        users_dir = paths.base_dir / "users"
-        other_legacy = users_dir / f"a-b-{hashlib.sha1(b'a/b').hexdigest()[:16]}"
-        other_legacy.mkdir(parents=True)
-        arbitrary_16_hex = users_dir / "a-b-1111111111111111"
-        arbitrary_16_hex.mkdir(parents=True)
-
-        assert paths.prepare_user_dir_for_raw_id("a.b") == make_safe_user_id("a.b")
-
-        assert not paths.user_dir(make_safe_user_id("a.b")).exists()
-        assert other_legacy.exists()
-        assert arbitrary_16_hex.exists()
+        safe = paths.prepare_user_dir_for_raw_id(raw)
+        assert safe != raw
+        assert not paths.user_dir(safe).exists()
+        assert paths.user_dir(safe) == paths.base_dir / "users" / safe
 
 
 class TestUserMemoryFile:

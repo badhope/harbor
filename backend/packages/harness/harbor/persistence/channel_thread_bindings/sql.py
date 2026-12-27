@@ -11,16 +11,10 @@ Concurrency contract, shared with ``app.channels.store.SqlChannelStore``:
   DO NOTHING`` plus a read of the winning row in the same transaction, so two
   replicas that each created a thread for one new conversation converge on
   the first one bound.
-- ``insert_missing`` is the one-time import primitive: ``INSERT ... ON CONFLICT
-  DO NOTHING`` in bounded batches, returning only the rows it actually inserted,
-  so two replicas importing the same ``store.json`` concurrently can neither
-  duplicate nor clobber a binding that already exists (including one a peer
-  wrote live between the emptiness check and the insert).
 - ``delete_prefix`` removes ``key == prefix`` and every ``key`` starting with
   ``prefix + ":"`` (``startswith(autoescape=True)``, so ``%`` / ``_`` in a chat
   id match literally) — exact parity with the JSON ``remove()`` that cleared a
-  chat's base mapping and all its topics by key prefix, independent of how a
-  legacy key was split into components.
+  chat's base mapping and all its topics by key prefix.
 
 Database errors propagate: the manager cannot route an IM message without the
 database anyway, and failing loudly beats silently splitting a conversation
@@ -29,17 +23,12 @@ across two threads.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from harbor.persistence.channel_thread_bindings.model import ChannelThreadBinding, ChannelThreadBindingRow
-
-#: Rows per ``INSERT`` statement during the import; keeps bind-parameter counts small on both dialects.
-IMPORT_BATCH_SIZE = 500
 
 _COLUMNS = (
     ChannelThreadBindingRow.key,
@@ -130,22 +119,3 @@ class SqlChannelThreadBindingRepository:
         async with self._sf() as session:
             rows = (await session.execute(stmt)).all()
         return [_binding(row) for row in rows]
-
-    async def count(self) -> int:
-        async with self._sf() as session:
-            return int((await session.execute(select(func.count()).select_from(ChannelThreadBindingRow))).scalar_one())
-
-    async def insert_missing(self, bindings: Iterable[ChannelThreadBinding]) -> int:
-        """``INSERT ... ON CONFLICT DO NOTHING`` in batches; returns how many rows this call inserted."""
-        rows = [_values(binding) for binding in bindings]
-        if not rows:
-            return 0
-        inserted = 0
-        async with self._sf() as session:
-            insert = _insert_for(session)
-            for start in range(0, len(rows), IMPORT_BATCH_SIZE):
-                batch = rows[start : start + IMPORT_BATCH_SIZE]
-                result = await session.execute(insert(ChannelThreadBindingRow).values(batch).on_conflict_do_nothing(index_elements=[ChannelThreadBindingRow.key]))
-                inserted += int(result.rowcount or 0)
-            await session.commit()
-        return inserted

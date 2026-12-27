@@ -46,7 +46,6 @@ def _isolate_agent_store_config(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.delenv("HARBOR_CONFIG_PATH", raising=False)
     monkeypatch.setenv("HARBOR_PROJECT_ROOT", str(tmp_path))
     monkeypatch.setenv("HARBOR_HOME", str(tmp_path))
-    monkeypatch.setattr("harbor.config.app_config._legacy_config_candidates", lambda: ())
     monkeypatch.setattr("harbor.config.paths._paths", None)
 
 

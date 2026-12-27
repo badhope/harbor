@@ -1,20 +1,13 @@
-"""Chat-to-thread binding store contract: the legacy JSON file and the shared SQL table.
+"""Chat-to-thread binding store contract: JSON file (memory mode) and SQL table.
 
-``ChannelManager`` maps every unbound IM conversation (``channel_name:chat_id[:topic_id]``)
-to the Harbor thread it runs on. Both stores must implement the semantics the
-manager relied on while the mapping was a JSON file: topic keys are independent of
+Both stores implement the same mapping semantics: topic keys are independent of
 the base chat key, an overwrite keeps ``created_at`` and bumps ``updated_at``,
 ``remove`` without a topic clears the base mapping and every topic of that chat,
 and ``list_entries`` returns the channel/chat/topic components next to the entry.
 
-The SQL store additionally shares that state across every Gateway replica using one
-database, which is the whole point of the change (and the red-on-main reproduction
-here: two SQL stores over one SQLite file see each other's bindings, two JSON stores
-over one file do not — each process loads the file once and clobbers the other's
-writes). The one-time import of ``channels/store.json`` into the table is pinned
-here too: it runs once, is idempotent, tolerates two replicas importing at the same
-time, renames the file afterwards and leaves it alone when the table is already
-populated.
+The SQL store shares that state across Gateway replicas using one database; two
+SQL stores over one SQLite file see each other's bindings, two JSON stores over
+one file do not (memory mode is single-process).
 """
 
 from __future__ import annotations
@@ -38,8 +31,7 @@ from support.postgres import asyncpg_test_url
 
 from app.channels.store import ChannelStore, JsonChannelStore, SqlChannelStore, resolve_channel_store
 from harbor.persistence.base import Base
-from harbor.persistence.channel_thread_bindings import ChannelThreadBinding, ChannelThreadBindingRow, SqlChannelThreadBindingRepository, binding_key, split_binding_key
-from harbor.persistence.channel_thread_bindings.model import CHANNEL_NAME_LENGTH, CHAT_ID_LENGTH, TOPIC_ID_LENGTH, USER_ID_LENGTH
+from harbor.persistence.channel_thread_bindings import ChannelThreadBindingRow, binding_key, split_binding_key
 from harbor.persistence.postgres_schema import build_asyncpg_connect_args
 
 pytestmark = pytest.mark.asyncio
@@ -57,8 +49,8 @@ async def _sqlite_engine(path: Path) -> AsyncEngine:
     return engine
 
 
-def _sql_store(engine: AsyncEngine, *, legacy_path: Path | None = None) -> SqlChannelStore:
-    return SqlChannelStore(async_sessionmaker(engine, expire_on_commit=False), legacy_path=legacy_path)
+def _sql_store(engine: AsyncEngine, *, channels_dir: Path | None = None) -> SqlChannelStore:
+    return SqlChannelStore(async_sessionmaker(engine, expire_on_commit=False), channels_dir=channels_dir)
 
 
 @pytest_asyncio.fixture(params=["json", "sql"])
@@ -71,11 +63,6 @@ async def store(request, tmp_path) -> AsyncIterator[ChannelStore]:
         yield _sql_store(engine)
     finally:
         await engine.dispose()
-
-
-def _write_legacy(path: Path, entries: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(entries, indent=2), encoding="utf-8")
 
 
 def _legacy_entry(thread_id: str, *, user_id: str = "u", created_at: float = 1_700_000_000.0, updated_at: float | None = None) -> dict:
@@ -217,22 +204,11 @@ async def test_entries_survive_a_new_store_instance_over_the_same_storage(tmp_pa
 
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
-async def test_valid_utf8_bindings_are_read_and_imported(tmp_path, newline):
+async def test_valid_utf8_bindings_are_read(tmp_path, newline):
     path = tmp_path / "store.json"
     contents = json.dumps({"slack:C1": _legacy_entry("thread-你好", user_id="用户")}, ensure_ascii=False, indent=2).replace("\n", newline).encode("utf-8")
     path.write_bytes(contents)
     assert await JsonChannelStore(path).get_thread_id("slack", "C1") == "thread-你好"
-
-    engine = await _sqlite_engine(tmp_path / "bindings.db")
-    try:
-        store = _sql_store(engine, legacy_path=path)
-        assert await store.import_legacy_json() == 1
-        assert await store.get_thread_id("slack", "C1") == "thread-你好"
-        assert (await store.list_entries())[0]["user_id"] == "用户"
-        assert not path.exists()
-        assert path.with_name("store.json.migrated").read_bytes() == contents
-    finally:
-        await engine.dispose()
 
 
 @pytest.mark.parametrize("contents", CORRUPT_FILE_CONTENTS)
@@ -352,197 +328,6 @@ async def test_concurrent_set_from_two_sql_stores_keeps_one_row_per_key(tmp_path
         await engine.dispose()
 
 
-# ── one-time import of channels/store.json ──────────────────────────────────
-
-
-async def test_import_moves_every_legacy_entry_into_the_table_and_renames_the_file(tmp_path, caplog):
-    path = tmp_path / "channels" / "store.json"
-    _write_legacy(
-        path,
-        {
-            "slack:C1": _legacy_entry("thread-1", user_id="U1", created_at=1_700_000_000.0, updated_at=1_700_000_100.5),
-            "feishu:oc_1:om_1": _legacy_entry("thread-2", user_id="ou_1"),
-            "github:owner/repo:42:coder": _legacy_entry("thread-3", user_id=""),
-        },
-    )
-    engine = await _sqlite_engine(tmp_path / "bindings.db")
-    try:
-        store = _sql_store(engine, legacy_path=path)
-        assert store.channels_dir == path.parent
-        with caplog.at_level(logging.INFO, logger="app.channels.store"):
-            assert await store.import_legacy_json() == 3
-        assert "3" in caplog.text and "store.json" in caplog.text
-
-        assert await store.get_thread_id("slack", "C1") == "thread-1"
-        assert await store.get_thread_id("feishu", "oc_1", topic_id="om_1") == "thread-2"
-        assert await store.get_thread_id("github", "owner/repo", topic_id="42:coder") == "thread-3"
-        entries = {binding_key(e["channel_name"], e["chat_id"], e.get("topic_id")): e for e in await store.list_entries()}
-        assert entries["slack:C1"]["user_id"] == "U1"
-        assert entries["slack:C1"]["created_at"] == 1_700_000_000.0
-        assert entries["slack:C1"]["updated_at"] == 1_700_000_100.5  # lossless: the stamps are copied, not regenerated
-        assert entries["feishu:oc_1:om_1"]["topic_id"] == "om_1"
-        assert entries["github:owner/repo:42:coder"]["chat_id"] == "owner/repo"
-
-        assert not path.exists()
-        migrated = path.with_name("store.json.migrated")
-        assert set(json.loads(migrated.read_text(encoding="utf-8"))) == {"slack:C1", "feishu:oc_1:om_1", "github:owner/repo:42:coder"}
-
-        # A second start finds no file: nothing to do.
-        assert await store.import_legacy_json() == 0
-        assert len(await store.list_entries()) == 3
-    finally:
-        await engine.dispose()
-
-
-async def test_import_leaves_the_file_alone_when_the_table_is_already_populated(tmp_path, caplog):
-    path = tmp_path / "channels" / "store.json"
-    _write_legacy(path, {"slack:C1": _legacy_entry("thread-from-file")})
-    engine = await _sqlite_engine(tmp_path / "bindings.db")
-    try:
-        store = _sql_store(engine, legacy_path=path)
-        await store.set_thread_id("slack", "C9", "thread-from-db")
-        with caplog.at_level(logging.INFO, logger="app.channels.store"):
-            assert await store.import_legacy_json() == 0
-        assert path.exists()  # kept for the operator; a populated table is the source of truth
-        assert not path.with_name("store.json.migrated").exists()
-        assert await store.get_thread_id("slack", "C1") is None
-        assert "already" in caplog.text
-    finally:
-        await engine.dispose()
-
-
-async def test_import_without_a_file_or_without_a_legacy_path_is_a_no_op(tmp_path):
-    engine = await _sqlite_engine(tmp_path / "bindings.db")
-    try:
-        assert await _sql_store(engine, legacy_path=tmp_path / "missing" / "store.json").import_legacy_json() == 0
-        assert await _sql_store(engine).import_legacy_json() == 0
-        assert await _sql_store(engine).list_entries() == []
-    finally:
-        await engine.dispose()
-
-
-@pytest.mark.parametrize("contents", CORRUPT_FILE_CONTENTS)
-async def test_import_keeps_a_corrupt_or_malformed_file_and_skips_bad_entries(tmp_path, caplog, contents):
-    engine = await _sqlite_engine(tmp_path / "bindings.db")
-    try:
-        corrupt = tmp_path / "corrupt" / "store.json"
-        corrupt.parent.mkdir(parents=True)
-        corrupt.write_bytes(contents)
-        with caplog.at_level(logging.WARNING, logger="app.channels.store"):
-            assert await _sql_store(engine, legacy_path=corrupt).import_legacy_json() == 0
-        assert corrupt.read_bytes() == contents
-        assert not corrupt.with_name("store.json.migrated").exists()
-        assert await _sql_store(engine).list_entries() == []
-        # Import-path wording: nothing "starts fresh" here, the file is kept and the import skipped.
-        assert "Corrupt legacy channel store at" in caplog.text and "skipping the import (file kept)" in caplog.text
-        assert "starting fresh" not in caplog.text
-
-        partial = tmp_path / "partial" / "store.json"
-        _write_legacy(
-            partial,
-            {
-                "slack:C1": _legacy_entry("good"),
-                "slack:C2": {"user_id": "no-thread"},  # no thread_id: skipped
-                "slack:C3": "not-a-dict",  # skipped
-                "slack:C4": {"thread_id": "stampless"},  # missing stamps and user_id get defaults
-            },
-        )
-        store = _sql_store(engine, legacy_path=partial)
-        with caplog.at_level(logging.WARNING, logger="app.channels.store"):
-            assert await store.import_legacy_json() == 2
-        assert "Skipping 2 malformed or oversized entries" in caplog.text
-        assert await store.get_thread_id("slack", "C1") == "good"
-        assert await store.get_thread_id("slack", "C2") is None
-        assert await store.get_thread_id("slack", "C3") is None
-        (c4,) = [e for e in await store.list_entries() if e["chat_id"] == "C4"]
-        assert c4["user_id"] == "" and c4["created_at"] == pytest.approx(time.time(), abs=60) and c4["updated_at"] == c4["created_at"]
-        assert not partial.exists() and partial.with_name("store.json.migrated").exists()
-    finally:
-        await engine.dispose()
-
-
-async def test_import_skips_oversized_components_instead_of_failing_the_whole_import(tmp_path, caplog):
-    """A key component longer than its column would make PostgreSQL reject the batch
-    (``value too long for type character varying``) and take every IM channel down
-    with the failed ``ChannelService.start()``; SQLite would silently accept it, so
-    the two backends diverged on the same file. Oversized entries are skipped and
-    counted with the malformed ones; the rest import and the file is still renamed."""
-    path = tmp_path / "channels" / "store.json"
-    _write_legacy(
-        path,
-        {
-            "slack:C1": _legacy_entry("thread-1"),
-            f"slack:{'c' * (CHAT_ID_LENGTH + 1)}": _legacy_entry("thread-long-chat"),
-            f"slack:C2:{'t' * (TOPIC_ID_LENGTH + 1)}": _legacy_entry("thread-long-topic"),
-            "slack:C3": _legacy_entry("thread-3"),
-            f"{'x' * (CHANNEL_NAME_LENGTH + 1)}:C4": _legacy_entry("thread-long-channel"),
-            "slack:C5": _legacy_entry("u" * (USER_ID_LENGTH + 1), user_id="u" * (USER_ID_LENGTH + 1)),
-        },
-    )
-    engine = await _sqlite_engine(tmp_path / "bindings.db")
-    try:
-        store = _sql_store(engine, legacy_path=path)
-        with caplog.at_level(logging.WARNING, logger="app.channels.store"):
-            assert await store.import_legacy_json() == 2
-        assert "Skipping 4 malformed or oversized entries" in caplog.text
-        assert await store.get_thread_id("slack", "C1") == "thread-1"
-        assert await store.get_thread_id("slack", "C3") == "thread-3"
-        assert await store.get_thread_id("slack", "c" * (CHAT_ID_LENGTH + 1)) is None
-        assert await store.get_thread_id("slack", "C2", topic_id="t" * (TOPIC_ID_LENGTH + 1)) is None
-        assert len(await store.list_entries()) == 2
-        assert not path.exists() and path.with_name("store.json.migrated").exists()
-    finally:
-        await engine.dispose()
-
-
-async def test_sqlite_accepts_an_oversized_row_so_the_import_validator_is_the_only_guard(tmp_path):
-    """Why the validator matters: SQLite ignores ``String(n)``, so without it the same
-    file imports cleanly on SQLite and fails on PostgreSQL."""
-    engine = await _sqlite_engine(tmp_path / "bindings.db")
-    try:
-        repo = SqlChannelThreadBindingRepository(async_sessionmaker(engine, expire_on_commit=False))
-        oversized = ChannelThreadBinding.build("slack", "c" * (CHAT_ID_LENGTH + 1), "thread-x", now=1.0)
-        assert await repo.insert_missing([oversized]) == 1
-        assert await repo.get_thread_id(oversized.key) == "thread-x"
-    finally:
-        await engine.dispose()
-
-
-async def test_concurrent_import_from_two_replicas_yields_no_duplicates_and_tolerates_the_lost_rename(tmp_path, caplog):
-    path = tmp_path / "channels" / "store.json"
-    _write_legacy(path, {f"slack:C{i}": _legacy_entry(f"thread-{i}") for i in range(25)})
-    engine_a = await _sqlite_engine(tmp_path / "bindings.db")
-    engine_b = create_async_engine(f"sqlite+aiosqlite:///{(tmp_path / 'bindings.db').as_posix()}")
-    try:
-        replica_a, replica_b = _sql_store(engine_a, legacy_path=path), _sql_store(engine_b, legacy_path=path)
-        with caplog.at_level(logging.INFO, logger="app.channels.store"):
-            counts = await asyncio.gather(replica_a.import_legacy_json(), replica_b.import_legacy_json())
-        assert sum(counts) == 25  # every row inserted exactly once between the two
-        assert len(await replica_a.list_entries()) == 25
-        assert not path.exists()
-        assert path.with_name("store.json.migrated").exists()
-        assert "ERROR" not in caplog.text
-    finally:
-        await engine_a.dispose()
-        await engine_b.dispose()
-
-
-async def test_repository_insert_missing_never_duplicates_or_overwrites(tmp_path):
-    """The import primitive: ``INSERT ... ON CONFLICT DO NOTHING`` in batches, reporting only what it inserted."""
-    engine = await _sqlite_engine(tmp_path / "bindings.db")
-    try:
-        repo = SqlChannelThreadBindingRepository(async_sessionmaker(engine, expire_on_commit=False))
-        store = _sql_store(engine)
-        await store.set_thread_id("slack", "C1", "live-thread", user_id="live")
-        rows = [ChannelThreadBinding.build("slack", f"C{i}", f"thread-{i}", user_id="imported", now=1.0) for i in range(1, 1201)]
-        assert await repo.insert_missing(rows) == 1199
-        assert await repo.insert_missing(rows) == 0
-        assert await repo.count() == 1200
-        assert await store.get_thread_id("slack", "C1") == "live-thread"  # DO NOTHING: the live row wins
-    finally:
-        await engine.dispose()
-
-
 # ── selection ───────────────────────────────────────────────────────────────
 
 
@@ -578,103 +363,11 @@ async def test_resolve_channel_store_uses_the_process_engine_by_default(tmp_path
 # ── ChannelService wiring ───────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("contents", CORRUPT_FILE_CONTENTS)
-async def test_channel_service_start_skips_a_corrupt_legacy_file(tmp_path, caplog, contents):
-    from app.channels.service import ChannelService
-
-    path = tmp_path / "store.json"
-    path.write_bytes(contents)
-    engine = await _sqlite_engine(tmp_path / "bindings.db")
-    try:
-        service = ChannelService(channels_config={}, store=_sql_store(engine, legacy_path=path))
-        try:
-            with caplog.at_level(logging.WARNING, logger="app.channels.store"):
-                await service.start()
-            assert service._running is True
-            assert await service.store.list_entries() == []
-            assert path.read_bytes() == contents
-            assert not path.with_name("store.json.migrated").exists()
-            assert "Corrupt legacy channel store at" in caplog.text and "skipping the import (file kept)" in caplog.text
-        finally:
-            await service.stop()
-    finally:
-        await engine.dispose()
-
-
-async def test_channel_service_start_imports_the_legacy_file_once_for_the_sql_store(tmp_path):
-    from app.channels.service import ChannelService
-
-    path = tmp_path / "channels" / "store.json"
-    _write_legacy(path, {"slack:C1": _legacy_entry("thread-1", user_id="U1")})
-    engine = await _sqlite_engine(tmp_path / "bindings.db")
-    try:
-        service = ChannelService(channels_config={}, store=_sql_store(engine, legacy_path=path))
-        assert service.manager.store is service.store
-        await service.start()
-        try:
-            assert await service.store.get_thread_id("slack", "C1") == "thread-1"
-            assert not path.exists() and path.with_name("store.json.migrated").exists()
-        finally:
-            await service.stop()
-        # A restart of the service (or a peer starting later) imports nothing more.
-        _write_legacy(path, {"slack:C2": _legacy_entry("thread-2")})
-        service = ChannelService(channels_config={}, store=_sql_store(engine, legacy_path=path))
-        await service.start()
-        try:
-            assert await service.store.get_thread_id("slack", "C2") is None
-            assert path.exists()
-        finally:
-            await service.stop()
-    finally:
-        await engine.dispose()
-
-
-async def test_channel_service_stop_during_the_legacy_import_invalidates_that_start(tmp_path):
-    """The import runs under the start lock after the generation check: a ``stop()`` that lands
-    while it is in flight bumps the generation, so the start returns without starting the manager
-    (and a later ``start()`` imports nothing more because the table is populated)."""
-    from unittest.mock import AsyncMock
-
-    from app.channels.service import ChannelService
-
-    path = tmp_path / "channels" / "store.json"
-    _write_legacy(path, {"slack:C1": _legacy_entry("thread-1")})
-    engine = await _sqlite_engine(tmp_path / "bindings.db")
-    try:
-        store = _sql_store(engine, legacy_path=path)
-        import_entered = asyncio.Event()
-        release_import = asyncio.Event()
-        real_import = store.import_legacy_json
-
-        async def gated_import():
-            import_entered.set()
-            await release_import.wait()
-            return await real_import()
-
-        store.import_legacy_json = gated_import  # type: ignore[method-assign]
-        service = ChannelService(channels_config={}, store=store)
-        manager_start = AsyncMock(wraps=service.manager.start)
-        service.manager.start = manager_start  # type: ignore[method-assign]
-
-        start_task = asyncio.create_task(service.start())
-        await asyncio.wait_for(import_entered.wait(), timeout=1)
-        await service.stop()  # lands during the import: bumps the shutdown generation
-        release_import.set()
-        await asyncio.wait_for(start_task, timeout=5)
-
-        manager_start.assert_not_awaited()  # the invalidated start never started the manager
-        assert service._running is False
-        assert await store.get_thread_id("slack", "C1") == "thread-1"  # the import itself completed
-        assert not path.exists()
-    finally:
-        await engine.dispose()
-
-
 async def test_channel_service_start_leaves_a_json_store_untouched(tmp_path):
     from app.channels.service import ChannelService
 
     path = tmp_path / "channels" / "store.json"
-    _write_legacy(path, {"slack:C1": _legacy_entry("thread-1")})
+    await JsonChannelStore(path).set_thread_id("slack", "C1", "thread-1")
     service = ChannelService(channels_config={}, store=JsonChannelStore(path))
     await service.start()
     try:
@@ -708,10 +401,8 @@ async def test_sql_store_round_trips_on_postgres(tmp_path):
         async with engine.begin() as conn:
             await conn.execute(sa.text(f'CREATE SCHEMA "{schema}"'))
             await conn.run_sync(Base.metadata.create_all, tables=[ChannelThreadBindingRow.__table__])
-        path = tmp_path / "store.json"
-        _write_legacy(path, {"slack:C0": _legacy_entry("imported")})
-        store = _sql_store(engine, legacy_path=path)
-        assert await store.import_legacy_json() == 1
+        store = _sql_store(engine)
+        await store.set_thread_id("slack", "C0", "imported", user_id="u")
         await store.set_thread_id("slack", "C1", "t1", user_id="u1")
         await store.set_thread_id("slack", "C1", "t2", user_id="u2")
         await store.set_thread_id("slack", "C1", "topic", topic_id="x")

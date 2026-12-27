@@ -634,9 +634,8 @@ class ExtensionsConfig(BaseModel):
         Priority:
         1. If provided `config_path` argument, use it.
         2. If provided `HARBOR_EXTENSIONS_CONFIG_PATH` environment variable, use it.
-        3. Otherwise, search the caller project root for `extensions_config.json`, then `mcp_config.json`.
-        4. For backward compatibility, also search legacy backend/repository-root defaults.
-        5. If not found via search, return None (extensions are optional).
+        3. Otherwise, search the caller project root for `extensions_config.json`.
+        4. If not found via search, return None (extensions are optional).
 
         Args:
             config_path: Optional path to extensions config file.
@@ -644,9 +643,7 @@ class ExtensionsConfig(BaseModel):
         Resolution order:
             1. If provided `config_path` argument, use it.
             2. If provided `HARBOR_EXTENSIONS_CONFIG_PATH` environment variable, use it.
-            3. Otherwise, search the caller project root for
-               `extensions_config.json`, then legacy `mcp_config.json`.
-            4. Finally, search backend/repository-root defaults for monorepo compatibility.
+            3. Otherwise, search the caller project root for `extensions_config.json`.
 
         Returns:
             Path to the extensions config file if found via the resolution
@@ -684,25 +681,10 @@ class ExtensionsConfig(BaseModel):
                 raise FileNotFoundError(f"Extensions config file specified by environment variable `HARBOR_EXTENSIONS_CONFIG_PATH` not found at {path}")
             return path
         else:
-            project_config = existing_project_file(("extensions_config.json", "mcp_config.json"))
-            if project_config is not None:
-                return project_config
-
-            backend_dir = Path(__file__).resolve().parents[4]
-            repo_root = backend_dir.parent
-            for path in (
-                backend_dir / "extensions_config.json",
-                repo_root / "extensions_config.json",
-                backend_dir / "mcp_config.json",
-                repo_root / "mcp_config.json",
-            ):
-                if path.exists():
-                    return path
-
             # Extensions are optional: unlike the explicit config_path/env-var
             # branches above, finding nothing here is the expected case, so
             # return None rather than raising.
-            return None
+            return existing_project_file(("extensions_config.json",))
 
     @classmethod
     def default_config_path(cls) -> Path:

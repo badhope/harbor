@@ -11,9 +11,6 @@ the same split as the ``agent_storage.backend: db`` store
   ON CONFLICT (provider) DO UPDATE SET ..., version = version + 1``. Two
   instances saving the same provider serialize on the row, so each save gets
   its own version. The new version is read back inside the same transaction.
-- ``insert_missing`` imports rows with ``ON CONFLICT DO NOTHING``: a provider
-  already in the table is never overwritten, so two instances importing the
-  same legacy file at once neither duplicate nor clobber a row.
 
 Ciphertext is opaque here; encryption lives in the application store
 (``app.channels.runtime_config_store``). Database errors propagate.
@@ -21,9 +18,7 @@ Ciphertext is opaque here; encryption lives in the application store
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, sessionmaker
@@ -66,10 +61,6 @@ class SqlChannelRuntimeConfigRepository:
             rows = session.execute(select(ChannelRuntimeConfigRow.provider, ChannelRuntimeConfigRow.version)).all()
         return {row.provider: int(row.version) for row in rows}
 
-    def count(self) -> int:
-        with self._sf() as session:
-            return int(session.scalar(select(func.count()).select_from(ChannelRuntimeConfigRow)) or 0)
-
     def save(self, provider: str, *, config_ciphertext: str | None, disconnected: bool, now: float) -> int:
         """Create or replace ``provider``'s row and return its new version (1 for a new row)."""
         with self._sf() as session:
@@ -89,23 +80,3 @@ class SqlChannelRuntimeConfigRepository:
             version = session.scalar(select(ChannelRuntimeConfigRow.version).where(ChannelRuntimeConfigRow.provider == provider))
             session.commit()
         return int(version)
-
-    def insert_missing(self, rows: Sequence[StoredChannelRuntimeConfig], *, now: float) -> int:
-        """Insert the rows whose provider has none yet (at version 1); returns how many were inserted."""
-        if not rows:
-            return 0
-        inserted = 0
-        with self._sf() as session:
-            insert = _insert(session)
-            for row in rows:
-                stmt = (
-                    insert(ChannelRuntimeConfigRow)
-                    .values(provider=row.provider, config_ciphertext=row.config_ciphertext, disconnected=row.disconnected, version=1, updated_at=now)
-                    .on_conflict_do_nothing(index_elements=[ChannelRuntimeConfigRow.provider])
-                    .returning(ChannelRuntimeConfigRow.provider)
-                )
-                # Counted from RETURNING (a row only when inserted): psycopg
-                # reports rowcount -1 for ON CONFLICT DO NOTHING.
-                inserted += len(session.execute(stmt).all())
-            session.commit()
-        return inserted
