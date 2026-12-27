@@ -357,8 +357,9 @@ Harbor scheduled task and writes a per-day state so repeated triggers skip.
   (`zl-auto-free`), plus `zai-free-glm` / `orca-free-deepseek` as slow backups. Publishing
   priority is now `xingji-free-deepseek → auto-flm-free → zl-auto-free → xingji-qwen3.8-27b → …`;
   model definitions and fallbacks were updated in server/local `config.yaml` and `.env`.
-- One low-traffic CNBlogs article (`24015057`) got a full human-style pass: kept all code
-  blocks and facts (6/6 fences preserved), rewrote long AI-style paragraphs into 1–3 sentence
-  paragraphs, updated via the edit page and verified the new opening on the public article.
+- Low-traffic CNBlogs articles got full human-style passes via the edit page, keeping all
+  code blocks/facts and verifying new openings on the public pages: `24015057` (6/6 fences),
+  `23958963` (12/12 fences), `24004657` (4/4 fences). Long AI-style paragraphs were rewritten
+  into 1–3 sentence paragraphs; titles/summaries were already updated in the earlier round.
 - CSDN slider captcha still blocks likes/comments in this browser session at 08:46; the
   interaction code detects `请完成安全验证`, stops and replies truthfully with a short line.
