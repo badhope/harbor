@@ -18,6 +18,7 @@ import type {
   PublishingMedia,
   PublishingPreflight,
   PublishingPlatform,
+  PublishingOperations,
   PublishingProfile,
   PublishingProfileInput,
   PlatformCredentialsInput,
@@ -392,4 +393,10 @@ export async function fetchLatestPublishingAssistBatch(): Promise<PublishingAssi
   const response = await fetch(publishingUrl("/assist/batches/latest"));
   if (response.status === 204) return null;
   return parseOrThrow(response, "加载最近批量写稿任务失败");
+}
+
+
+export async function fetchPublishingOperations(): Promise<PublishingOperations> {
+  const response = await fetch(publishingUrl("/operations"));
+  return parseOrThrow(response, "加载运营数据失败");
 }

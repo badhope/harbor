@@ -66,11 +66,13 @@ export function PublishingHistory({
   loading,
   verifyingId,
   onVerify,
+  onOpenDraft,
 }: {
   publications: Publication[];
   loading: boolean;
   verifyingId: string | null;
   onVerify: (publicationId: string) => void;
+  onOpenDraft?: (draftId: string) => void;
 }) {
   const { t } = useI18n();
   const pt = t.publishing;
@@ -116,6 +118,8 @@ export function PublishingHistory({
           {publications.map((record) => {
             const failures = verificationFailures(record);
             const scheduled = record.fields?.publish_mode === "scheduled";
+            const publishAt = typeof record.fields?.publish_at === "string" ? record.fields.publish_at : null;
+            const displayTime = publishAt ?? record.published_at ?? record.created_at;
             const canRecheck = Boolean(record.post_id) && !record.draft && !scheduled;
             const tone =
               record.draft || scheduled
@@ -154,10 +158,20 @@ export function PublishingHistory({
                             {pt.postId} {record.post_id}
                           </span>
                         ) : null}
-                        <span>{new Date(record.created_at).toLocaleString()}</span>
+                        <span>{new Date(displayTime).toLocaleString()}</span>
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      {record.draft_id && onOpenDraft ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => onOpenDraft(record.draft_id)}
+                          className="h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
+                        >
+                          {pt.openDraft}
+                        </Button>
+                      ) : null}
                       {record.url ? (
                         <a
                           href={record.url}

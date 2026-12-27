@@ -370,3 +370,10 @@ User chose to skip CSDN mutual like+collect+comment after repeated slider captch
 `_CSDN_TRIPLE_ENABLED` flag left behind); mutual-like DMs get only a truthful
 short reply (`收到，晚点回访。`) and no article actions are attempted, so the
 account no longer repeatedly triggers CSDN risk-control captcha.
+
+
+## 运营复盘页签（2026-12-27）
+
+- 工作台新增「运营复盘 / Operations」页签，接口 `GET /api/publishing/operations` 聚合 `analytics/latest.json`、`analytics/rewrites.json`、最新 `engagement/<date>/*.json`、`automation/runs/`、`resources/<date>/state.json` 以及未来排期（稿件 `publish_at` 与定时发布记录）。
+- 展示平台近 7 天阅读、成熟文中位、相对 30 天中位趋势、建议日更、高/低流量主题与低流量文章；同时展示互动巡检动作结果、自动发布最近运行、资源包状态和待发布排期。
+- 原始浏览器 `preview`、`report_path`、`zip_path` 不返回前端；发布记录新增打开稿件入口，定时记录展示计划时间。

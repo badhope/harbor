@@ -868,3 +868,17 @@ def test_assist_batch_routes_create_poll_and_validate(
     )
     assert denied.status_code == 403
 
+
+
+def test_operations_endpoint_returns_empty_overview_for_new_user_and_checks_permission(client: TestClient):
+    response = client.get("/api/publishing/operations", headers=_headers())
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["analytics"] is None
+    assert payload["engagement"] is None
+    assert payload["resources"] is None
+    assert payload["automation"]["recent_runs"] == []
+    assert payload["upcoming"] == []
+
+    denied = client.get("/api/publishing/operations", headers=_headers(permissions="none"))
+    assert denied.status_code == 403

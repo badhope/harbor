@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.gateway.authz import require_permission
 from app.gateway.persistent_writes import run_drained_write
-from app.publishing import assist, assist_batches, assist_usage, cnblogs, registry
+from app.publishing import assist, assist_batches, assist_usage, cnblogs, operations, registry
 from app.publishing import profile as publishing_profile
 from app.publishing.adapters.base import PlatformError
 from app.publishing.store import (
@@ -542,6 +542,15 @@ class PublicationListResponse(BaseModel):
     publications: list[PublicationResponse]
 
 
+class OperationsResponse(BaseModel):
+    generated_at: str
+    analytics: dict[str, Any] | None = None
+    engagement: dict[str, Any] | None = None
+    automation: dict[str, Any] = Field(default_factory=dict)
+    resources: dict[str, Any] | None = None
+    upcoming: list[dict[str, Any]] = Field(default_factory=list)
+
+
 def _summary(draft: dict[str, Any]) -> DraftSummary:
     return DraftSummary(
         id=draft["id"],
@@ -792,6 +801,13 @@ async def get_assist_batch(request: Request, batch_id: str) -> AssistBatchRespon
 async def get_assist_usage(request: Request) -> AssistUsageResponse:
     summary = await asyncio.to_thread(assist_usage.get_usage_summary, _user_id())
     return AssistUsageResponse(**summary)
+
+
+@router.get("/operations", response_model=OperationsResponse)
+@require_permission("publishing", "read")
+async def get_operations_overview(request: Request) -> OperationsResponse:
+    data = await asyncio.to_thread(operations.load_operations, _user_id())
+    return OperationsResponse(**data)
 
 
 @router.get("/drafts", response_model=list[DraftSummary])

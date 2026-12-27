@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { History, LayoutDashboard, Leaf, PenLine, Plug, Plus, SlidersHorizontal } from "lucide-react";
+import { BarChart3, History, LayoutDashboard, Leaf, PenLine, Plug, Plus, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -22,6 +22,7 @@ import {
   fetchPublishingAssistUsage,
   fetchPublishingDrafts,
   fetchPublishingDraft,
+  fetchPublishingOperations,
   fetchPublishingOptions,
   fetchPublishingPlatforms,
   fetchPublishingPublications,
@@ -49,6 +50,7 @@ import {
 } from "./draft-editor";
 import { PublishingMediaLibraryDialog } from "./media-library-dialog";
 import { PublishingMetaweblogDialog } from "./metaweblog-account-dialog";
+import { PublishingOperationsCenter } from "./operations-center";
 import { PublishingProfileDialog } from "./profile-dialog";
 import { PublishingHistory } from "./publication-history";
 import { PublishingOverview } from "./publishing-overview";
@@ -81,18 +83,23 @@ export function PublishingWorkbench() {
   const [credentialPlatform, setCredentialPlatform] =
     useState<PublishingPlatform | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"studio" | "accounts" | "history" | "overview">(
-    "studio",
-  );
+  type PublishingTab = "studio" | "accounts" | "history" | "operations" | "overview";
+  const [activeTab, setActiveTab] = useState<PublishingTab>("studio");
 
   useEffect(() => {
     const saved = window.sessionStorage.getItem("harbor-publishing-tab");
-    if (saved === "studio" || saved === "accounts" || saved === "history" || saved === "overview") {
+    if (
+      saved === "studio" ||
+      saved === "accounts" ||
+      saved === "history" ||
+      saved === "operations" ||
+      saved === "overview"
+    ) {
       setActiveTab(saved);
     }
   }, []);
 
-  function switchTab(tab: "studio" | "accounts" | "history" | "overview") {
+  function switchTab(tab: PublishingTab) {
     setActiveTab(tab);
     window.sessionStorage.setItem("harbor-publishing-tab", tab);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -120,6 +127,12 @@ export function PublishingWorkbench() {
     queryKey: ["publishing", "assist-usage"],
     queryFn: fetchPublishingAssistUsage,
     enabled: activeTab === "overview",
+    staleTime: 30_000,
+  });
+  const operationsQuery = useQuery({
+    queryKey: ["publishing", "operations"],
+    queryFn: fetchPublishingOperations,
+    enabled: activeTab === "operations",
     staleTime: 30_000,
   });
   const draftQuery = useQuery({
@@ -509,6 +522,12 @@ export function PublishingWorkbench() {
       icon: <History className="size-5" />,
     },
     {
+      id: "operations" as const,
+      label: pt.tabOperations,
+      count: null,
+      icon: <BarChart3 className="size-5" />,
+    },
+    {
       id: "overview" as const,
       label: pt.tabOverview,
       count: null,
@@ -556,7 +575,7 @@ export function PublishingWorkbench() {
       <div
         role="tablist"
         aria-label={pt.title}
-        className="grid grid-cols-2 gap-2 rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-2 shadow-[0_18px_44px_-42px_var(--harbor-shadow)] sm:grid-cols-4"
+        className="grid grid-cols-2 gap-2 rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-2 shadow-[0_18px_44px_-42px_var(--harbor-shadow)] sm:grid-cols-5"
       >
         {tabs.map((tab) => {
           const active = activeTab === tab.id;
@@ -692,6 +711,18 @@ export function PublishingWorkbench() {
           loading={publicationsQuery.isLoading}
           verifyingId={verifyingId}
           onVerify={(id) => void handleVerify(id)}
+          onOpenDraft={(draftId) => void handleOpenDraftById(draftId)}
+        />
+      ) : null}
+
+      {activeTab === "operations" ? (
+        <PublishingOperationsCenter
+          operations={operationsQuery.data ?? null}
+          loading={operationsQuery.isLoading}
+          refreshing={operationsQuery.isFetching}
+          onRefresh={() => {
+            void operationsQuery.refetch();
+          }}
         />
       ) : null}
 

@@ -351,3 +351,134 @@ export interface PlatformCredentialsInput {
   username: string;
   password: string;
 }
+
+export interface PublishingOperationsConcept {
+  keyword: string;
+  count: number;
+  median_views: number | null;
+}
+
+export interface PublishingOperationsWindow {
+  count: number;
+  views: number;
+  median_views: number | null;
+  mature_median_views?: number | null;
+}
+
+export interface PublishingOperationsArticle {
+  id: string;
+  title: string;
+  url: string;
+  published_at: string | null;
+  views: number;
+  likes: number;
+  comments: number;
+  collects: number;
+  displays: number | null;
+}
+
+export interface PublishingOperationsPlatform {
+  platform: string;
+  label: string;
+  total_articles: number;
+  last_7d: PublishingOperationsWindow | null;
+  previous_7d: PublishingOperationsWindow | null;
+  last_30d_mature_median: number | null;
+  recent_vs_baseline_pct: number | null;
+  suggested_daily: number | null;
+  frequency_reason: string;
+  top_concepts: PublishingOperationsConcept[];
+  bottom_concepts: PublishingOperationsConcept[];
+  top_articles: PublishingOperationsArticle[];
+  low_articles: PublishingOperationsArticle[];
+  error: string | null;
+}
+
+export interface PublishingOperationsRewrite {
+  platform: string;
+  platform_label: string;
+  id: string;
+  old_title: string;
+  new_title: string;
+  fields: string[];
+  verified: boolean;
+}
+
+export interface PublishingOperationsAnalytics {
+  date: string | null;
+  generated_at: string | null;
+  guidance: string;
+  platforms: PublishingOperationsPlatform[];
+  rewrites: PublishingOperationsRewrite[];
+}
+
+export interface PublishingOperationsAction {
+  name: string;
+  status: string;
+  count: number | null;
+}
+
+export interface PublishingOperationsEngagementPlatform {
+  platform: string;
+  label: string;
+  status: string;
+  started_at: string | null;
+  finished_at: string | null;
+  actions: PublishingOperationsAction[];
+  errors: string[];
+}
+
+export interface PublishingOperationsEngagement {
+  date: string;
+  platforms: PublishingOperationsEngagementPlatform[];
+}
+
+export interface PublishingOperationsRun {
+  date: string;
+  platform: string;
+  platform_label: string;
+  kind: string;
+  kind_label: string;
+  status: string;
+  title: string;
+  url: string;
+  draft_id: string | null;
+  publication_id: string | null;
+  post_id: string | null;
+  warnings: string[];
+  error: string | null;
+  updated_at: string | null;
+}
+
+export interface PublishingOperations {
+  generated_at: string;
+  analytics: PublishingOperationsAnalytics | null;
+  engagement: PublishingOperationsEngagement | null;
+  automation: {
+    latest_date: string | null;
+    recent_runs: PublishingOperationsRun[];
+  };
+  resources: {
+    date: string;
+    title: string;
+    description: string;
+    tags: string[];
+    category: string;
+    zip_bytes: number | null;
+    status: string;
+    verified: string | null;
+    manage_url: string | null;
+  } | null;
+  upcoming: Array<{
+    kind: "draft" | "publication";
+    id: string;
+    draft_id: string;
+    title: string;
+    platform: string;
+    platform_label: string;
+    publish_at: string;
+    status: string;
+    url: string;
+  }>;
+}
+
