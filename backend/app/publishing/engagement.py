@@ -160,6 +160,12 @@ _HUMAN_REPLY_BANNED = (
 )
 
 
+_INCOMPLETE_ENDINGS = (
+    "比如", "例如", "像", "因为", "所以", "但是", "而且", "然后", "如果", "或者", "还可以",
+    "可以", "需要", "应该", "就是", "一个", "这个", "那个", "一直忙", "比如：", "例如：",
+)
+
+
 def _pick_variant(options: tuple[str, ...], context: str) -> str:
     return options[sum(ord(ch) for ch in context) % len(options)]
 
@@ -174,7 +180,11 @@ def _sanitize_generated_reply(text: str, *, max_chars: int = 48) -> str:
         return ""
     if "\n" in clean or any(marker.lower() in clean.lower() for marker in _HUMAN_REPLY_BANNED):
         return ""
-    if clean.endswith(("，", ",", "、", "：", ":", "；", ";", "—", "-", "（", "(")):
+    if clean.endswith(("，", ",", "、", "：", ":", "；", ";", "—", "-", "（", "(", "比如", "例如")):
+        return ""
+    if any(clean.endswith(ending) for ending in _INCOMPLETE_ENDINGS):
+        return ""
+    if clean[-1] in "如是是在把和跟与或但而因所让要会能可需应就还也都太更最不没别个这那一":
         return ""
     if clean.count("「") != clean.count("」") or clean.count("“") != clean.count("”"):
         return ""
@@ -193,6 +203,9 @@ def _short_fallback_reply(context: str, *, allow_empty: bool = False) -> str:
 
 
 def _generate_dm_reply(user_id: str, context: str) -> str:
+    low = context.lower()
+    if any(word in low for word in ("互三", "三连", "新文", "互赞", "回访", "串门", "已关注", "互关")):
+        return _short_fallback_reply(context)
     instructions = (
         "回一条私信，只输出一句 12–35 个汉字，像微信里随手聊天：先接对方最新一句，口语，短句。"
         "禁止问候、自我介绍、文章链接、夸一大段、总结、排比、「～」和感叹号连用；"
@@ -587,6 +600,9 @@ def _csdn_reply_text(user_id: str, context: str) -> str:
 
 def _csdn_dm_reply_text(user_id: str, context: str) -> str:
     """One short human reply to a CSDN private message."""
+    low = context.lower()
+    if any(word in low for word in ("互三", "三连", "新文", "互赞", "回访", "串门", "已关注", "互关")):
+        return _short_fallback_reply(context)
     instructions = (
         "回一条 CSDN 私信，只输出一句 12–35 个汉字，像平时回微信：接对方最新一句，口语，短句。"
         "不要问候、不要自我介绍、不要带链接、不要夸一大段、不要总结、不要用「～」；"
