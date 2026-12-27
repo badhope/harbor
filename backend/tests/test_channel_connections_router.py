@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
-import threading
 from functools import partial
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace

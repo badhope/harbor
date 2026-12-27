@@ -8,14 +8,12 @@ from fastapi import HTTPException
 from langchain_core.messages import BaseMessage, HumanMessage
 from pydantic import ValidationError
 
-from harbor.knowledge.providers import RAGFLOW_KNOWLEDGE_TOOL, get_knowledge_capabilities, validate_scope_capabilities
+from harbor.knowledge.providers import get_knowledge_capabilities, validate_scope_capabilities
 from harbor.knowledge_scope import (
     KNOWLEDGE_SCOPE_KEY,
     canonicalize_knowledge_scope,
     execution_scope,
 )
-
-RAGFLOW_KNOWLEDGE_SEARCH_PROVIDER = RAGFLOW_KNOWLEDGE_TOOL  # Legacy import compatibility.
 
 
 def assistant_supports_knowledge_scope(

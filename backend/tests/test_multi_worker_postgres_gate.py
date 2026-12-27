@@ -1106,7 +1106,13 @@ def test_multi_worker_accepts_auto_or_enabled_leader_lease_with_channels(monkeyp
 def test_multi_worker_accepts_disabled_leader_lease_without_enabled_channels(monkeypatch):
     monkeypatch.setenv("GATEWAY_WORKERS", "2")
     _enforce_postgres_for_multi_worker(_channels_cluster(leader_lease={"enabled": False}))
-    _enforce_postgres_for_multi_worker(_channels_cluster(leader_lease={"enabled": False}, channels={"qq": {"enabled": False, "app_id": "x", "client_secret": "s"}, "langgraph_url": "http://gw:8001/api", "session": {"assistant_id": "lead_agent"}}))
+    cluster = _channels_cluster(
+        leader_lease={"enabled": False},
+        channels={"qq": {"enabled": False, "app_id": "x", "client_secret": "s"}},
+        langgraph_url="http://gw:8001/api",
+        session={"assistant_id": "lead_agent"},
+    )
+    _enforce_postgres_for_multi_worker(cluster)
 
 
 def test_github_is_webhook_driven_and_needs_no_leader_lease(monkeypatch):

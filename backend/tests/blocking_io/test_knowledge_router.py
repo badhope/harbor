@@ -23,10 +23,10 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import create_engine
 
-from app.gateway.knowledge_scope_admission import RAGFLOW_KNOWLEDGE_SEARCH_PROVIDER
 from app.gateway.routers import knowledge
 from harbor.community.ragflow import provider as ragflow_provider
 from harbor.config.paths import get_paths
+from harbor.knowledge.providers import RAGFLOW_KNOWLEDGE_TOOL
 from harbor.persistence.agents.model import AgentRow
 from harbor.persistence.agents.sql import SqlAgentStore
 from harbor.persistence.base import Base
@@ -79,7 +79,7 @@ def seeded_agent_store(request, tmp_path: Path, monkeypatch) -> None:
 
 def _config() -> SimpleNamespace:
     tool = SimpleNamespace(
-        use=RAGFLOW_KNOWLEDGE_SEARCH_PROVIDER,
+        use=RAGFLOW_KNOWLEDGE_TOOL,
         model_extra={
             "base_url": "http://ragflow.test",
             "api_key": "ragflow-secret",

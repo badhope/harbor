@@ -1,11 +1,10 @@
 """CSDN adapter: browser-session account check, editor publish and read-back.
 
 CSDN's write API needs a rotating Alibaba Cloud gateway signature, so publishing
-goes through the real Markdown editor UI with the saved browser session. The
-flow mirrors the battle-tested legacy adapter: import Markdown, type the title
-with real key events, fill every publish-dialog field, leave "backup to GitCode"
-off, submit only when critical settings were read back as applied, then open
-the public page and verify title/body/state.
+goes through the real Markdown editor UI with the saved browser session: import
+Markdown, type the title with real key events, fill every publish-dialog field,
+leave "backup to GitCode" off, submit only when critical settings were read back
+as applied, then open the public page and verify title/body/state.
 """
 
 from __future__ import annotations

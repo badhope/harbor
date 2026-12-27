@@ -5,11 +5,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import re
 import subprocess
 import sys
 import tempfile
-import threading
 from concurrent.futures import Future
 from pathlib import Path
 from types import SimpleNamespace

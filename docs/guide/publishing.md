@@ -330,13 +330,11 @@ Harbor scheduled task and writes a per-day state so repeated triggers skip.
   on a recommended article: `.rich-input` + `.submit-btn` (clicked with JS since
   the tooltip wrapper intercepts pointer events), then verifies the comment text
   on the page. 沸点 snippets were shortened to one casual engineering sentence.
-- CSDN private-message handling now extracts article links from mutual-like
-  messages and calls `_triple_csdn_article` (like `#is-like`, collect
-  `#blog_detail_zk_collection`, side comment `#comment_content`). CSDN currently
-  raises a slider captcha (`请完成安全验证`) on the first like/comment action in
-  this session; the flow detects it, stops instead of claiming success, and sends
-  a truthful short reply (`收到，晚点回访。`). The code is ready for sessions
-  without captcha, but CSDN triple is not yet verified end-to-end because of it.
+- CSDN like+collect+comment triple was skipped by the user after it hit CSDN's
+  slider captcha (`请完成安全验证`); the disabled implementation and helpers
+  were deleted instead of keeping dead compatibility code. Mutual-like DMs now
+  get only a truthful short reply (`收到，晚点回访。`) and never trigger the
+  captcha-prone article actions.
 - CNBlogs `comment_reply` reads own-post comment notifications from
   `msg.cnblogs.com/inbox`, opens the article anchor, skips comments already
   answered with `@name`, and otherwise replies via `#tbCommentBody` with a short
@@ -368,6 +366,7 @@ Harbor scheduled task and writes a per-day state so repeated triggers skip.
 ## CSDN triple skipped (2026-12-27)
 
 User chose to skip CSDN mutual like+collect+comment after repeated slider captcha
-(`请完成安全验证`). `_CSDN_TRIPLE_ENABLED = False`; mutual-like DMs now get only a
-truthful short reply (`收到，晚点回访。`) and no article actions are attempted, so
-the account no longer repeatedly triggers CSDN risk-control captcha.
+(`请完成安全验证`). The disabled triple implementation was removed (no dead
+`_CSDN_TRIPLE_ENABLED` flag left behind); mutual-like DMs get only a truthful
+short reply (`收到，晚点回访。`) and no article actions are attempted, so the
+account no longer repeatedly triggers CSDN risk-control captcha.

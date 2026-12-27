@@ -80,7 +80,10 @@ def cnblogs_publish_tool(
     """Publish, verify or audit content on CNBlogs using the bundled cnblogs-publish skill.
 
     Args:
-        command: Action to run. Use publish to publish an article; verify to recheck an existing post; check to validate the saved login session; options to list collections/categories; list to list recent items; audit to scan recent items for missing SOP fields.
+        command: Action to run. Use publish to publish an article; verify to recheck
+            an existing post; check to validate the saved login session; options to
+            list collections/categories; list to list recent items; audit to scan
+            recent items for missing SOP fields.
         article_file: Article JSON path for publish. Accepts a virtual path such as /mnt/user-data/workspace/article.json or a filename relative to the thread workspace.
         post_id: Post ID for verify.
         post_type: article (default, blog article) or post (essay/随笔).

@@ -9,7 +9,6 @@ discarded is reported instead of replacing the outcome.
 from __future__ import annotations
 
 import json
-import threading
 from pathlib import Path
 
 from app.channels.wechat import WechatChannel

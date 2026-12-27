@@ -19,7 +19,6 @@ from unittest.mock import MagicMock
 import pytest
 from cryptography.fernet import Fernet
 
-from app.channels.message_bus import MessageBus, OutboundMessage
 from harbor.config.credentials_key import (
     CIPHERTEXT_PREFIX,
     CREDENTIALS_KEY_ENV_VAR,

@@ -1,3 +1,5 @@
+> 注：本文是 2026-12-25 发布域建设阶段的历史审计记录，最新全仓审计与兼容清理见 [2026-12-27-full-program-code-audit.md](2026-12-27-full-program-code-audit.md)。
+
 # Harbor 发布能力差距审计（对照旧版多平台发布中枢）
 
 审计对象：当前基于 DeerFlow 2.0 重建的 Harbor，与旧版 Harbor（`harbor-latest`，多平台发布中枢）逐项对比。

@@ -1,11 +1,14 @@
-"""Daily platform interaction automation migrated from the old playbooks.
+"""Daily platform interaction automation for CSDN, Juejin and CNBlogs.
 
-Article publishing already lives in ``daily.py``. This module covers the
-non-publishing daily operations that used to run in the assistant scheduler:
-Juejin sign-in / follow-back / feed likes / 沸点, CSDN traffic coupons and
-comment replies, plus CNBlogs message/comment digest. Every action is bounded
-per day, records a private execution report and uses the same saved Harbor
-browser sessions as the publishing adapters.
+Article publishing lives in ``daily.py``. This module owns the non-publishing
+daily work: Juejin sign-in, follow-back, feed likes, one short article comment,
+short 沸点, DM reply and a message digest; CSDN traffic coupons, question
+comment replies, follow-back, DM reply and message digest; CNBlogs comment and
+message inspection, short replies to questions/reader comment notifications,
+and up to two proactive short comments per day. Every action is bounded per
+day, writes a private execution report and reuses the saved Harbor browser
+sessions from the publishing adapters. Replies are one short human sentence;
+CSDN like+collect+comment triple was removed after it hit a slider captcha.
 """
 
 from __future__ import annotations
@@ -28,8 +31,6 @@ logger = logging.getLogger(__name__)
 _CST = ZoneInfo("Asia/Shanghai")
 _LOCK = threading.RLock()
 _SUPPORTED = ("cnblogs", "csdn", "juejin")
-# CSDN like/collect/comment now triggers a slider captcha; user chose to skip it.
-_CSDN_TRIPLE_ENABLED = False
 
 _PIN_SNIPPETS = [
     "今天又把发布流程拧了一遍：接口返回成功不算数，公开页能打开才算。",
@@ -629,121 +630,6 @@ def _csdn_dm_reply_text(user_id: str, context: str) -> str:
     return _short_fallback_reply(context)
 
 
-_CSDN_ARTICLE_URL_RE = re.compile(r"https?://[^\s\"'<>]*csdn\.net/[^\s\"'<>]*?article/details/\d+")
-
-
-def _extract_csdn_article_links(text: str, *, limit: int = 2) -> list[str]:
-    links: list[str] = []
-    for raw in _CSDN_ARTICLE_URL_RE.findall(text or ""):
-        clean = raw.split("?")[0].split("#")[0].rstrip(".,) ")
-        if clean not in links:
-            links.append(clean)
-        if len(links) >= limit:
-            break
-    return links
-
-
-def _triple_csdn_article(user_id: str, page: Any, url: str, *, dry_run: bool = False, comment_text: str | None = None) -> dict[str, Any]:
-    """Like + collect + short comment on one CSDN article with readback checks."""
-    result: dict[str, Any] = {"url": url}
-    if dry_run:
-        result["status"] = "would_triple"
-        return result
-    page.goto(url, wait_until="domcontentloaded", timeout=30000)
-    page.wait_for_timeout(3000)
-    title_el = page.locator("h1").first
-    title = " ".join((title_el.inner_text() if title_el.count() else "").split())[:80]
-    result["title"] = title
-    def has_captcha() -> bool:
-        try:
-            return "请完成安全验证" in page.inner_text("body")
-        except Exception:  # noqa: BLE001
-            return False
-
-    try:
-        like = page.locator("#is-like").first
-        if like.count():
-            before_cls = like.get_attribute("class") or ""
-            before_text = " ".join((like.inner_text() or "").split())
-            if "is-active" in before_cls:
-                result["like"] = "already"
-            else:
-                like.click(timeout=3000)
-                page.wait_for_timeout(1200)
-                if has_captcha():
-                    result["like"] = "captcha_required"
-                    result["status"] = "captcha_required"
-                    return result
-                after_cls = like.get_attribute("class") or ""
-                after_text = " ".join((like.inner_text() or "").split())
-                result["like"] = "liked" if ("is-active" in after_cls or after_text != before_text) else "clicked_unverified"
-        else:
-            result["like"] = "no_button"
-    except Exception as exc:  # noqa: BLE001
-        result["like"] = f"error:{safe_error(exc)[:80]}"
-        if has_captcha():
-            result["status"] = "captcha_required"
-            return result
-    try:
-        col = page.locator("#blog_detail_zk_collection").first
-        if col.count():
-            before_cls = col.get_attribute("class") or ""
-            count_el = page.locator("#get-collection").first
-            before_count = " ".join((count_el.inner_text() or "").split()) if count_el.count() else ""
-            if "un-collection" not in before_cls:
-                result["collect"] = "already"
-            else:
-                col.click(timeout=3000)
-                page.wait_for_timeout(1000)
-                if has_captcha():
-                    result["collect"] = "captcha_required"
-                    result["status"] = "captcha_required"
-                    return result
-                after_cls = col.get_attribute("class") or ""
-                after_count = " ".join((count_el.inner_text() or "").split()) if count_el.count() else ""
-                result["collect"] = "collected" if (after_cls != before_cls or after_count != before_count) else "clicked_unverified"
-    except Exception as exc:  # noqa: BLE001
-        result["collect"] = f"error:{safe_error(exc)[:80]}"
-    try:
-        excerpt = ""
-        content_el = page.locator("#content_views").first
-        if content_el.count():
-            excerpt = " ".join(content_el.inner_text().split())[:500]
-        comment = comment_text or _short_article_comment(user_id, title, excerpt, platform="csdn")
-        if not comment:
-            result["comment"] = {"status": "skipped_no_comment_text"}
-        else:
-            trigger = page.locator(".tool-item-comment .go-side-comment").first
-            box = page.locator("#comment_content").first
-            for _ in range(2):
-                if box.count() and box.is_visible():
-                    break
-                if trigger.count():
-                    trigger.evaluate("e => e.click()")
-                    page.wait_for_timeout(1500)
-                box = page.locator("#comment_content").first
-            if not box.count() or not box.is_visible():
-                result["comment"] = {"status": "no_box", "text": comment}
-            else:
-                box.click(timeout=3000)
-                box.fill(comment)
-                page.wait_for_timeout(300)
-                submit = page.locator("input.btn-comment-input, input.btn-comment[type=submit]").first
-                if not submit.count():
-                    result["comment"] = {"status": "no_submit", "text": comment}
-                else:
-                    submit.evaluate("e => e.click()")
-                    page.wait_for_timeout(2400)
-                    body = page.inner_text("body")
-                    result["comment"] = {
-                        "status": "commented" if comment in body else "clicked_unverified",
-                        "text": comment,
-                    }
-    except Exception as exc:  # noqa: BLE001
-        result["comment"] = {"status": "error", "error": safe_error(exc)[:100]}
-    return result
-
-
 def _csdn_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[str, Any]:
     """Reply once to the newest unread human private message on CSDN.
 
@@ -802,40 +688,14 @@ def _csdn_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[st
             text = info["text"]
             if any(word in text for word in ("购买地址", "加微信", "手机号", "免费领取", "使用手册")):
                 continue
-            links = _extract_csdn_article_links(text)
-            mutual = bool(links) and any(word in text for word in ("互三", "三连", "新文", "回访", "互赞", "已关注", "支持", "赞", "收藏", "评论"))
+            mutual = any(word in text for word in ("互三", "三连", "新文", "回访", "互赞", "已关注"))
             if not was_unread and not mutual and not any(mark in text for mark in ("？", "?", "怎么", "如何", "报错", "失败", "谢谢", "感谢")):
                 continue
             if dry_run:
-                return {"status": "would_reply", "peer": peer, "incoming_chars": len(text), "would_triple": links[:2] if mutual else []}
-            tripled: list[dict[str, Any]] = []
-            if mutual and _CSDN_TRIPLE_ENABLED:
-                chat_url = page.url
-                for link in links[:2]:
-                    try:
-                        tripled.append(_triple_csdn_article(user_id, page, link))
-                    except Exception as exc:  # noqa: BLE001
-                        tripled.append({"url": link, "status": "error", "error": safe_error(exc)[:100]})
-                try:
-                    page.goto(chat_url, wait_until="domcontentloaded", timeout=30000)
-                    page.wait_for_timeout(2600)
-                except Exception:  # noqa: BLE001
-                    pass
-            if tripled:
-                like_ok = all(t.get("like") in {"liked", "already"} for t in tripled)
-                collect_ok = all(t.get("collect") in {"collected", "already"} for t in tripled)
-                comment_ok = all(isinstance(t.get("comment"), dict) and t["comment"].get("status") == "commented" for t in tripled)
-                count = len(tripled)
-                if like_ok and collect_ok and comment_ok:
-                    reply = "看了，赞+藏+评了。" if count == 1 else f"看了，{count}篇都赞+藏+评了。"
-                elif like_ok and collect_ok:
-                    reply = "看了，赞+藏了。" if count == 1 else f"看了，{count}篇都赞+藏了。"
-                else:
-                    reply = _pick_variant(("收到，晚点回访。", "好，稍后回访。", "收到，晚点去看看。"), text)
-            else:
-                reply = _csdn_dm_reply_text(user_id, text)
+                return {"status": "would_reply", "peer": peer, "incoming_chars": len(text)}
+            reply = _short_fallback_reply(text) if mutual else _csdn_dm_reply_text(user_id, text)
             if not reply:
-                return {"status": "skipped_no_generated_reply", "peer": peer, "tripled": tripled}
+                return {"status": "skipped_no_generated_reply", "peer": peer}
             box = page.locator("#messageText").first
             if not box.count():
                 return {"status": "no_textarea", "peer": peer}
@@ -861,7 +721,6 @@ def _csdn_dm_reply(user_id: str, page: Any, *, dry_run: bool = False) -> dict[st
                 "peer": peer,
                 "reply_chars": len(reply),
                 "reply_preview": reply[:60],
-                "tripled": tripled,
                 "incoming_preview": text[:100],
             }
         except Exception as exc:  # noqa: BLE001
