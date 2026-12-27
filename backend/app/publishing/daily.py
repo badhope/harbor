@@ -439,12 +439,12 @@ def _normalize_summary(summary: str, platform: str, topic: dict[str, Any], title
         cleaned,
     ).strip()
     cleaned = re.sub(r"^(?:带领|帮助|引导)读者|^带你", "", cleaned).strip()
+    cleaned = re.sub(r"^以.{1,28}为例[，,、\s]*(?:介绍|讲解|分享|展示|说明)?(?:如何|怎么)?[：:，,、\s]*", "", cleaned).strip()
+    cleaned = re.sub(r"^(?:介绍|讲解|分享|展示|说明)?(?:如何|怎么)[：:，,、\s]*", "", cleaned).strip()
+    cleaned = re.sub(r"^(?:功能|内容)[：:，,、\s]*", "", cleaned).strip()
     if len(cleaned) < 20:
-        cleaned = f"围绕「{title}」整理可复现的步骤、坑点与验证方式，内容来自真实工程实践。"
+        cleaned = title
     cleaned = _truncate_text(cleaned, limits.get(platform, 160))
-    if platform == "juejin" and len(cleaned) < 50:
-        tail = "文中给出具体操作与验证步骤，并说明适用边界。"
-        cleaned = _truncate_text(f"{cleaned}{tail}", 96)
     return cleaned
 
 
