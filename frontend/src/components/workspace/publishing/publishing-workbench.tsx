@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, History, LayoutDashboard, Leaf, PenLine, Plug, Plus, SlidersHorizontal } from "lucide-react";
+import { BarChart3, History, Inbox as InboxIcon, LayoutDashboard, Leaf, PenLine, Plug, Plus, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -47,12 +47,14 @@ import type {
 import { triggerScheduledTask } from "@/core/scheduled-tasks/api";
 
 import { PublishingAccountCard } from "./account-card";
+import { PublishingCollabDialog } from "./collab-dialog";
 import {
   editorStateFromDraft,
   payloadFromEditorState,
   PublishingDraftEditor,
   type DraftEditorState,
 } from "./draft-editor";
+import { PublishingInboxPanel } from "./inbox-panel";
 import { PublishingMediaLibraryDialog } from "./media-library-dialog";
 import { PublishingMetaweblogDialog } from "./metaweblog-account-dialog";
 import { PublishingOperationsCenter } from "./operations-center";
@@ -81,6 +83,7 @@ export function PublishingWorkbench() {
   const [triggeringTaskId, setTriggeringTaskId] = useState<string | null>(null);
   const [exportingReport, setExportingReport] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
+  const [collabOpen, setCollabOpen] = useState(false);
   const [retryTarget, setRetryTarget] = useState<Publication | null>(null);
   const [retryingPublication, setRetryingPublication] = useState(false);
   const [options, setOptions] = useState<PlatformOptions | null>(null);
@@ -94,7 +97,7 @@ export function PublishingWorkbench() {
   const [credentialPlatform, setCredentialPlatform] =
     useState<PublishingPlatform | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
-  type PublishingTab = "studio" | "accounts" | "history" | "operations" | "overview";
+  type PublishingTab = "studio" | "accounts" | "history" | "inbox" | "operations" | "overview";
   const [activeTab, setActiveTab] = useState<PublishingTab>("studio");
 
   useEffect(() => {
@@ -103,6 +106,7 @@ export function PublishingWorkbench() {
       saved === "studio" ||
       saved === "accounts" ||
       saved === "history" ||
+      saved === "inbox" ||
       saved === "operations" ||
       saved === "overview"
     ) {
@@ -529,6 +533,15 @@ export function PublishingWorkbench() {
     }
   }
 
+  async function handleOpenCollab() {
+    if (!form) return;
+    if (dirty) {
+      const saved = await saveCurrent();
+      if (!saved) return;
+    }
+    setCollabOpen(true);
+  }
+
   async function handleGenerateCover() {
     const current = form;
     if (!current) return;
@@ -642,6 +655,12 @@ export function PublishingWorkbench() {
       icon: <History className="size-5" />,
     },
     {
+      id: "inbox" as const,
+      label: pt.tabInbox,
+      count: null,
+      icon: <InboxIcon className="size-5" />,
+    },
+    {
       id: "operations" as const,
       label: pt.tabOperations,
       count: null,
@@ -695,7 +714,7 @@ export function PublishingWorkbench() {
       <div
         role="tablist"
         aria-label={pt.title}
-        className="grid grid-cols-2 gap-2 rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-2 shadow-[0_18px_44px_-42px_var(--harbor-shadow)] sm:grid-cols-5"
+        className="grid grid-cols-2 gap-2 rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-2 shadow-[0_18px_44px_-42px_var(--harbor-shadow)] sm:grid-cols-6"
       >
         {tabs.map((tab) => {
           const active = activeTab === tab.id;
@@ -803,6 +822,7 @@ export function PublishingWorkbench() {
             onOpenHistory={() => setHistoryOpen(true)}
             onOpenMedia={() => setMediaOpen(true)}
             onOpenTemplates={() => setTemplateOpen(true)}
+            onOpenCollab={() => void handleOpenCollab()}
             onGenerateCover={
               form &&
               (form.platform === "cnblogs" ||
@@ -844,6 +864,8 @@ export function PublishingWorkbench() {
           onRetry={(record) => setRetryTarget(record)}
         />
       ) : null}
+
+      {activeTab === "inbox" ? <PublishingInboxPanel /> : null}
 
       {activeTab === "operations" ? (
         <PublishingOperationsCenter
@@ -906,6 +928,18 @@ export function PublishingWorkbench() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <PublishingCollabDialog
+        open={collabOpen}
+        onOpenChange={setCollabOpen}
+        draftId={form?.id ?? null}
+        platforms={platformsQuery.data ?? []}
+        onApplyTitle={(title) => {
+          handleChange({ title });
+          toast.success(pt.collabTitleApplied);
+        }}
+        onOpenDraft={(draftId) => void handleOpenDraftById(draftId)}
+      />
 
       <PublishingTemplateDialog
         open={templateOpen}

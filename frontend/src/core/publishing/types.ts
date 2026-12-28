@@ -543,3 +543,69 @@ export interface PublishingOperations {
   scheduled_tasks: PublishingOperationsScheduledTask[];
 }
 
+
+
+export interface PublishingInboxItem {
+  id: string;
+  platform: string;
+  platform_label: string;
+  kind: "interaction" | "notice" | "digest";
+  title: string;
+  content: string;
+  url: string;
+  status: "unread" | "read" | "handled";
+  reply_text: string;
+  replied_at: string | null;
+  received_at: string;
+  source: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PublishingDistributionEntry {
+  draft_id: string;
+  platform: string;
+  platform_label: string;
+  title: string;
+  is_root: boolean;
+  status: string;
+  publication_url: string;
+  publication_id: string | null;
+  created_at: string | null;
+}
+
+export interface PublishingDistribution {
+  root_draft_id: string;
+  entries: PublishingDistributionEntry[];
+}
+
+export interface PublishingTitleVariant {
+  id: string;
+  title: string;
+  note: string;
+  created_at: string;
+}
+
+export interface PublishingTitleVariants {
+  draft_id: string;
+  current_title: string;
+  variants: PublishingTitleVariant[];
+}
+
+export interface PublishingReviewEntry {
+  id: string;
+  decision: "submitted" | "approved" | "changes_requested";
+  note: string;
+  created_at: string;
+}
+
+export interface PublishingReview {
+  draft_id: string;
+  status: "none" | "submitted" | "approved" | "changes_requested";
+  entries: PublishingReviewEntry[];
+}
+
+export interface PublishingWebhook {
+  enabled: boolean;
+  url: string;
+}

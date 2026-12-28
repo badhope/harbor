@@ -996,3 +996,171 @@ def test_operations_report_endpoint_returns_markdown(client: TestClient):
     assert "# Harbor 发布运营报告" in response.text
     denied = client.get("/api/publishing/operations/report", headers=_headers(permissions="none"))
     assert denied.status_code == 403
+
+
+def test_publishing_inbox_syncs_engagement_reports_and_records_replies(client: TestClient):
+    root = publishing_user_root("user-a")
+    report_dir = root / "engagement" / "2026-12-27"
+    report_dir.mkdir(parents=True, exist_ok=True)
+    (report_dir / "juejin.json").write_text(
+        json.dumps(
+            {
+                "date": "2026-12-27",
+                "platform": "juejin",
+                "status": "completed",
+                "finished_at": "2026-12-27T04:50:00Z",
+                "actions": {
+                    "feed_likes": {"status": "done", "items": [{"id": "a1", "title": "文章一", "url": "https://juejin.cn/post/1"}, {"id": "a2", "title": "文章二", "url": "https://juejin.cn/post/2"}]},
+                    "notifications": {"status": "read", "preview": "有一条新私信需要人工看"},
+                },
+                "errors": [],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    synced = client.post("/api/publishing/inbox/sync", headers=_headers())
+    assert synced.status_code == 200, synced.text
+    assert synced.json()["created"] == 3
+    items = client.get("/api/publishing/inbox", headers=_headers()).json()["items"]
+    assert len(items) == 3
+    assert any(item["title"] == "文章一" for item in items)
+    assert all(item["status"] == "unread" for item in items)
+    # Syncing again does not duplicate existing source keys.
+    assert client.post("/api/publishing/inbox/sync", headers=_headers()).json()["created"] == 0
+
+    target = next(item for item in items if item["title"] == "文章一")
+    patched = client.patch(
+        f"/api/publishing/inbox/{target['id']}",
+        json={"reply_text": "谢谢喜欢，已经回访。"},
+        headers=_headers(),
+    )
+    assert patched.status_code == 200, patched.text
+    updated = patched.json()
+    assert updated["status"] == "handled"
+    assert updated["reply_text"] == "谢谢喜欢，已经回访。"
+    assert updated["replied_at"]
+    assert client.patch("/api/publishing/inbox/nope", json={"status": "read"}, headers=_headers()).status_code == 404
+    denied = client.patch(f"/api/publishing/inbox/{target['id']}", json={"status": "read"}, headers=_headers(permissions="none"))
+    assert denied.status_code == 403
+
+
+def test_publishing_distribution_matrix_creates_linked_child_drafts(client: TestClient):
+    root_draft = client.post(
+        "/api/publishing/drafts",
+        json={"platform": "cnblogs", "title": "多平台稿件", "summary": "摘要", "content_md": "正文", "tags": ["Agent"]},
+        headers=_headers(),
+    ).json()
+    matrix = client.get(f"/api/publishing/drafts/{root_draft['id']}/distribution", headers=_headers())
+    assert matrix.status_code == 200
+    assert len(matrix.json()["entries"]) == 1
+    assert matrix.json()["entries"][0]["is_root"] is True
+
+    created = client.post(
+        f"/api/publishing/drafts/{root_draft['id']}/distribution",
+        json={"platforms": ["juejin", "csdn"]},
+        headers=_headers(),
+    )
+    assert created.status_code == 200, created.text
+    entries = created.json()["entries"]
+    assert {entry["platform"] for entry in entries} == {"cnblogs", "juejin", "csdn"}
+    assert all(entry["status"] == "draft" for entry in entries)
+    child = next(entry for entry in entries if entry["platform"] == "juejin")
+    assert child["draft_id"] != root_draft["id"]
+    child_draft = client.get(f"/api/publishing/drafts/{child['draft_id']}", headers=_headers()).json()
+    assert child_draft["title"] == "多平台稿件"
+    assert child_draft["content_md"] == "正文"
+    assert child_draft["platform"] == "juejin"
+    assert child_draft["platform_settings"] == {}
+    # Viewing from a child draft returns the same group; existing platforms are not duplicated.
+    again = client.get(f"/api/publishing/drafts/{child['draft_id']}/distribution", headers=_headers()).json()
+    assert again["root_draft_id"] == root_draft["id"]
+    assert len(again["entries"]) == 3
+    dup = client.post(
+        f"/api/publishing/drafts/{child['draft_id']}/distribution",
+        json={"platforms": ["juejin"]},
+        headers=_headers(),
+    ).json()
+    assert len(dup["entries"]) == 3
+    assert client.post(
+        f"/api/publishing/drafts/{root_draft['id']}/distribution",
+        json={"platforms": ["unknown"]},
+        headers=_headers(),
+    ).status_code == 400
+
+
+def test_publishing_title_variants_and_review_workflow(client: TestClient):
+    draft = client.post(
+        "/api/publishing/drafts",
+        json={"platform": "cnblogs", "title": "初始标题", "content_md": "正文"},
+        headers=_headers(),
+    ).json()
+    added = client.post(
+        f"/api/publishing/drafts/{draft['id']}/title-variants",
+        json={"title": "备选标题 A", "note": "更具体"},
+        headers=_headers(),
+    )
+    assert added.status_code == 201, added.text
+    variants = added.json()["variants"]
+    assert len(variants) == 1 and variants[0]["title"] == "备选标题 A"
+    dup = client.post(
+        f"/api/publishing/drafts/{draft['id']}/title-variants",
+        json={"title": "备选标题 A"},
+        headers=_headers(),
+    )
+    assert dup.status_code == 400
+    listed = client.get(f"/api/publishing/drafts/{draft['id']}/title-variants", headers=_headers()).json()
+    assert listed["current_title"] == "初始标题"
+    assert client.delete(
+        f"/api/publishing/drafts/{draft['id']}/title-variants/{variants[0]['id']}",
+        headers=_headers(),
+    ).status_code == 204
+
+    review = client.get(f"/api/publishing/drafts/{draft['id']}/reviews", headers=_headers())
+    assert review.status_code == 200 and review.json()["status"] == "none"
+    submitted = client.post(
+        f"/api/publishing/drafts/{draft['id']}/reviews",
+        json={"decision": "submitted", "note": "请审核"},
+        headers=_headers(),
+    )
+    assert submitted.status_code == 201 and submitted.json()["status"] == "submitted"
+    approved = client.post(
+        f"/api/publishing/drafts/{draft['id']}/reviews",
+        json={"decision": "approved", "note": "可以发布"},
+        headers=_headers(),
+    )
+    assert approved.status_code == 201
+    assert approved.json()["status"] == "approved"
+    assert [entry["decision"] for entry in approved.json()["entries"]] == ["submitted", "approved"]
+    assert client.post(
+        f"/api/publishing/drafts/{draft['id']}/reviews",
+        json={"decision": "bad", "note": ""},
+        headers=_headers(),
+    ).status_code == 422
+
+
+def test_publishing_webhook_settings_validation_and_test(client: TestClient, monkeypatch):
+    from app.publishing import collab
+
+    assert client.get("/api/publishing/webhook", headers=_headers()).json() == {"enabled": False, "url": ""}
+    bad = client.put("/api/publishing/webhook", json={"enabled": True, "url": "ftp://example.com/hook"}, headers=_headers())
+    assert bad.status_code == 400
+    saved = client.put("/api/publishing/webhook", json={"enabled": True, "url": "https://example.com/hook"}, headers=_headers())
+    assert saved.status_code == 200 and saved.json()["url"] == "https://example.com/hook"
+    calls = []
+
+    class FakeResponse:
+        status_code = 204
+
+    def fake_post(url, **kwargs):
+        calls.append((url, kwargs))
+        return FakeResponse()
+
+    monkeypatch.setattr(collab.httpx, "post", fake_post)
+    tested = client.post("/api/publishing/webhook/test", json={}, headers=_headers())
+    assert tested.status_code == 200
+    assert tested.json()["ok"] is True and tested.json()["status_code"] == 204
+    assert calls and calls[0][0] == "https://example.com/hook"
+    assert calls[0][1]["json"]["event"] == "test"
+    denied = client.put("/api/publishing/webhook", json={"enabled": True, "url": "https://example.com/hook"}, headers=_headers(permissions="none"))
+    assert denied.status_code == 403

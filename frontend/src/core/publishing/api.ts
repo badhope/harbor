@@ -12,6 +12,8 @@ import type {
   PublishingAssistStreamEvent,
   PublishingAssistUsage,
   PublishingCoverInput,
+  PublishingDistribution,
+  PublishingInboxItem,
   PublishingDraft,
   PublishingDraftInput,
   PublishingDraftSummary,
@@ -19,11 +21,14 @@ import type {
   PublishingMedia,
   PublishingPreflight,
   PublishingPlatform,
+  PublishingReview,
   PublishingOperations,
   PublishingProfile,
   PublishingTemplate,
   PublishingTemplateInput,
+  PublishingTitleVariants,
   PublishingTopics,
+  PublishingWebhook,
   PublishingProfileInput,
   PlatformCredentialsInput,
   PlatformOptions,
@@ -469,4 +474,156 @@ export async function exportPublishingOperationsReport(): Promise<{
     blob: await response.blob(),
     filename: match?.[1] ?? "harbor-operations-report.md",
   };
+}
+
+
+export async function fetchPublishingInbox(): Promise<PublishingInboxItem[]> {
+  const response = await fetch(publishingUrl("/inbox"));
+  const data = await parseOrThrow<{ items: PublishingInboxItem[] }>(
+    response,
+    "加载互动收件箱失败",
+  );
+  return data.items;
+}
+
+export async function syncPublishingInbox(): Promise<{
+  created: number;
+  date: string | null;
+  items: PublishingInboxItem[];
+}> {
+  const response = await fetch(publishingUrl("/inbox/sync"), { method: "POST" });
+  return parseOrThrow(response, "同步互动收件箱失败");
+}
+
+export async function updatePublishingInboxItem(
+  itemId: string,
+  payload: { status?: "unread" | "read" | "handled"; reply_text?: string },
+): Promise<PublishingInboxItem> {
+  const response = await fetch(
+    publishingUrl(`/inbox/${encodeURIComponent(itemId)}`),
+    {
+      method: "PATCH",
+      headers: JSON_HEADERS,
+      body: JSON.stringify(payload),
+    },
+  );
+  return parseOrThrow(response, "更新互动条目失败");
+}
+
+export async function fetchPublishingDistribution(
+  draftId: string,
+): Promise<PublishingDistribution> {
+  const response = await fetch(
+    publishingUrl(`/drafts/${encodeURIComponent(draftId)}/distribution`),
+  );
+  return parseOrThrow(response, "加载分发矩阵失败");
+}
+
+export async function createPublishingDistribution(
+  draftId: string,
+  platforms: string[],
+): Promise<PublishingDistribution> {
+  const response = await fetch(
+    publishingUrl(`/drafts/${encodeURIComponent(draftId)}/distribution`),
+    {
+      method: "POST",
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ platforms }),
+    },
+  );
+  return parseOrThrow(response, "创建分发稿件失败");
+}
+
+export async function fetchPublishingTitleVariants(
+  draftId: string,
+): Promise<PublishingTitleVariants> {
+  const response = await fetch(
+    publishingUrl(`/drafts/${encodeURIComponent(draftId)}/title-variants`),
+  );
+  return parseOrThrow(response, "加载候选标题失败");
+}
+
+export async function addPublishingTitleVariant(
+  draftId: string,
+  payload: { title: string; note?: string },
+): Promise<PublishingTitleVariants> {
+  const response = await fetch(
+    publishingUrl(`/drafts/${encodeURIComponent(draftId)}/title-variants`),
+    {
+      method: "POST",
+      headers: JSON_HEADERS,
+      body: JSON.stringify(payload),
+    },
+  );
+  return parseOrThrow(response, "添加候选标题失败");
+}
+
+export async function deletePublishingTitleVariant(
+  draftId: string,
+  variantId: string,
+): Promise<void> {
+  const response = await fetch(
+    publishingUrl(
+      `/drafts/${encodeURIComponent(draftId)}/title-variants/${encodeURIComponent(variantId)}`,
+    ),
+    { method: "DELETE" },
+  );
+  await parseOrThrow<void>(response, "删除候选标题失败");
+}
+
+export async function fetchPublishingReview(
+  draftId: string,
+): Promise<PublishingReview> {
+  const response = await fetch(
+    publishingUrl(`/drafts/${encodeURIComponent(draftId)}/reviews`),
+  );
+  return parseOrThrow(response, "加载审核记录失败");
+}
+
+export async function addPublishingReview(
+  draftId: string,
+  payload: { decision: "submitted" | "approved" | "changes_requested"; note?: string },
+): Promise<PublishingReview> {
+  const response = await fetch(
+    publishingUrl(`/drafts/${encodeURIComponent(draftId)}/reviews`),
+    {
+      method: "POST",
+      headers: JSON_HEADERS,
+      body: JSON.stringify(payload),
+    },
+  );
+  return parseOrThrow(response, "提交审核失败");
+}
+
+export async function fetchPublishingWebhook(): Promise<PublishingWebhook> {
+  const response = await fetch(publishingUrl("/webhook"));
+  return parseOrThrow(response, "加载 Webhook 设置失败");
+}
+
+export async function savePublishingWebhook(
+  payload: PublishingWebhook,
+): Promise<PublishingWebhook> {
+  const response = await fetch(publishingUrl("/webhook"), {
+    method: "PUT",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(payload),
+  });
+  return parseOrThrow(response, "保存 Webhook 设置失败");
+}
+
+export async function testPublishingWebhook(payload?: {
+  url?: string;
+  enabled?: boolean;
+}): Promise<{
+  ok: boolean;
+  status_code: number | null;
+  error: string | null;
+  skipped?: boolean;
+}> {
+  const response = await fetch(publishingUrl("/webhook/test"), {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(payload ?? {}),
+  });
+  return parseOrThrow(response, "测试 Webhook 失败");
 }

@@ -387,3 +387,12 @@ account no longer repeatedly triggers CSDN risk-control captcha.
 - 写稿台新增「模板」入口：模板文件存于 `publishing/templates/{id}.json`，支持 `GET/POST/DELETE /api/publishing/templates`，可将当前稿件保存为模板、套用标题/摘要/正文/标签/类型或删除。
 
 - 运营复盘页支持「导出报告」：`GET /api/publishing/operations/report` 返回 Markdown 附件报告，包含流量、改写、互动、自动发布、资源包、排期与定时任务档期（不含原始页面 preview 和内部路径）。
+
+
+## 互动收件箱、分发矩阵、标题候选、审核与 Webhook（2026-12-28）
+
+- 互动收件箱：`GET /api/publishing/inbox`、`POST /api/publishing/inbox/sync`、`PATCH /api/publishing/inbox/{id}`；从最新互动巡检导入条目并可记录人工回复。
+- 分发矩阵：`GET/POST /api/publishing/drafts/{id}/distribution`；草稿编辑器「协作与分发」弹窗创建/查看各平台子稿与发布状态。
+- 标题候选：`GET/POST/DELETE /api/publishing/drafts/{id}/title-variants`；候选标题最多 12 个。
+- 协作审核：`GET/POST /api/publishing/drafts/{id}/reviews`；状态 submitted / approved / changes_requested。
+- Webhook：`GET/PUT /api/publishing/webhook`、`POST /api/publishing/webhook/test`；发布事件异步通知。

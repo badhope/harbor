@@ -3,6 +3,7 @@
 import {
   BookOpen,
   Check,
+  GitBranch,
   History,
   Images,
   Save,
@@ -224,6 +225,7 @@ export function PublishingDraftEditor({
   onOpenHistory,
   onOpenMedia,
   onOpenTemplates,
+  onOpenCollab,
   onGenerateCover,
   onStrictChange,
   onLoadOptions,
@@ -252,6 +254,7 @@ export function PublishingDraftEditor({
   onOpenHistory: () => void;
   onOpenMedia: () => void;
   onOpenTemplates?: () => void;
+  onOpenCollab?: () => void;
   onGenerateCover?: () => Promise<void>;
   onStrictChange: (value: boolean) => void;
   onLoadOptions: (silent?: boolean) => void;
@@ -628,6 +631,18 @@ export function PublishingDraftEditor({
               >
                 <BookOpen className="size-4" />
                 {pt.templates}
+              </Button>
+            ) : null}
+            {onOpenCollab ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onOpenCollab}
+                disabled={busy}
+                className="h-11 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-5 text-[15px] shadow-none hover:bg-[var(--harbor-accent-soft)]"
+              >
+                <GitBranch className="size-4" />
+                {pt.collabButton}
               </Button>
             ) : null}
             <Button

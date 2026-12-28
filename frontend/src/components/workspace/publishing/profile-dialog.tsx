@@ -15,11 +15,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/core/i18n/hooks";
 import {
   fetchPublishingProfile,
+  fetchPublishingWebhook,
   savePublishingProfile,
+  savePublishingWebhook,
+  testPublishingWebhook,
 } from "@/core/publishing/api";
 
 function splitLines(value: string): string[] {
@@ -56,6 +60,27 @@ export function PublishingProfileDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [webhookEnabled, setWebhookEnabled] = useState(false);
+  const [webhookUrl, setWebhookUrl] = useState("");
+  const [hydratedWebhook, setHydratedWebhook] = useState(false);
+  const [testingWebhook, setTestingWebhook] = useState(false);
+  const webhookQuery = useQuery({
+    queryKey: ["publishing", "webhook"],
+    queryFn: fetchPublishingWebhook,
+    enabled: open,
+  });
+
+  useEffect(() => {
+    if (!open) {
+      setHydratedWebhook(false);
+      return;
+    }
+    const data = webhookQuery.data;
+    if (!data || hydratedWebhook) return;
+    setWebhookEnabled(data.enabled);
+    setWebhookUrl(data.url);
+    setHydratedWebhook(true);
+  }, [open, webhookQuery.data, hydratedWebhook]);
 
   useEffect(() => {
     if (!open) {
@@ -72,7 +97,27 @@ export function PublishingProfileDialog({
     setHydrated(true);
   }, [open, profileQuery.data, hydrated]);
 
-  const canSave = hydrated && !saving;
+  const canSave = hydrated && hydratedWebhook && !saving;
+
+  async function handleTestWebhook() {
+    if (testingWebhook) return;
+    setTestingWebhook(true);
+    try {
+      const result = await testPublishingWebhook({
+        url: webhookUrl.trim(),
+        enabled: webhookEnabled,
+      });
+      if (result.ok) {
+        toast.success(pt.webhookTestOk(result.status_code ?? 200));
+      } else {
+        toast.error(result.error ?? pt.webhookTestFailed);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : pt.webhookTestFailed);
+    } finally {
+      setTestingWebhook(false);
+    }
+  }
 
   async function handleSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -80,12 +125,18 @@ export function PublishingProfileDialog({
     setSaving(true);
     setError(null);
     try {
-      await savePublishingProfile({
-        voice: voice.trim(),
-        taboos: splitLines(taboosText),
-        signature_tags: splitLines(tagsText),
-        extra_rules: extraRules.trim(),
-      });
+      await Promise.all([
+        savePublishingProfile({
+          voice: voice.trim(),
+          taboos: splitLines(taboosText),
+          signature_tags: splitLines(tagsText),
+          extra_rules: extraRules.trim(),
+        }),
+        savePublishingWebhook({
+          enabled: webhookEnabled,
+          url: webhookUrl.trim(),
+        }),
+      ]);
       await queryClient.invalidateQueries({
         queryKey: ["publishing", "profile"],
       });
@@ -205,6 +256,42 @@ export function PublishingProfileDialog({
                 />
               </div>
             </div>
+          </div>
+
+          <div className="space-y-3 border-t border-[var(--harbor-border-soft)] pt-5">
+            <div>
+              <h3 className="text-[16px] font-semibold text-[var(--harbor-ink)]">
+                {pt.webhookTitle}
+              </h3>
+              <p className="mt-1 text-[13px] leading-6 text-[var(--harbor-muted-fg)]">
+                {pt.webhookDescription}
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <Switch
+                checked={webhookEnabled}
+                onCheckedChange={setWebhookEnabled}
+                disabled={!hydratedWebhook || saving}
+              />
+              <span className="text-[14px] text-[var(--harbor-ink)]">{pt.webhookEnabled}</span>
+            </div>
+            <Input
+              value={webhookUrl}
+              onChange={(event) => setWebhookUrl(event.target.value)}
+              placeholder={pt.webhookUrlPlaceholder}
+              maxLength={500}
+              disabled={!hydratedWebhook || saving}
+              className={INPUT_CLASS}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void handleTestWebhook()}
+              disabled={testingWebhook || !webhookUrl.trim()}
+              className="h-10 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] shadow-none"
+            >
+              {testingWebhook ? pt.webhookTesting : pt.webhookTest}
+            </Button>
           </div>
 
           <p className="rounded-xl bg-[var(--harbor-accent-soft)] px-4 py-3 text-[13px] leading-5 text-[var(--harbor-accent-strong)]">

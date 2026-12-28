@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.gateway.authz import require_permission
 from app.gateway.persistent_writes import run_drained_write
-from app.publishing import assist, assist_batches, assist_usage, automation_images, cnblogs, daily, operations, registry, templates
+from app.publishing import assist, assist_batches, assist_usage, automation_images, cnblogs, collab, daily, operations, registry, templates
 from app.publishing import profile as publishing_profile
 from app.publishing.adapters.base import PlatformError
 from app.publishing.store import (
@@ -176,6 +176,41 @@ class TemplateResponse(BaseModel):
 
 class TemplateListResponse(BaseModel):
     templates: list[TemplateResponse] = Field(default_factory=list)
+
+
+class InboxUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: Literal["unread", "read", "handled"] | None = None
+    reply_text: str | None = Field(default=None, max_length=1000)
+
+
+class DistributionCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    platforms: list[str] = Field(min_length=1, max_length=4)
+
+
+class TitleVariantCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: str = Field(min_length=1, max_length=200)
+    note: str = Field(default="", max_length=200)
+
+
+class ReviewCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decision: Literal["submitted", "approved", "changes_requested"]
+    note: str = Field(default="", max_length=500)
+
+
+class WebhookUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = False
+    url: str = Field(default="", max_length=500)
+
+
+class WebhookTestRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    url: str | None = Field(default=None, max_length=500)
+    enabled: bool | None = None
 
 
 class CoverGenerateRequest(BaseModel):
@@ -902,6 +937,124 @@ async def export_operations_report(request: Request) -> Response:
     )
 
 
+@router.get("/inbox")
+@require_permission("publishing", "read")
+async def list_publishing_inbox(request: Request, platform: str | None = None, status: str | None = None) -> dict[str, Any]:
+    items = await asyncio.to_thread(collab.list_inbox, _user_id(), platform=platform, status=status)
+    return {"items": items}
+
+
+@router.post("/inbox/sync")
+@require_permission("publishing", "write")
+async def sync_publishing_inbox(request: Request) -> dict[str, Any]:
+    return await asyncio.to_thread(collab.sync_inbox, _user_id())
+
+
+@router.patch("/inbox/{item_id}")
+@require_permission("publishing", "write")
+async def update_publishing_inbox_item(request: Request, item_id: str, payload: InboxUpdateRequest) -> dict[str, Any]:
+    try:
+        item = await run_drained_write("Update inbox item", collab.update_inbox_item, (), _user_id(), item_id, status=payload.status, reply_text=payload.reply_text)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if item is None:
+        raise HTTPException(status_code=404, detail="收件箱条目不存在")
+    return item
+
+
+@router.get("/drafts/{draft_id}/distribution")
+@require_permission("publishing", "read")
+async def get_publishing_distribution(request: Request, draft_id: str) -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(collab.get_distribution, _user_id(), draft_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/drafts/{draft_id}/distribution")
+@require_permission("publishing", "write")
+async def create_publishing_distribution(request: Request, draft_id: str, payload: DistributionCreateRequest) -> dict[str, Any]:
+    try:
+        return await run_drained_write("Create distribution", collab.create_distribution, (), _user_id(), draft_id, payload.platforms)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/drafts/{draft_id}/title-variants")
+@require_permission("publishing", "read")
+async def list_publishing_title_variants(request: Request, draft_id: str) -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(collab.list_title_variants, _user_id(), draft_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/drafts/{draft_id}/title-variants", status_code=201)
+@require_permission("publishing", "write")
+async def add_publishing_title_variant(request: Request, draft_id: str, payload: TitleVariantCreateRequest) -> dict[str, Any]:
+    try:
+        return await run_drained_write("Add title variant", collab.add_title_variant, (), _user_id(), draft_id, payload.title, payload.note)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/drafts/{draft_id}/title-variants/{variant_id}", status_code=204)
+@require_permission("publishing", "write")
+async def delete_publishing_title_variant(request: Request, draft_id: str, variant_id: str) -> Response:
+    deleted = await run_drained_write("Delete title variant", collab.delete_title_variant, (), _user_id(), draft_id, variant_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="候选标题不存在")
+    return Response(status_code=204)
+
+
+@router.get("/drafts/{draft_id}/reviews")
+@require_permission("publishing", "read")
+async def get_publishing_review(request: Request, draft_id: str) -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(collab.get_review, _user_id(), draft_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/drafts/{draft_id}/reviews", status_code=201)
+@require_permission("publishing", "write")
+async def create_publishing_review(request: Request, draft_id: str, payload: ReviewCreateRequest) -> dict[str, Any]:
+    try:
+        return await run_drained_write("Add review entry", collab.add_review, (), _user_id(), draft_id, payload.decision, payload.note)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/webhook")
+@require_permission("publishing", "read")
+async def get_publishing_webhook(request: Request) -> dict[str, Any]:
+    return await asyncio.to_thread(collab.get_webhook, _user_id())
+
+
+@router.put("/webhook")
+@require_permission("publishing", "write")
+async def save_publishing_webhook(request: Request, payload: WebhookUpdateRequest) -> dict[str, Any]:
+    try:
+        return await run_drained_write("Save webhook", collab.save_webhook, (), _user_id(), enabled=payload.enabled, url=payload.url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/webhook/test")
+@require_permission("publishing", "write")
+async def test_publishing_webhook(request: Request, payload: WebhookTestRequest) -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(collab.test_webhook, _user_id(), url=payload.url, enabled=payload.enabled)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.get("/topics")
 @require_permission("publishing", "read")
 async def list_publishing_topics(request: Request) -> dict[str, Any]:
@@ -1154,6 +1307,22 @@ async def publish_draft_record(
         "verified_at": now if result.get("status") == "verified" else None,
     }
     saved = await run_drained_write("Save publication record", create_publication, (), _user_id(), record)
+    event = "publish_verified" if saved.get("status") == "verified" else "publish_failed" if saved.get("status") in {"failed", "verification_failed"} else "publish_completed"
+    asyncio.create_task(
+        asyncio.to_thread(
+            collab.send_webhook,
+            _user_id(),
+            event,
+            {
+                "draft_id": saved.get("draft_id"),
+                "title": saved.get("title"),
+                "platform": saved.get("platform"),
+                "status": saved.get("status"),
+                "url": saved.get("url"),
+                "error": saved.get("error"),
+            },
+        )
+    )
     return _publication_response(saved)
 
 
