@@ -2679,6 +2679,10 @@ export interface Translations {
     operationsRunNow: string;
     operationsRunTriggered: string;
     operationsRunFailed: string;
+    operationsExport: string;
+    operationsExporting: string;
+    operationsExported: string;
+    operationsExportFailed: string;
     weeklyPace: string;
     platformReadiness: string;
     editorStepContent: string;

@@ -25,6 +25,7 @@ import {
   fetchPublishingOperations,
   fetchPublishingOptions,
   fetchPublishingPlatforms,
+  exportPublishingOperationsReport,
   fetchPublishingPublications,
   generatePublishingCover,
   preflightPublishingDraft,
@@ -78,6 +79,7 @@ export function PublishingWorkbench() {
   const [publishError, setPublishError] = useState<string | null>(null);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [triggeringTaskId, setTriggeringTaskId] = useState<string | null>(null);
+  const [exportingReport, setExportingReport] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [retryTarget, setRetryTarget] = useState<Publication | null>(null);
   const [retryingPublication, setRetryingPublication] = useState(false);
@@ -504,6 +506,29 @@ export function PublishingWorkbench() {
     toast.success(pt.templateApplied);
   }
 
+  async function handleExportReport() {
+    if (exportingReport) return;
+    setExportingReport(true);
+    try {
+      const { blob, filename } = await exportPublishingOperationsReport();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success(pt.operationsExported);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : pt.operationsExportFailed,
+      );
+    } finally {
+      setExportingReport(false);
+    }
+  }
+
   async function handleGenerateCover() {
     const current = form;
     if (!current) return;
@@ -831,6 +856,8 @@ export function PublishingWorkbench() {
           }}
           onTriggerTask={(taskId) => void handleTriggerTask(taskId)}
           triggeringTaskId={triggeringTaskId}
+          onExportReport={() => void handleExportReport()}
+          exportingReport={exportingReport}
         />
       ) : null}
 

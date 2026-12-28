@@ -5,6 +5,7 @@ import {
   BarChart3,
   CalendarClock,
   CircleAlert,
+  Download,
   ExternalLink,
   Loader2,
   MessageCircle,
@@ -456,6 +457,8 @@ export function PublishingOperationsCenter({
   onRefresh,
   onTriggerTask,
   triggeringTaskId,
+  onExportReport,
+  exportingReport,
 }: {
   operations: PublishingOperations | null;
   accounts: PublishingAccount[];
@@ -464,6 +467,8 @@ export function PublishingOperationsCenter({
   onRefresh: () => void;
   onTriggerTask: (taskId: string) => void;
   triggeringTaskId: string | null;
+  onExportReport: () => void;
+  exportingReport: boolean;
 }) {
   const { t } = useI18n();
   const pt = t.publishing;
@@ -502,16 +507,28 @@ export function PublishingOperationsCenter({
             </p>
           ) : null}
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onRefresh}
-          disabled={refreshing}
-          className="h-11 shrink-0 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-5 text-[15px] text-[var(--harbor-ink)] shadow-none hover:bg-[var(--harbor-accent-soft)]"
-        >
-          <RefreshCw className={refreshing ? "size-4 animate-spin" : "size-4"} />
-          {pt.operationsRefresh}
-        </Button>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onExportReport}
+            disabled={exportingReport}
+            className="h-11 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-5 text-[15px] text-[var(--harbor-ink)] shadow-none hover:bg-[var(--harbor-accent-soft)]"
+          >
+            {exportingReport ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
+            {exportingReport ? pt.operationsExporting : pt.operationsExport}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onRefresh}
+            disabled={refreshing}
+            className="h-11 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-5 text-[15px] text-[var(--harbor-ink)] shadow-none hover:bg-[var(--harbor-accent-soft)]"
+          >
+            <RefreshCw className={refreshing ? "size-4 animate-spin" : "size-4"} />
+            {pt.operationsRefresh}
+          </Button>
+        </div>
       </section>
 
       {disconnectedAccounts.length > 0 || failedTasks.length > 0 ? (

@@ -986,3 +986,13 @@ def test_publishing_templates_crud_and_user_isolation(client: TestClient):
     deleted = client.delete(f"/api/publishing/templates/{template['id']}", headers=_headers())
     assert deleted.status_code == 204
     assert client.get("/api/publishing/templates", headers=_headers()).json()["templates"] == []
+
+
+def test_operations_report_endpoint_returns_markdown(client: TestClient):
+    response = client.get("/api/publishing/operations/report", headers=_headers())
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/markdown")
+    assert 'filename="harbor-operations-' in response.headers["content-disposition"]
+    assert "# Harbor 发布运营报告" in response.text
+    denied = client.get("/api/publishing/operations/report", headers=_headers(permissions="none"))
+    assert denied.status_code == 403

@@ -385,3 +385,5 @@ account no longer repeatedly triggers CSDN risk-control captcha.
 - 写稿台题图支持「生成封面」，调用 `POST /api/publishing/covers` 按平台主题生成封面并保存到媒体库；失败发布记录支持带确认弹窗的「重试发布」。
 
 - 写稿台新增「模板」入口：模板文件存于 `publishing/templates/{id}.json`，支持 `GET/POST/DELETE /api/publishing/templates`，可将当前稿件保存为模板、套用标题/摘要/正文/标签/类型或删除。
+
+- 运营复盘页支持「导出报告」：`GET /api/publishing/operations/report` 返回 Markdown 附件报告，包含流量、改写、互动、自动发布、资源包、排期与定时任务档期（不含原始页面 preview 和内部路径）。

@@ -238,3 +238,44 @@ def test_summarize_scheduled_tasks_filters_publishing_tasks_and_parses_role_plat
     assert engage["status"] == "paused"
     # no raw prompt leaks through
     assert "dry_run" not in json.dumps(result, ensure_ascii=False)
+
+
+def test_render_markdown_report_contains_sections_and_no_raw_preview():
+    report = operations.render_markdown_report(
+        {
+            "generated_at": "2026-12-28T02:00:00Z",
+            "analytics": {
+                "date": "2026-12-27",
+                "guidance": "维持三平台节奏，掘金降频。",
+                "platforms": [
+                    {
+                        "platform": "juejin",
+                        "label": "稀土掘金",
+                        "total_articles": 178,
+                        "last_7d": {"count": 12, "views": 640, "median_views": 22, "mature_median_views": 25},
+                        "recent_vs_baseline_pct": -55.8,
+                        "suggested_daily": 1,
+                        "top_concepts": [{"keyword": "SQLite"}],
+                        "bottom_concepts": [{"keyword": "测试"}],
+                        "low_articles": [{"title": "低流量样例", "views": 7}],
+                        "error": None,
+                    }
+                ],
+                "rewrites": [{"platform_label": "博客园", "id": "1", "old_title": "旧", "new_title": "新", "verified": True}],
+            },
+            "engagement": {
+                "date": "2026-12-27",
+                "platforms": [{"label": "掘金", "status": "completed", "actions": [{"name": "signin", "status": "already_signed", "count": None}], "errors": []}],
+            },
+            "automation": {"recent_runs": [{"date": "2026-12-27", "platform_label": "CSDN", "kind_label": "教程", "status": "published_unverified", "title": "标题", "url": "https://example.com/a", "error": ""}]},
+            "resources": {"date": "2026-12-27", "title": "资源包", "status": "submitted"},
+            "upcoming": [],
+            "scheduled_tasks": [{"title": "掘金每日教程", "role_label": "自动发稿", "cron": "30 12 * * *", "next_run_at": "2026-12-28T04:30:00Z", "status": "enabled", "last_error": ""}],
+        }
+    )
+    assert "# Harbor 发布运营报告" in report
+    assert "| 稀土掘金 | 178 | 12 | 640 | 25 | -55.8% | 1 |" in report
+    assert "旧 → 新" in report
+    assert "掘金每日教程" in report
+    assert "RAW-SECRET-PAGE" not in report
+    assert "/opt/harbor" not in report

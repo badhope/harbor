@@ -423,6 +423,112 @@ def summarize_scheduled_tasks(tasks: list[dict[str, Any]], *, now: datetime | No
     return results[:30]
 
 
+
+
+def _md(value: Any, limit: int = 300) -> str:
+    text = _text(value, limit).replace("|", "\\|").replace("\n", " ")
+    return text or "—"
+
+
+def render_markdown_report(data: dict[str, Any]) -> str:
+    """Render a shareable Markdown operations report from the safe overview payload."""
+    lines: list[str] = ["# Harbor 发布运营报告", ""]
+    generated = _text(data.get("generated_at"), 64)
+    lines.append(f"- 汇总时间：{generated or '未知'}")
+    analytics = data.get("analytics") if isinstance(data.get("analytics"), dict) else None
+    if analytics:
+        if analytics.get("date"):
+            lines.append(f"- 流量快照：{_text(analytics.get('date'), 32)}")
+        lines.extend(["", "## 写作策略", "", _text(analytics.get("guidance"), 4000) or "暂无写作策略。", ""])
+        platforms = analytics.get("platforms") if isinstance(analytics.get("platforms"), list) else []
+        if platforms:
+            lines.extend(["## 平台流量", "", "| 平台 | 累计文章 | 近 7 天篇数 | 近 7 天阅读 | 成熟中位 | 较 30 天中位 | 建议日更 |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"])
+            for item in platforms:
+                last7 = item.get("last_7d") if isinstance(item.get("last_7d"), dict) else {}
+                pct = item.get("recent_vs_baseline_pct")
+                pct_text = f"{pct:+.1f}%" if isinstance(pct, (int, float)) else "—"
+                median = last7.get("mature_median_views") if last7.get("mature_median_views") is not None else last7.get("median_views")
+                lines.append(
+                    f"| {_md(item.get('label'))} | {item.get('total_articles', 0)} | {last7.get('count', 0)} | {format_number(last7.get('views'))} | {format_number(median)} | {pct_text} | {item.get('suggested_daily', '—')} |"
+                )
+            lines.append("")
+            for item in platforms:
+                top = item.get("top_concepts") if isinstance(item.get("top_concepts"), list) else []
+                low = item.get("bottom_concepts") if isinstance(item.get("bottom_concepts"), list) else []
+                top_text = "、".join(_text(x.get("keyword"), 40) for x in top if isinstance(x, dict) and x.get("keyword")) or "—"
+                low_text = "、".join(_text(x.get("keyword"), 40) for x in low if isinstance(x, dict) and x.get("keyword")) or "—"
+                lines.append(f"- **{_md(item.get('label'))}**：高流量主题 {top_text}；低流量主题 {low_text}")
+                for article in (item.get("low_articles") or [])[:2]:
+                    if isinstance(article, dict):
+                        lines.append(f"  - 低流量文章：{_md(article.get('title'))}（{article.get('views', 0)} 阅读）")
+                if item.get("error"):
+                    lines.append(f"  - 采集异常：{_md(item.get('error'))}")
+            lines.append("")
+        rewrites = analytics.get("rewrites") if isinstance(analytics.get("rewrites"), list) else []
+        if rewrites:
+            lines.extend(["## 低流量改写记录", ""])
+            for item in rewrites:
+                if not isinstance(item, dict):
+                    continue
+                lines.append(f"- {item.get('platform_label') or item.get('platform')} {item.get('id')}：{_md(item.get('old_title'))} → {_md(item.get('new_title'))}（{'已回读' if item.get('verified') else '待确认'}）")
+            lines.append("")
+    engagement = data.get("engagement") if isinstance(data.get("engagement"), dict) else None
+    if engagement:
+        lines.extend(["## 互动巡检", "", f"- 日期：{_text(engagement.get('date'), 32)}", ""])
+        for platform in engagement.get("platforms") or []:
+            if not isinstance(platform, dict):
+                continue
+            actions = []
+            for action in platform.get("actions") or []:
+                if isinstance(action, dict):
+                    suffix = f"×{action.get('count')}" if action.get("count") is not None else ""
+                    actions.append(f"{action.get('name')}={action.get('status')}{suffix}")
+            lines.append(f"- **{_md(platform.get('label'))}**（{_md(platform.get('status'))}）：" + ("；".join(actions) or "暂无动作"))
+            for error in platform.get("errors") or []:
+                lines.append(f"  - 异常：{_md(error)}")
+        lines.append("")
+    runs = (data.get("automation") or {}).get("recent_runs") if isinstance(data.get("automation"), dict) else []
+    if isinstance(runs, list) and runs:
+        lines.extend(["## 自动发布最近运行", ""])
+        for run in runs:
+            if not isinstance(run, dict):
+                continue
+            title = _md(run.get("title") or "未命名")
+            url = _text(run.get("url"), 500)
+            link = f"（{url}）" if url else ""
+            lines.append(f"- {_md(run.get('date'))} {_md(run.get('platform_label'))} {_md(run.get('kind_label'))}：{title} — {_md(run.get('status'))}{link}")
+            if run.get("error"):
+                lines.append(f"  - 错误：{_md(run.get('error'))}")
+        lines.append("")
+    resource = data.get("resources") if isinstance(data.get("resources"), dict) else None
+    if resource:
+        lines.extend(["## 资源包", "", f"- {_text(resource.get('date'), 32)}：{_md(resource.get('title'))} — {_md(resource.get('status'))}", ""])
+    upcoming = data.get("upcoming") if isinstance(data.get("upcoming"), list) else []
+    if upcoming:
+        lines.extend(["## 待发布排期", ""])
+        for item in upcoming:
+            if isinstance(item, dict):
+                lines.append(f"- {_md(item.get('publish_at'))} {_md(item.get('platform_label'))}：{_md(item.get('title'))}（{_md(item.get('status'))}）")
+        lines.append("")
+    tasks = data.get("scheduled_tasks") if isinstance(data.get("scheduled_tasks"), list) else []
+    if tasks:
+        lines.extend(["## 自动任务档期", ""])
+        for task in tasks:
+            if isinstance(task, dict):
+                error = f"；上次失败：{_md(task.get('last_error'), 160)}" if task.get("last_error") else ""
+                lines.append(f"- {_md(task.get('title'))}（{_md(task.get('role_label'))}，{_md(task.get('cron'))}，下次 {_md(task.get('next_run_at'))}，{_md(task.get('status'))}）{error}")
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def format_number(value: Any) -> str:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return "—"
+    if float(value).is_integer():
+        return str(int(value))
+    return f"{value:.1f}"
+
+
 def load_operations(user_id: str, *, now: datetime | None = None) -> dict[str, Any]:
     """Return the safe operations overview for one user. Never raises on missing/corrupt files."""
     root = publishing_user_root(user_id)

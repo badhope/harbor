@@ -868,9 +868,7 @@ async def get_assist_usage(request: Request) -> AssistUsageResponse:
     return AssistUsageResponse(**summary)
 
 
-@router.get("/operations", response_model=OperationsResponse)
-@require_permission("publishing", "read")
-async def get_operations_overview(request: Request) -> OperationsResponse:
+async def _operations_payload(request: Request) -> dict[str, Any]:
     user_id = _user_id()
     data = await asyncio.to_thread(operations.load_operations, user_id)
     try:
@@ -881,7 +879,27 @@ async def get_operations_overview(request: Request) -> OperationsResponse:
     except Exception:
         logger.warning("Could not load publishing scheduled tasks for operations overview", exc_info=True)
         data["scheduled_tasks"] = []
+    return data
+
+
+@router.get("/operations")
+@require_permission("publishing", "read")
+async def get_operations_overview(request: Request) -> OperationsResponse:
+    data = await _operations_payload(request)
     return OperationsResponse(**data)
+
+
+@router.get("/operations/report")
+@require_permission("publishing", "read")
+async def export_operations_report(request: Request) -> Response:
+    data = await _operations_payload(request)
+    report = await asyncio.to_thread(operations.render_markdown_report, data)
+    day = str(data.get("generated_at") or "report")[:10]
+    return Response(
+        content=report,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="harbor-operations-{day}.md"'},
+    )
 
 
 @router.get("/topics")

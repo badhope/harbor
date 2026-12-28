@@ -453,3 +453,20 @@ export async function deletePublishingTemplate(
   );
   await parseOrThrow<void>(response, "删除模板失败");
 }
+
+
+export async function exportPublishingOperationsReport(): Promise<{
+  blob: Blob;
+  filename: string;
+}> {
+  const response = await fetch(publishingUrl("/operations/report"));
+  if (!response.ok) {
+    await throwGatewayApiError(response, "导出运营报告失败");
+  }
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const match = /filename="?([^";]+)"?/.exec(disposition);
+  return {
+    blob: await response.blob(),
+    filename: match?.[1] ?? "harbor-operations-report.md",
+  };
+}
