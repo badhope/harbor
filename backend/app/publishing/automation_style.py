@@ -109,9 +109,14 @@ def unsupported_numeric_claims(text: str, brief: str) -> list[str]:
     Small structural counts (<= 10) are ignored because lists and steps often
     legitimately use them; larger quantities must come from the supplied brief.
     """
+    fenced_blocks = re.findall(r"```.*?```", text or "", flags=re.DOTALL)
     cleaned = re.sub(r"```.*?```", "", text or "", flags=re.DOTALL)
     cleaned = re.sub(r"`[^`]*`", "", cleaned)
     brief_numbers = set(re.findall(r"\d+(?:\.\d+)?", brief or ""))
+    # Numbers that appear in runnable code examples are grounded by the
+    # example itself (sleep durations, buffer sizes, thresholds), so prose may
+    # cite them without being flagged as fabricated statistics.
+    brief_numbers |= set(re.findall(r"\d+(?:\.\d+)?", "\n".join(fenced_blocks)))
     count_units = {"篇", "条", "次", "个", "台", "人", "天", "周", "个月", "年", "行", "万", "倍", "k", "K"}
     found: list[str] = []
     for match in _NUMERIC_CLAIM_RE.finditer(cleaned):

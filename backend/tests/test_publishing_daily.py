@@ -368,3 +368,14 @@ async def test_recheck_promotes_publication_once_per_day(monkeypatch: pytest.Mon
     stored = get_publication("user-a", record["id"])
     assert stored and stored["status"] == "verified" and stored["error"] is None
     assert await daily.recheck_recent_publications("user-a", "cnblogs") == []
+
+
+def test_numeric_claims_allow_numbers_present_in_code_examples():
+    text = (
+        "```python\ntime.sleep(0.5)\ntime.sleep(1.2)\n```\n\n"
+        "正文：等待 0.5 秒、写锁持有时长 1.2 秒；后来把 9.9 秒的等待也写进了正文。"
+    )
+    claims = automation_style.unsupported_numeric_claims(text, "")
+    assert "9.9 秒" in claims
+    assert "0.5 秒" not in claims
+    assert "1.2 秒" not in claims

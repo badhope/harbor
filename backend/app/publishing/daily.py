@@ -839,7 +839,7 @@ def _build_draft_fields(
         "allow_comments": True,
         "rss": True,
         "pinned": False,
-        "in_site_candidate": platform == "cnblogs" and kind == "tutorial",
+        "in_site_candidate": platform == "cnblogs",
         "in_site_home": False,
         "publish_at": None,
         "platform_settings": {},
