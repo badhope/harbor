@@ -23,7 +23,7 @@ from . import profile as publishing_profile
 from .adapters.base import PlatformError
 from .jsonio import now_iso, read_json, write_json
 from .registry import PLATFORM_LABELS, get_adapter
-from .store import create_draft, create_publication, publishing_user_root
+from .store import create_draft, create_publication, list_publications, publishing_user_root, update_publication
 
 logger = logging.getLogger(__name__)
 
@@ -347,7 +347,12 @@ def list_topics() -> dict[str, Any]:
     return {"kinds": kinds, "kind_labels": {kind: KIND_LABELS.get(kind, kind) for kind in _TOPICS}, "platform_kinds": PLATFORM_KINDS}
 
 
-def select_topic(platform: str, kind: str, date: str | None = None) -> dict[str, Any]:
+def select_topic(
+    platform: str,
+    kind: str,
+    date: str | None = None,
+    recent_topic_ids: set[str] | None = None,
+) -> dict[str, Any]:
     entries = _TOPICS.get(kind) or _TOPICS["tutorial"]
     day = datetime.strptime(_local_date(date), "%Y-%m-%d").toordinal()
     offset = {"cnblogs": 0, "csdn": 2, "juejin": 1}.get(platform, 0)
@@ -355,7 +360,44 @@ def select_topic(platform: str, kind: str, date: str | None = None) -> dict[str,
     index = (day + offset + kind_offset) % len(entries)
     if platform == "csdn" and kind == "practice":
         index = (index + 1) % len(entries)
+    if recent_topic_ids:
+        for step in range(len(entries)):
+            candidate = entries[(index + step) % len(entries)]
+            if str(candidate.get("id") or "") not in recent_topic_ids:
+                return dict(candidate)
     return dict(entries[index])
+
+
+def _recent_topic_ids(
+    user_id: str, platform: str, kind: str, date: str, *, days: int = 14
+) -> set[str]:
+    """Collect topic ids already used by this platform/kind recently.
+
+    Keeps the rotation from repeating MCP-style topics on consecutive runs
+    when another unused topic exists in the same category.
+    """
+    try:
+        current = datetime.strptime(date, "%Y-%m-%d").date()
+    except ValueError:
+        return set()
+    runs_dir = publishing_user_root(user_id) / "automation" / "runs"
+    used: set[str] = set()
+    if not runs_dir.is_dir():
+        return used
+    for day_dir in runs_dir.iterdir():
+        if not day_dir.is_dir():
+            continue
+        try:
+            run_day = datetime.strptime(day_dir.name, "%Y-%m-%d").date()
+        except ValueError:
+            continue
+        age = (current - run_day).days
+        if age <= 0 or age > days:
+            continue
+        data = _read_json(day_dir / f"{platform}-{kind}.json")
+        if data and data.get("topic_id"):
+            used.add(str(data["topic_id"]))
+    return used
 
 
 def _visible_chars(content: str) -> int:
@@ -451,10 +493,13 @@ def _normalize_tags(raw_tags: Any, platform: str, topic: dict[str, Any]) -> list
     candidates.extend(_PLATFORM_TAGS.get(platform, []))
     tags: list[str] = []
     seen: set[str] = set()
+    allowed_juejin = {re.sub(r"\s+", "", item).casefold() for item in _PLATFORM_TAGS["juejin"]}
     for item in candidates:
         cleaned = item[:40]
         key = re.sub(r"\s+", "", cleaned).casefold()
         if not cleaned or key in seen:
+            continue
+        if platform == "juejin" and key not in allowed_juejin:
             continue
         seen.add(key)
         tags.append(cleaned)
@@ -505,8 +550,9 @@ def _build_instructions(platform: str, kind: str, topic: dict[str, Any], date: s
 4. 禁止空泛词：赋能、抓手、闭环、护城河、极大提升、显著优化、未来可期、一文讲透、深度解析、多维度、全方位；少用加粗、排比、对偶和感叹号。
 5. 不要编造亲测经历；没有实测的地方写明「示例/按环境核对」，但把已知的真实工程细节写具体：输入、动作、输出、失败信息、限制和验证方法。
 6. 结尾留一个具体的选择或未解决问题，不要问「你怎么看」，不要写「希望对你有帮助」或强行升华。
-7. 正文不要以一级标题开头；代码块要完整可复制，不把伪代码冒充真实运行结果；标题只写一个窄题，不要带「System 404」「Harbor 内容工作室」之类前缀。
+7. 正文不要以一级标题开头；代码块要完整可复制，不把伪代码冒充真实运行结果；标题只写一个窄题，不要带「System 404」「Harbor 内容工作室」之类前缀。禁止在正文插入任何外链图片、截图 URL 或伪造的配图，配图由发布流程统一生成。
 8. 摘要两句话以内，只陈述素材确认过的事实，不要把推测写成已证实结论；不要用「本文介绍/本文分享/本文将」。
+9. 必须写完整结尾：每个代码块用 ``` 闭合，最后一段落到具体限制或下一步，不能在中途停笔；不要编造素材没有提到的界面、按钮、账号密码或审批流程。
 {f"流量复盘约束（来自最近三平台真实数据，只用于决定选题角度和标题，不要照抄进正文）：{guidance}" if guidance else ""}
 日期参考：{date}。只写这一篇，不要输出解释或写作计划。"""
 
@@ -630,7 +676,7 @@ async def _polish_once(
         + "；".join(reasons)
         + "。只返回完整 Markdown 正文：保留所有代码块、链接、标题层级、图片语法和整体结构；"
         "把素材未支持的具体数量改成定性描述或素材中真实数字，禁止引入新数字；删除套话和机械分点，"
-        "开头改成具体场景或故障，段落长短交错，句子直接一些；字数与原文接近。"
+        "开头改成具体场景或故障，段落长短交错，句子直接一些；保持代码块闭合和结尾完整，字数与原文接近。"
     )
     try:
         polished_result = await assist.generate_assist(
@@ -655,6 +701,9 @@ async def _polish_once(
         return content, ["去 AI 腔润色后篇幅明显变短，保留初稿"]
     if content.count("```") > 0 and candidate.count("```") == 0:
         return content, ["去 AI 腔润色丢掉了代码块，保留初稿"]
+    candidate_issues = automation_style.content_completeness_issues(candidate)
+    if candidate_issues:
+        return content, [f"去 AI 腔润色后正文不完整（{'；'.join(candidate_issues)}），保留初稿"]
     warnings = [f"已进行事实/去 AI 腔润色：{'；'.join(reasons)[:160]}"]
     return candidate, warnings
 
@@ -669,15 +718,23 @@ async def _generate_article(
     hard_min, _target_min, _target_max = _LENGTH_RULES[(platform, kind)]
     guidance = await asyncio.to_thread(analytics.traffic_guidance, user_id)
     base_instructions = _build_instructions(platform, kind, topic, date, guidance)
+    brief = str(topic.get("brief") or "")
     warnings: list[str] = []
     draft_result: dict[str, Any] | None = None
     content = ""
     for attempt in range(2):
         instructions = base_instructions
         if attempt == 1:
+            prior_visible = _visible_chars(content)
+            prior_issues = automation_style.content_completeness_issues(content)
+            prior_problems: list[str] = []
+            if prior_visible < hard_min:
+                prior_problems.append(f"只有约 {prior_visible} 字，未达到最低篇幅要求")
+            if prior_issues:
+                prior_problems.append("不完整（" + "；".join(prior_issues) + "）")
             instructions += (
-                f"\n注意：上一次输出正文只有约 {_visible_chars(content)} 字，未达到最低篇幅要求。"
-                "请从头重写完整文章，逐节展开细节、代码和验证步骤，不要只写大纲或摘要。"
+                "\n注意：上一次输出" + "，且".join(prior_problems or ["不符合发布要求"]) + "。"
+                "请从头重写完整文章，逐节展开细节、代码和验证步骤，闭合所有代码块并写出完整结尾，不要只写大纲或中途停笔。"
             )
         draft_result = await assist.generate_assist(
             user_id,
@@ -694,14 +751,21 @@ async def _generate_article(
         title = _normalize_title(str(draft_result.get("title") or ""), platform, topic)
         content = _clean_content(str(draft_result.get("content_md") or ""), title)
         visible = _visible_chars(content)
-        if visible >= hard_min:
+        issues = automation_style.content_completeness_issues(content)
+        if visible >= hard_min and not issues:
             break
         if attempt == 0:
-            warnings.append(f"初稿篇幅不足（{visible} 字），已自动重试一次")
+            if visible < hard_min:
+                warnings.append(f"初稿篇幅不足（{visible} 字），已自动重试一次")
+            if issues:
+                warnings.append(f"初稿不完整（{'；'.join(issues)}），已自动重试一次")
     assert draft_result is not None
     title = _normalize_title(str(draft_result.get("title") or ""), platform, topic)
     content = _clean_content(str(draft_result.get("content_md") or ""), title)
     visible = _visible_chars(content)
+    issues = automation_style.content_completeness_issues(content)
+    if issues:
+        raise DailyPublishError("生成正文不完整（" + "；".join(issues) + "），未发布")
     if visible < int(hard_min * 0.8):
         raise DailyPublishError(f"生成正文篇幅不足（{visible} 字，要求至少 {hard_min} 字），未发布")
     if visible < hard_min:
@@ -710,10 +774,18 @@ async def _generate_article(
     summary = _normalize_summary(str(draft_result.get("summary") or ""), platform, topic, title)
     tags = _normalize_tags(draft_result.get("tags"), platform, topic)
     content, polish_warnings = await _polish_once(
-        user_id, platform, title, summary, content, tags, str(topic.get("brief") or "")
+        user_id, platform, title, summary, content, tags, brief
     )
     warnings.extend(polish_warnings)
     content = _clean_content(content, title)
+    final_issues = automation_style.content_completeness_issues(content)
+    if final_issues:
+        raise DailyPublishError("润色后正文不完整（" + "；".join(final_issues) + "），未发布")
+    remaining_claims = automation_style.unsupported_numeric_claims(content, brief)
+    if remaining_claims:
+        raise DailyPublishError(
+            "正文仍包含素材未支持的具体数量：" + "、".join(remaining_claims[:6]) + "，未发布"
+        )
     # Final safety check after polish.
     profile = await asyncio.to_thread(publishing_profile.get_profile, user_id)
     profile_errors, profile_warnings = publishing_profile.check_content_against_profile(
@@ -767,7 +839,7 @@ def _build_draft_fields(
         "allow_comments": True,
         "rss": True,
         "pinned": False,
-        "in_site_candidate": platform == "cnblogs",
+        "in_site_candidate": platform == "cnblogs" and kind == "tutorial",
         "in_site_home": False,
         "publish_at": None,
         "platform_settings": {},
@@ -856,7 +928,8 @@ async def _run_slot(
                 "draft_id": None,
                 "publication_id": None,
             }
-    topic = select_topic(platform, kind, date)
+    recent_topics = await asyncio.to_thread(_recent_topic_ids, user_id, platform, kind, date)
+    topic = select_topic(platform, kind, date, recent_topic_ids=recent_topics)
     topic_id = str(topic["id"])
     state: dict[str, Any] = {
         "date": date,
@@ -1018,6 +1091,67 @@ async def _run_slot(
     }
 
 
+
+
+async def recheck_recent_publications(
+    user_id: str, platform: str, *, days: int = 14, limit: int = 5
+) -> list[dict[str, Any]]:
+    """Re-read recent unverified publications and promote them once public.
+
+    Platform review/CDN propagation can lag behind a successful publish call.
+    Runs at most once per platform per day, before the daily slots, so stale
+    ``verification_failed`` records do not pile up for days.
+    """
+    today = _local_date()
+    stamp = publishing_user_root(user_id) / "automation" / "recheck" / f"{today}-{platform}.json"
+    if stamp.exists():
+        return []
+    candidates: list[dict[str, Any]] = []
+    now = datetime.now(_CST)
+    for item in list_publications(user_id, limit=80):
+        if item.get("platform") != platform or item.get("status") not in {"verification_failed", "published_unverified"}:
+            continue
+        if not item.get("post_id"):
+            continue
+        raw_date = str(item.get("created_at") or item.get("published_at") or "")
+        try:
+            created = datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if (now - created).days <= days:
+            candidates.append(item)
+        if len(candidates) >= limit:
+            break
+    if not candidates:
+        return []
+    adapter = get_adapter(platform)
+    updated: list[dict[str, Any]] = []
+    for item in candidates:
+        try:
+            result = await asyncio.to_thread(adapter.verify, item, user_id)
+        except Exception as exc:  # noqa: BLE001 - recheck must not block publishing
+            logger.warning("Publication recheck failed for %s: %s", item.get("id"), str(exc)[:160])
+            continue
+        if not isinstance(result, dict):
+            continue
+        changes: dict[str, Any] = {"verification": result.get("verification")}
+        if result.get("ok"):
+            changes.update(
+                {
+                    "status": "verified",
+                    "error": None,
+                    "verified_at": result.get("verified_at") or _now(),
+                }
+            )
+        else:
+            changes["error"] = result.get("error") or item.get("error") or "回读校验未通过"
+        saved = await asyncio.to_thread(update_publication, user_id, str(item["id"]), changes)
+        if saved:
+            updated.append({"id": item["id"], "status": saved.get("status"), "ok": bool(result.get("ok"))})
+    await asyncio.to_thread(write_json, stamp, {"date": today, "platform": platform, "checked": updated, "updated_at": _now()})
+    return updated
+
+
 async def run_daily_publishing(
     user_id: str,
     platform: str,
@@ -1036,6 +1170,11 @@ async def run_daily_publishing(
         if item not in PLATFORM_KINDS[platform]:
             raise ValueError(f"{platform} 不支持写作类型：{item}")
     day = _local_date(date)
+    if not dry_run and day == _local_date():
+        try:
+            await recheck_recent_publications(user_id, platform)
+        except Exception:  # noqa: BLE001 - recheck is best-effort
+            logger.exception("Publication recheck crashed for %s", platform)
     results = []
     for item in kinds:
         try:

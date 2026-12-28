@@ -269,3 +269,102 @@ def test_style_hits_ignore_fenced_code_blocks():
     topics = daily.select_topic("cnblogs", "tutorial", "2026-12-26")
     assert topics["id"]
     assert daily.select_topic("cnblogs", "tutorial", "2026-12-26")["id"] == topics["id"]
+
+
+def test_content_completeness_catches_truncated_and_external_images():
+    issues = automation_style.content_completeness_issues(
+        "## 实现\n\n正文写到一半\n\n```python\nclass Handler:\n    protocol"
+    )
+    assert any("代码块未闭合" in item for item in issues)
+    issues = automation_style.content_completeness_issues(
+        "## 复现\n\n原因就这样，最后 Python 下看 isolation_level，只有 None 才能"
+    )
+    assert any("结尾不完整" in item for item in issues)
+    issues = automation_style.content_completeness_issues(
+        "## 流程\n\n![审批流程](http://image.example.com/2023/a.png)\n\n结束。"
+    )
+    assert any("外部图片" in item for item in issues)
+    assert automation_style.content_completeness_issues(
+        "## 验证\n\n```python\nprint('ok')\n```\n\n后续再按环境核对。"
+    ) == []
+
+
+def test_unsupported_numeric_claims_include_units_and_benchmark_ranges():
+    claims = automation_style.unsupported_numeric_claims(
+        "显存约 2.4 GB，吞吐 28.5 ± 1.2，延迟 358 ± 42。", "只提到 A100 40GB 和显存估算公式。"
+    )
+    assert "2.4 GB" in claims
+    assert "28.5 ± 1.2" in claims
+    assert "358 ± 42" in claims
+
+
+@pytest.mark.asyncio
+async def test_truncated_article_is_retried_and_never_published(monkeypatch: pytest.MonkeyPatch):
+    _stub_images(monkeypatch)
+    adapter = _FakeAdapter()
+    monkeypatch.setattr(daily, "get_adapter", lambda platform: adapter)
+    calls = {"draft": 0}
+
+    async def fake_generate(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        if payload["action"] == "polish":
+            return {"content_md": payload["content_md"]}
+        calls["draft"] += 1
+        return {
+            "title": "SSE 断线重连丢事件：Python 256 条环形缓冲补发实现",
+            "summary": "用环形缓冲保存最近事件并在重连时补发，超出边界后要求客户端重新拉取全量。",
+            "content_md": _long_content() + "\n\n```python\nclass Handler(BaseHTTPRequestHandler):\n    protocol",
+            "tags": ["SSE"],
+        }
+
+    monkeypatch.setattr(assist, "generate_assist", fake_generate)
+    result = await daily.run_daily_publishing(
+        "user-a", "cnblogs", kind="tutorial", date="2026-12-28", dry_run=True
+    )
+    assert result["ok"] is False
+    row = result["results"][0]
+    assert row["status"] == "failed"
+    assert "正文不完整" in row["error"]
+    assert calls["draft"] == 2
+    assert adapter.publish_calls == []
+
+
+def test_select_topic_skips_recent_topic_and_juejin_tags_stay_valid():
+    base = daily.select_topic("csdn", "tutorial", "2026-12-28")
+    skipped = daily.select_topic("csdn", "tutorial", "2026-12-28", recent_topic_ids={base["id"]})
+    assert skipped["id"] != base["id"]
+    tags = daily._normalize_tags(["vLLM", "GLM", "显存"], "juejin", {"keywords": ["vLLM", "显存"]})
+    assert len(tags) == 4
+    assert all(tag in daily._PLATFORM_TAGS["juejin"] for tag in tags)
+
+
+@pytest.mark.asyncio
+async def test_recheck_promotes_publication_once_per_day(monkeypatch: pytest.MonkeyPatch):
+    from datetime import UTC, datetime
+
+    from app.publishing.store import create_publication, get_publication
+
+    record = create_publication(
+        "user-a",
+        {
+            "draft_id": "d1",
+            "platform": "cnblogs",
+            "title": "文章标题",
+            "post_id": "24101218",
+            "url": "https://www.cnblogs.com/badhope/p/24101218",
+            "status": "verification_failed",
+            "error": "公开页暂时 404",
+            "created_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+        },
+    )
+    adapter = _FakeAdapter()
+
+    def fake_verify(publication: dict[str, Any], user_id: str) -> dict[str, Any]:
+        return {"ok": True, "status": "verified", "verification": {"ok": True}, "verified_at": "2026-12-28T00:00:00Z", "error": None}
+
+    adapter.verify = fake_verify  # type: ignore[attr-defined]
+    monkeypatch.setattr(daily, "get_adapter", lambda platform: adapter)
+    updated = await daily.recheck_recent_publications("user-a", "cnblogs")
+    assert updated == [{"id": record["id"], "status": "verified", "ok": True}]
+    stored = get_publication("user-a", record["id"])
+    assert stored and stored["status"] == "verified" and stored["error"] is None
+    assert await daily.recheck_recent_publications("user-a", "cnblogs") == []

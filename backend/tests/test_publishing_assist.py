@@ -360,3 +360,38 @@ def test_assist_parse_json_object_handles_prose_and_braces() -> None:
 
     parsed = _parse_json_object('下面是结果：\n```json\n{"title":"标题 {x}","content_md":"正文 {a}","tags":["A"]}\n```\n多余的大括号 }')
     assert parsed == {"title": "标题 {x}", "content_md": "正文 {a}", "tags": ["A"]}
+
+
+@pytest.mark.asyncio
+async def test_generate_assist_falls_back_when_model_hits_output_limit(monkeypatch: pytest.MonkeyPatch):
+    config = _config(_model("primary", ["backup"]), _model("backup", label="备用模型"))
+    monkeypatch.setattr(assist, "get_app_config", lambda: config)
+    monkeypatch.setattr(publishing_profile, "get_profile", lambda user_id: {})
+    calls: list[str] = []
+
+    async def fake_invoke(name: str, messages: list[Any], cfg: Any, model_cfg: Any) -> dict[str, Any]:
+        calls.append(name)
+        if name == "primary":
+            return {
+                "content": '{"title": "截断", "summary": "截断", "content_md": "## 正文\\n\\n```python\\nclass A:',
+                "finish_reason": "length",
+                "prompt_tokens": 100,
+                "completion_tokens": 8192,
+                "total_tokens": 8292,
+            }
+        return {
+            "content": '{"title": "完整文章", "summary": "这是完整摘要，说明具体做法与限制。", "content_md": "## 正文\\n\\n完整正文在这里说明具体步骤、验证结果和限制条件，确保长度超过最低要求。", "tags": ["Python"]}',
+            "finish_reason": "stop",
+            "prompt_tokens": 100,
+            "completion_tokens": 200,
+            "total_tokens": 300,
+        }
+
+    monkeypatch.setattr(assist, "_invoke_candidate", fake_invoke)
+    result = await assist.generate_assist(
+        "user-a",
+        {"action": "draft", "platform": "cnblogs", "title": "", "summary": "", "content_md": "", "tags": []},
+    )
+    assert calls == ["primary", "backup"]
+    assert result["title"] == "完整文章"
+    assert result["model"] == "backup"

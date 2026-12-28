@@ -67,8 +67,40 @@ def find_ai_style_hits(text: str) -> list[str]:
 
 
 _NUMERIC_CLAIM_RE = re.compile(
-    r"(\d+(?:\.\d+)?)\s*(篇|条|次|秒|分钟|字|%|个|台|人|天|周|个月|年|行|万|k|K|tokens|Token|token)"
+    r"(\d+(?:\.\d+)?)\s*(篇|条|次|秒|毫秒|分钟|字|%|个|台|人|天|周|个月|年|行|万|k|K|tokens|Token|token|GB|GiB|MB|ms|B\b|倍)"
 )
+_BENCHMARK_NUMBER_RE = re.compile(r"\d+(?:\.\d+)?\s*±\s*\d+(?:\.\d+)?")
+
+
+def content_completeness_issues(text: str) -> list[str]:
+    """Catch truncated drafts, unclosed code fences and foreign image embeds.
+
+    This runs before publishing so a partial model response never reaches a
+    platform merely because it crossed the minimum character count.
+    """
+    raw = str(text or "").strip()
+    if not raw:
+        return ["正文为空"]
+    issues: list[str] = []
+    lines = raw.splitlines()
+    fence_lines = [line for line in lines if line.lstrip().startswith("```")]
+    if len(fence_lines) % 2 != 0:
+        issues.append("代码块未闭合（``` 数量为奇数）")
+    external_images = re.findall(r"!\[[^\]]*\]\(https?://[^)\s]+\)", raw, flags=re.IGNORECASE)
+    if external_images:
+        issues.append(f"包含外部图片链接（{len(external_images)} 处）")
+    html_images = re.findall(r"<img\b[^>]*src=[\"']https?://", raw, flags=re.IGNORECASE)
+    if html_images:
+        issues.append(f"包含外部 HTML 图片（{len(html_images)} 处）")
+    nonempty = [line.strip() for line in lines if line.strip()]
+    if nonempty:
+        last = nonempty[-1]
+        inside_fence = len(fence_lines) % 2 != 0
+        if not inside_fence and not last.startswith("```"):
+            terminal = "。！？.!?|）)]】》」』”\"`"
+            if last[-1] not in terminal:
+                issues.append("正文结尾不完整（最后一行没有收束）")
+    return issues
 
 
 def unsupported_numeric_claims(text: str, brief: str) -> list[str]:
@@ -80,14 +112,25 @@ def unsupported_numeric_claims(text: str, brief: str) -> list[str]:
     cleaned = re.sub(r"```.*?```", "", text or "", flags=re.DOTALL)
     cleaned = re.sub(r"`[^`]*`", "", cleaned)
     brief_numbers = set(re.findall(r"\d+(?:\.\d+)?", brief or ""))
+    count_units = {"篇", "条", "次", "个", "台", "人", "天", "周", "个月", "年", "行", "万", "倍", "k", "K"}
     found: list[str] = []
     for match in _NUMERIC_CLAIM_RE.finditer(cleaned):
         number = match.group(1)
+        unit = match.group(2)
         try:
             numeric = float(number)
         except ValueError:
             continue
-        if numeric <= 10 or number in brief_numbers:
+        if number in brief_numbers:
+            continue
+        if numeric <= 10 and unit in count_units:
+            continue
+        claim = match.group(0).strip()
+        if claim not in found:
+            found.append(claim)
+    for match in _BENCHMARK_NUMBER_RE.finditer(cleaned):
+        numbers = re.findall(r"\d+(?:\.\d+)?", match.group(0))
+        if all(number in brief_numbers for number in numbers):
             continue
         claim = match.group(0).strip()
         if claim not in found:

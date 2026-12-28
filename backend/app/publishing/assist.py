@@ -274,6 +274,21 @@ def _extract_usage(response: Any) -> dict[str, int]:
     }
 
 
+def _finish_reason(response: Any) -> str:
+    """Return the provider finish/stop reason when the SDK exposes it."""
+    metadata = getattr(response, "response_metadata", None)
+    if not isinstance(metadata, dict):
+        metadata = {}
+    for key in ("finish_reason", "stop_reason", "finishReason", "stopReason"):
+        value = metadata.get(key)
+        if value:
+            return str(value).strip().lower()
+    return ""
+
+
+_TRUNCATED_FINISH_REASONS = {"length", "max_tokens", "max_output_tokens", "model_length"}
+
+
 async def _invoke_candidate(name: str, messages: list[Any], config: Any, model_cfg: Any) -> dict[str, Any]:
     timeout = _attempt_timeout(model_cfg)
 
@@ -291,6 +306,7 @@ async def _invoke_candidate(name: str, messages: list[Any], config: Any, model_c
     usage = _extract_usage(response)
     return {
         "content": content,
+        "finish_reason": _finish_reason(response),
         "prompt_tokens": usage.get("prompt_tokens", 0),
         "completion_tokens": usage.get("completion_tokens", 0),
         "total_tokens": usage.get("total_tokens", 0),
@@ -313,6 +329,7 @@ async def _stream_candidate(
     )
     iterator = model.astream(messages).__aiter__()
     deadline = time.monotonic() + timeout
+    finish_reason = ""
     try:
         while True:
             remaining = deadline - time.monotonic()
@@ -325,9 +342,14 @@ async def _stream_candidate(
             usage = _extract_usage(chunk)
             if usage:
                 usage_out.update(usage)
+            chunk_reason = _finish_reason(chunk)
+            if chunk_reason:
+                finish_reason = chunk_reason
             text = _normalize_content(getattr(chunk, "content", ""))
             if text:
                 yield text
+        if finish_reason in _TRUNCATED_FINISH_REASONS:
+            raise RuntimeError("模型输出达到长度上限，内容被截断")
     finally:
         aclose = getattr(iterator, "aclose", None)
         if aclose is not None:
@@ -511,6 +533,12 @@ def _usage_from_candidate_result(invoked: Any) -> tuple[str, int, int, int]:
     return str(invoked or ""), 0, 0, 0
 
 
+def _candidate_was_truncated(invoked: Any) -> bool:
+    if not isinstance(invoked, dict):
+        return False
+    return str(invoked.get("finish_reason") or "").strip().lower() in _TRUNCATED_FINISH_REASONS
+
+
 async def generate_assist(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     """Generate or polish draft content using the configured model fallback chain."""
     action_typed, platform, messages, config, candidates, profile = await _prepare_run(user_id, payload)
@@ -538,6 +566,11 @@ async def generate_assist(user_id: str, payload: dict[str, Any]) -> dict[str, An
         prompt_tokens += attempt_prompt
         completion_tokens += attempt_completion
         total_tokens += attempt_total
+        if _candidate_was_truncated(invoked):
+            failed_models.append(name)
+            last_error = "模型输出达到长度上限，内容被截断"
+            logger.warning("Publishing assist candidate %s hit its output length limit", name)
+            continue
         parsed = _parse_action_response(action_typed, raw)
         if parsed is None:
             failed_models.append(name)
