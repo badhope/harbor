@@ -8,45 +8,24 @@ both read this single store.
 
 from __future__ import annotations
 
-import json
-import os
-import tempfile
 import threading
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from harbor.community.publishing.store import read_profile_file
 
+from .jsonio import now_iso, write_json
 from .store import publishing_user_root
 
 _LOCK = threading.RLock()
 
 
 def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+    return now_iso()
 
 
 def _profile_path(user_id: str) -> Path:
     return publishing_user_root(user_id) / "profile.json"
-
-
-def _write_profile(path: Path, data: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
-    tmp_path = Path(tmp_name)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp_path, path)
-    finally:
-        try:
-            tmp_path.unlink()
-        except FileNotFoundError:
-            pass
 
 
 def get_profile(user_id: str) -> dict[str, Any]:
@@ -62,7 +41,7 @@ def save_profile(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         "updated_at": _now(),
     }
     with _LOCK:
-        _write_profile(_profile_path(user_id), record)
+        write_json(_profile_path(user_id), record)
     return record
 
 

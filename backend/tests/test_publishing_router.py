@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -57,6 +58,9 @@ def _isolated_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 @pytest.fixture
 def client() -> TestClient:
     return TestClient(_build_app())
+
+
+_PNG_BYTES = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
 
 
 def _headers(user: str = "user-a", permissions: str | None = None) -> dict[str, str]:
@@ -406,7 +410,7 @@ def test_media_upload_list_delete_and_validation(client: TestClient, monkeypatch
     monkeypatch.setattr(cnblogs, "upload_image", fake_upload)
     response = client.post(
         "/api/publishing/media",
-        files={"file": ("封面图.png", b"\x89PNG\r\n", "image/png")},
+        files={"file": ("封面图.png", _PNG_BYTES, "image/png")},
         headers=_headers(),
     )
     assert response.status_code == 201, response.text
@@ -435,6 +439,12 @@ def test_media_upload_list_delete_and_validation(client: TestClient, monkeypatch
         headers=_headers(),
     )
     assert empty.status_code == 400
+    fake_image = client.post(
+        "/api/publishing/media",
+        files={"file": ("fake.png", b"not really a png", "image/png")},
+        headers=_headers(),
+    )
+    assert fake_image.status_code == 400
     read_only = client.post(
         "/api/publishing/media",
         files={"file": ("cover.png", b"\x89PNG", "image/png")},
@@ -458,13 +468,15 @@ def test_media_upload_size_limit_and_platform_failure(
     )
     assert too_large.status_code == 413
 
+    monkeypatch.setattr(publishing, "MAX_MEDIA_BYTES", 1024)
+
     def failing_upload(file_path: Path, *, name: str) -> dict[str, Any]:
         raise RuntimeError("博客园图片上传失败")
 
     monkeypatch.setattr(cnblogs, "upload_image", failing_upload)
     failed = client.post(
         "/api/publishing/media",
-        files={"file": ("cover.png", b"123", "image/png")},
+        files={"file": ("cover.png", _PNG_BYTES, "image/png")},
         headers=_headers(),
     )
     assert failed.status_code == 502
@@ -1164,3 +1176,104 @@ def test_publishing_webhook_settings_validation_and_test(client: TestClient, mon
     assert calls[0][1]["json"]["event"] == "test"
     denied = client.put("/api/publishing/webhook", json={"enabled": True, "url": "https://example.com/hook"}, headers=_headers(permissions="none"))
     assert denied.status_code == 403
+
+
+
+def test_publishing_webhook_test_works_before_enabling_and_does_not_mutate(client: TestClient, monkeypatch):
+    from app.publishing import collab
+
+    calls = []
+
+    class FakeResponse:
+        status_code = 200
+
+    def fake_post(url, **kwargs):
+        calls.append((url, kwargs))
+        return FakeResponse()
+
+    monkeypatch.setattr(collab.httpx, "post", fake_post)
+    saved = client.put(
+        "/api/publishing/webhook",
+        json={"enabled": False, "url": "https://example.com/disabled-hook"},
+        headers=_headers(),
+    )
+    assert saved.status_code == 200 and saved.json() == {"enabled": False, "url": "https://example.com/disabled-hook"}
+    tested = client.post("/api/publishing/webhook/test", json={"url": "https://example.com/disabled-hook", "enabled": False}, headers=_headers())
+    assert tested.status_code == 200, tested.text
+    assert tested.json()["ok"] is True
+    assert calls and calls[0][0] == "https://example.com/disabled-hook"
+    # Test request is not persisted as a side effect: settings stay exactly as saved.
+    assert client.get("/api/publishing/webhook", headers=_headers()).json() == {
+        "enabled": False,
+        "url": "https://example.com/disabled-hook",
+    }
+    # Without an explicit URL it uses the saved URL even while disabled.
+    calls.clear()
+    tested_saved = client.post("/api/publishing/webhook/test", json={}, headers=_headers())
+    assert tested_saved.status_code == 200 and tested_saved.json()["ok"] is True
+    assert calls and calls[0][0] == "https://example.com/disabled-hook"
+    # Test URL validation still applies.
+    bad = client.post("/api/publishing/webhook/test", json={"url": "ftp://example.com/hook"}, headers=_headers())
+    assert bad.status_code == 400
+
+
+def test_publishing_duplicate_publish_guard_and_force(client: TestClient, monkeypatch):
+    created = client.post(
+        "/api/publishing/drafts",
+        json={"platform": "cnblogs", "title": "幂等测试", "summary": "摘要", "content_md": "正文"},
+        headers=_headers(),
+    ).json()
+    attempts = 0
+
+    def fake_publish(draft, *, strict=True):
+        nonlocal attempts
+        attempts += 1
+        return {
+            "ok": True,
+            "status": "verified",
+            "post_id": "999",
+            "post_type": "article",
+            "url": "https://www.cnblogs.com/badhope/p/999.html",
+            "edit_url": "",
+            "draft": False,
+            "published": True,
+            "fields": {},
+            "uploaded_images": [],
+            "warnings": [],
+            "verification": {"ok": True},
+            "error": None,
+        }
+
+    monkeypatch.setattr(cnblogs, "publish_draft", fake_publish)
+    first = client.post(f"/api/publishing/drafts/{created['id']}/publish", headers=_headers())
+    assert first.status_code == 200 and attempts == 1
+    duplicate = client.post(f"/api/publishing/drafts/{created['id']}/publish", headers=_headers())
+    assert duplicate.status_code == 409
+    assert attempts == 1
+    forced = client.post(f"/api/publishing/drafts/{created['id']}/publish", json={"force": True}, headers=_headers())
+    assert forced.status_code == 200
+    assert attempts == 2
+
+
+def test_deleting_draft_cleans_collaboration_records_and_promotes_distribution_root(client: TestClient):
+    root = client.post("/api/publishing/drafts", json={"platform": "cnblogs", "title": "源稿", "content_md": "正文"}, headers=_headers()).json()
+    matrix = client.post(
+        f"/api/publishing/drafts/{root['id']}/distribution",
+        json={"platforms": ["juejin"]},
+        headers=_headers(),
+    ).json()
+    child = next(entry for entry in matrix["entries"] if entry["platform"] == "juejin")
+    client.post(f"/api/publishing/drafts/{root['id']}/title-variants", json={"title": "备选"}, headers=_headers())
+    client.post(f"/api/publishing/drafts/{root['id']}/reviews", json={"decision": "submitted"}, headers=_headers())
+    user_root = publishing_user_root("user-a")
+    assert (user_root / "title_variants" / f"{root['id']}.json").is_file()
+    assert (user_root / "reviews" / f"{root['id']}.json").is_file()
+
+    assert client.delete(f"/api/publishing/drafts/{root['id']}", headers=_headers()).status_code == 204
+    assert not (user_root / "title_variants" / f"{root['id']}.json").exists()
+    assert not (user_root / "reviews" / f"{root['id']}.json").exists()
+    assert not (user_root / "distributions" / f"{root['id']}.json").exists()
+    remaining = client.get(f"/api/publishing/drafts/{child['draft_id']}/distribution", headers=_headers()).json()
+    assert remaining["root_draft_id"] == child["draft_id"]
+    assert len(remaining["entries"]) == 1
+    assert remaining["entries"][0]["is_root"] is True

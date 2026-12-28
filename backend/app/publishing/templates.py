@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-import json
-import os
 import re
-import tempfile
 import threading
 import uuid
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .jsonio import now_iso, read_json, write_json
 from .store import publishing_user_root
 
 _ID_RE = re.compile(r"^[0-9a-f]{32}$")
@@ -23,31 +20,16 @@ class TemplateLimitExceeded(ValueError):
     """Raised when a user already has the maximum number of templates."""
 
 
-def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
-
-
 def _templates_dir(user_id: str) -> Path:
     return publishing_user_root(user_id) / "templates"
 
 
 def _write_json(path: Path, data: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp_name = tempfile.mkstemp(prefix=".template-", suffix=".tmp", dir=path.parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2)
-        Path(temp_name).replace(path)
-    except BaseException:
-        Path(temp_name).unlink(missing_ok=True)
-        raise
+    write_json(path, data)
 
 
 def _read(path: Path) -> dict[str, Any] | None:
-    try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        return None
+    value = read_json(path)
     return value if isinstance(value, dict) else None
 
 
@@ -90,7 +72,7 @@ def create_template(user_id: str, fields: dict[str, Any]) -> dict[str, Any]:
     name = _clean_text(fields.get("name"), 80)
     if not name:
         raise ValueError("模板名称不能为空")
-    now = _now()
+    now = now_iso()
     record = {
         "id": uuid.uuid4().hex,
         "name": name,

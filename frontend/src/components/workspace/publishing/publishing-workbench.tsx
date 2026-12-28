@@ -714,7 +714,7 @@ export function PublishingWorkbench() {
       <div
         role="tablist"
         aria-label={pt.title}
-        className="grid grid-cols-2 gap-2 rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-2 shadow-[0_18px_44px_-42px_var(--harbor-shadow)] sm:grid-cols-6"
+        className="grid grid-cols-2 gap-2 rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-2 shadow-[0_18px_44px_-42px_var(--harbor-shadow)] sm:grid-cols-3 lg:grid-cols-6"
       >
         {tabs.map((tab) => {
           const active = activeTab === tab.id;

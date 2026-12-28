@@ -396,3 +396,11 @@ account no longer repeatedly triggers CSDN risk-control captcha.
 - 标题候选：`GET/POST/DELETE /api/publishing/drafts/{id}/title-variants`；候选标题最多 12 个。
 - 协作审核：`GET/POST /api/publishing/drafts/{id}/reviews`；状态 submitted / approved / changes_requested。
 - Webhook：`GET/PUT /api/publishing/webhook`、`POST /api/publishing/webhook/test`；发布事件异步通知。
+
+
+## 质量约定（2026-12-28）
+
+- 发布域原子 JSON 读写统一使用 `app/publishing/jsonio.py`，不要在新模块里手写临时文件替换。
+- 平台显示名从 `registry.PLATFORM_LABELS` 读取；账号/品牌从 `identity.py` 读取，可配置 `HARBOR_PUBLISHING_AUTHOR`、`HARBOR_PUBLISHING_CNBLOGS_ALIAS`、`HARBOR_PUBLISHING_CSDN_USERNAME`。
+- 用户可配置的 http(s) 地址必须过 `net_guard.validate_outbound_url`（内网放行开关 `HARBOR_PUBLISHING_ALLOW_PRIVATE_ENDPOINTS=1`）。
+- 同一稿件同一修订版本重复发布会返回 409，确认重发传 `force=true`。

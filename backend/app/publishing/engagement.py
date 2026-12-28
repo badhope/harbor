@@ -23,8 +23,9 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from . import assist
+from . import assist, identity
 from .adapters.browser_support import http_client, open_page, safe_error
+from .jsonio import read_json, write_json
 from .store import list_publications, publishing_user_root
 
 logger = logging.getLogger(__name__)
@@ -793,7 +794,7 @@ def _csdn_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
             results["comment_inbox"] = {"status": "error", "error": safe_error(exc)}
 
         try:
-            page.goto("https://blog.csdn.net/weixin_56622231?type=sub&subType=fans", wait_until="domcontentloaded", timeout=30000)
+            page.goto(f"https://blog.csdn.net/{identity.csdn_username()}?type=sub&subType=fans", wait_until="domcontentloaded", timeout=30000)
             page.wait_for_timeout(2600)
             body = page.inner_text("body")
             if dry_run:
@@ -869,17 +870,12 @@ def _cnblogs_comment_seen_path(user_id: str) -> Path:
 
 
 def _load_json_dict(path: Path) -> dict[str, Any]:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (FileNotFoundError, OSError, ValueError):
-        return {}
+    data = read_json(path)
+    return data if isinstance(data, dict) else {}
 
 
 def _save_json_dict(path: Path, data: dict[str, Any]) -> None:
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(path)
+    write_json(path, data)
 
 
 def _cnblogs_reply_recent_comments(user_id: str, page: Any, *, dry_run: bool = False) -> dict[str, Any]:
@@ -907,7 +903,7 @@ def _cnblogs_reply_recent_comments(user_id: str, page: Any, *, dry_run: bool = F
         raw_detail = page.inner_text("body")
         detail = " ".join(raw_detail.split())
         name_match = re.search(r"评论者[：:]\s*([^\s]+)", detail)
-        url_match = re.search(r"URL[：:]\s*(https?://www\.cnblogs\.com/badhope/p/\d+[^\s]*)", detail)
+        url_match = re.search(rf"URL[：:]\s*(https?://www\.cnblogs\.com/{re.escape(identity.cnblogs_alias())}/p/\d+[^\s]*)", detail)
         if not name_match or not url_match:
             continue
         name = name_match.group(1)
@@ -1034,7 +1030,7 @@ def _cnblogs_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
                 )
                 for row in rows:
                     url = str(row.get("h") or "").split("#")[0]
-                    if "badhope" in url or url in seen or any(c["url"] == url for c in candidates):
+                    if identity.cnblogs_alias().casefold() in url.casefold() or url in seen or any(c["url"] == url for c in candidates):
                         continue
                     candidates.append({"title": str(row.get("t") or "")[:100], "url": url})
                     if len(candidates) >= 6:

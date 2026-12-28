@@ -19,6 +19,7 @@ from typing import Any
 import httpx
 
 from app.publishing.adapters.base import PlatformError
+from app.publishing.jsonio import write_json
 from harbor.config.paths import get_paths
 
 DEFAULT_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36"
@@ -172,12 +173,7 @@ def open_page(
         finally:
             try:
                 fresh = context.storage_state()
-                path = session_file(platform)
-                path.parent.mkdir(parents=True, exist_ok=True)
-                tmp = path.with_suffix(".tmp")
-                tmp.write_text(json.dumps(fresh, ensure_ascii=False), encoding="utf-8")
-                os.chmod(tmp, 0o600)
-                os.replace(tmp, path)
+                write_json(session_file(platform), fresh)
             except Exception:  # noqa: BLE001 - persisting refreshed cookies must not fail a publish
                 pass
             try:

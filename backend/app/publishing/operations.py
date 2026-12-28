@@ -8,20 +8,15 @@ filesystem paths are never returned.
 
 from __future__ import annotations
 
-import json
 import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .jsonio import read_json
+from .registry import PLATFORM_LABELS
 from .store import list_drafts, list_publications, publishing_user_root
 
-PLATFORM_LABELS = {
-    "cnblogs": "博客园",
-    "csdn": "CSDN",
-    "juejin": "稀土掘金",
-    "metaweblog": "MetaWeblog",
-}
 KIND_LABELS = {
     "tutorial": "教程",
     "practice": "实战",
@@ -32,10 +27,7 @@ _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def _read_json(path: Path) -> Any | None:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        return None
+    return read_json(path)
 
 
 def _text(value: Any, limit: int = 500) -> str:

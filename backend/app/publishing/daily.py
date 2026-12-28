@@ -10,21 +10,19 @@ the platform adapter preflight, publishes once and records the result.
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
-import os
 import re
-import tempfile
 import threading
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from . import analytics, assist, automation_images, automation_style
+from . import analytics, assist, automation_images, automation_style, identity
 from . import profile as publishing_profile
 from .adapters.base import PlatformError
-from .registry import get_adapter
+from .jsonio import now_iso, read_json, write_json
+from .registry import PLATFORM_LABELS, get_adapter
 from .store import create_draft, create_publication, publishing_user_root
 
 logger = logging.getLogger(__name__)
@@ -38,7 +36,7 @@ PLATFORM_KINDS: dict[str, list[str]] = {
     "juejin": ["tutorial", "opinion"],
 }
 
-PLATFORM_NAMES = {"cnblogs": "博客园", "csdn": "CSDN", "juejin": "稀土掘金"}
+PLATFORM_NAMES = PLATFORM_LABELS
 KIND_LABELS = {
     "tutorial": "实操教程 / 技术长文",
     "practice": "工程实践 / 实测复盘",
@@ -296,7 +294,7 @@ class DailyPublishError(RuntimeError):
 
 
 def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+    return now_iso()
 
 
 def _local_date(date: str | None = None) -> str:
@@ -306,35 +304,12 @@ def _local_date(date: str | None = None) -> str:
 
 
 def _read_json(path: Path) -> dict[str, Any] | None:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return None
-    except (OSError, ValueError):
-        return None
+    data = read_json(path)
     return data if isinstance(data, dict) else None
 
 
 def _write_json(path: Path, data: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
-    tmp_path = Path(tmp_name)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp_path, path)
-        try:
-            os.chmod(path, 0o600)
-        except OSError:
-            pass
-    finally:
-        try:
-            tmp_path.unlink()
-        except FileNotFoundError:
-            pass
+    write_json(path, data)
 
 
 def _state_path(user_id: str, date: str, platform: str, kind: str) -> Path:
@@ -574,10 +549,10 @@ def _insert_cnblogs_images(
     image_one = asset_dir / f"{platform}-{kind}-steps.png"
     image_two = asset_dir / f"{platform}-{kind}-checklist.png"
     automation_images.generate_explainer_image(
-        "文章路线 / 关键步骤", first_items, image_one, theme="cnblogs", footer=f"badhope · {_truncate_text(title, 26)}"
+        "文章路线 / 关键步骤", first_items, image_one, theme="cnblogs", footer=f"{identity.author()} · {_truncate_text(title, 26)}"
     )
     automation_images.generate_explainer_image(
-        "实践检查项", second_items, image_two, theme="cnblogs", footer="badhope · Harbor 发布工作台"
+        "实践检查项", second_items, image_two, theme="cnblogs", footer=f"{identity.author()} · Harbor 发布工作台"
     )
     lines = content.splitlines()
     h2_indices = [index for index, line in enumerate(lines) if line.startswith("## ")]
@@ -624,9 +599,9 @@ def _generate_cover(
         theme=theme,
         badge=badge,
         brand={
-            "cnblogs": "badhope · 博客园",
-            "csdn": "badhope · CSDN",
-            "juejin": "badhope · 掘金技术社区",
+            "cnblogs": f"{identity.author()} · 博客园",
+            "csdn": f"{identity.author()} · CSDN",
+            "juejin": f"{identity.author()} · 掘金技术社区",
         }[platform],
     )
     return out

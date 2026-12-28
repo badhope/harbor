@@ -8,12 +8,8 @@ written in plaintext and never returned by the API.
 
 from __future__ import annotations
 
-import json
 import logging
-import os
-import tempfile
 import threading
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +20,7 @@ from harbor.config.credentials_key import (
 )
 
 from .adapters.base import PlatformError
+from .jsonio import now_iso, read_json, write_json
 from .store import publishing_user_root
 
 logger = logging.getLogger(__name__)
@@ -31,7 +28,7 @@ _LOCK = threading.RLock()
 
 
 def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+    return now_iso()
 
 
 def _credentials_path(user_id: str) -> Path:
@@ -40,41 +37,19 @@ def _credentials_path(user_id: str) -> Path:
 
 def _read_record(path: Path) -> dict[str, Any] | None:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return None
+        data = read_json(path, strict=True)
     except (OSError, ValueError):
         logger.warning("Ignoring unreadable publishing credentials record: %s", path)
         raise PlatformError("平台凭据文件无法读取，请重新填写并保存") from None
+    if data is None:
+        return None
     if not isinstance(data, dict):
         raise PlatformError("平台凭据文件格式无效，请重新填写并保存")
     return data
 
 
 def _write_private_json(path: Path, data: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        os.chmod(path.parent, 0o700)
-    except OSError:
-        pass
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
-    tmp_path = Path(tmp_name)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp_path, path)
-        try:
-            os.chmod(path, 0o600)
-        except OSError:
-            pass
-    finally:
-        try:
-            tmp_path.unlink()
-        except FileNotFoundError:
-            pass
+    write_json(path, data, dir_mode=0o700)
 
 
 def metaweblog_credentials_meta(user_id: str) -> dict[str, Any] | None:

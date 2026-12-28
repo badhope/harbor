@@ -13,19 +13,8 @@ import {
   syncPublishingInbox,
   updatePublishingInboxItem,
 } from "@/core/publishing/api";
+import { formatShortDateTime } from "@/core/publishing/format";
 import type { PublishingInboxItem } from "@/core/publishing/types";
-
-function formatTime(value: string | null | undefined): string {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString(undefined, {
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
 
 export function PublishingInboxPanel() {
   const { t } = useI18n();
@@ -182,7 +171,7 @@ export function PublishingInboxPanel() {
                     >
                       {statusLabel(item.status)}
                     </span>
-                    <span className="text-[13px] text-[var(--harbor-muted-fg)]">{formatTime(item.received_at)}</span>
+                    <span className="text-[13px] text-[var(--harbor-muted-fg)]">{formatShortDateTime(item.received_at)}</span>
                   </div>
                   <h3 className="mt-2 text-[17px] leading-7 font-semibold text-[var(--harbor-ink)]">
                     {item.title}

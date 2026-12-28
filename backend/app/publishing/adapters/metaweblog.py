@@ -9,20 +9,18 @@ operator explicitly enables ``HARBOR_PUBLISHING_ALLOW_PRIVATE_ENDPOINTS``.
 
 from __future__ import annotations
 
-import ipaddress
-import os
 import socket
 import xmlrpc.client
 from datetime import UTC, datetime
 from typing import Any
-from urllib.parse import urlparse
 
 from markdown_it import MarkdownIt
 
 from .. import credentials
+from ..jsonio import now_iso as _now
+from ..net_guard import validate_outbound_url
 from .base import PlatformAdapter, PlatformError
 
-_ALLOW_PRIVATE_ENV = "HARBOR_PUBLISHING_ALLOW_PRIVATE_ENDPOINTS"
 _TIMEOUT_SECONDS = 20
 
 
@@ -48,60 +46,11 @@ class _TimeoutSafeTransport(xmlrpc.client.SafeTransport):
         return connection
 
 
-def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
-
-
-def _allow_private_endpoints() -> bool:
-    return os.environ.get(_ALLOW_PRIVATE_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
-
-
-def _looks_private(address: str) -> bool:
-    try:
-        ip = ipaddress.ip_address(address)
-    except ValueError:
-        return True
-    return (
-        ip.is_private
-        or ip.is_loopback
-        or ip.is_link_local
-        or ip.is_multicast
-        or ip.is_reserved
-        or ip.is_unspecified
-    )
-
-
 def validate_endpoint(endpoint: str) -> str:
-    raw = (endpoint or "").strip()
-    if not raw:
-        raise PlatformError("请填写自建博客 XML-RPC 地址")
-    if len(raw) > 500:
-        raise PlatformError("XML-RPC 地址过长")
-    parsed = urlparse(raw)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise PlatformError("XML-RPC 地址必须是 http/https URL")
-    if parsed.username or parsed.password:
-        raise PlatformError("XML-RPC 地址里不要包含用户名或密码")
     try:
-        port = parsed.port or (443 if parsed.scheme == "https" else 80)
-    except ValueError:
-        raise PlatformError("XML-RPC 地址端口无效") from None
-    if not (1 <= port <= 65535):
-        raise PlatformError("XML-RPC 地址端口无效")
-    if not _allow_private_endpoints():
-        host = parsed.hostname
-        try:
-            infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-        except OSError:
-            raise PlatformError("无法解析自建博客域名") from None
-        for info in infos:
-            address = str(info[4][0])
-            if _looks_private(address):
-                raise PlatformError(
-                    "不允许访问内网、回环或保留地址；如确需本机/内网自建博客，请由管理员设置 "
-                    f"{_ALLOW_PRIVATE_ENV}=1"
-                )
-    return raw
+        return validate_outbound_url(endpoint, label="XML-RPC 地址")
+    except ValueError as exc:
+        raise PlatformError(str(exc)) from None
 
 
 def _safe_error(exc: Exception) -> str:

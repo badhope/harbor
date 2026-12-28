@@ -10,18 +10,15 @@ recovered after a Gateway restart.
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
-import os
 import re
-import tempfile
 import threading
 import uuid
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from . import assist
+from .jsonio import now_iso, read_json, write_json
 from .store import create_draft, publishing_user_root
 
 logger = logging.getLogger(__name__)
@@ -39,7 +36,7 @@ class BatchConflictError(RuntimeError):
 
 
 def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+    return now_iso()
 
 
 def _batches_dir(user_id: str) -> Path:
@@ -57,36 +54,12 @@ def _batch_path(user_id: str, batch_id: str) -> Path:
 
 
 def _read_json(path: Path) -> dict[str, Any] | None:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return None
-    except (OSError, ValueError):
-        logger.warning("Ignoring unreadable assist batch record: %s", path)
-        return None
+    data = read_json(path, logger=logger)
     return data if isinstance(data, dict) else None
 
 
 def _write_json(path: Path, data: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
-    tmp_path = Path(tmp_name)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp_path, path)
-        try:
-            os.chmod(path, 0o600)
-        except OSError:
-            pass
-    finally:
-        try:
-            tmp_path.unlink()
-        except FileNotFoundError:
-            pass
+    write_json(path, data)
 
 
 def _clean_topics(topics: list[str]) -> list[str]:

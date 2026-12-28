@@ -17,7 +17,10 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from . import identity
 from .adapters.browser_support import http_client, load_storage_state, safe_error
+from .jsonio import write_text_atomic
+from .registry import PLATFORM_LABELS as _PLATFORM_LABELS
 from .store import publishing_user_root
 
 logger = logging.getLogger(__name__)
@@ -25,7 +28,6 @@ logger = logging.getLogger(__name__)
 _CST = ZoneInfo("Asia/Shanghai")
 _LOCK = threading.RLock()
 _PLATFORMS = ("cnblogs", "csdn", "juejin")
-_PLATFORM_LABELS = {"cnblogs": "博客园", "csdn": "CSDN", "juejin": "稀土掘金"}
 _CONCEPT_KEYWORDS = [
     "MCP", "Agent", "SSE", "SQLite", "Ollama", "DeepSeek", "Qwen", "GLM",
     "Kimi", "RAG", "vLLM", "Token", "Skill", "OAuth", "Python",
@@ -50,14 +52,7 @@ def _analytics_dir(user_id: str) -> Path:
 
 
 def _write_private(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    try:
-        tmp.chmod(0o600)
-    except OSError:
-        pass
-    tmp.replace(path)
+    write_text_atomic(path, text)
 
 
 def _int(value: Any) -> int:
@@ -135,12 +130,7 @@ def _fetch_cnblogs() -> list[dict[str, Any]]:
 
 def _fetch_csdn() -> list[dict[str, Any]]:
     state = load_storage_state("csdn") or {}
-    username = ""
-    for cookie in state.get("cookies") or []:
-        if cookie.get("name") == "UserName" and cookie.get("value"):
-            username = str(cookie.get("value"))
-            break
-    username = username or "weixin_56622231"
+    username = identity.csdn_username(state)
     articles: list[dict[str, Any]] = []
     total = 0
     with http_client("csdn", referer=f"https://blog.csdn.net/{username}", timeout=30.0) as client:

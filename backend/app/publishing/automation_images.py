@@ -13,6 +13,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+from . import identity
+
 _FONT_DIRS = [
     Path("/opt/harbor/backend/.fonts"),
     Path("/usr/share/fonts/opentype/noto"),
@@ -126,10 +128,12 @@ def generate_cover(
     width: int = 1200,
     height: int = 675,
     theme: str = "cnblogs",
-    badge: str = "badhope · 技术实战",
-    brand: str = "badhope · Harbor 发布工作台",
+    badge: str | None = None,
+    brand: str | None = None,
 ) -> Path:
     """Render a clean branded article cover and return its path."""
+    badge = badge or f"{identity.author()} · 技术实战"
+    brand = brand or f"{identity.author()} · Harbor 发布工作台"
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     palette = _palette(theme)
@@ -211,9 +215,10 @@ def generate_explainer_image(
     width: int = 1200,
     height: int = 640,
     theme: str = "cnblogs",
-    footer: str = "badhope · Harbor 技术实战",
+    footer: str | None = None,
 ) -> Path:
     """Render a numbered explainer/checklist image for article body use."""
+    footer = footer or f"{identity.author()} · Harbor 技术实战"
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     palette = _palette(theme)

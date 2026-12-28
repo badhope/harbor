@@ -353,3 +353,10 @@ def test_parse_action_response_salvages_malformed_json_strings():
     assert parsed["title"] == "容错标题"
     assert parsed["content_md"].startswith("## 正文")
     assert parsed["tags"] == ["Harbor", "容错"]
+
+
+def test_assist_parse_json_object_handles_prose_and_braces() -> None:
+    from app.publishing.assist import _parse_json_object
+
+    parsed = _parse_json_object('下面是结果：\n```json\n{"title":"标题 {x}","content_md":"正文 {a}","tags":["A"]}\n```\n多余的大括号 }')
+    assert parsed == {"title": "标题 {x}", "content_md": "正文 {a}", "tags": ["A"]}

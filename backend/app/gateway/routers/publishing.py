@@ -15,16 +15,18 @@ import os
 import re
 import tempfile
 from datetime import UTC, datetime
+from io import BytesIO
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import StreamingResponse
+from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.gateway.authz import require_permission
 from app.gateway.persistent_writes import run_drained_write
-from app.publishing import assist, assist_batches, assist_usage, automation_images, cnblogs, collab, daily, operations, registry, templates
+from app.publishing import assist, assist_batches, assist_usage, automation_images, cnblogs, collab, daily, identity, operations, registry, templates
 from app.publishing import profile as publishing_profile
 from app.publishing.adapters.base import PlatformError
 from app.publishing.store import (
@@ -49,6 +51,16 @@ from harbor.runtime.user_context import get_effective_user_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/publishing", tags=["publishing"])
+_PUBLISH_LOCKS: dict[str, asyncio.Lock] = {}
+
+
+def _publish_lock(user_id: str, draft_id: str) -> asyncio.Lock:
+    key = f"{user_id}:{draft_id}"
+    lock = _PUBLISH_LOCKS.get(key)
+    if lock is None:
+        lock = asyncio.Lock()
+        _PUBLISH_LOCKS[key] = lock
+    return lock
 
 MAX_MEDIA_BYTES = 10 * 1024 * 1024
 _ALLOWED_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
@@ -108,6 +120,15 @@ def _clean_platform_settings(value: dict[str, Any]) -> dict[str, str | bool]:
         if text:
             cleaned[key] = text
     return cleaned
+
+
+def _validate_image_content(content: bytes) -> None:
+    """Reject files whose bytes are not a decodable image, regardless of suffix."""
+    try:
+        with Image.open(BytesIO(content)) as image:
+            image.verify()
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="图片文件内容无效或已损坏") from exc
 
 
 def _now() -> str:
@@ -211,6 +232,88 @@ class WebhookTestRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     url: str | None = Field(default=None, max_length=500)
     enabled: bool | None = None
+
+
+class InboxItemResponse(BaseModel):
+    id: str
+    platform: str
+    platform_label: str
+    kind: str
+    title: str
+    content: str
+    url: str
+    status: Literal["unread", "read", "handled"]
+    reply_text: str
+    replied_at: str | None
+    received_at: str
+    source: str
+    created_at: str
+    updated_at: str
+
+
+class InboxListResponse(BaseModel):
+    items: list[InboxItemResponse]
+
+
+class InboxSyncResponse(BaseModel):
+    created: int
+    date: str | None
+    items: list[InboxItemResponse]
+
+
+class DistributionEntryResponse(BaseModel):
+    draft_id: str
+    platform: str
+    platform_label: str
+    title: str
+    is_root: bool
+    status: str
+    publication_url: str
+    publication_id: str | None
+    created_at: str | None
+
+
+class DistributionResponse(BaseModel):
+    root_draft_id: str
+    entries: list[DistributionEntryResponse]
+
+
+class TitleVariantResponse(BaseModel):
+    id: str
+    title: str
+    note: str
+    created_at: str
+
+
+class TitleVariantsResponse(BaseModel):
+    draft_id: str
+    current_title: str
+    variants: list[TitleVariantResponse]
+
+
+class ReviewEntryResponse(BaseModel):
+    id: str
+    decision: Literal["submitted", "approved", "changes_requested"]
+    note: str
+    created_at: str
+
+
+class ReviewResponse(BaseModel):
+    draft_id: str
+    status: Literal["none", "submitted", "approved", "changes_requested"]
+    entries: list[ReviewEntryResponse]
+
+
+class WebhookResponse(BaseModel):
+    enabled: bool
+    url: str
+
+
+class WebhookTestResponse(BaseModel):
+    ok: bool
+    status_code: int | None = None
+    error: str | None = None
+    skipped: bool | None = None
 
 
 class CoverGenerateRequest(BaseModel):
@@ -575,6 +678,7 @@ class MediaListResponse(BaseModel):
 
 class PublishRequest(BaseModel):
     strict: bool = True
+    force: bool = False
 
 
 class PlatformCredentialsRequest(BaseModel):
@@ -937,20 +1041,20 @@ async def export_operations_report(request: Request) -> Response:
     )
 
 
-@router.get("/inbox")
+@router.get("/inbox", response_model=InboxListResponse)
 @require_permission("publishing", "read")
-async def list_publishing_inbox(request: Request, platform: str | None = None, status: str | None = None) -> dict[str, Any]:
+async def list_publishing_inbox(request: Request, platform: str | None = None, status: str | None = None) -> InboxListResponse:
     items = await asyncio.to_thread(collab.list_inbox, _user_id(), platform=platform, status=status)
     return {"items": items}
 
 
-@router.post("/inbox/sync")
+@router.post("/inbox/sync", response_model=InboxSyncResponse)
 @require_permission("publishing", "write")
 async def sync_publishing_inbox(request: Request) -> dict[str, Any]:
     return await asyncio.to_thread(collab.sync_inbox, _user_id())
 
 
-@router.patch("/inbox/{item_id}")
+@router.patch("/inbox/{item_id}", response_model=InboxItemResponse)
 @require_permission("publishing", "write")
 async def update_publishing_inbox_item(request: Request, item_id: str, payload: InboxUpdateRequest) -> dict[str, Any]:
     try:
@@ -962,7 +1066,7 @@ async def update_publishing_inbox_item(request: Request, item_id: str, payload: 
     return item
 
 
-@router.get("/drafts/{draft_id}/distribution")
+@router.get("/drafts/{draft_id}/distribution", response_model=DistributionResponse)
 @require_permission("publishing", "read")
 async def get_publishing_distribution(request: Request, draft_id: str) -> dict[str, Any]:
     try:
@@ -971,7 +1075,7 @@ async def get_publishing_distribution(request: Request, draft_id: str) -> dict[s
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-@router.post("/drafts/{draft_id}/distribution")
+@router.post("/drafts/{draft_id}/distribution", response_model=DistributionResponse)
 @require_permission("publishing", "write")
 async def create_publishing_distribution(request: Request, draft_id: str, payload: DistributionCreateRequest) -> dict[str, Any]:
     try:
@@ -982,7 +1086,7 @@ async def create_publishing_distribution(request: Request, draft_id: str, payloa
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.get("/drafts/{draft_id}/title-variants")
+@router.get("/drafts/{draft_id}/title-variants", response_model=TitleVariantsResponse)
 @require_permission("publishing", "read")
 async def list_publishing_title_variants(request: Request, draft_id: str) -> dict[str, Any]:
     try:
@@ -991,7 +1095,7 @@ async def list_publishing_title_variants(request: Request, draft_id: str) -> dic
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-@router.post("/drafts/{draft_id}/title-variants", status_code=201)
+@router.post("/drafts/{draft_id}/title-variants", response_model=TitleVariantsResponse, status_code=201)
 @require_permission("publishing", "write")
 async def add_publishing_title_variant(request: Request, draft_id: str, payload: TitleVariantCreateRequest) -> dict[str, Any]:
     try:
@@ -1011,7 +1115,7 @@ async def delete_publishing_title_variant(request: Request, draft_id: str, varia
     return Response(status_code=204)
 
 
-@router.get("/drafts/{draft_id}/reviews")
+@router.get("/drafts/{draft_id}/reviews", response_model=ReviewResponse)
 @require_permission("publishing", "read")
 async def get_publishing_review(request: Request, draft_id: str) -> dict[str, Any]:
     try:
@@ -1020,7 +1124,7 @@ async def get_publishing_review(request: Request, draft_id: str) -> dict[str, An
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-@router.post("/drafts/{draft_id}/reviews", status_code=201)
+@router.post("/drafts/{draft_id}/reviews", response_model=ReviewResponse, status_code=201)
 @require_permission("publishing", "write")
 async def create_publishing_review(request: Request, draft_id: str, payload: ReviewCreateRequest) -> dict[str, Any]:
     try:
@@ -1031,13 +1135,13 @@ async def create_publishing_review(request: Request, draft_id: str, payload: Rev
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.get("/webhook")
+@router.get("/webhook", response_model=WebhookResponse)
 @require_permission("publishing", "read")
 async def get_publishing_webhook(request: Request) -> dict[str, Any]:
     return await asyncio.to_thread(collab.get_webhook, _user_id())
 
 
-@router.put("/webhook")
+@router.put("/webhook", response_model=WebhookResponse)
 @require_permission("publishing", "write")
 async def save_publishing_webhook(request: Request, payload: WebhookUpdateRequest) -> dict[str, Any]:
     try:
@@ -1046,7 +1150,7 @@ async def save_publishing_webhook(request: Request, payload: WebhookUpdateReques
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.post("/webhook/test")
+@router.post("/webhook/test", response_model=WebhookTestResponse)
 @require_permission("publishing", "write")
 async def test_publishing_webhook(request: Request, payload: WebhookTestRequest) -> dict[str, Any]:
     try:
@@ -1156,6 +1260,7 @@ async def delete_draft_record(request: Request, draft_id: str) -> Response:
         raise HTTPException(status_code=404, detail="稿件不存在") from exc
     if not deleted:
         raise HTTPException(status_code=404, detail="稿件不存在")
+    await asyncio.to_thread(collab.delete_draft_links, _user_id(), draft_id)
     return Response(status_code=204)
 
 
@@ -1254,34 +1359,55 @@ async def preflight_draft_record(
 async def publish_draft_record(
     request: Request,
     draft_id: str,
+    background_tasks: BackgroundTasks,
     payload: PublishRequest | None = None,
 ) -> PublicationResponse:
-    try:
-        draft = await asyncio.to_thread(get_draft, _user_id(), draft_id)
-    except ValueError as exc:
-        raise HTTPException(status_code=404, detail="稿件不存在") from exc
-    if draft is None:
-        raise HTTPException(status_code=404, detail="稿件不存在")
     strict = True if payload is None else payload.strict
-    adapter = _get_adapter_or_404(str(draft.get("platform") or "cnblogs"))
-    try:
-        result = await asyncio.to_thread(adapter.publish, draft, _user_id(), strict=strict)
-    except PlatformError as exc:
-        result = {
-            "ok": False,
-            "status": "failed",
-            "post_id": None,
-            "post_type": str(draft.get("type") or "article"),
-            "url": "",
-            "edit_url": "",
-            "draft": False,
-            "published": False,
-            "fields": {},
-            "uploaded_images": [],
-            "warnings": [],
-            "verification": None,
-            "error": str(exc),
-        }
+    force = bool(payload and payload.force)
+    async with _publish_lock(_user_id(), draft_id):
+        try:
+            draft = await asyncio.to_thread(get_draft, _user_id(), draft_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="稿件不存在") from exc
+        if draft is None:
+            raise HTTPException(status_code=404, detail="稿件不存在")
+        if not force:
+            revision = int(draft.get("revision") or 1)
+            previous = await asyncio.to_thread(list_publications, _user_id(), draft_id=draft_id, limit=20)
+            already = next(
+                (
+                    item
+                    for item in previous
+                    if item.get("status") in {"verified", "published"}
+                    and int(item.get("draft_revision") or 0) == revision
+                    and item.get("draft") is not True
+                ),
+                None,
+            )
+            if already is not None:
+                raise HTTPException(
+                    status_code=409,
+                    detail="当前版本已经发布过；如需再次发布，请确认后重试（force=true）",
+                )
+        adapter = _get_adapter_or_404(str(draft.get("platform") or "cnblogs"))
+        try:
+            result = await asyncio.to_thread(adapter.publish, draft, _user_id(), strict=strict)
+        except PlatformError as exc:
+            result = {
+                "ok": False,
+                "status": "failed",
+                "post_id": None,
+                "post_type": str(draft.get("type") or "article"),
+                "url": "",
+                "edit_url": "",
+                "draft": False,
+                "published": False,
+                "fields": {},
+                "uploaded_images": [],
+                "warnings": [],
+                "verification": None,
+                "error": str(exc),
+            }
     now = _now()
     record = {
         "draft_id": draft["id"],
@@ -1308,20 +1434,18 @@ async def publish_draft_record(
     }
     saved = await run_drained_write("Save publication record", create_publication, (), _user_id(), record)
     event = "publish_verified" if saved.get("status") == "verified" else "publish_failed" if saved.get("status") in {"failed", "verification_failed"} else "publish_completed"
-    asyncio.create_task(
-        asyncio.to_thread(
-            collab.send_webhook,
-            _user_id(),
-            event,
-            {
-                "draft_id": saved.get("draft_id"),
-                "title": saved.get("title"),
-                "platform": saved.get("platform"),
-                "status": saved.get("status"),
-                "url": saved.get("url"),
-                "error": saved.get("error"),
-            },
-        )
+    background_tasks.add_task(
+        collab.send_webhook,
+        _user_id(),
+        event,
+        {
+            "draft_id": saved.get("draft_id"),
+            "title": saved.get("title"),
+            "platform": saved.get("platform"),
+            "status": saved.get("status"),
+            "url": saved.get("url"),
+            "error": saved.get("error"),
+        },
     )
     return _publication_response(saved)
 
@@ -1338,9 +1462,9 @@ async def generate_cover_media(request: Request, payload: CoverGenerateRequest) 
         "juejin": "AGENT 落地实录",
     }[platform]
     brand = {
-        "cnblogs": "badhope · 博客园",
-        "csdn": "badhope · CSDN",
-        "juejin": "badhope · 掘金技术社区",
+        "cnblogs": f"{identity.author()} · 博客园",
+        "csdn": f"{identity.author()} · CSDN",
+        "juejin": f"{identity.author()} · 掘金技术社区",
     }[platform]
     fd, temp_name = tempfile.mkstemp(prefix="harbor-cover-", suffix=".png")
     os.close(fd)
@@ -1417,6 +1541,7 @@ async def upload_media_record(request: Request, file: UploadFile = File(...)) ->
         raise HTTPException(status_code=400, detail="图片文件为空")
     if len(content) > MAX_MEDIA_BYTES:
         raise HTTPException(status_code=413, detail="图片不能超过 10MB")
+    await asyncio.to_thread(_validate_image_content, content)
 
     fd, temp_name = tempfile.mkstemp(prefix="harbor-media-", suffix=suffix)
     try:

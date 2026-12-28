@@ -9,18 +9,16 @@ drafts never contend and no dashboard database migration is required.
 
 from __future__ import annotations
 
-import json
 import logging
-import os
 import re
-import tempfile
 import threading
 import uuid
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from harbor.config.paths import get_paths, make_safe_user_id
+
+from .jsonio import now_iso, read_json, write_json
 
 logger = logging.getLogger(__name__)
 
@@ -60,10 +58,6 @@ class DraftRevisionConflict(Exception):
     """Raised when an update was prepared against an older draft revision."""
 
 
-def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
-
-
 def _user_root(user_id: str) -> Path:
     safe_user_id = make_safe_user_id(user_id)
     return get_paths().user_dir(safe_user_id) / "publishing"
@@ -97,36 +91,12 @@ def _validate_id(record_id: str) -> str:
 
 
 def _read_json(path: Path) -> dict[str, Any] | None:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return None
-    except (OSError, ValueError):
-        logger.warning("Ignoring unreadable publishing record: %s", path)
-        return None
+    data = read_json(path, logger=logger)
     return data if isinstance(data, dict) else None
 
 
 def _write_json(path: Path, data: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
-    tmp_path = Path(tmp_name)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp_path, path)
-        try:
-            os.chmod(path, 0o600)
-        except OSError:
-            pass
-    finally:
-        try:
-            tmp_path.unlink()
-        except FileNotFoundError:
-            pass
+    write_json(path, data)
 
 
 def _draft_path(user_id: str, draft_id: str) -> Path:
@@ -156,7 +126,7 @@ def _snapshot_draft_version(user_id: str, draft: dict[str, Any]) -> None:
 
 
 def create_draft(user_id: str, fields: dict[str, Any]) -> dict[str, Any]:
-    now = _now()
+    now = now_iso()
     draft = {
         "id": uuid.uuid4().hex,
         **fields,
@@ -210,7 +180,7 @@ def update_draft(
             "id": current["id"],
             "revision": int(current_revision) + 1,
             "created_at": current["created_at"],
-            "updated_at": _now(),
+            "updated_at": now_iso(),
         }
         _write_json(path, updated)
         _snapshot_draft_version(user_id, updated)
@@ -272,7 +242,7 @@ def restore_draft_version(
             "id": current["id"],
             "revision": current_revision + 1,
             "created_at": current["created_at"],
-            "updated_at": _now(),
+            "updated_at": now_iso(),
         }
         _write_json(path, restored)
         _snapshot_draft_version(user_id, restored)
@@ -303,7 +273,7 @@ def delete_draft(user_id: str, draft_id: str) -> bool:
 def create_publication(user_id: str, record: dict[str, Any]) -> dict[str, Any]:
     publication = {
         "id": uuid.uuid4().hex,
-        "created_at": _now(),
+        "created_at": now_iso(),
         **record,
     }
     with _WRITE_LOCK:
@@ -347,7 +317,7 @@ def list_publications(user_id: str, *, draft_id: str | None = None, limit: int =
 def create_media(user_id: str, record: dict[str, Any]) -> dict[str, Any]:
     media = {
         "id": uuid.uuid4().hex,
-        "created_at": _now(),
+        "created_at": now_iso(),
         **record,
     }
     with _WRITE_LOCK:

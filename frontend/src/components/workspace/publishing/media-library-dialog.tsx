@@ -20,6 +20,7 @@ import {
   fetchPublishingMedia,
   uploadPublishingMedia,
 } from "@/core/publishing/api";
+import { formatDateTime as formatTime } from "@/core/publishing/format";
 import type { PublishingMedia } from "@/core/publishing/types";
 
 function formatBytes(bytes: number): string {
@@ -27,15 +28,6 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
-}
-
-function formatTime(value: string): string {
-  if (!value) return "";
-  try {
-    return new Date(value).toLocaleString();
-  } catch {
-    return value;
-  }
 }
 
 export function PublishingMediaLibraryDialog({

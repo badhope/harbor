@@ -26,14 +26,8 @@ import {
   fetchPublishingReview,
   fetchPublishingTitleVariants,
 } from "@/core/publishing/api";
+import { formatShortDateTime } from "@/core/publishing/format";
 import type { PublishingPlatform } from "@/core/publishing/types";
-
-function formatTime(value: string | null | undefined): string {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString(undefined, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
-}
 
 export function PublishingCollabDialog({
   open,
@@ -368,7 +362,7 @@ export function PublishingCollabDialog({
               {review.entries.slice(-5).reverse().map((entry) => (
                 <div key={entry.id} className="rounded-xl bg-[var(--harbor-bg)] px-3.5 py-2.5 text-[13px] leading-6">
                   <span className="font-medium text-[var(--harbor-ink)]">{reviewLabel(entry.decision)}</span>
-                  <span className="ml-2 text-[var(--harbor-muted-fg)]">{formatTime(entry.created_at)}</span>
+                  <span className="ml-2 text-[var(--harbor-muted-fg)]">{formatShortDateTime(entry.created_at)}</span>
                   {entry.note ? <p className="mt-0.5 text-[var(--harbor-text-soft)]">{entry.note}</p> : null}
                 </div>
               ))}

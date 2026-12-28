@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from . import identity
 from .adapters.browser_support import open_page
 from .store import publishing_user_root
 
@@ -156,7 +157,7 @@ python demo.py
 Python 3.10+，无第三方依赖。示例数据为演示构造，请按自己的数据库/服务替换。
 """
     (work / "README.md").write_text(readme, encoding="utf-8")
-    (work / "LICENSE").write_text("MIT License\n\nCopyright (c) 2026 badhope\n", encoding="utf-8")
+    (work / "LICENSE").write_text(f"MIT License\n\nCopyright (c) 2026 {identity.author()}\n", encoding="utf-8")
     proc = subprocess.run([sys.executable, str(script_path)], capture_output=True, text=True, timeout=20, cwd=str(work))
     if proc.returncode != 0:
         raise RuntimeError(f"资源包示例运行失败：{proc.stderr[:160]}")

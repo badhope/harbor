@@ -4,25 +4,21 @@ from __future__ import annotations
 
 import copy
 import hashlib
-import json
-import os
 import re
-import tempfile
 import threading
 import uuid
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 import httpx
 
-from .registry import platform_ids
+from .jsonio import now_iso, read_json, write_json
+from .net_guard import validate_outbound_url
+from .registry import PLATFORM_LABELS, platform_ids
 from .store import DRAFT_FIELD_KEYS, create_draft, get_draft, list_publications, publishing_user_root
 
 _LOCK = threading.RLock()
 _ID_RE = re.compile(r"^[0-9a-f]{32}$")
-PLATFORM_LABELS = {"cnblogs": "博客园", "csdn": "CSDN", "juejin": "稀土掘金", "metaweblog": "MetaWeblog"}
 ACTION_LABELS = {
     "signin": "签到",
     "follow_back": "回关",
@@ -40,26 +36,15 @@ ACTION_LABELS = {
 
 
 def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+    return now_iso()
 
 
 def _write_json(path: Path, data: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp_name = tempfile.mkstemp(prefix=".collab-", suffix=".tmp", dir=path.parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2)
-        Path(temp_name).replace(path)
-    except BaseException:
-        Path(temp_name).unlink(missing_ok=True)
-        raise
+    write_json(path, data)
 
 
 def _read(path: Path) -> dict[str, Any] | None:
-    try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        return None
+    value = read_json(path)
     return value if isinstance(value, dict) else None
 
 
@@ -107,9 +92,9 @@ def sync_inbox(user_id: str) -> dict[str, Any]:
     if not dates:
         return {"created": 0, "date": None, "items": list_inbox(user_id)}
     day = dates[0]
-    existing = _existing_inbox_keys(user_id)
     created = 0
     with _LOCK:
+        existing = _existing_inbox_keys(user_id)
         for platform in ("cnblogs", "csdn", "juejin", "metaweblog"):
             report = _read(engagement_dir / day / f"{platform}.json")
             if report is None:
@@ -423,12 +408,13 @@ def _validate_webhook_url(url: str, *, required: bool) -> str:
         if required:
             raise ValueError("请填写 Webhook 地址")
         return ""
-    if len(cleaned) > 500 or any(ch.isspace() for ch in cleaned):
-        raise ValueError("Webhook 地址无效")
-    parsed = urlparse(cleaned)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise ValueError("Webhook 地址只支持 http/https")
-    return cleaned
+    try:
+        return validate_outbound_url(cleaned, label="Webhook 地址")
+    except ValueError as exc:
+        # Keep the historical message for malformed URLs in Chinese UI/tests.
+        if "http/https" in str(exc):
+            raise ValueError("Webhook 地址只支持 http/https") from None
+        raise
 
 
 def save_webhook(user_id: str, *, enabled: bool, url: str) -> dict[str, Any]:
@@ -439,20 +425,65 @@ def save_webhook(user_id: str, *, enabled: bool, url: str) -> dict[str, Any]:
     return get_webhook(user_id)
 
 
-def send_webhook(user_id: str, event: str, payload: dict[str, Any]) -> dict[str, Any]:
-    config = get_webhook(user_id)
-    if not config["enabled"] or not config["url"]:
-        return {"ok": False, "skipped": True, "error": None}
+def _post_webhook(url: str, event: str, payload: dict[str, Any]) -> dict[str, Any]:
     body = {"event": event, "generated_at": _now(), "data": payload}
     try:
-        response = httpx.post(config["url"], json=body, timeout=5.0, follow_redirects=False)
+        response = httpx.post(url, json=body, timeout=5.0, follow_redirects=False)
         ok = 200 <= response.status_code < 300
         return {"ok": ok, "status_code": response.status_code, "error": None if ok else f"HTTP {response.status_code}"}
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "status_code": None, "error": str(exc)[:200]}
 
 
+def send_webhook(user_id: str, event: str, payload: dict[str, Any]) -> dict[str, Any]:
+    config = get_webhook(user_id)
+    if not config["enabled"] or not config["url"]:
+        return {"ok": False, "skipped": True, "error": None}
+    return _post_webhook(config["url"], event, payload)
+
+
 def test_webhook(user_id: str, *, url: str | None = None, enabled: bool | None = None) -> dict[str, Any]:
-    if url is not None or enabled is not None:
-        save_webhook(user_id, enabled=bool(enabled) if enabled is not None else get_webhook(user_id)["enabled"], url=url if url is not None else get_webhook(user_id)["url"])
-    return send_webhook(user_id, "test", {"message": "Harbor 发布模块 Webhook 测试"})
+    """Send a real test request without mutating saved settings.
+
+    Testing a URL should work before enabling notifications (and while the
+    saved switch is still off); ``enabled`` is accepted for API compatibility
+    but does not gate the test request.
+    """
+    del enabled
+    target = _validate_webhook_url(url, required=True) if url is not None else get_webhook(user_id)["url"]
+    if not target:
+        return {"ok": False, "skipped": True, "error": "请先填写 Webhook 地址"}
+    return _post_webhook(target, "test", {"message": "Harbor 发布模块 Webhook 测试"})
+
+
+def delete_draft_links(user_id: str, draft_id: str) -> None:
+    """Remove per-draft collaboration records and detach it from a distribution group."""
+    if not _ID_RE.fullmatch(draft_id):
+        return
+    with _LOCK:
+        _variant_path(user_id, draft_id).unlink(missing_ok=True)
+        _review_path(user_id, draft_id).unlink(missing_ok=True)
+        directory = _distribution_dir(user_id)
+        if not directory.is_dir():
+            return
+        for path in list(directory.glob("*.json")):
+            group = _read(path)
+            if group is None:
+                continue
+            entries = [entry for entry in group.get("entries", []) if isinstance(entry, dict)]
+            remaining = [entry for entry in entries if entry.get("draft_id") != draft_id]
+            if len(remaining) == len(entries):
+                continue
+            if not remaining:
+                path.unlink(missing_ok=True)
+                continue
+            root_id = str(group.get("root_draft_id") or path.stem)
+            if root_id == draft_id:
+                root_id = str(remaining[0].get("draft_id") or root_id)
+                group["root_draft_id"] = root_id
+            group["entries"] = remaining
+            group["updated_at"] = _now()
+            new_path = directory / f"{root_id}.json"
+            _write_json(new_path, group)
+            if new_path != path:
+                path.unlink(missing_ok=True)

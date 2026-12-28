@@ -103,16 +103,13 @@ def _strip_code_fence(text: str) -> str:
 
 
 def _parse_json_object(text: str) -> dict[str, Any] | None:
+    """Parse the first complete JSON object, tolerating prose or code fences around it."""
     cleaned = _strip_code_fence(text)
-    candidates = [cleaned]
-    start = cleaned.find("{")
-    end = cleaned.rfind("}")
-    if start != -1 and end > start:
-        candidates.append(cleaned[start : end + 1])
-    for candidate in candidates:
+    decoder = json.JSONDecoder()
+    for match in re.finditer(r"\{", cleaned):
         try:
-            parsed = json.loads(candidate)
-        except (TypeError, ValueError):
+            parsed, _ = decoder.raw_decode(cleaned, match.start())
+        except ValueError:
             continue
         if isinstance(parsed, dict):
             return parsed

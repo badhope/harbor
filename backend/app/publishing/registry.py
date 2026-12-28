@@ -14,6 +14,9 @@ _ADAPTERS: dict[str, PlatformAdapter] = {
 }
 
 
+PLATFORM_LABELS: dict[str, str] = {adapter.id: adapter.name for adapter in _ADAPTERS.values()}
+
+
 def list_adapters() -> list[PlatformAdapter]:
     return list(_ADAPTERS.values())
 

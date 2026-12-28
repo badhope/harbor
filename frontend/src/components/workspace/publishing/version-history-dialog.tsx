@@ -19,18 +19,10 @@ import {
   fetchPublishingDraftVersion,
   fetchPublishingDraftVersions,
 } from "@/core/publishing/api";
+import { formatDateTime as formatTime } from "@/core/publishing/format";
 import type { PublishingDraftVersionSummary } from "@/core/publishing/types";
 
 const EMPTY_VERSIONS: PublishingDraftVersionSummary[] = [];
-
-function formatTime(value: string): string {
-  if (!value) return "";
-  try {
-    return new Date(value).toLocaleString();
-  } catch {
-    return value;
-  }
-}
 
 export function PublishingVersionHistoryDialog({
   draftId,

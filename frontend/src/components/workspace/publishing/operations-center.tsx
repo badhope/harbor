@@ -19,6 +19,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/core/i18n/hooks";
+import { formatShortDateTime } from "@/core/publishing/format";
 import type {
   PublishingAccount,
   PublishingOperations,
@@ -64,18 +65,6 @@ function statusKind(status: string): StatusKind {
 function formatNumber(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "—";
   return new Intl.NumberFormat().format(Math.round(value));
-}
-
-function formatTime(value: string | null | undefined): string {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString(undefined, {
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 function StatusPill({
@@ -412,7 +401,7 @@ function AutomationBlock({ operations }: { operations: PublishingOperations }) {
                 <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--harbor-muted-fg)]">
                   <span className="font-semibold text-[var(--harbor-ink)]">{run.platform_label}</span>
                   <span>{run.kind_label}</span>
-                  <span>{formatTime(run.updated_at ?? run.date)}</span>
+                  <span>{formatShortDateTime(run.updated_at ?? run.date)}</span>
                 </div>
                 <StatusPill status={run.status} label={statusLabel(run.status, pt)} />
               </div>
@@ -503,7 +492,7 @@ export function PublishingOperationsCenter({
           </p>
           {operations?.generated_at ? (
             <p className="mt-2 text-[13px] text-[var(--harbor-muted-fg)]">
-              {pt.operationsUpdatedAt(formatTime(operations.generated_at))}
+              {pt.operationsUpdatedAt(formatShortDateTime(operations.generated_at))}
             </p>
           ) : null}
         </div>
@@ -676,9 +665,9 @@ export function PublishingOperationsCenter({
                     </div>
                     <p className="mt-2 text-[13px] leading-6 text-[var(--harbor-muted-fg)]">
                       {task.next_run_at
-                        ? pt.operationsNextRun(formatTime(task.next_run_at))
+                        ? pt.operationsNextRun(formatShortDateTime(task.next_run_at))
                         : task.last_run_at
-                          ? pt.operationsLastRun(formatTime(task.last_run_at))
+                          ? pt.operationsLastRun(formatShortDateTime(task.last_run_at))
                           : pt.operationsNoNextRun}
                     </p>
                     {task.last_error ? (
@@ -772,7 +761,7 @@ export function PublishingOperationsCenter({
                         </p>
                         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[var(--harbor-muted-fg)]">
                           <span>{item.platform_label}</span>
-                          <span>{formatTime(item.publish_at)}</span>
+                          <span>{formatShortDateTime(item.publish_at)}</span>
                         </p>
                       </div>
                       <StatusPill status={item.status} label={statusLabel(item.status, pt)} />

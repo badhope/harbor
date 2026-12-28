@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import re
 import tempfile
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from harbor.community.cnblogs.runner import run_cnblogs_command
+
+from .jsonio import now_iso as _now
 
 _PLATFORM_ID = "cnblogs"
 _PLATFORM_NAME = "博客园"
@@ -17,29 +19,11 @@ _HOST_PATH_RE = re.compile(r"(?:/(?:home|opt|root|tmp|var|srv|Users)/[^\s:：\"'
 _SESSION_MISSING_MARKERS = ("未找到", "不存在", "No such file", "没有找到", "not found")
 
 
-def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
-
-
 def _redact(message: str) -> str:
     cleaned = (message or "").strip()
     if cleaned.startswith("error: "):
         cleaned = cleaned[7:].strip()
     return _HOST_PATH_RE.sub("<服务器路径>", cleaned)
-
-
-def platform_catalog() -> list[dict[str, Any]]:
-    """Return the platforms that are actually implemented in this build."""
-    return [
-        {
-            "id": _PLATFORM_ID,
-            "name": _PLATFORM_NAME,
-            "description": "通过博客园后台接口发布文章/随笔，支持完整字段、博客园图床与发布后复检。",
-            "capabilities": ["draft", "publish", "verify", "image_upload"],
-            "default_post_type": "article",
-            "account_mode": "browser_session",
-        }
-    ]
 
 
 def check_account() -> dict[str, Any]:

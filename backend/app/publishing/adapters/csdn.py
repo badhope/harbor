@@ -9,9 +9,7 @@ as applied, then open the public page and verify title/body/state.
 
 from __future__ import annotations
 
-import ipaddress
 import re
-import socket
 import tempfile
 import time
 from datetime import UTC, datetime, timedelta
@@ -29,6 +27,30 @@ from app.publishing.adapters.browser_support import (
     open_page,
     safe_error,
     session_configured,
+)
+from app.publishing.adapters.utils import (
+    CAPTCHA_HINTS as _CAPTCHA_HINTS,
+)
+from app.publishing.adapters.utils import (
+    cookie_value as _cookie_value,
+)
+from app.publishing.adapters.utils import (
+    failure_result as _failure,
+)
+from app.publishing.adapters.utils import (
+    key_fragments as _key_fragments,
+)
+from app.publishing.adapters.utils import (
+    norm as _norm,
+)
+from app.publishing.adapters.utils import (
+    now_utc as _now,
+)
+from app.publishing.adapters.utils import (
+    public_host as _public_host,
+)
+from app.publishing.adapters.utils import (
+    text_list as _text_list,
 )
 
 _PLATFORM_ID = "csdn"
@@ -64,83 +86,6 @@ _TEMPLATE_LABELS = {
     "mogrow": "墨衍模板",
 }
 _PUBLISH_MODES = {"publish": "立即发布", "draft": "保存为草稿", "scheduled": "定时发布"}
-_CAPTCHA_HINTS = ("验证码", "滑动验证", "安全验证", "人机验证", "请完成验证")
-_FORBIDDEN_REPO_HOSTS = ("raw.githubusercontent.com", "gist.githubusercontent.com")
-
-
-def _now() -> str:
-    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-
-
-def _cookie_value(cookies: list[dict[str, Any]], name: str) -> str:
-    for cookie in cookies:
-        if cookie.get("name") == name and cookie.get("value"):
-            return str(cookie["value"])
-    return ""
-
-
-def _text_list(value: Any) -> list[str]:
-    if isinstance(value, str):
-        return [item.strip() for item in re.split(r"[,，\n]", value) if item.strip()]
-    if isinstance(value, list):
-        return [str(item).strip() for item in value if str(item).strip()]
-    return []
-
-
-def _norm(text: str) -> str:
-    return re.sub(r"[\s*_`#>~|\[\]()!\-]+", "", text or "")
-
-
-def _key_fragments(markdown: str, limit: int = 3) -> list[str]:
-    lines: list[tuple[str, int]] = []
-    for index, raw in enumerate((markdown or "").splitlines()):
-        line = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", raw)
-        line = re.sub(r"(?<!!)\[([^\]]*)\]\([^)]*\)", r"\1", line)
-        flat = _norm(line)
-        if len(flat) >= 6:
-            lines.append((flat, index))
-    ordered = sorted(lines, key=lambda item: (-len(item[0]), item[1]))
-    out: list[str] = []
-    for flat, _ in ordered:
-        if flat not in out:
-            out.append(flat)
-        if len(out) >= limit:
-            break
-    return out
-
-
-def _failure(draft: dict[str, Any], message: str) -> dict[str, Any]:
-    return {
-        "ok": False,
-        "status": "failed",
-        "post_id": None,
-        "post_type": str(draft.get("type") or "article"),
-        "url": "",
-        "edit_url": "",
-        "draft": False,
-        "published": False,
-        "fields": {},
-        "uploaded_images": [],
-        "warnings": [],
-        "verification": None,
-        "error": message or "发布失败",
-    }
-
-
-def _public_host(url: str) -> bool:
-    try:
-        host = httpx.URL(url).host
-        if not host:
-            return False
-        for info in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM):
-            ip = ipaddress.ip_address(info[4][0])
-            if not ip.is_global:
-                return False
-        return True
-    except Exception:  # noqa: BLE001
-        return False
-
-
 def _download_cover(url: str, directory: Path) -> Path | None:
     if not _public_host(url):
         return None
