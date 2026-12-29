@@ -18,6 +18,7 @@ import json
 import logging
 import re
 import threading
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -549,7 +550,7 @@ def _csdn_coupon(page: Any, user_id: str) -> dict[str, Any]:
     if not use.count():
         return {"status": "no_available_coupon"}
     use.click(timeout=4000)
-    page.wait_for_timeout(1800)
+    page.wait_for_timeout(2600)
     # Find the visible coupon modal that actually contains the article picker and confirm button.
     try:
         pubs = list_publications(user_id, limit=20)
@@ -558,18 +559,29 @@ def _csdn_coupon(page: Any, user_id: str) -> dict[str, Any]:
     titles = [str(p.get("title") or "") for p in pubs if p.get("title")]
     dialogs = page.locator("[role=dialog]")
     chosen = None
-    for index in range(dialogs.count()):
-        dialog = dialogs.nth(index)
-        try:
-            if dialog.is_visible() and "确定" in (dialog.inner_text() or "") and ("作品" in (dialog.inner_text() or "") or len(titles) > 0):
-                chosen = dialog
-                break
-        except Exception:  # noqa: BLE001
-            continue
+    deadline = time.time() + 4.0
+    while chosen is None and time.time() < deadline:
+        for index in range(dialogs.count()):
+            dialog = dialogs.nth(index)
+            try:
+                text = dialog.inner_text() or ""
+                if dialog.is_visible() and "确定" in text and ("作品" in text or len(titles) > 0):
+                    chosen = dialog
+                    break
+            except Exception:  # noqa: BLE001
+                continue
+        if chosen is None:
+            page.wait_for_timeout(350)
     if chosen is None:
         return {"status": "dialog_not_found"}
     selected = False
+    title_candidates: list[str] = []
     for title in titles[:8]:
+        title_candidates.append(title)
+        head = title.split("：", 1)[0].strip()
+        if head and head != title and len(head) >= 4:
+            title_candidates.append(head)
+    for title in title_candidates:
         loc = chosen.get_by_text(title, exact=False).first
         if loc.count():
             try:
