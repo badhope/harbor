@@ -17,3 +17,9 @@
 | 2026-12-30 | social-auto-upload | P1：多账号会话隔离、发布结果独立快照；P2：适配器按职责拆分 | 待做 | — |
 
 > 状态只认已提交并验证的改动；“看懂了”不记为完成。每个落地项完成后同步更新本表与对应 `gap.md`。
+## 第二轮部署与验收（2026-12-30）
+
+- 提交：`7b12d6282 feat(publishing): batch distribution publish, calendar and session identity`，已推送 GitHub / Gitee / GitCode 三端。
+- 测试：发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py` → **98 passed**；`ruff check` 通过；前端 `tsc --noEmit`、改动文件 ESLint、`next build` 通过。
+- 部署：`/opt/harbor` 已快进到 `7b12d62`，服务器已重建前端并重启 `harbor`；`/health` 返回 healthy，`https://harbor.badhope.top/health` 200。
+- 线上验收：`GET /api/publishing/calendar?month=2026-12` 返回合并事件；未确认批量发布返回 400「批量发布需要明确确认（confirm=true）」；`/workspace/publishing` 页面 200。
