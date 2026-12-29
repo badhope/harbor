@@ -846,6 +846,24 @@ class JuejinAdapter(PlatformAdapter):
                                 article_id = candidate
                                 break
                         body_text = self._panel_text(page)
+                        # 2026-12 builds return an empty 200 body for
+                        # /article/publish and redirect to /published instead
+                        # of /post/<id>; the draft detail endpoint still holds
+                        # the real article_id created alongside the draft.
+                        if "/published" in current_url or "发布成功" in body_text:
+                            try:
+                                detail = self._api_post_in_page(
+                                    page,
+                                    f"{_API}/content_api/v1/article_draft/detail?aid={_AID}&spider=0",
+                                    {"draft_id": draft_id},
+                                )
+                                article_draft = ((detail.get("data") or {}).get("article_draft") or {})
+                                candidate = str(article_draft.get("article_id") or "")
+                                if candidate and candidate != "0":
+                                    article_id = candidate
+                                    break
+                            except Exception:  # noqa: BLE001 - retry on next poll
+                                pass
                         if any(hint in body_text for hint in _CAPTCHA_HINTS):
                             captcha = True
                             break
