@@ -66,6 +66,8 @@ dependencies = [
     "tzdata>=2025.1",
     "ruamel.yaml>=0.18",
     "rapidfuzz>=3.0",
+    "trafilatura>=2.0",
+    "defusedxml>=0.7.1",
 ]
 
 [project.scripts]

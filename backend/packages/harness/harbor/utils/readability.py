@@ -202,6 +202,40 @@ class _DestinationRewriter(HTMLParser):
         return "".join(parts)
 
 
+def _extract_with_trafilatura(html: str, url: str | None) -> tuple[str, str | None] | None:
+    """Third fallback for pages Readability.js/readabilipy reduce to no content."""
+    try:
+        import trafilatura
+    except ImportError:
+        return None
+    try:
+        extracted = trafilatura.extract(
+            html,
+            url=url,
+            output_format="html",
+            include_links=True,
+            include_images=True,
+            include_tables=True,
+        )
+    except Exception:
+        logger.warning("Trafilatura extraction failed; keeping empty-content placeholder", exc_info=True)
+        return None
+    if not extracted or not str(extracted).strip():
+        return None
+    soup = BeautifulSoup(str(extracted), "html.parser")
+    body = soup.body
+    content = body.decode_contents() if body is not None else str(extracted)
+    if not content.strip():
+        return None
+    title: str | None = None
+    try:
+        metadata = trafilatura.extract_metadata(html, default_url=url)
+        title = getattr(metadata, "title", None)
+    except Exception:
+        logger.debug("Trafilatura metadata extraction failed", exc_info=True)
+    return content, title
+
+
 class ReadabilityExtractor:
     def extract_article(self, html: str, *, url: str | None = None) -> Article:
         global _readability_js_launch_failed
@@ -235,7 +269,14 @@ class ReadabilityExtractor:
                 # readabilipy + bs4>=4.13 can raise IndexError when stripping empty SPA shells leaves an empty tree.
                 article = {}
 
+        title = article.get("title")
         html_content = article.get("content")
+        if not html_content or not str(html_content).strip():
+            fallback = _extract_with_trafilatura(html, url)
+            if fallback is not None:
+                html_content, fallback_title = fallback
+                if not title or not str(title).strip():
+                    title = fallback_title
         if not html_content or not str(html_content).strip():
             html_content = "No content could be extracted from this page"
 
@@ -246,7 +287,6 @@ class ReadabilityExtractor:
             body = BeautifulSoup(html, "html5lib").body
             html_content = body.decode_contents() if body is not None else html
 
-        title = article.get("title")
         if not title or not str(title).strip():
             title = "Untitled"
 

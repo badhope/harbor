@@ -200,3 +200,36 @@ def test_article_to_message_with_images():
     art_rel = Article("Test Relative Image", '<img src="/assets/pic.png">', url="https://example.com/base/")
     msg_rel = art_rel.to_message()
     assert any(block.get("type") == "image_url" and block["image_url"]["url"] == "https://example.com/assets/pic.png" for block in msg_rel)
+
+
+def test_extract_article_falls_back_to_trafilatura_when_readabilipy_is_empty(monkeypatch):
+    def _empty(_html: str, use_readability: bool = False):
+        return {"title": "", "content": ""}
+
+    monkeypatch.setattr("harbor.utils.readability.simple_json_from_html_string", _empty)
+    html = (
+        "<html><head><title>Guide</title></head><body><article>"
+        "<h1>Guide</h1>"
+        "<p>This is a long article body about testing fallback extraction with enough text "
+        "to be considered content by the extractor. It has "
+        '<a href="https://example.com/next">Next</a>.</p>'
+        "<p>Second paragraph with more details and useful information for the reader.</p>"
+        "</article></body></html>"
+    )
+
+    article = ReadabilityExtractor().extract_article(html, url="https://example.com/current")
+
+    assert article.title == "Guide"
+    assert "[Next](https://example.com/next)" in article.to_markdown()
+
+
+def test_extract_article_keeps_placeholder_when_trafilatura_finds_nothing(monkeypatch):
+    monkeypatch.setattr(
+        "harbor.utils.readability.simple_json_from_html_string",
+        lambda _html, use_readability=False: {"title": "", "content": ""},
+    )
+    monkeypatch.setattr("harbor.utils.readability._extract_with_trafilatura", lambda *_args, **_kwargs: None)
+
+    article = ReadabilityExtractor().extract_article("<html><body></body></html>")
+
+    assert "No content could be extracted from this page" in article.html_content
