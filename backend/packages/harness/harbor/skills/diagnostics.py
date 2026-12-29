@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 import yaml
+from ruamel.yaml.error import YAMLError as RuamelYAMLError
 
 
 @dataclass(frozen=True)
@@ -16,7 +17,7 @@ class SkillLoadDiagnostic:
     column: int | None = None
 
 
-def yaml_load_diagnostic(package: str, exc: yaml.YAMLError, source: str, line_offset: int) -> SkillLoadDiagnostic:
+def yaml_load_diagnostic(package: str, exc: yaml.YAMLError | RuamelYAMLError | ValueError, source: str, line_offset: int) -> SkillLoadDiagnostic:
     """Project parser details into stable codes without serializing the exception."""
     mark = getattr(exc, "problem_mark", None)
     hint = None

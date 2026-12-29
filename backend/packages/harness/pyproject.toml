@@ -64,6 +64,7 @@ dependencies = [
     # wheel when the image has none (stripped containers, Windows without
     # tzdata), keeping the HARBOR_DATE_TIMEZONE knob portable.
     "tzdata>=2025.1",
+    "ruamel.yaml>=0.18",
 ]
 
 [project.scripts]

@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 
 import yaml
+from ruamel.yaml.error import YAMLError as RuamelYAMLError
 
 from harbor.utils.host_paths import extended_length_path
 
@@ -81,7 +82,7 @@ def _split_portable_allowed_tools(raw: str, skill_file: Path) -> list[str]:
     return tokens
 
 
-def _format_yaml_error(skill_file: Path, exc: yaml.YAMLError, source: str) -> str:
+def _format_yaml_error(skill_file: Path, exc: yaml.YAMLError | RuamelYAMLError | ValueError, source: str) -> str:
     """Render a developer-friendly explanation of a YAML front-matter error."""
 
     lines = [f"Invalid YAML front-matter in {skill_file}: {exc}"]
@@ -239,7 +240,7 @@ def parse_skill_file(skill_file: Path, category: SkillCategory, relative_path: P
         front_matter_text = front_matter_match.group(1)
         try:
             metadata = load_skill_frontmatter(front_matter_text)
-        except yaml.YAMLError as exc:
+        except (yaml.YAMLError, RuamelYAMLError, ValueError) as exc:
             if diagnostics is not None:
                 diagnostics.append(yaml_load_diagnostic((relative_path or Path(skill_file.parent.name)).as_posix(), exc, front_matter_text, content.count("\n", 0, front_matter_match.start(1))))
             logger.error("%s", _format_yaml_error(skill_file, exc, front_matter_text))
