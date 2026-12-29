@@ -552,6 +552,16 @@ async def generate_assist(user_id: str, payload: dict[str, Any]) -> dict[str, An
             last_error = "模型返回内容为空或格式不符合要求"
             logger.warning("Publishing assist candidate %s returned invalid output", name)
             continue
+        if action_typed == "draft":
+            from .automation_style import content_completeness_issues
+
+            draft_content = str(parsed.get("content_md") or "")
+            issues = content_completeness_issues(draft_content)
+            if issues:
+                failed_models.append(name)
+                last_error = "模型返回草稿不完整：" + "；".join(issues[:3])
+                logger.warning("Publishing assist candidate %s returned incomplete draft: %s", name, last_error)
+                continue
         result = _result_from_parsed(action_typed, payload, parsed, profile, name, last_label, attempts)
         await asyncio.to_thread(
             assist_usage.record_generation,
