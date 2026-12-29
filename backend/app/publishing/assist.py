@@ -17,6 +17,7 @@ from collections.abc import AsyncIterator
 from typing import Any, Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.utils.json import parse_partial_json
 
 from harbor.config.app_config import get_app_config
 from harbor.models import create_chat_model
@@ -359,77 +360,51 @@ async def _stream_candidate(
                 pass
 
 
-def _extract_partial_json_string(raw: str, key: str) -> str:
-    """Extract a decoded JSON string value as far as it has streamed in."""
-    match = re.search(r'"' + re.escape(key) + r'"\s*:\s*"', raw)
-    if not match:
-        return ""
-    index = match.end()
-    length = len(raw)
-    out: list[str] = []
-    simple_escapes = {'"': '"', "\\": "\\", "/": "/", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t"}
-    while index < length:
-        char = raw[index]
-        if char == '"':
-            break
-        if char == "\\":
-            if index + 1 >= length:
-                break
-            escape = raw[index + 1]
-            if escape == "u":
-                if index + 6 > length:
-                    break
-                hex_digits = raw[index + 2 : index + 6]
-                if not re.fullmatch(r"[0-9a-fA-F]{4}", hex_digits):
-                    break
-                out.append(chr(int(hex_digits, 16)))
-                index += 6
-                continue
-            out.append(simple_escapes.get(escape, escape))
-            index += 2
+def _parse_partial_object(raw: str) -> dict[str, Any] | None:
+    """Parse the first object (even truncated) with LangChain's battle-tested repairer."""
+    cleaned = _strip_code_fence(str(raw or ""))
+    for match in re.finditer(r"\{", cleaned):
+        try:
+            parsed = parse_partial_json(cleaned[match.start() :])
+        except (TypeError, ValueError):
             continue
-        out.append(char)
-        index += 1
-    return "".join(out)
+        if isinstance(parsed, dict):
+            return parsed
+    return None
+
+
+def _extract_partial_json_string(raw: str, key: str) -> str:
+    """Extract a string field from a streaming/truncated JSON response."""
+    parsed = _parse_partial_object(raw)
+    value = parsed.get(key) if isinstance(parsed, dict) else None
+    return value if isinstance(value, str) else ""
 
 
 def _extract_json_string_array(raw: str, key: str) -> list[str]:
-    match = re.search(r'"' + re.escape(key) + r'"\s*:\s*\[(.*?)(?:\]|$)', raw, re.DOTALL)
-    if not match:
+    parsed = _parse_partial_object(raw)
+    value = parsed.get(key) if isinstance(parsed, dict) else None
+    if not isinstance(value, list):
         return []
-    body = match.group(1)
-    items: list[str] = []
-    for quoted in re.finditer(r'"((?:[^"\\]|\\.)*)"', body):
-        try:
-            value = json.loads('"' + quoted.group(1) + '"')
-        except (TypeError, ValueError):
-            value = quoted.group(1)
-        if isinstance(value, str) and value.strip():
-            items.append(value.strip())
-    return items
+    return [item.strip() for item in value if isinstance(item, str) and item.strip()]
 
 
 def _salvage_action_fields(text: str, action: AssistAction) -> dict[str, Any] | None:
-    """Recover fields from a slightly malformed JSON response.
-
-    Models occasionally emit unescaped newlines or get cut off inside a JSON
-    string. Extracting the fields we requested keeps the fallback chain from
-    discarding an otherwise usable article.
-    """
+    """Recover fields from slightly malformed or truncated model JSON."""
+    parsed = _parse_partial_object(text)
+    if parsed is None:
+        return None
     if action == "draft":
-        content_md = _extract_partial_json_string(text, "content_md")
-        if not content_md.strip():
+        content_md = parsed.get("content_md")
+        if not isinstance(content_md, str) or not content_md.strip():
             return None
-        title = _extract_partial_json_string(text, "title")
-        summary = _extract_partial_json_string(text, "summary")
         return {
-            "title": title,
-            "summary": summary,
+            "title": parsed.get("title") if isinstance(parsed.get("title"), str) else "",
+            "summary": parsed.get("summary") if isinstance(parsed.get("summary"), str) else "",
             "content_md": content_md,
             "tags": _extract_json_string_array(text, "tags"),
         }
-    title = _extract_partial_json_string(text, "title")
-    summary = _extract_partial_json_string(text, "summary")
+    title = parsed.get("title") if isinstance(parsed.get("title"), str) else ""
+    summary = parsed.get("summary") if isinstance(parsed.get("summary"), str) else ""
     tags = _extract_json_string_array(text, "tags")
     if not (title or summary or tags):
         return None

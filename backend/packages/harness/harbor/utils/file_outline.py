@@ -10,6 +10,8 @@ import logging
 import re
 from pathlib import Path
 
+from markdown_it import MarkdownIt
+
 from harbor.uploads.companions import resolve_companion
 
 logger = logging.getLogger(__name__)
@@ -42,30 +44,6 @@ _OUTLINE_PREVIEW_LINES = 5
 _OUTLINE_TITLE_MAX_CHARS = 200
 _OUTLINE_PREVIEW_MAX_CHARS = 2000
 _TRUNCATION_MARKER = "… (truncated)"
-
-# Root-level Markdown fences allow up to three leading spaces. The rest of
-# the line is an info string when opening, or whitespace only when closing.
-_CODE_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
-
-# HTML comment blocks end on the first line containing -->.
-_HTML_COMMENT_START_RE = re.compile(r"^ {0,3}<!--")
-
-# ATX headings require 1-6 hashes and a space/tab separator (or end of line).
-# Match the original indentation so indented code cannot become a heading.
-_ATX_HEADING_RE = re.compile(r"^ {0,3}#{1,6}(?:[ \t]+(.*))?$")
-
-# Root-level indented code starts at four columns, including
-# a tab after up to three spaces. Do not strip it into a heading.
-_INDENTED_CODE_RE = re.compile(r"^( {4}| {0,3}\t)")
-
-
-def _strip_atx_closing_hashes(raw: str) -> str:
-    """Remove a whitespace-separated terminal hash run in linear time."""
-    trimmed = raw.rstrip(" \t")
-    prefix = trimmed.rstrip("#")
-    if len(prefix) < len(trimmed) and (not prefix or prefix[-1] in " \t"):
-        return prefix.rstrip(" \t")
-    return trimmed
 
 
 def _clean_bold_title(raw: str) -> str:
@@ -129,67 +107,45 @@ def extract_outline(md_path: Path) -> list[dict]:
         Returns an empty list if the file cannot be read or has no headings.
     """
     outline: list[dict] = []
-    fence_char = ""
-    fence_length = 0
-    in_html_comment = False
+
+    def append_heading(title: str, line: int) -> bool:
+        outline.append({"title": _truncate_outline_text(title, _OUTLINE_TITLE_MAX_CHARS), "line": line})
+        if len(outline) > MAX_OUTLINE_ENTRIES:
+            outline.pop()
+            outline.append({"truncated": True})
+            return True
+        return False
+
     try:
-        with md_path.open(encoding="utf-8-sig") as f:
-            for lineno, line in enumerate(f, 1):
-                if in_html_comment:
-                    in_html_comment = "-->" not in line
-                    continue
-
-                fence = _CODE_FENCE_RE.match(line.rstrip("\r\n"))
-                if fence_char:
-                    if fence:
-                        marker, suffix = fence.groups()
-                        if marker[0] == fence_char and len(marker) >= fence_length and not suffix.strip(" \t"):
-                            fence_char = ""
-                    continue
-                if _HTML_COMMENT_START_RE.match(line):
-                    in_html_comment = "-->" not in line
-                    continue
-                if fence:
-                    marker, info = fence.groups()
-                    # Backtick info strings cannot contain backticks; tilde
-                    # info strings have no such restriction.
-                    if marker[0] == "~" or "`" not in info:
-                        fence_char = marker[0]
-                        fence_length = len(marker)
-                        continue
-
-                if _INDENTED_CODE_RE.match(line):
-                    continue
-
-                stripped = line.strip()
-                if not stripped:
-                    continue
-
-                # Style 1: standard Markdown heading
-                if m := _ATX_HEADING_RE.fullmatch(line.rstrip("\r\n")):
-                    title = _clean_bold_title(_strip_atx_closing_hashes(m.group(1) or "").strip())
-                    if title:
-                        outline.append({"title": _truncate_outline_text(title, _OUTLINE_TITLE_MAX_CHARS), "line": lineno})
-
-                # Style 2: single bold block with SEC structural keyword
-                elif m := _BOLD_HEADING_RE.match(stripped):
-                    title = m.group(1).strip()
-                    if title:
-                        outline.append({"title": _truncate_outline_text(title, _OUTLINE_TITLE_MAX_CHARS), "line": lineno})
-
-                # Style 3: split-bold heading — **<num>** **<title>**
-                # Regex enforces max 4 blocks and rejects numeric columns after the number.
-                elif _SPLIT_BOLD_HEADING_RE.match(stripped):
-                    title = " ".join(re.findall(r"\*\*([^*]+)\*\*", stripped))
-                    if title:
-                        outline.append({"title": _truncate_outline_text(title, _OUTLINE_TITLE_MAX_CHARS), "line": lineno})
-
-                if len(outline) > MAX_OUTLINE_ENTRIES:
-                    outline.pop()
-                    outline.append({"truncated": True})
-                    break
+        source = md_path.read_text(encoding="utf-8-sig")
+        parser = MarkdownIt("commonmark")
+        tokens = parser.parse(source)
     except Exception:
         return []
+
+    for index, token in enumerate(tokens):
+        if token.type == "heading_open":
+            inline = tokens[index + 1] if index + 1 < len(tokens) else None
+            if inline is None or inline.type != "inline" or not token.map:
+                continue
+            raw_title = _clean_bold_title(inline.content.strip())
+            if raw_title and append_heading(raw_title, int(token.map[0]) + 1):
+                break
+        elif token.type == "paragraph_open" and token.map:
+            inline = tokens[index + 1] if index + 1 < len(tokens) else None
+            if inline is None or inline.type != "inline":
+                continue
+            for offset, raw_line in enumerate(inline.content.splitlines()):
+                stripped = raw_line.strip()
+                title = ""
+                if m := _BOLD_HEADING_RE.match(stripped):
+                    title = m.group(1).strip()
+                elif _SPLIT_BOLD_HEADING_RE.match(stripped):
+                    title = " ".join(re.findall(r"\*\*([^*]+)\*\*", stripped))
+                if title and append_heading(title, int(token.map[0]) + offset + 1):
+                    break
+            if outline and outline[-1].get("truncated"):
+                break
 
     return outline
 
