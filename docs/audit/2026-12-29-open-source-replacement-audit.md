@@ -14,6 +14,7 @@
 | `app/publishing/adapters/browser_support.py` | 发布域 `http_client` 无重试，平台 429/5xx/连接抖动直接失败 | `httpx-retries`：仅 GET/HEAD 重试 2 次，覆盖 429/502/503/504，尊重 Retry-After 并封顶 2s；POST 发布写操作不重试 | 新增 GET 重试 / POST 不重试测试；`test_publishing_platforms.py` **13 passed** |
 | `packages/harness/harbor/tools/builtins/tool_search.py`、`skills/catalog.py` | 工具/技能关键词无精确命中时直接返回空，模型拼写偏差会找不到工具 | `rapidfuzz`：仅在精确/意图匹配全空时做有界模糊回退（阈值 70、最多 5 条、仍受原查询长度上限约束），不改变已有精确/正则排序 | 现有 102 项搜索测试通过，新增拼写容错/无关查询不误召回测试；目标测试合计 **227 passed** |
 | `packages/harness/harbor/utils/readability.py` | Readability.js/readabilipy 抽取为空时直接返回“No content could be extracted”占位文案 | `trafilatura`：仅在前两者抽取为空时做第三层 fallback，保留链接/图片/表格并补标题元数据；返回的 `<body>` 片段解包后再进入现有 Markdown 转换 | 新增空内容 fallback 与无结果占位测试；`test_readability.py` **10 passed**；默认路径不变 |
+| `frontend/src/core/messages/human-input.ts` | 手写多层 `if`/Set 校验 HITL 审批、human input request/response、options、fields 结构与重复键 | 已有依赖 `zod`：拆成 `humanInputOption/Field/Request/Response` 与 `hitlApprovalRequest` schema，用 `superRefine` 表达唯一性、form/version 绑定、v2 args/args_schema 约束，再用 `safeParse` 保持原有“非法即 null/省略可选字段”语义 | `tsc --noEmit`、ESLint 通过；human-input / HITL / messages 相关 **261 passed** |
 
 之前已经替换并保留的：`assist._parse_json_object` 用 `json.JSONDecoder.raw_decode`；发布媒体校验用 Pillow `Image.verify()`；Webhook 后台发送用 FastAPI `BackgroundTasks`；URL 外发安全校验收敛到 `net_guard.py`。
 
@@ -56,7 +57,6 @@
 | --- | --- | --- | --- |
 | 认证增强 | `pyotp` | 若后续给管理员/发布工作台增加 TOTP 两步验证，可直接复用标准 TOTP 实现，不手写 HMAC/时间窗口 | 有 2FA 需求时引入 |
 | 观测性 | `prometheus-fastapi-instrumentator` / OpenTelemetry | 给 Gateway 暴露请求量、延迟、错误率指标，配合现有 Monocle tracing 形成完整观测面 | 需要监控面板时引入 |
-| 前端契约 | 已有 `zod` | 把 `frontend/src/core/messages/human-input.ts` 剩余手写字段校验迁到 zod schema，统一错误回退与类型推导 | 纯前端内部重构，不新增依赖 |
 | 安全扫描（仅 CI） | `bandit` / `detect-secrets` | 作为本地/CI 补充扫描，与 Harbor 运行时 `skillscan` 并行，不替换现有安全证明与规则 ID | 不要放进运行时依赖 |
 
 暂不推荐在本项目直接替换的仍是 `skillscan`（自定义对抗规则/污点分析）、`OIDC`（Authlib 1.10 弃用迁移期，现有 PyJWT 契约完整）、`acceptance_checks` shell 词法（Windows/PowerShell 边界）和前端 cron（DST 语义已实测不兼容）。

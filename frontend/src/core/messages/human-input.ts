@@ -1,4 +1,5 @@
 import type { Message } from "@langchain/langgraph-sdk";
+import { z } from "zod";
 
 export type HumanInputMode =
   | "free_text"
@@ -139,119 +140,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
-}
-
-function isApprovalDecision(value: unknown): value is HitlApprovalDecision {
-  return (
-    value === "approve" ||
-    value === "reject" ||
-    value === "approve_thread" ||
-    value === "edit"
-  );
-}
-
-/** Parse only the approval interrupt payload; static breakpoints stay invisible. */
-export function parseHitlApprovalRequest(
-  value: unknown,
-): HitlApprovalRequest | null {
-  if (
-    !isRecord(value) ||
-    value.kind !== "hitl_approval" ||
-    (value.version !== 1 && value.version !== 2) ||
-    !isNonEmptyString(value.request_id) ||
-    !Array.isArray(value.actions) ||
-    value.actions.length === 0 ||
-    !Array.isArray(value.allowed_decisions) ||
-    !Array.isArray(value.pending_tool_call_ids)
-  ) {
-    return null;
-  }
-  if (
-    value.transport !== undefined &&
-    (value.transport !== "live" || !isNonEmptyString(value.run_id))
-  )
-    return null;
-
-  const allowedDecisions = value.allowed_decisions.filter(isApprovalDecision);
-  if (
-    allowedDecisions.length === 0 ||
-    allowedDecisions.length !== value.allowed_decisions.length ||
-    new Set(allowedDecisions).size !== allowedDecisions.length
-  ) {
-    return null;
-  }
-
-  const actions: HitlApprovalAction[] = [];
-  const toolCallIds = new Set<string>();
-  const requestIds = new Set<string>();
-  for (const action of value.actions) {
-    if (
-      !isRecord(action) ||
-      !isNonEmptyString(action.tool_call_id) ||
-      !isNonEmptyString(action.tool_name) ||
-      (typeof action.args_summary !== "string" &&
-        !isRecord(action.args_summary)) ||
-      !isNonEmptyString(action.request_id) ||
-      toolCallIds.has(action.tool_call_id) ||
-      requestIds.has(action.request_id)
-    ) {
-      return null;
-    }
-    if (
-      value.version === 2 &&
-      (!isRecord(action.args) ||
-        Array.isArray(action.args) ||
-        !isRecord(action.args_schema) ||
-        Array.isArray(action.args_schema))
-    )
-      return null;
-    toolCallIds.add(action.tool_call_id);
-    requestIds.add(action.request_id);
-    actions.push({
-      tool_call_id: action.tool_call_id,
-      tool_name: action.tool_name,
-      args_summary: action.args_summary,
-      request_id: action.request_id,
-      ...(isRecord(action.args) ? { args: action.args } : {}),
-      ...(isRecord(action.args_schema)
-        ? { args_schema: action.args_schema }
-        : {}),
-      ...(typeof action.fingerprint === "string"
-        ? { fingerprint: action.fingerprint }
-        : {}),
-      ...(typeof action.grant_allowed === "boolean"
-        ? { grant_allowed: action.grant_allowed }
-        : {}),
-      ...(typeof action.reason === "string" ? { reason: action.reason } : {}),
-      ...(isRecord(action.source) ? { source: action.source } : {}),
-    });
-  }
-
-  if (
-    value.pending_tool_call_ids.length !== actions.length ||
-    value.pending_tool_call_ids.some(
-      (id) => typeof id !== "string" || !toolCallIds.has(id),
-    ) ||
-    new Set(value.pending_tool_call_ids).size !== actions.length
-  ) {
-    return null;
-  }
-
-  return {
-    version: value.version,
-    kind: "hitl_approval",
-    request_id: value.request_id,
-    actions,
-    allowed_decisions: allowedDecisions,
-    pending_tool_call_ids: [...value.pending_tool_call_ids] as string[],
-    ...(value.transport === "live"
-      ? { transport: "live" as const, run_id: value.run_id as string }
-      : {}),
-    ...(typeof value.agent_id === "string" ? { agent_id: value.agent_id } : {}),
-    ...(typeof value.expires_at === "number"
-      ? { expires_at: value.expires_at }
-      : {}),
-  };
 }
 
 /** Accept SDK live Interrupt objects and REST Record<task, Interrupt[]> shapes. */
@@ -422,15 +310,6 @@ function parsePythonStringDict(text: string) {
   return index === trimmed.length - 1 ? result : null;
 }
 
-function isHumanInputMode(value: unknown): value is HumanInputMode {
-  return (
-    value === "free_text" ||
-    value === "single_choice" ||
-    value === "choice_with_other" ||
-    value === "form"
-  );
-}
-
 // Field names that collide with JavaScript Object.prototype members. Form
 // values live in a plain object keyed by field name, so these would resolve
 // to inherited properties instead of user input.
@@ -474,231 +353,370 @@ export function buildInitialHumanInputFormValues(
   return values;
 }
 
-function isHumanInputFieldType(value: unknown): value is HumanInputFieldType {
-  return (
-    value === "text" ||
-    value === "textarea" ||
-    value === "number" ||
-    value === "select" ||
-    value === "multi_select" ||
-    value === "checkbox" ||
-    value === "date"
+const nonEmptyStringSchema = z
+  .string()
+  .refine((value) => value.trim().length > 0);
+
+// Optional text fields are deliberately permissive: malformed replayed
+// payloads omit the field instead of invalidating the whole request.
+const optionalTextSchema = z
+  .unknown()
+  .optional()
+  .transform((value) =>
+    typeof value === "string" && value ? value : undefined,
   );
-}
 
-function readOptionalString(value: unknown) {
-  return typeof value === "string" ? value : undefined;
-}
+const humanInputOptionSchema = z.object({
+  id: nonEmptyStringSchema,
+  label: nonEmptyStringSchema,
+  value: nonEmptyStringSchema,
+});
 
-function parseOptions(value: unknown): HumanInputOption[] | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (!Array.isArray(value)) {
-    return undefined;
-  }
-
-  const options: HumanInputOption[] = [];
-  const seenIds = new Set<string>();
-  const seenValues = new Set<string>();
-  for (const option of value) {
-    if (!isRecord(option)) {
-      return undefined;
+const humanInputOptionsSchema = z
+  .array(humanInputOptionSchema)
+  .superRefine((options, context) => {
+    const seenIds = new Set<string>();
+    const seenValues = new Set<string>();
+    for (const option of options) {
+      if (seenIds.has(option.id) || seenValues.has(option.value)) {
+        context.addIssue({
+          code: "custom",
+          message: "duplicate option id or value",
+        });
+        return;
+      }
+      seenIds.add(option.id);
+      seenValues.add(option.value);
     }
-    const id = option.id;
-    const label = option.label;
-    const optionValue = option.value;
+  });
+
+const humanInputFieldTypeSchema = z.enum([
+  "text",
+  "textarea",
+  "number",
+  "select",
+  "multi_select",
+  "checkbox",
+  "date",
+]);
+
+const humanInputFieldSchema = z
+  .object({
+    name: nonEmptyStringSchema.refine(
+      (value) => !RESERVED_FIELD_NAMES.has(value),
+    ),
+    label: nonEmptyStringSchema,
+    type: humanInputFieldTypeSchema,
+    required: z.boolean().optional(),
+    placeholder: optionalTextSchema,
+    options: humanInputOptionsSchema.optional(),
+  })
+  .superRefine((field, context) => {
     if (
-      !isNonEmptyString(id) ||
-      !isNonEmptyString(label) ||
-      // An empty option value crashes Radix <SelectItem value="">; a
-      // malformed/replayed artifact must fall back to plain text instead.
-      !isNonEmptyString(optionValue) ||
-      seenIds.has(id) ||
-      seenValues.has(optionValue)
+      (field.type === "select" || field.type === "multi_select") &&
+      (!field.options || field.options.length === 0)
     ) {
-      return undefined;
+      context.addIssue({
+        code: "custom",
+        message: "select fields require options",
+        path: ["options"],
+      });
     }
-    seenIds.add(id);
-    seenValues.add(optionValue);
-    options.push({ id, label, value: optionValue });
-  }
-  return options;
-}
+  })
+  .transform((field) => ({
+    name: field.name,
+    label: field.label,
+    type: field.type,
+    required: field.required === true,
+    ...(field.placeholder ? { placeholder: field.placeholder } : {}),
+    ...(field.options !== undefined ? { options: field.options } : {}),
+  }));
 
-function parseFields(value: unknown): HumanInputField[] | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (!Array.isArray(value)) {
-    return undefined;
-  }
+const humanInputFieldsSchema = z
+  .array(humanInputFieldSchema)
+  .superRefine((fields, context) => {
+    const seenNames = new Set<string>();
+    for (const field of fields) {
+      if (seenNames.has(field.name)) {
+        context.addIssue({
+          code: "custom",
+          message: "duplicate field name",
+        });
+        return;
+      }
+      seenNames.add(field.name);
+    }
+  });
 
-  const fields: HumanInputField[] = [];
-  const seenNames = new Set<string>();
-  for (const field of value) {
-    if (!isRecord(field)) {
-      return undefined;
-    }
-    const name = field.name;
-    if (typeof name === "string" && seenNames.has(name)) {
-      return undefined;
-    }
-    if (typeof name === "string") {
-      seenNames.add(name);
-    }
-    const label = field.label;
-    const type = field.type;
-    const required = field.required;
+const humanInputRequestSchema = z
+  .object({
+    version: z.union([z.literal(1), z.literal(2)]),
+    kind: z.literal("human_input_request"),
+    source: nonEmptyStringSchema,
+    request_id: nonEmptyStringSchema,
+    tool_call_id: optionalTextSchema,
+    clarification_type: optionalTextSchema,
+    title: optionalTextSchema,
+    question: nonEmptyStringSchema,
+    context: z.union([z.string(), z.null()]).optional(),
+    input_mode: z.enum([
+      "free_text",
+      "single_choice",
+      "choice_with_other",
+      "form",
+    ]),
+    options: humanInputOptionsSchema.optional(),
+    fields: humanInputFieldsSchema.optional(),
+  })
+  .superRefine((value, context) => {
     if (
-      !isNonEmptyString(name) ||
-      RESERVED_FIELD_NAMES.has(name) ||
-      !isNonEmptyString(label) ||
-      !isHumanInputFieldType(type) ||
-      (required !== undefined && typeof required !== "boolean")
+      (value.input_mode === "single_choice" ||
+        value.input_mode === "choice_with_other") &&
+      (!value.options || value.options.length === 0)
     ) {
-      return undefined;
-    }
-    const options = parseOptions(field.options);
-    if (field.options !== undefined && options === undefined) {
-      return undefined;
+      context.addIssue({
+        code: "custom",
+        message: "choice input requires options",
+        path: ["options"],
+      });
     }
     if (
-      (type === "select" || type === "multi_select") &&
-      (!options || options.length === 0)
+      value.input_mode === "form" &&
+      (!value.fields || value.fields.length === 0)
     ) {
-      return undefined;
+      context.addIssue({
+        code: "custom",
+        message: "form input requires fields",
+        path: ["fields"],
+      });
     }
-    fields.push({
-      name,
-      label,
-      type,
-      required: required === true,
-      ...(readOptionalString(field.placeholder)
-        ? { placeholder: readOptionalString(field.placeholder) }
+    // Version/mode binding: `form` is a v2 construct and v2 defines nothing
+    // else — a mismatched pair is a malformed payload, not a variant.
+    if ((value.input_mode === "form") !== (value.version === 2)) {
+      context.addIssue({
+        code: "custom",
+        message: "form input mode requires version 2",
+        path: ["input_mode"],
+      });
+    }
+  })
+  .transform((value) => ({
+    version: value.version,
+    kind: value.kind,
+    source: value.source,
+    request_id: value.request_id,
+    ...(value.tool_call_id ? { tool_call_id: value.tool_call_id } : {}),
+    ...(value.clarification_type
+      ? { clarification_type: value.clarification_type }
+      : {}),
+    ...(value.title ? { title: value.title } : {}),
+    question: value.question,
+    ...(value.context !== undefined ? { context: value.context } : {}),
+    input_mode: value.input_mode,
+    ...(value.options !== undefined ? { options: value.options } : {}),
+    ...(value.fields !== undefined ? { fields: value.fields } : {}),
+  }));
+
+const humanInputResponseSchema = z
+  .object({
+    version: z.literal(1),
+    kind: z.literal("human_input_response"),
+    source: nonEmptyStringSchema,
+    request_id: nonEmptyStringSchema,
+    response_kind: z.enum(["option", "text"]),
+    option_id: optionalTextSchema,
+    value: nonEmptyStringSchema,
+  })
+  .superRefine((value, context) => {
+    if (value.response_kind === "option" && !value.option_id) {
+      context.addIssue({
+        code: "custom",
+        message: "option response requires option_id",
+        path: ["option_id"],
+      });
+    }
+  })
+  .transform((value) =>
+    value.response_kind === "option"
+      ? {
+          version: value.version,
+          kind: value.kind,
+          source: value.source,
+          request_id: value.request_id,
+          response_kind: "option" as const,
+          option_id: value.option_id!,
+          value: value.value,
+        }
+      : {
+          version: value.version,
+          kind: value.kind,
+          source: value.source,
+          request_id: value.request_id,
+          response_kind: "text" as const,
+          value: value.value,
+        },
+  );
+
+const approvalDecisionSchema = z.enum([
+  "approve",
+  "approve_thread",
+  "edit",
+  "reject",
+]);
+
+const hitlApprovalActionSchema = z.object({
+  tool_call_id: nonEmptyStringSchema,
+  tool_name: nonEmptyStringSchema,
+  args_summary: z.union([
+    z.string(),
+    z.custom<Record<string, unknown>>((value) => isRecord(value)),
+  ]),
+  request_id: nonEmptyStringSchema,
+  args: z.unknown().optional(),
+  args_schema: z.unknown().optional(),
+  fingerprint: z.unknown().optional(),
+  grant_allowed: z.unknown().optional(),
+  reason: z.unknown().optional(),
+  source: z.unknown().optional(),
+});
+
+const hitlApprovalRequestSchema = z
+  .object({
+    version: z.union([z.literal(1), z.literal(2)]),
+    kind: z.literal("hitl_approval"),
+    request_id: nonEmptyStringSchema,
+    actions: z.array(hitlApprovalActionSchema).min(1),
+    allowed_decisions: z.array(approvalDecisionSchema).min(1),
+    pending_tool_call_ids: z.array(z.string()),
+    transport: z.unknown().optional(),
+    run_id: z.unknown().optional(),
+    agent_id: z.unknown().optional(),
+    expires_at: z.unknown().optional(),
+  })
+  .superRefine((value, context) => {
+    if (
+      value.transport !== undefined &&
+      (value.transport !== "live" || !isNonEmptyString(value.run_id))
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "live transport requires run_id",
+        path: ["transport"],
+      });
+    }
+    if (
+      new Set(value.allowed_decisions).size !== value.allowed_decisions.length
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "duplicate approval decision",
+        path: ["allowed_decisions"],
+      });
+    }
+    const toolCallIds = new Set<string>();
+    const requestIds = new Set<string>();
+    for (const action of value.actions) {
+      if (toolCallIds.has(action.tool_call_id)) {
+        context.addIssue({
+          code: "custom",
+          message: "duplicate tool_call_id",
+          path: ["actions"],
+        });
+      }
+      if (requestIds.has(action.request_id)) {
+        context.addIssue({
+          code: "custom",
+          message: "duplicate request_id",
+          path: ["actions"],
+        });
+      }
+      toolCallIds.add(action.tool_call_id);
+      requestIds.add(action.request_id);
+      if (
+        value.version === 2 &&
+        (!isRecord(action.args) ||
+          Array.isArray(action.args) ||
+          !isRecord(action.args_schema) ||
+          Array.isArray(action.args_schema))
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "v2 approval requires args and args_schema objects",
+          path: ["actions"],
+        });
+      }
+    }
+    if (
+      value.pending_tool_call_ids.length !== value.actions.length ||
+      value.pending_tool_call_ids.some((id) => !toolCallIds.has(id)) ||
+      new Set(value.pending_tool_call_ids).size !==
+        value.pending_tool_call_ids.length
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "pending_tool_call_ids must match actions",
+        path: ["pending_tool_call_ids"],
+      });
+    }
+  })
+  .transform((value) => {
+    const actions: HitlApprovalAction[] = value.actions.map((action) => ({
+      tool_call_id: action.tool_call_id,
+      tool_name: action.tool_name,
+      args_summary: action.args_summary,
+      request_id: action.request_id,
+      ...(isRecord(action.args) ? { args: action.args } : {}),
+      ...(isRecord(action.args_schema)
+        ? { args_schema: action.args_schema }
         : {}),
-      ...(options ? { options } : {}),
-    });
-  }
-  return fields;
+      ...(typeof action.fingerprint === "string"
+        ? { fingerprint: action.fingerprint }
+        : {}),
+      ...(typeof action.grant_allowed === "boolean"
+        ? { grant_allowed: action.grant_allowed }
+        : {}),
+      ...(typeof action.reason === "string" ? { reason: action.reason } : {}),
+      ...(isRecord(action.source) ? { source: action.source } : {}),
+    }));
+    return {
+      version: value.version,
+      kind: "hitl_approval" as const,
+      request_id: value.request_id,
+      actions,
+      allowed_decisions: value.allowed_decisions,
+      pending_tool_call_ids: [...value.pending_tool_call_ids],
+      ...(value.transport === "live"
+        ? { transport: "live" as const, run_id: value.run_id as string }
+        : {}),
+      ...(typeof value.agent_id === "string"
+        ? { agent_id: value.agent_id }
+        : {}),
+      ...(typeof value.expires_at === "number"
+        ? { expires_at: value.expires_at }
+        : {}),
+    };
+  });
+
+/** Parse only the approval interrupt payload; static breakpoints stay invisible. */
+export function parseHitlApprovalRequest(
+  value: unknown,
+): HitlApprovalRequest | null {
+  const parsed = hitlApprovalRequestSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 export function parseHumanInputRequest(
   value: unknown,
 ): HumanInputRequest | null {
-  if (!isRecord(value)) {
-    return null;
-  }
-  if (
-    (value.version !== 1 && value.version !== 2) ||
-    value.kind !== "human_input_request" ||
-    !isNonEmptyString(value.source) ||
-    !isNonEmptyString(value.request_id) ||
-    !isNonEmptyString(value.question) ||
-    !isHumanInputMode(value.input_mode)
-  ) {
-    return null;
-  }
-
-  const options = parseOptions(value.options);
-  if (value.options !== undefined && options === undefined) {
-    return null;
-  }
-  if (
-    (value.input_mode === "single_choice" ||
-      value.input_mode === "choice_with_other") &&
-    (!options || options.length === 0)
-  ) {
-    return null;
-  }
-
-  const fields = parseFields(value.fields);
-  if (value.fields !== undefined && fields === undefined) {
-    return null;
-  }
-  if (value.input_mode === "form" && (!fields || fields.length === 0)) {
-    return null;
-  }
-  // Version/mode binding: `form` is a v2 construct and v2 defines nothing
-  // else — a mismatched pair is a malformed payload, not a variant.
-  if ((value.input_mode === "form") !== (value.version === 2)) {
-    return null;
-  }
-
-  const context = value.context;
-  if (
-    context !== undefined &&
-    context !== null &&
-    typeof context !== "string"
-  ) {
-    return null;
-  }
-
-  return {
-    version: value.version,
-    kind: "human_input_request",
-    source: value.source,
-    request_id: value.request_id,
-    ...(readOptionalString(value.tool_call_id)
-      ? { tool_call_id: readOptionalString(value.tool_call_id) }
-      : {}),
-    ...(readOptionalString(value.clarification_type)
-      ? { clarification_type: readOptionalString(value.clarification_type) }
-      : {}),
-    ...(readOptionalString(value.title)
-      ? { title: readOptionalString(value.title) }
-      : {}),
-    question: value.question,
-    ...(context !== undefined ? { context } : {}),
-    input_mode: value.input_mode,
-    ...(options ? { options } : {}),
-    ...(fields ? { fields } : {}),
-  };
+  const parsed = humanInputRequestSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 export function parseHumanInputResponse(
   value: unknown,
 ): HumanInputResponse | null {
-  if (!isRecord(value)) {
-    return null;
-  }
-  if (
-    value.version !== 1 ||
-    value.kind !== "human_input_response" ||
-    !isNonEmptyString(value.source) ||
-    !isNonEmptyString(value.request_id) ||
-    !isNonEmptyString(value.value)
-  ) {
-    return null;
-  }
-
-  if (value.response_kind === "option") {
-    if (!isNonEmptyString(value.option_id)) {
-      return null;
-    }
-    return {
-      version: 1,
-      kind: "human_input_response",
-      source: value.source,
-      request_id: value.request_id,
-      response_kind: "option",
-      option_id: value.option_id,
-      value: value.value,
-    };
-  }
-
-  if (value.response_kind === "text") {
-    return {
-      version: 1,
-      kind: "human_input_response",
-      source: value.source,
-      request_id: value.request_id,
-      response_kind: "text",
-      value: value.value,
-    };
-  }
-
-  return null;
+  const parsed = humanInputResponseSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 export function extractHumanInputRequest(
