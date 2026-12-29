@@ -38,7 +38,7 @@ _PIN_SNIPPETS = [
     "SQLite WAL 下 busy_timeout 设 5 秒照样立刻报 BUSY，改成 BEGIN IMMEDIATE 才稳。",
     "流式接口断线重连，靠 Last-Event-ID 补事件比重新拉一遍省事多了。",
     "给 Agent 工具调用加拦截，拒绝原因一定要结构化返回，不然后面查起来很痛苦。",
-    "免费模型池不能只看数量，遇到 429 要尽快换下一个，别让整个任务跟着卡住。",
+    "多模型回退不能只看数量，遇到 429 要尽快换下一个，别让整个任务跟着卡住。",
     "最近看数据，读者点的都是具体报错怎么解决，不是内部开发流水账。",
     "回读这事真不能省：平台说发布成功，文章可能还在草稿箱。",
     "调 Agent 的审批弹窗，最烦的不是弹窗，是不知道那条命令到底执行没执行。",
@@ -462,24 +462,65 @@ def _juejin_actions(user_id: str, *, dry_run: bool = False) -> dict[str, Any]:
                         if circle.count():
                             circle.click(timeout=2000)
                             page.wait_for_timeout(600)
-                            option = page.locator("text=Vibe 编程交流圈").first
+                            # The dropdown option is a `p.title` item; a plain text
+                            # locator also matches badges in the feed below.
+                            option = page.locator("p.title", has_text="Vibe 编程交流圈").first
                             if option.count():
                                 option.click(timeout=2000)
+                            else:
+                                option = page.locator("text=Vibe 编程交流圈").first
+                                if option.count():
+                                    option.click(timeout=2000)
                     except Exception:  # noqa: BLE001
                         pass
                     buttons = page.locator("button:has-text(\"发布\")")
+                    publish_response: Any = None
                     clicked = False
                     for idx in range(buttons.count()):
                         b = buttons.nth(idx)
                         if b.is_visible() and (b.inner_text() or "").strip() in {"发布", "立即发布"}:
-                            b.click(timeout=3000)
-                            clicked = True
+                            try:
+                                with page.expect_response(
+                                    lambda r: "content_api/v1/short_msg/publish" in r.url and r.request.method == "POST",
+                                    timeout=8000,
+                                ) as response_info:
+                                    b.click(timeout=3000)
+                                    clicked = True
+                                publish_response = response_info.value
+                            except Exception:  # noqa: BLE001 - click may have landed; use UI checks below
+                                pass
                             break
-                    page.wait_for_timeout(2200)
+                    page.wait_for_timeout(1200)
                     after_url = page.url
                     after_body = page.inner_text("body")
-                    ok = clicked and ("/pins/new" not in after_url or "发布成功" in after_body or "已发布" in after_body)
-                    results["publish_pin"] = {"status": "published" if ok else "clicked_unverified", "url": after_url, "chars": len(text)}
+                    published_id = ""
+                    if publish_response is not None:
+                        try:
+                            payload = publish_response.json()
+                            if payload.get("err_no") in (0, None):
+                                data = payload.get("data") or {}
+                                published_id = str(data.get("msg_id") or data.get("id") or "")
+                                if published_id:
+                                    results["publish_pin"] = {
+                                        "status": "published",
+                                        "url": f"https://juejin.cn/pin/{published_id}",
+                                        "msg_id": published_id,
+                                        "chars": len(text),
+                                    }
+                                    publish_response = None  # handled; skip fallback below
+                        except Exception:  # noqa: BLE001
+                            pass
+                    if "publish_pin" not in results:
+                        ok = clicked and (
+                            "/pins/new" not in after_url
+                            or "发布成功" in after_body
+                            or "已发布" in after_body
+                        )
+                        results["publish_pin"] = {
+                            "status": "published" if ok else "clicked_unverified",
+                            "url": after_url,
+                            "chars": len(text),
+                        }
         except Exception as exc:  # noqa: BLE001
             results["publish_pin"] = {"status": "error", "error": safe_error(exc)}
 

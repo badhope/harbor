@@ -34,6 +34,33 @@ def publishing_profile_tool(runtime: Runtime) -> str:
     return json.dumps({"ok": True, **read_profile_file(_profile_path(str(user_id)))}, ensure_ascii=False)
 
 
+@tool("publishing_netease_daily", parse_docstring=True)
+async def publishing_netease_daily_tool(runtime: Runtime, dry_run: bool = False, force: bool = False) -> str:
+    """Run NetEase Cloud Music daily sign-in and claim completed cloud-shell task rewards.
+
+    Uses the saved music.163.com browser session; checks today's sign-in
+    progress, signs in when needed, and claims only already-completed cloud
+    shell (云贝) task rewards. It never shares songs, follows users or spends
+    cloud shells. Use from a Harbor scheduled task.
+
+    Args:
+        dry_run: When true, only confirm that a session is configured; do not sign in or claim rewards.
+        force: Re-run even if today's NetEase state is already recorded as completed.
+    """
+    user_id = resolve_runtime_user_id(runtime)
+    if not user_id:
+        return json.dumps({"ok": False, "error": "user context is unavailable"}, ensure_ascii=False)
+    try:
+        from app.publishing.netease_music import run_netease_daily
+    except Exception as exc:  # noqa: BLE001
+        return json.dumps({"ok": False, "error": f"netease music backend unavailable: {exc}"}, ensure_ascii=False)
+    try:
+        result = await asyncio.to_thread(run_netease_daily, str(user_id), dry_run=bool(dry_run), force=bool(force))
+    except Exception as exc:  # noqa: BLE001
+        return json.dumps({"ok": False, "error": str(exc)[:240]}, ensure_ascii=False)
+    return json.dumps(result, ensure_ascii=False)
+
+
 @tool("publishing_daily_run", parse_docstring=True)
 async def publishing_daily_run_tool(
     runtime: Runtime,

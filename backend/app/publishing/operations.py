@@ -351,6 +351,7 @@ ROLE_LABELS = {
     "engage": "互动巡检",
     "weekly": "流量复盘",
     "resource": "资源包",
+    "routine": "日常任务",
     "other": "定时任务",
 }
 
@@ -368,7 +369,9 @@ def summarize_scheduled_tasks(tasks: list[dict[str, Any]], *, now: datetime | No
         if "publishing_" not in haystack and not any(word in title for word in ("发布", "发稿", "互动", "流量复盘", "资源包")):
             continue
         role = "other"
-        if "publishing_daily_run" in prompt:
+        if "publishing_netease_daily" in prompt:
+            role = "routine"
+        elif "publishing_daily_run" in prompt:
             role = "daily"
         elif "publishing_engage_run" in prompt:
             role = "engage"

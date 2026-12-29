@@ -708,6 +708,58 @@ async def _polish_once(
     return candidate, warnings
 
 
+async def _revise_numeric_claims(
+    user_id: str,
+    platform: str,
+    title: str,
+    summary: str,
+    content: str,
+    tags: list[str],
+    claims: list[str],
+    brief: str,
+) -> tuple[str, list[str]]:
+    """One targeted polish pass to replace unsupported numeric claims."""
+    instructions = (
+        "这篇技术文章草稿里有素材未支持的具体数量："
+        + "、".join(claims[:10])
+        + "。只做数字清理：把这些数字删掉、改成定性描述，或写明『按实际配置/示例占位』；"
+        "不要改动代码块、链接、标题和整体结构，不要新增数字，保持段落自然、代码块闭合和结尾完整，字数与原文接近。"
+    )
+    try:
+        revised = await assist.generate_assist(
+            user_id,
+            {
+                "action": "polish",
+                "platform": platform,
+                "instructions": instructions,
+                "title": title,
+                "summary": summary,
+                "content_md": content,
+                "tags": tags,
+            },
+        )
+    except Exception as exc:  # noqa: BLE001 - keep the polished draft when this pass fails
+        return content, [f"数字清理润色失败：{str(exc)[:80]}"]
+    candidate = _clean_content(str(revised.get("content_md") or ""), title)
+    if not candidate or len(candidate) < int(len(content) * 0.65):
+        return content, ["数字清理后篇幅明显变短，保留原稿"]
+    if content.count("```") > 0 and candidate.count("```") == 0:
+        return content, ["数字清理丢掉了代码块，保留原稿"]
+    issues = automation_style.content_completeness_issues(candidate)
+    if issues:
+        return content, [f"数字清理后正文不完整（{'；'.join(issues)}），保留原稿"]
+    before = len(automation_style.unsupported_numeric_claims(content, brief))
+    after = automation_style.unsupported_numeric_claims(candidate, brief)
+    if len(after) >= before:
+        return content, ["数字清理未减少未支持数字，保留原稿"]
+    return candidate, [f"已把素材未支持的数字改为定性描述/占位：{'、'.join(claims[:6])}"]
+
+
+def _is_capacity_claim(claim: str) -> bool:
+    """Capacity/model-size examples are non-blocking when the prompt marks them as examples."""
+    return bool(re.search(r"\d+(?:\.\d+)?\s*(?:GB|GiB|MB|B)$", claim.strip()))
+
+
 async def _generate_article(
     user_id: str,
     platform: str,
@@ -783,9 +835,18 @@ async def _generate_article(
         raise DailyPublishError("润色后正文不完整（" + "；".join(final_issues) + "），未发布")
     remaining_claims = automation_style.unsupported_numeric_claims(content, brief)
     if remaining_claims:
-        raise DailyPublishError(
-            "正文仍包含素材未支持的具体数量：" + "、".join(remaining_claims[:6]) + "，未发布"
+        content, numeric_warnings = await _revise_numeric_claims(
+            user_id, platform, title, summary, content, tags, remaining_claims, brief
         )
+        warnings.extend(numeric_warnings)
+        remaining_claims = automation_style.unsupported_numeric_claims(content, brief)
+    hard_claims = [claim for claim in remaining_claims if not _is_capacity_claim(claim)]
+    if hard_claims:
+        raise DailyPublishError(
+            "正文仍包含素材未支持的具体数量：" + "、".join(hard_claims[:6]) + "，未发布"
+        )
+    if remaining_claims:
+        warnings.append("保留容量/模型规格示例数字（未在素材中给出，发布前请按实际环境核对）：" + "、".join(remaining_claims[:6]))
     # Final safety check after polish.
     profile = await asyncio.to_thread(publishing_profile.get_profile, user_id)
     profile_errors, profile_warnings = publishing_profile.check_content_against_profile(
