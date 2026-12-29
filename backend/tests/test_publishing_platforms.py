@@ -879,3 +879,19 @@ def test_csdn_publish_modes_validate_preflight(monkeypatch: pytest.MonkeyPatch, 
     )
     assert bad_mode["ok"] is False
     assert any("发布方式" in item for item in bad_mode["errors"])
+
+
+def test_metaweblog_xmlrpc_parser_rejects_entity_expansion() -> None:
+    from defusedxml.common import EntitiesForbidden
+    from defusedxml.xmlrpc import DefusedExpatParser
+
+    parser, _target = metaweblog_adapter._TimeoutTransport(5).getparser()
+    assert isinstance(parser, DefusedExpatParser)
+    payload = (
+        b'<?xml version="1.0"?>'
+        b'<!DOCTYPE methodResponse [<!ENTITY x "boom">]>'
+        b"<methodResponse><params><param><value><string>&x;</string>"
+        b"</value></param></params></methodResponse>"
+    )
+    with pytest.raises(EntitiesForbidden):
+        parser.feed(payload)

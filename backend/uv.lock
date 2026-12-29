@@ -1406,6 +1406,7 @@ source = { virtual = "." }
 default-groups = ["dev", "extensions"]
 dependencies = [
     { name = "bcrypt" },
+    { name = "defusedxml" },
     { name = "dingtalk-stream" },
     { name = "e2b-code-interpreter" },
     { name = "email-validator" },
@@ -1474,6 +1475,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "bcrypt", specifier = ">=4.0.0" },
+    { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "dingtalk-stream", specifier = ">=0.24.3" },
     { name = "e2b-code-interpreter", specifier = ">=2.8.1" },
     { name = "email-validator", specifier = ">=2.0.0" },

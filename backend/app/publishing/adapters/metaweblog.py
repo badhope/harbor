@@ -14,6 +14,7 @@ import xmlrpc.client
 from datetime import UTC, datetime
 from typing import Any
 
+from defusedxml.xmlrpc import DefusedExpatParser
 from markdown_it import MarkdownIt
 
 from .. import credentials
@@ -24,7 +25,18 @@ from .base import PlatformAdapter, PlatformError
 _TIMEOUT_SECONDS = 20
 
 
-class _TimeoutTransport(xmlrpc.client.Transport):
+class _DefusedParserMixin:
+    """Use defusedxml's entity/DTD-hardened parser for provider responses."""
+
+    def getparser(self):
+        _parser, target = xmlrpc.client.getparser(
+            use_datetime=self._use_datetime,
+            use_builtin_types=self._use_builtin_types,
+        )
+        return DefusedExpatParser(target), target
+
+
+class _TimeoutTransport(_DefusedParserMixin, xmlrpc.client.Transport):
     def __init__(self, timeout: float) -> None:
         super().__init__()
         self._timeout = timeout
@@ -35,7 +47,7 @@ class _TimeoutTransport(xmlrpc.client.Transport):
         return connection
 
 
-class _TimeoutSafeTransport(xmlrpc.client.SafeTransport):
+class _TimeoutSafeTransport(_DefusedParserMixin, xmlrpc.client.SafeTransport):
     def __init__(self, timeout: float) -> None:
         super().__init__()
         self._timeout = timeout

@@ -10,6 +10,7 @@
 | `app/publishing/assist.py` | `_extract_partial_json_string` / `_extract_json_string_array` / `_salvage_action_fields` 手写逐字符转义解析 | `langchain_core.utils.json.parse_partial_json`（LangChain 已有依赖） | 711→686 行；流式增量、未转义换行、截断 JSON 测试全通过 |
 | `packages/harness/harbor/skills/frontmatter.py` | 自己写 PyYAML SafeLoader 子类、重复键校验、merge key 递归检查（193 行） | `ruamel.yaml` safe loader（内置 `allow_duplicate_keys=False`、merge key 语义），仅保留循环 alias 预检与重复键文案归一 | 193→126 行；`test_skills_parser.py` / `test_skills_validation.py` / `test_skill_frontmatter_boundaries.py` / `test_skill_request_scoped_secrets.py` **241 passed**；BOM、重复顶层/嵌套键、双 `<<`、递归 merge、非字符串键、引号提示全通过 |
 | `community/serper/tools.py`、`community/jina_ai/jina_client.py` | 两边逐字复制一份约 45 行 HTTP-date/秒数 Retry-After 解析（含 RFC 850 年份窗口与 infinity floor） | 合并到 `community/retry_after.py` 的 `retry_after_floor_seconds`，两处只保留薄包装并把调用方时钟显式传入 | 删除约 84 行重复实现；`test_serper_retries.py` + `test_jina_retry_after.py` **300 passed**（测试 monkeypatch 的时钟语义保持） |
+| `app/publishing/adapters/metaweblog.py` | 标准库 XML-RPC `ExpatParser` 解析自建博客远程响应，没有拒绝实体/外部实体 | 引入 `defusedxml` 的 `DefusedExpatParser`，仅替换 MetaWeblog 传输层的 parser（不全局 monkey-patch） | 新增实体扩展防护测试；`test_publishing_platforms.py` **12 passed**；MetaWeblog 账号检查/发布/回读/路由全部通过 |
 
 之前已经替换并保留的：`assist._parse_json_object` 用 `json.JSONDecoder.raw_decode`；发布媒体校验用 Pillow `Image.verify()`；Webhook 后台发送用 FastAPI `BackgroundTasks`；URL 外发安全校验收敛到 `net_guard.py`。
 
@@ -45,3 +46,17 @@
 - 真正属于「重复造轮子」且已验证可替换的部分已经落地：**Markdown 大纲解析 → markdown-it-py**、**流式/截断 JSON 容错 → LangChain parse_partial_json**、**SKILL.md frontmatter 安全 loader → ruamel.yaml**、**搜索/抓取客户端重复 Retry-After 解析 → 共享 `community/retry_after.py`**。
 - 剩下的大量代码是 Harbor 产品语义、跨平台文件安全或已经通过官方 SDK/标准库完成适配，不应为了减少手写行数强行换成不匹配的库（`date-fns-tz` 的 DST 实测就是反例）。
 - P2 残余候选（skillscan/OIDC/bashlex/tenacity/前端 cron）已逐项核对，当前替换均无法达到等价安全或行为契约，不为了减少行数硬换；等上游库稳定或产品允许改变契约时再单独评估。
+
+## 五、下一批可积极引进的开源能力（按推荐顺序）
+
+| 方向 | 候选库/能力 | 具体落点与收益 | 建议 |
+| --- | --- | --- | --- |
+| 发布可靠性 | `httpx-retries`（或自写统一 `httpx` transport 重试） | 发布域 `http_client` / `analytics` 的 GET 列表查询、平台选项读取加入 429/5xx/连接失败有限重试，减少平台抖动导致的账号检查与流量采集失败 | 推荐先评估，只对幂等 GET 开启 |
+| 工具/技能发现 | `rapidfuzz` | `tools/builtins/tool_search.py`、`skills/catalog.py` 关键词无精确命中时做有界模糊回退，不改变现有精确/正则排序 | 推荐，做成 fallback 不改现有命中 |
+| 网页正文抽取 | `trafilatura`（可选 fallback） | `utils/readability.py` 在 Readability.js / readabilipy 抽取为空或过短时补一层正文抽取，提升新闻/文档类页面 web_fetch 成功率 | 可选，需控制依赖体积与超时 |
+| 认证增强 | `pyotp` | 若后续给管理员/发布工作台增加 TOTP 两步验证，可直接复用标准 TOTP 实现，不手写 HMAC/时间窗口 | 有 2FA 需求时引入 |
+| 观测性 | `prometheus-fastapi-instrumentator` / OpenTelemetry | 给 Gateway 暴露请求量、延迟、错误率指标，配合现有 Monocle tracing 形成完整观测面 | 需要监控面板时引入 |
+| 前端契约 | 已有 `zod` | 把 `frontend/src/core/messages/human-input.ts` 剩余手写字段校验迁到 zod schema，统一错误回退与类型推导 | 纯前端内部重构，不新增依赖 |
+| 安全扫描（仅 CI） | `bandit` / `detect-secrets` | 作为本地/CI 补充扫描，与 Harbor 运行时 `skillscan` 并行，不替换现有安全证明与规则 ID | 不要放进运行时依赖 |
+
+暂不推荐在本项目直接替换的仍是 `skillscan`（自定义对抗规则/污点分析）、`OIDC`（Authlib 1.10 弃用迁移期，现有 PyJWT 契约完整）、`acceptance_checks` shell 词法（Windows/PowerShell 边界）和前端 cron（DST 语义已实测不兼容）。
