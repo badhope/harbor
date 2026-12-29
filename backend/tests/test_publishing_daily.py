@@ -333,7 +333,7 @@ def test_select_topic_skips_recent_topic_and_juejin_tags_stay_valid():
     skipped = daily.select_topic("csdn", "tutorial", "2026-12-28", recent_topic_ids={base["id"]})
     assert skipped["id"] != base["id"]
     tags = daily._normalize_tags(["vLLM", "GLM", "显存"], "juejin", {"keywords": ["vLLM", "显存"]})
-    assert len(tags) == 4
+    assert len(tags) == 3
     assert all(tag in daily._PLATFORM_TAGS["juejin"] for tag in tags)
 
 

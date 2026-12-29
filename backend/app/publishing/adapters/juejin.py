@@ -290,8 +290,8 @@ class JuejinAdapter(PlatformAdapter):
             warnings.append("摘要少于 50 字，建议 50–80 字")
         if not tags:
             errors.append("标签 tags（至少 2 个）")
-        elif len(tags) > 5:
-            errors.append("标签最多 5 个")
+        elif len(tags) > 3:
+            errors.append("标签最多 3 个")
         elif strict and len(tags) < 2:
             errors.append("标签数量：严格模式要求至少 2 个")
         categories = _category_map()
