@@ -543,11 +543,42 @@ class CSDNAdapter(PlatformAdapter):
                 if search.count() == 0:
                     break
                 search.click()
-                page.wait_for_timeout(450)
-                page.keyboard.type(name, delay=60)
-                page.wait_for_timeout(1500)
-                page.keyboard.press("Enter")
-                page.wait_for_timeout(1000)
+                try:
+                    search.fill("")
+                except Exception:  # noqa: BLE001
+                    page.keyboard.press("Control+A")
+                    page.keyboard.press("Backspace")
+                page.wait_for_timeout(250)
+                search.fill(name)
+                page.wait_for_timeout(1400)
+                # Prefer an actual dropdown suggestion; fall back to Enter for
+                # platforms that create a tag directly from the query text.
+                picked = False
+                for selector in (
+                    ".el-autocomplete-suggestion li",
+                    ".el-select-dropdown__item",
+                    ".mark_selection_box li",
+                ):
+                    options = page.locator(selector)
+                    for index in range(min(options.count(), 12)):
+                        option = options.nth(index)
+                        try:
+                            if option.is_visible() and name.strip().lower() in (option.inner_text() or "").strip().lower():
+                                option.click(timeout=2500)
+                                picked = True
+                                break
+                        except Exception:  # noqa: BLE001
+                            continue
+                    if picked:
+                        break
+                if not picked:
+                    page.keyboard.press("Enter")
+                page.wait_for_timeout(900)
+                if not picked:
+                    try:
+                        search.fill("")
+                    except Exception:  # noqa: BLE001
+                        pass
             except Exception:  # noqa: BLE001
                 continue
         try:
@@ -729,8 +760,13 @@ class CSDNAdapter(PlatformAdapter):
             missing_tags = [item for item in tags[:8] if item.strip().lower() not in got_set]
             if got_tags and not missing_tags:
                 filled.append("文章标签=" + ",".join(got_tags))
+            elif got_tags:
+                # CSDN may not have every suggested tag in its live tag library;
+                # publish with the tags it actually accepted instead of aborting.
+                filled.append("文章标签=" + ",".join(got_tags))
+                skipped.append("未匹配标签（已跳过）：" + ",".join(missing_tags))
             else:
-                failed.append("文章标签（实得：" + (",".join(got_tags) or "无") + "）")
+                failed.append("文章标签（实得：无）")
         else:
             skipped.append("文章标签（草稿可不填）")
 
@@ -1417,7 +1453,7 @@ class CSDNAdapter(PlatformAdapter):
                     missing_tags = [item for item in wanted if item.strip().lower() not in got_low]
                     extra_tags = [item for item in result["tags"] if item.strip().lower() not in wanted_low]
                     if missing_tags:
-                        result["failures"].append("标签缺失：" + ",".join(missing_tags))
+                        result["missing_tags"] = missing_tags
                     if extra_tags:
                         result["extra_tags"] = extra_tags
 
