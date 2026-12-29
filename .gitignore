@@ -73,3 +73,5 @@ config.yaml.bak
 .monocle/
 
 config.yaml.bak-*
+
+.env.bak-*
