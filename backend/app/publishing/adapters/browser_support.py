@@ -47,6 +47,51 @@ def load_storage_state(platform: str) -> dict[str, Any] | None:
 
 def session_configured(platform: str) -> bool:
     return load_storage_state(platform) is not None
+def identity_file(platform: str) -> Path:
+    """Sidecar file binding a saved browser session to one platform account."""
+    return session_file(platform).with_suffix(".identity.json")
+
+
+def load_session_identity(platform: str) -> dict[str, str] | None:
+    path = identity_file(platform)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or not data:
+        return None
+    return {str(key): str(value).strip() for key, value in data.items() if str(value or "").strip()}
+
+
+def bind_session_identity(platform: str, identity: dict[str, Any]) -> dict[str, Any]:
+    """Bind the first observed account identity, then reject a different account.
+
+    Inspired by social-auto-upload's storage_state + identity sidecar pattern
+    (ideas only; reimplemented for Harbor's per-platform session files).
+    A missing sidecar is created silently for existing sessions; once bound,
+    a changed account id/username is returned as a mismatch without overwriting
+    the original binding.
+    """
+    observed = {str(key): str(value).strip() for key, value in identity.items() if str(value or "").strip()}
+    if not observed:
+        return {"ok": True, "mismatch": False, "identity": None}
+    current = load_session_identity(platform)
+    if current is None:
+        write_json(identity_file(platform), observed, mode=0o600)
+        return {"ok": True, "mismatch": False, "identity": observed, "created": True}
+    changed = [key for key, value in observed.items() if key in current and current[key] != value]
+    if changed:
+        return {
+            "ok": False,
+            "mismatch": True,
+            "identity": current,
+            "actual": observed,
+            "changed_keys": changed,
+        }
+    merged = {**current, **{key: value for key, value in observed.items() if key not in current}}
+    if merged != current:
+        write_json(identity_file(platform), merged, mode=0o600)
+    return {"ok": True, "mismatch": False, "identity": merged}
 
 
 def _playwright_chromium_revisions() -> list[str]:

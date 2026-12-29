@@ -12,6 +12,7 @@ from typing import Any
 
 import httpx
 
+from .error_kinds import classify_record_error
 from .jsonio import now_iso, read_json, write_json
 from .net_guard import validate_outbound_url
 from .registry import PLATFORM_LABELS, platform_ids
@@ -251,6 +252,7 @@ def get_distribution(user_id: str, draft_id: str) -> dict[str, Any]:
             continue
         publications = list_publications(user_id, draft_id=child_id, limit=1)
         latest = publications[0] if publications else None
+        latest_error = classify_record_error(latest) if latest and latest.get("error") else None
         entries.append(
             {
                 "draft_id": child_id,
@@ -261,6 +263,10 @@ def get_distribution(user_id: str, draft_id: str) -> dict[str, Any]:
                 "status": str(latest.get("status") or "draft") if latest else "draft",
                 "publication_url": str(latest.get("url") or "") if latest else "",
                 "publication_id": str(latest.get("id") or "") if latest else None,
+                "error": str(latest.get("error") or "") if latest and latest.get("error") else None,
+                "error_kind": (latest_error or {}).get("code"),
+                "error_label": (latest_error or {}).get("label"),
+                "error_hint": (latest_error or {}).get("hint"),
                 "created_at": entry.get("created_at") or child.get("created_at"),
             }
         )

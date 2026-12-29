@@ -25,6 +25,7 @@ import {
   fetchPublishingDistribution,
   fetchPublishingReview,
   fetchPublishingTitleVariants,
+  publishPublishingDistribution,
 } from "@/core/publishing/api";
 import { formatShortDateTime } from "@/core/publishing/format";
 import type { PublishingPlatform } from "@/core/publishing/types";
@@ -99,6 +100,23 @@ export function PublishingCollabDialog({
     }
   }
 
+  async function handleBatchPublish() {
+    if (!draftId || busy) return;
+    if (!window.confirm(pt.collabBatchPublishConfirm)) return;
+    setBusy("batch-publish");
+    try {
+      const result = await publishPublishingDistribution(draftId);
+      await queryClient.invalidateQueries({ queryKey: ["publishing", "distribution", draftId] });
+      await queryClient.invalidateQueries({ queryKey: ["publishing", "drafts"] });
+      await queryClient.invalidateQueries({ queryKey: ["publishing", "publications"] });
+      toast.success(`${pt.collabBatchPublishDone} (${result.published}/${result.skipped}/${result.failed})`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : pt.collabActionFailed);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function handleAddVariant() {
     if (!draftId || busy || !variantTitle.trim()) return;
     setBusy("variant");
@@ -166,7 +184,19 @@ export function PublishingCollabDialog({
             <GitBranch className="size-4 text-[var(--harbor-accent-strong)]" />
             <h3 className="text-[16px] font-semibold text-[var(--harbor-ink)]">{pt.collabDistributionTitle}</h3>
           </div>
-          <p className="text-[13px] leading-6 text-[var(--harbor-muted-fg)]">{pt.collabDistributionHint}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[13px] leading-6 text-[var(--harbor-muted-fg)]">{pt.collabDistributionHint}</p>
+            {entries.length > 0 ? (
+              <Button
+                type="button"
+                disabled={busy === "batch-publish"}
+                onClick={() => void handleBatchPublish()}
+                className="h-9 shrink-0 rounded-full bg-[var(--harbor-cta)] px-4 text-[13px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)]"
+              >
+                {pt.collabBatchPublish}
+              </Button>
+            ) : null}
+          </div>
           {distributionQuery.isLoading ? (
             <p className="text-[14px] text-[var(--harbor-muted-fg)]">{pt.operationsLoading}</p>
           ) : (
@@ -188,6 +218,12 @@ export function PublishingCollabDialog({
                     <p className="mt-1 line-clamp-1 text-[14px] text-[var(--harbor-text-soft)]">
                       {entry.title || pt.untitled}
                     </p>
+                    {entry.error ? (
+                      <p className="mt-1 text-[12px] leading-5 text-destructive">
+                        {entry.error_label ? `${entry.error_label}：` : ""}
+                        {entry.error_hint ?? entry.error}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {entry.publication_url ? (

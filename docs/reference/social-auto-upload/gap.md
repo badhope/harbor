@@ -4,9 +4,9 @@
 
 Harbor 目前每个平台单会话且 `browser_support` 被所有适配器共用，账号身份绑定和多账号隔离会牵动会话文件、账号接口、前端账号卡与所有适配器，放入 P1 独立改造并做真实登录验证。
 
-## P1（待做）
+## P1（部分完成）
 
-1. **会话身份指纹**：扩展会话文件旁记录账号身份（平台 user id / 昵称 / 头像路径等安全字段），`check_account` 校验当前页面账号与绑定一致；不一致时返回 `account_mismatch` 而非静默使用。先做只读标记与警告，不改变现有单会话路径。
+1. **会话身份指纹**（已完成基础版）：新增 `session.identity.json`（0600）旁文件绑定账号；CSDN 以 `username`、掘金以 `user_id` 在 `check_account` 校验，发现变化返回 `identity_mismatch` 并标记未认证，不覆盖原绑定；测试 `test_publishing_session_identity.py`。
 2. **多账号会话隔离**：在 `.harbor/<platform>/accounts/<alias>.json` 支持多账号别名，默认账号仍映射旧 `session.json`；发布请求可带 `account_alias`，发布记录保存账号别名与身份快照，验证时核对同一账号。
 3. **发布结果文件/快照**：发布失败或结果未知时保存结构化结果（标题、URL、post_id、账号、错误类型），复检只读打开结果 URL，不自动重发。
 
@@ -15,3 +15,8 @@ Harbor 目前每个平台单会话且 `browser_support` 被所有适配器共用
 1. **适配器按职责拆分**：把 CSDN/掘金拆为 `session / options / content_editor / publish / verify` 子模块（包内拆分，保持 `PlatformAdapter` 公共接口不变），先拆纯函数与选择器常量，再迁移大流程。
 2. **平台命令/工具分组注册**：Harbor 的 publishing 工具按平台注册元数据，统一错误/验证语义；不引入独立 CLI 作为主入口。
 3. **账号健康巡检**：账号身份不一致、会话失效、平台页面结构变化分别给不同告警，不混在通用失败里。
+
+## 已落地（第二轮 P1，2026-12-30）
+
+- 会话身份旁文件绑定与 CSDN/掘金账号检查串号检测；保留旧会话首次检查自动补绑。
+- 未做：多账号别名隔离、独立结果快照文件、适配器拆分。

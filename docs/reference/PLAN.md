@@ -15,7 +15,7 @@
 
 ## 分阶段路线
 
-### 阶段 0：基线与计划（进行中）
+### 阶段 0：基线与计划（已完成）
 - 完成 4 个参考仓浅克隆、commit/许可证登记。
 - 输出逐文件对照文档与 P0/P1/P2 差距表。
 - 在 `PROGRESS.md` 维护每轮落地项、测试、提交和未完成项。
@@ -23,23 +23,27 @@
 ### 阶段 1：Wechatsync —— 平台适配与内容预处理
 - 学 `PlatformAdapter` / `AdapterRegistry` / `PreprocessConfig` / `CodeAdapter.processImages` 的职责拆分。
 - 本轮 P0：落地 Harbor 的平台内容预处理策略（`content_policy.py`），统一清理 HTML 注释、iframe/script/style、空图片、行尾空白与多余空行，代码围栏原样保留；平台目录暴露 `content_policy`。
+- 本轮已完成：平台 `ContentPolicy` 预处理与目录暴露。
 - 后续 P1：正文图片统一上传接口（进度、跳过已托管域名、失败回退原 URL、封面/正文分离）；适配器 `get_drafts/update/delete` 可选能力统一成显式契约；Markdown 草稿快速保存路径（API 优先，UI 兜底）评估。
 - 后续 P2：平台预处理差异（表格转文本、列表规范化、外链保留白名单）；多平台同一 Article 模型。
 
 ### 阶段 2：Postiz —— 发布状态机、错误分类与幂等
 - 学 `Post.state`（QUEUE/PUBLISHED/ERROR）、`Errors` 留档、`SocialAbstract.handleErrors` 的错误类型分类，以及发布工作流“结果未知不得自动重试、标记 unconfirmed”的边界。
 - 本轮 P0：落地 `error_kinds.py`，把发布失败/回读失败归为 `auth / captcha / rate_limit / validation / review / transient / unknown`，发布记录接口返回 `error_kind / error_label / error_hint / error_retryable`，旧记录读取时动态分类。
-- 后续 P1：发布记录展示错误类型和处置建议；失败重试前“结果未知”确认；草稿/发布/审核中/待回读状态统一成可枚举状态机。
+- 本轮已完成：发布错误分类、发布记录/分发条目错误类型与建议展示。
+- 后续 P1：失败重试前“结果未知”单稿确认；草稿/发布/审核中/待回读状态统一成可枚举状态机；错误历史。
 - 后续 P2：发布批次/队列、按平台并发限制、24h/72h 流量回访。
 
 ### 阶段 3：Mixpost —— 一条内容多平台投递与日历
 - 学一条逻辑帖子关联多个账号投递、独立 `provider_post_id/errors/publish_state`、`PostStatus` 与 `PostScheduleStatus` 分离、日历/标签/版本。
-- 后续 P1：把分发矩阵升级为“一稿多投批次”，一次展示各平台投递状态与逐平台错误，不改变单平台独立预检/幂等的安全边界；月历视图合并 `publish_at`、发布记录与每日定时档期。
+- 本轮已完成：分发矩阵批量发布接口与协作弹窗按钮（逐平台独立预检/落库/幂等，已发布或待复检自动跳过）；发布月历接口 `GET /api/publishing/calendar?month=YYYY-MM` 与运营页月历面板（合并排期草稿与发布记录）。
+- 后续 P1：账号级限流状态、草稿标签/活动筛选、月历加入每日定时档期过滤/跳转、系统状态区块。
 - 后续 P2：草稿标签/活动筛选、平台版本快照对比、账号级限流 `release/retry-after` 状态。
 
 ### 阶段 4：social-auto-upload —— 会话身份绑定与适配器拆分
 - 学 `session.py` 的账号身份绑定（storage_state 旁记录账号名/头像，校验时发现串号直接报错）、`verification.py` 的只读核验、`article.py/publication.py/schedule.py/constants.py` 的按职责拆分。
-- 后续 P1：Harbor 会话文件增加平台账号身份指纹并校验，防止多账号误用；发布失败保存结构化结果文件（URL/标题/账号）用于只读复检。
+- 本轮已完成：会话身份旁文件 `session.identity.json` 绑定平台账号，CSDN/掘金 `check_account` 校验并返回 `identity_mismatch`。
+- 后续 P1：多账号别名隔离与 `account_alias` 发布参数；发布失败保存结构化结果快照文件（URL/标题/账号）。
 - 后续 P2：把超大适配器文件按 `session / content / options / publish / verify` 拆分；评估独立 CLI 入口复用现有工具层。
 
 ## 验收方式

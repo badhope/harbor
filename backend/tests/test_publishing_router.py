@@ -1277,3 +1277,127 @@ def test_deleting_draft_cleans_collaboration_records_and_promotes_distribution_r
     assert remaining["root_draft_id"] == child["draft_id"]
     assert len(remaining["entries"]) == 1
     assert remaining["entries"][0]["is_root"] is True
+
+
+def test_distribution_batch_publish_requires_confirm_and_is_idempotent(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    created = client.post(
+        "/api/publishing/drafts",
+        json={"title": "批量发布测试", "content_md": "正文内容", "summary": "摘要", "tags": ["测试"]},
+        headers=_headers(),
+    )
+    draft = created.json()
+    dist = client.post(
+        f"/api/publishing/drafts/{draft['id']}/distribution",
+        json={"platforms": ["metaweblog"]},
+        headers=_headers(),
+    )
+    assert dist.status_code == 200, dist.text
+    assert {entry["platform"] for entry in dist.json()["entries"]} == {"cnblogs", "metaweblog"}
+
+    calls: list[str] = []
+
+    class FakeAdapter:
+        def __init__(self, platform: str, label: str) -> None:
+            self.id = platform
+            self.name = label
+
+        def preflight(self, saved_draft: dict[str, Any], user_id: str, *, strict: bool = True) -> dict[str, Any]:
+            return {"ok": True, "errors": [], "warnings": [], "error": None}
+
+        def publish(self, saved_draft: dict[str, Any], user_id: str, *, strict: bool = True) -> dict[str, Any]:
+            calls.append(saved_draft["platform"])
+            return {
+                "ok": True,
+                "status": "verified",
+                "post_id": f"post-{saved_draft['platform']}",
+                "post_type": "article",
+                "url": f"https://example.com/{saved_draft['platform']}",
+                "edit_url": "",
+                "draft": False,
+                "published": True,
+                "fields": {"title": saved_draft["title"]},
+                "uploaded_images": [],
+                "warnings": [],
+                "verification": {"ok": True, "failures": []},
+                "error": None,
+            }
+
+    adapters = {
+        "cnblogs": FakeAdapter("cnblogs", "博客园"),
+        "metaweblog": FakeAdapter("metaweblog", "MetaWeblog"),
+    }
+    monkeypatch.setattr(publishing, "_get_adapter_or_404", lambda platform: adapters[platform])
+
+    blocked = client.post(
+        f"/api/publishing/drafts/{draft['id']}/distribution/publish",
+        json={"confirm": False},
+        headers=_headers(),
+    )
+    assert blocked.status_code == 400
+    assert calls == []
+
+    first = client.post(
+        f"/api/publishing/drafts/{draft['id']}/distribution/publish",
+        json={"confirm": True},
+        headers=_headers(),
+    )
+    assert first.status_code == 200, first.text
+    body = first.json()
+    assert body["ok"] is True
+    assert body["published"] == 2 and body["skipped"] == 0 and body["failed"] == 0
+    assert sorted(calls) == ["cnblogs", "metaweblog"]
+
+    second = client.post(
+        f"/api/publishing/drafts/{draft['id']}/distribution/publish",
+        json={"confirm": True},
+        headers=_headers(),
+    )
+    assert second.status_code == 200
+    body2 = second.json()
+    assert body2["published"] == 0 and body2["skipped"] == 2 and body2["failed"] == 0
+    assert sorted(calls) == ["cnblogs", "metaweblog"]
+
+
+def test_publishing_calendar_merges_scheduled_drafts_and_publications(client: TestClient) -> None:
+    from app.publishing.store import create_publication
+
+    created = client.post(
+        "/api/publishing/drafts",
+        json={
+            "title": "排期日历测试",
+            "content_md": "正文内容",
+            "summary": "摘要",
+            "publish_at": "2026-12-31T01:00:00Z",
+        },
+        headers=_headers(),
+    )
+    assert created.status_code == 201, created.text
+    draft = created.json()
+    create_publication(
+        "user-a",
+        {
+            "draft_id": draft["id"],
+            "draft_title": draft["title"],
+            "platform": "cnblogs",
+            "platform_name": "博客园",
+            "title": draft["title"],
+            "status": "verified",
+            "post_id": "123",
+            "url": "https://www.cnblogs.com/badhope/p/123.html",
+            "created_at": "2026-12-30T02:00:00Z",
+            "published_at": "2026-12-30T02:00:00Z",
+            "error": None,
+        },
+    )
+    response = client.get("/api/publishing/calendar?month=2026-12", headers=_headers())
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["month"] == "2026-12"
+    kinds = {(item["kind"], item["status"]) for item in body["events"]}
+    assert ("draft", "scheduled") in kinds or ("draft", "draft") in kinds
+    assert ("publication", "verified") in kinds
+    assert set(body["events"][0]) >= {"date", "kind", "title", "platform", "platform_label", "status"}
+    filtered = client.get("/api/publishing/calendar?month=2026-12&platform=csdn", headers=_headers()).json()
+    assert filtered["events"] == []

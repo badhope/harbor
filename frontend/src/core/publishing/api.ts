@@ -13,6 +13,8 @@ import type {
   PublishingAssistUsage,
   PublishingCoverInput,
   PublishingDistribution,
+  PublishingDistributionPublishResult,
+  PublishingCalendar,
   PublishingInboxItem,
   PublishingDraft,
   PublishingDraftInput,
@@ -532,6 +534,31 @@ export async function createPublishingDistribution(
     },
   );
   return parseOrThrow(response, "创建分发稿件失败");
+}
+
+export async function publishPublishingDistribution(
+  draftId: string,
+  platforms?: string[],
+): Promise<PublishingDistributionPublishResult> {
+  const response = await fetch(
+    publishingUrl(`/drafts/${encodeURIComponent(draftId)}/distribution/publish`),
+    {
+      method: "POST",
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ confirm: true, ...(platforms ? { platforms } : {}) }),
+    },
+  );
+  return parseOrThrow(response, "批量发布分发稿件失败");
+}
+
+export async function fetchPublishingCalendar(
+  month: string,
+  platform?: string,
+): Promise<PublishingCalendar> {
+  const params = new URLSearchParams({ month });
+  if (platform) params.set("platform", platform);
+  const response = await fetch(publishingUrl(`/calendar?${params.toString()}`));
+  return parseOrThrow(response, "加载发布月历失败");
 }
 
 export async function fetchPublishingTitleVariants(

@@ -30,6 +30,8 @@ import type {
   PublishingOperationsScheduledTask,
 } from "@/core/publishing/types";
 
+import { PublishingCalendarPanel } from "./calendar-panel";
+
 type StatusKind =
   | "verified"
   | "published"
@@ -536,6 +538,8 @@ export function PublishingOperationsCenter({
           ) : null}
         </section>
       ) : null}
+
+      <PublishingCalendarPanel />
 
       {loading && !operations ? (
         <p className="rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] px-6 py-12 text-center text-[15px] text-[var(--harbor-muted-fg)]">

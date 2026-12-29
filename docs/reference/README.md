@@ -4,6 +4,7 @@
 
 - 总计划：[`PLAN.md`](PLAN.md)
 - 进度看板：[`PROGRESS.md`](PROGRESS.md)
+- 能力覆盖矩阵：[`CAPABILITY-MATRIX.md`](CAPABILITY-MATRIX.md)
 - 参考项目：
   - [`Wechatsync/`](Wechatsync/analysis.md) —— 多平台文章同步、平台适配器、内容预处理、图片上传（GPL-3.0，只学思路）
   - [`Postiz/`](Postiz/analysis.md) —— 发布队列、状态机、错误分类、幂等边界（AGPL-3.0，只学思路）

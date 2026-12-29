@@ -21,6 +21,7 @@ import httpx
 from app.publishing.adapters.base import PlatformAdapter, PlatformError
 from app.publishing.adapters.browser_support import (
     DEFAULT_USER_AGENT,
+    bind_session_identity,
     has_repo_image_links,
     http_client,
     load_storage_state,
@@ -184,14 +185,24 @@ class CSDNAdapter(PlatformAdapter):
             return base
         result = self._api_account()
         username = result.get("username") or ""
+        authenticated = bool(result.get("authenticated"))
+        identity_mismatch = False
+        error = result.get("error")
+        if authenticated and username:
+            binding = bind_session_identity(self.id, {"username": username})
+            if binding.get("mismatch"):
+                authenticated = False
+                identity_mismatch = True
+                error = "当前登录的 CSDN 账号与已绑定会话不一致，请确认账号后重新导出会话"
         base.update(
             {
-                "authenticated": bool(result.get("authenticated")),
+                "authenticated": authenticated,
+                "identity_mismatch": identity_mismatch,
                 "display_name": str(result.get("nickname") or username),
                 "alias": username,
                 "username": username,
                 "blog_url": f"https://blog.csdn.net/{username}" if username else "",
-                "error": result.get("error"),
+                "error": error,
             }
         )
         return base

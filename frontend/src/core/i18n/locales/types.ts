@@ -2659,6 +2659,9 @@ export interface Translations {
     collabStatusPublished: string;
     collabCreateFor: string;
     collabCreateDistribution: string;
+    collabBatchPublish: string;
+    collabBatchPublishConfirm: string;
+    collabBatchPublishDone: string;
     collabDistributionCreated: string;
     collabTitlesTitle: string;
     collabTitlesHint: string;
@@ -2686,6 +2689,13 @@ export interface Translations {
     webhookTestOk: (status: number) => string;
     webhookTestFailed: string;
     operationsTitle: string;
+    operationsCalendarTitle: string;
+    operationsCalendarPrev: string;
+    operationsCalendarNext: string;
+    operationsCalendarEmpty: string;
+    operationsCalendarLoadFailed: string;
+    operationsCalendarDraft: string;
+    operationsCalendarPublication: string;
     operationsDescription: string;
     operationsRefresh: string;
     operationsLoading: string;

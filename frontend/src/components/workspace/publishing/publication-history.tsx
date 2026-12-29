@@ -216,9 +216,15 @@ export function PublishingHistory({
                     </div>
                   </div>
                   {record.error ? (
-                    <p className="mt-3 rounded-lg bg-destructive/5 px-3 py-2 text-[14px] leading-6 break-words text-destructive">
-                      {record.error}
-                    </p>
+                    <div className="mt-3 rounded-lg bg-destructive/5 px-3 py-2 text-[14px] leading-6 break-words text-destructive">
+                      <p>{record.error}</p>
+                      {record.error_label ? (
+                        <p className="mt-1 text-[13px] opacity-80">
+                          {record.error_label}
+                          {record.error_hint ? `：${record.error_hint}` : ""}
+                        </p>
+                      ) : null}
+                    </div>
                   ) : null}
                   {failures.length > 0 ? (
                     <ul className="mt-2 list-disc space-y-1 pl-5 text-[14px] leading-6 text-destructive">

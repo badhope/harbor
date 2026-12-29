@@ -138,6 +138,10 @@ export interface Publication {
   warnings: string[];
   verification: Record<string, unknown> | null;
   error: string | null;
+  error_kind?: string | null;
+  error_label?: string | null;
+  error_hint?: string | null;
+  error_retryable?: boolean;
   created_at: string;
   published_at: string | null;
   verified_at: string | null;
@@ -571,12 +575,56 @@ export interface PublishingDistributionEntry {
   status: string;
   publication_url: string;
   publication_id: string | null;
+  error?: string | null;
+  error_kind?: string | null;
+  error_label?: string | null;
+  error_hint?: string | null;
   created_at: string | null;
 }
 
 export interface PublishingDistribution {
   root_draft_id: string;
   entries: PublishingDistributionEntry[];
+}
+
+export interface PublishingDistributionPublishEntry {
+  draft_id: string;
+  platform: string;
+  platform_label: string;
+  title: string;
+  action: "published" | "skipped" | "failed";
+  status: string;
+  ok: boolean;
+  publication_id: string | null;
+  url: string;
+  error: string | null;
+  error_kind: string | null;
+}
+
+export interface PublishingDistributionPublishResult {
+  ok: boolean;
+  root_draft_id: string;
+  published: number;
+  skipped: number;
+  failed: number;
+  entries: PublishingDistributionPublishEntry[];
+}
+
+export interface PublishingCalendarEvent {
+  date: string;
+  kind: "draft" | "publication";
+  id: string;
+  title: string;
+  platform: string;
+  platform_label: string;
+  status: string;
+  url: string;
+  error_kind: string | null;
+}
+
+export interface PublishingCalendar {
+  month: string;
+  events: PublishingCalendarEvent[];
 }
 
 export interface PublishingTitleVariant {

@@ -20,6 +20,7 @@ import httpx
 from app.publishing.adapters.base import PlatformAdapter, PlatformError
 from app.publishing.adapters.browser_support import (
     DEFAULT_USER_AGENT,
+    bind_session_identity,
     has_repo_image_links,
     http_client,
     open_page,
@@ -185,14 +186,24 @@ class JuejinAdapter(PlatformAdapter):
             return base
         result = self._api_user()
         uid = result.get("user_id") or ""
+        authenticated = bool(result.get("authenticated"))
+        identity_mismatch = False
+        error = result.get("error")
+        if authenticated and uid:
+            binding = bind_session_identity(self.id, {"user_id": uid})
+            if binding.get("mismatch"):
+                authenticated = False
+                identity_mismatch = True
+                error = "当前登录的掘金账号与已绑定会话不一致，请确认账号后重新导出会话"
         base.update(
             {
-                "authenticated": bool(result.get("authenticated")),
+                "authenticated": authenticated,
+                "identity_mismatch": identity_mismatch,
                 "display_name": str(result.get("user_name") or ""),
                 "alias": uid,
                 "username": uid,
                 "blog_url": f"https://juejin.cn/user/{uid}" if uid else "",
-                "error": result.get("error"),
+                "error": error,
             }
         )
         return base
