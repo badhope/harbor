@@ -395,3 +395,23 @@ async def test_generate_assist_falls_back_when_model_hits_output_limit(monkeypat
     assert calls == ["primary", "backup"]
     assert result["title"] == "完整文章"
     assert result["model"] == "backup"
+
+
+def test_model_candidates_keep_explicit_priority_before_fallbacks(monkeypatch: pytest.MonkeyPatch):
+    config = _config(
+        _model("first", ["stale-a", "stale-b", "stale-c"]),
+        _model("stale-a"),
+        _model("stale-b"),
+        _model("stale-c"),
+        _model("second"),
+        _model("third"),
+    )
+    monkeypatch.setenv("HARBOR_PUBLISHING_MODELS", "first,second,third")
+    assert [name for name, _ in assist._model_candidates(config, None)] == [
+        "first",
+        "second",
+        "third",
+        "stale-a",
+        "stale-b",
+        "stale-c",
+    ]

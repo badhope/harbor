@@ -32,8 +32,8 @@ AssistAction = Literal["draft", "polish", "metadata"]
 _MIN_POLISH_CHARS = 20
 _MIN_DRAFT_CHARS = 40
 _ATTEMPT_TIMEOUT_FLOOR = 15.0
-_ATTEMPT_TIMEOUT_CEILING = 75.0
-_MAX_ATTEMPTS = 6
+_ATTEMPT_TIMEOUT_CEILING = 240.0
+_MAX_ATTEMPTS = 8
 
 
 class AssistError(RuntimeError):
@@ -222,14 +222,21 @@ def _model_candidates(config: Any, requested: str | None) -> list[tuple[str, Any
         add(first)
     else:
         # Prefer the operator-selected high-quality free models for writing
-        # while the global chat model order stays untouched.
+        # while the global chat model order stays untouched. Add every explicit
+        # priority before expanding per-model fallbacks so one model's long stale
+        # chain cannot crowd the rest of the operator list out of _MAX_ATTEMPTS.
         priority = [
             item.strip()
             for item in (os.getenv("HARBOR_PUBLISHING_MODELS") or "").split(",")
             if item.strip()
         ]
         for name in priority:
-            add(name)
+            if name in by_name and name not in ordered:
+                ordered.append(name)
+        for name in priority:
+            if name in by_name:
+                for fallback in getattr(by_name[name], "fallbacks", None) or []:
+                    add(str(fallback))
     for model in models:
         add(str(getattr(model, "name", "")).strip())
     return [(name, by_name[name]) for name in ordered[:_MAX_ATTEMPTS]]
