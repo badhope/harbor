@@ -379,3 +379,13 @@ def test_numeric_claims_allow_numbers_present_in_code_examples():
     assert "9.9 秒" in claims
     assert "0.5 秒" not in claims
     assert "1.2 秒" not in claims
+
+
+def test_topic_quality_gate_rejects_known_mcp_api_mistakes():
+    topic = next(item for item in daily._TOPICS["tutorial"] if item["id"] == "mcp-python-tool")
+    assert daily._topic_quality_issues("示例里写了 from mcp_server import server, tool", topic)
+    assert daily._topic_quality_issues("pipeline 使用 mcp-sqlite 作为库", topic)
+    assert not daily._topic_quality_issues(
+        "from mcp.server import MCPServer\nmcp = MCPServer('Demo')\n@mcp.tool()\ndef add(a: int, b: int) -> int: return a + b",
+        topic,
+    )
