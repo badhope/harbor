@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from httpx_retries import Retry, RetryTransport
 
 from app.publishing.adapters.base import PlatformError
 from app.publishing.jsonio import write_json
@@ -119,6 +120,24 @@ def find_chromium_executable() -> str | None:
     return None
 
 
+_HTTP_RETRY_STATUSES = frozenset({429, 502, 503, 504})
+
+
+def _http_retry_transport(transport: httpx.BaseTransport | None = None) -> RetryTransport:
+    """Retry only idempotent reads; publishing writes stay single-shot."""
+    return RetryTransport(
+        transport=transport,
+        retry=Retry(
+            total=2,
+            allowed_methods={"GET", "HEAD"},
+            status_forcelist=_HTTP_RETRY_STATUSES,
+            backoff_factor=0.25,
+            respect_retry_after_header=True,
+            max_backoff_wait=2.0,
+        )
+    )
+
+
 def http_client(platform: str, *, referer: str, timeout: float = 25.0) -> httpx.Client:
     state = load_storage_state(platform)
     if state is None:
@@ -133,6 +152,7 @@ def http_client(platform: str, *, referer: str, timeout: float = 25.0) -> httpx.
         },
         timeout=timeout,
         follow_redirects=True,
+        transport=_http_retry_transport(),
     )
 
 

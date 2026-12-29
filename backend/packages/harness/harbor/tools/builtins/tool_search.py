@@ -33,6 +33,7 @@ from langchain_core.messages import ToolMessage
 from langchain_core.tools import InjectedToolCallId, tool
 from langchain_core.utils.function_calling import convert_to_openai_function
 from langgraph.types import Command
+from rapidfuzz import fuzz
 
 from harbor.tools.mcp_metadata import get_mcp_routing, get_mcp_source, is_mcp_tool
 
@@ -181,7 +182,8 @@ def _rank_catalog_keywords(query: str, tools: tuple[BaseTool, ...]) -> list[Base
     search, punctuation stays literal so tool names such as ``c++`` and dotted
     namespaces remain searchable without interpreting model text as regex.
     """
-    terms = tuple(dict.fromkeys(query[:MAX_KEYWORD_QUERY_CHARS].casefold().split()))[:MAX_KEYWORD_QUERY_TERMS]
+    bounded = query[:MAX_KEYWORD_QUERY_CHARS]
+    terms = tuple(dict.fromkeys(bounded.casefold().split()))[:MAX_KEYWORD_QUERY_TERMS]
     if not terms:
         return []
     scored: list[tuple[tuple[int, int], BaseTool]] = []
@@ -192,6 +194,26 @@ def _rank_catalog_keywords(query: str, tools: tuple[BaseTool, ...]) -> list[Base
         coverage = sum(term in name or term in description for term in terms)
         if coverage:
             scored.append(((coverage, name_hits), candidate))
+    scored.sort(key=lambda item: item[0], reverse=True)
+    ranked = [candidate for _, candidate in scored[:MAX_RESULTS]]
+    return ranked or _rank_catalog_fuzzy(bounded, tools)
+
+
+def _rank_catalog_fuzzy(query: str, tools: tuple[BaseTool, ...]) -> list[BaseTool]:
+    """Bounded typo-tolerant fallback after literal keyword matching misses."""
+    normalized = " ".join(query.casefold().split())
+    if len(normalized) < 3 or not any(character.isalnum() for character in normalized):
+        return []
+    scored: list[tuple[float, BaseTool]] = []
+    for candidate in tools:
+        name = candidate.name.casefold().replace("_", " ")
+        description = (candidate.description or "").casefold()
+        score = max(
+            fuzz.WRatio(normalized, name),
+            fuzz.partial_ratio(normalized, description) if description else 0.0,
+        )
+        if score >= 70:
+            scored.append((score, candidate))
     scored.sort(key=lambda item: item[0], reverse=True)
     return [candidate for _, candidate in scored[:MAX_RESULTS]]
 

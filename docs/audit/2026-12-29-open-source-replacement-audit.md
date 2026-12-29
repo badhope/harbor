@@ -10,7 +10,9 @@
 | `app/publishing/assist.py` | `_extract_partial_json_string` / `_extract_json_string_array` / `_salvage_action_fields` 手写逐字符转义解析 | `langchain_core.utils.json.parse_partial_json`（LangChain 已有依赖） | 711→686 行；流式增量、未转义换行、截断 JSON 测试全通过 |
 | `packages/harness/harbor/skills/frontmatter.py` | 自己写 PyYAML SafeLoader 子类、重复键校验、merge key 递归检查（193 行） | `ruamel.yaml` safe loader（内置 `allow_duplicate_keys=False`、merge key 语义），仅保留循环 alias 预检与重复键文案归一 | 193→126 行；`test_skills_parser.py` / `test_skills_validation.py` / `test_skill_frontmatter_boundaries.py` / `test_skill_request_scoped_secrets.py` **241 passed**；BOM、重复顶层/嵌套键、双 `<<`、递归 merge、非字符串键、引号提示全通过 |
 | `community/serper/tools.py`、`community/jina_ai/jina_client.py` | 两边逐字复制一份约 45 行 HTTP-date/秒数 Retry-After 解析（含 RFC 850 年份窗口与 infinity floor） | 合并到 `community/retry_after.py` 的 `retry_after_floor_seconds`，两处只保留薄包装并把调用方时钟显式传入 | 删除约 84 行重复实现；`test_serper_retries.py` + `test_jina_retry_after.py` **300 passed**（测试 monkeypatch 的时钟语义保持） |
-| `app/publishing/adapters/metaweblog.py` | 标准库 XML-RPC `ExpatParser` 解析自建博客远程响应，没有拒绝实体/外部实体 | 引入 `defusedxml` 的 `DefusedExpatParser`，仅替换 MetaWeblog 传输层的 parser（不全局 monkey-patch） | 新增实体扩展防护测试；`test_publishing_platforms.py` **12 passed**；MetaWeblog 账号检查/发布/回读/路由全部通过 |
+| `app/publishing/adapters/metaweblog.py` | 标准库 XML-RPC `ExpatParser` 解析自建博客远程响应，没有拒绝实体/外部实体 | 引入 `defusedxml` 的 `DefusedExpatParser`，仅替换 MetaWeblog 传输层的 parser（不全局 monkey-patch） | 新增实体扩展防护测试；`test_publishing_platforms.py` **13 passed**；MetaWeblog 账号检查/发布/回读/路由全部通过 |
+| `app/publishing/adapters/browser_support.py` | 发布域 `http_client` 无重试，平台 429/5xx/连接抖动直接失败 | `httpx-retries`：仅 GET/HEAD 重试 2 次，覆盖 429/502/503/504，尊重 Retry-After 并封顶 2s；POST 发布写操作不重试 | 新增 GET 重试 / POST 不重试测试；`test_publishing_platforms.py` **13 passed** |
+| `packages/harness/harbor/tools/builtins/tool_search.py`、`skills/catalog.py` | 工具/技能关键词无精确命中时直接返回空，模型拼写偏差会找不到工具 | `rapidfuzz`：仅在精确/意图匹配全空时做有界模糊回退（阈值 70、最多 5 条、仍受原查询长度上限约束），不改变已有精确/正则排序 | 现有 102 项搜索测试通过，新增拼写容错/无关查询不误召回测试；目标测试合计 **227 passed** |
 
 之前已经替换并保留的：`assist._parse_json_object` 用 `json.JSONDecoder.raw_decode`；发布媒体校验用 Pillow `Image.verify()`；Webhook 后台发送用 FastAPI `BackgroundTasks`；URL 外发安全校验收敛到 `net_guard.py`。
 
@@ -51,8 +53,6 @@
 
 | 方向 | 候选库/能力 | 具体落点与收益 | 建议 |
 | --- | --- | --- | --- |
-| 发布可靠性 | `httpx-retries`（或自写统一 `httpx` transport 重试） | 发布域 `http_client` / `analytics` 的 GET 列表查询、平台选项读取加入 429/5xx/连接失败有限重试，减少平台抖动导致的账号检查与流量采集失败 | 推荐先评估，只对幂等 GET 开启 |
-| 工具/技能发现 | `rapidfuzz` | `tools/builtins/tool_search.py`、`skills/catalog.py` 关键词无精确命中时做有界模糊回退，不改变现有精确/正则排序 | 推荐，做成 fallback 不改现有命中 |
 | 网页正文抽取 | `trafilatura`（可选 fallback） | `utils/readability.py` 在 Readability.js / readabilipy 抽取为空或过短时补一层正文抽取，提升新闻/文档类页面 web_fetch 成功率 | 可选，需控制依赖体积与超时 |
 | 认证增强 | `pyotp` | 若后续给管理员/发布工作台增加 TOTP 两步验证，可直接复用标准 TOTP 实现，不手写 HMAC/时间窗口 | 有 2FA 需求时引入 |
 | 观测性 | `prometheus-fastapi-instrumentator` / OpenTelemetry | 给 Gateway 暴露请求量、延迟、错误率指标，配合现有 Monocle tracing 形成完整观测面 | 需要监控面板时引入 |

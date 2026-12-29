@@ -895,3 +895,25 @@ def test_metaweblog_xmlrpc_parser_rejects_entity_expansion() -> None:
     )
     with pytest.raises(EntitiesForbidden):
         parser.feed(payload)
+
+
+def test_publishing_http_client_retries_only_idempotent_reads() -> None:
+    import httpx
+
+    from app.publishing.adapters import browser_support
+
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.method)
+        if request.method == "GET":
+            return httpx.Response(503) if calls.count("GET") == 1 else httpx.Response(200)
+        return httpx.Response(503)
+
+    transport = browser_support._http_retry_transport(httpx.MockTransport(handler))
+    with httpx.Client(transport=transport) as client:
+        assert client.get("https://example.invalid/read").status_code == 200
+        assert calls == ["GET", "GET"]
+        calls.clear()
+        assert client.post("https://example.invalid/write").status_code == 503
+        assert calls == ["POST"]

@@ -80,3 +80,10 @@ def test_keywords_promote_full_schema_through_tool_call():
     result = search.invoke({"type": "tool_call", "id": "keyword-call", "name": "tool_search", "args": {"query": "keywords:notebook jupyter"}})
     assert result.update["promoted"] == {"catalog_hash": catalog.hash, "names": [notebook.name]}
     assert '"name": "jupyter_notebook"' in result.update["messages"][0].content
+
+
+def test_keywords_typo_fallback_is_bounded_after_literal_miss():
+    notebook = make_tool("jupyter_notebook", "Create and edit notebooks in Jupyter")
+    catalog = DeferredToolCatalog((make_tool("unrelated"), notebook))
+    assert catalog.search("keywords:jupytr") == [notebook]
+    assert catalog.search("keywords:unmatched") == []

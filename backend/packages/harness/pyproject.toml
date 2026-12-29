@@ -65,6 +65,7 @@ dependencies = [
     # tzdata), keeping the HARBOR_DATE_TIMEZONE knob portable.
     "tzdata>=2025.1",
     "ruamel.yaml>=0.18",
+    "rapidfuzz>=3.0",
 ]
 
 [project.scripts]

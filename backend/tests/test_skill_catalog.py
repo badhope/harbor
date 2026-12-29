@@ -320,3 +320,13 @@ def test_frozen_catalog_is_hashable(catalog: SkillCatalog):
 def test_names_cached_property_stable(catalog: SkillCatalog):
     """Multiple accesses to .names should return the same frozenset."""
     assert catalog.names is catalog.names
+
+
+def test_fuzzy_fallback_after_intent_miss(catalog: SkillCatalog):
+    result = catalog.search("visualiztion")
+    assert result and result[0].name == "chart-visualization"
+
+
+def test_fuzzy_fallback_does_not_match_punctuation_or_unrelated_query(catalog: SkillCatalog):
+    assert catalog.search("((...---___") == []
+    assert catalog.search("zzzzzzzz") == []

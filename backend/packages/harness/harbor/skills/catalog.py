@@ -18,6 +18,8 @@ import unicodedata
 from dataclasses import dataclass
 from functools import cached_property
 
+from rapidfuzz import fuzz
+
 from harbor.skills.types import Skill
 
 logger = logging.getLogger(__name__)
@@ -111,9 +113,29 @@ def _rank_by_intent(entries: tuple[_SearchEntry, ...], query: str, *, include_un
     # Python's sort is stable, so equal-score skills retain catalog order.
     scored.sort(key=lambda item: item[0], reverse=True)
     ranked = [skill for _, skill in scored]
+    if not ranked and not include_unmatched:
+        return _rank_by_fuzzy(entries, normalized_query)
     if include_unmatched:
         ranked.extend(unmatched)
     return ranked[:MAX_RESULTS]
+
+
+def _rank_by_fuzzy(entries: tuple[_SearchEntry, ...], normalized_query: str) -> list[Skill]:
+    """Typo-tolerant fallback for free-text intent search when no term matches."""
+    if len(normalized_query) < 3 or not _TOKEN_RE.search(normalized_query):
+        return []
+    scored: list[tuple[float, Skill]] = []
+    for entry in entries:
+        score = max(
+            fuzz.WRatio(normalized_query, entry.normalized_name),
+            fuzz.partial_ratio(normalized_query, entry.normalized_description)
+            if entry.normalized_description
+            else 0.0,
+        )
+        if score >= 70:
+            scored.append((score, entry.skill))
+    scored.sort(key=lambda item: item[0], reverse=True)
+    return [skill for _, skill in scored[:MAX_RESULTS]]
 
 
 # NOTE: frozen=True without slots=True keeps __dict__, which is what lets the
