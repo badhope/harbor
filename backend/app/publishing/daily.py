@@ -284,7 +284,7 @@ _TOPICS: dict[str, list[dict[str, Any]]] = {
 _PLATFORM_TAGS: dict[str, list[str]] = {
     "cnblogs": ["AI Agent", "大模型", "AI 编程", "Python", "工程实践", "Harbor", "发布工作台", "自动化"],
     "csdn": ["AI Agent", "大模型", "人工智能", "AI 编程", "Python", "Harbor", "自动化"],
-    "juejin": ["人工智能", "AI 编程", "Agent", "后端", "大模型"],
+    "juejin": ["人工智能", "AI编程", "Agent", "后端", "MCP", "LLM", "Python", "AIGC"],
 }
 _TAG_TARGETS = {"cnblogs": 8, "csdn": 7, "juejin": 4}
 
@@ -460,7 +460,7 @@ def _normalize_title(title: str, platform: str, topic: dict[str, Any]) -> str:
         index = max(cut.rfind(sep) for sep in ("，", ",", "；", ";", "。", "！", "？", " ", "：", ":"))
         if index >= limit // 2:
             cut = cut[:index]
-        cleaned = cut.rstrip("，,；;、：: ")
+        cleaned = cut.rstrip("，,；;、：:+-—|｜ ")
     return cleaned
 
 
