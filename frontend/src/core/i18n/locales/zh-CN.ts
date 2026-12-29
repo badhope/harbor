@@ -2917,6 +2917,22 @@ export const zhCN: Translations = {
       networkError: "网络错误，请重试。",
       updating: "更新中...",
       updatePassword: "修改密码",
+      twoFactorTitle: "两步验证",
+      twoFactorDescription:
+        "登录时除了密码，还需要输入身份验证器中的 6 位动态验证码。",
+      twoFactorEnabled: "已开启",
+      twoFactorDisabled: "未开启",
+      enableTwoFactor: "开启两步验证",
+      disableTwoFactor: "关闭两步验证",
+      twoFactorSetupHint:
+        "用身份验证器（如 Google Authenticator、1Password）扫描二维码，或手动输入下面的密钥，然后输入生成的 6 位验证码。",
+      twoFactorManualSecret: "手动输入密钥",
+      twoFactorCodePlaceholder: "6 位验证码",
+      confirmTwoFactor: "确认开启",
+      twoFactorPasswordPlaceholder: "当前密码（关闭时验证）",
+      twoFactorEnabledSuccess: "两步验证已开启",
+      twoFactorDisabledSuccess: "两步验证已关闭",
+      twoFactorActionFailed: "操作失败，请检查验证码或密码。",
       signOut: "退出登录",
     },
     acknowledge: {
@@ -3451,6 +3467,8 @@ export const zhCN: Translations = {
     emailPlaceholder: "you@example.com",
     password: "密码",
     passwordPlaceholder: "•••••••",
+    totpLabel: "动态验证码",
+    totpPlaceholder: "6 位验证码",
     rememberMe: "保持登录",
     rememberMeDescription:
       "下次打开 Harbor 时尽量保持当前会话，仅保存邮箱，不保存密码。",
@@ -3483,6 +3501,8 @@ export const zhCN: Translations = {
       invalid_email: "请输入有效的邮箱地址。",
       password_too_short: "密码至少需要 6 个字符。",
       registration_password_too_short: "密码至少需要 8 个字符。",
+      totp_required: "请输入身份验证器中的 6 位动态验证码。",
+      invalid_totp: "动态验证码不正确，请重试。",
     },
   },
 };

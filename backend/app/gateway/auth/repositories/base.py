@@ -150,6 +150,10 @@ class UserRepository(ABC):
         """
         raise NotImplementedError
 
+    async def update_totp(self, user_id: str, *, secret: str | None, enabled: bool) -> User:
+        """Persist a user's encrypted TOTP secret and enabled flag."""
+        raise NotImplementedError
+
     @abstractmethod
     async def count_users(self) -> int:
         """Return total number of registered users."""

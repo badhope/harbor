@@ -2572,6 +2572,20 @@ export interface Translations {
       networkError: string;
       updating: string;
       updatePassword: string;
+      twoFactorTitle: string;
+      twoFactorDescription: string;
+      twoFactorEnabled: string;
+      twoFactorDisabled: string;
+      enableTwoFactor: string;
+      disableTwoFactor: string;
+      twoFactorSetupHint: string;
+      twoFactorManualSecret: string;
+      twoFactorCodePlaceholder: string;
+      confirmTwoFactor: string;
+      twoFactorPasswordPlaceholder: string;
+      twoFactorEnabledSuccess: string;
+      twoFactorDisabledSuccess: string;
+      twoFactorActionFailed: string;
       signOut: string;
     };
     acknowledge: {
@@ -3095,6 +3109,8 @@ export interface Translations {
     emailPlaceholder: string;
     password: string;
     passwordPlaceholder: string;
+    totpLabel: string;
+    totpPlaceholder: string;
     rememberMe: string;
     rememberMeDescription: string;
     pleaseWait: string;
@@ -3123,6 +3139,8 @@ export interface Translations {
       invalid_email: string;
       password_too_short: string;
       registration_password_too_short: string;
+      totp_required: string;
+      invalid_totp: string;
     };
   };
 }

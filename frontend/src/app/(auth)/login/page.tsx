@@ -45,6 +45,8 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [totpCode, setTotpCode] = useState("");
+  const [totpRequired, setTotpRequired] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLogin, setIsLogin] = useState(true);
   const [ssoProviders, setSsoProviders] = useState<
@@ -187,18 +189,26 @@ export default function LoginPage() {
       );
       return;
     }
+    if (isLogin && totpRequired && totpCode.trim().length !== 6) {
+      setError(t.login.errors.totp_required);
+      return;
+    }
 
     setLoading(true);
     try {
       const endpoint = isLogin
         ? "/api/v1/auth/login/local"
         : "/api/v1/auth/register";
+      const loginBody = new URLSearchParams({
+        password,
+        remember_me: String(rememberMe),
+        username: address,
+      });
+      if (totpRequired && totpCode.trim()) {
+        loginBody.set("totp_code", totpCode.trim());
+      }
       const body = isLogin
-        ? new URLSearchParams({
-            password,
-            remember_me: String(rememberMe),
-            username: address,
-          })
+        ? loginBody
         : JSON.stringify({ email: address, password, remember_me: rememberMe });
 
       const headers: HeadersInit = isLogin
@@ -215,6 +225,16 @@ export default function LoginPage() {
       if (!res.ok) {
         const data = await res.json();
         const authError = parseAuthError(data);
+        if (isLogin && authError.code === "totp_required") {
+          setTotpRequired(true);
+          setError(t.login.errors.totp_required);
+          return;
+        }
+        if (isLogin && authError.code === "invalid_totp") {
+          setTotpRequired(true);
+          setError(t.login.errors.invalid_totp);
+          return;
+        }
         // account_disabled is the one code with user-facing copy of its own
         // (#4063 gap 3): the backend message is not localized. Login-only:
         // sign-up keeps the backend message verbatim so a suspended
@@ -345,6 +365,27 @@ export default function LoginPage() {
             />
           </div>
 
+          {isLogin && totpRequired && (
+            <div className="flex flex-col space-y-1">
+              <label htmlFor="totp-code" className="text-sm font-medium">
+                {t.login.totpLabel}
+              </label>
+              <Input
+                id="totp-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={totpCode}
+                onChange={(e) =>
+                  setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                }
+                placeholder={t.login.totpPlaceholder}
+                required
+              />
+            </div>
+          )}
+
           <RememberSessionOption
             checked={rememberMe}
             onCheckedChange={setRememberMe}
@@ -404,6 +445,8 @@ export default function LoginPage() {
               onClick={() => {
                 setIsLogin(!isLogin);
                 setError("");
+                setTotpRequired(false);
+                setTotpCode("");
                 setShowSsoHint(false);
               }}
               className="text-blue-500 hover:underline"

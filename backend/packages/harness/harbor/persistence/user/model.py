@@ -73,6 +73,8 @@ class UserRow(Base):
     # JWT session resolution, PAT, OAuth) — the row is retained with its
     # credentials and role so re-enabling restores exactly what was suspended.
     disabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    totp_secret: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
 
     __table_args__ = (
         # sqlite_where alone is a SQLAlchemy dialect-specific kwarg -- it

@@ -162,6 +162,8 @@ class SQLiteUserRepository(UserRepository):
             needs_setup=row.needs_setup,
             token_version=row.token_version,
             disabled=row.disabled,
+            totp_enabled=row.totp_enabled,
+            totp_secret=row.totp_secret,
         )
 
     @staticmethod
@@ -177,6 +179,8 @@ class SQLiteUserRepository(UserRepository):
             needs_setup=user.needs_setup,
             token_version=user.token_version,
             disabled=user.disabled,
+            totp_enabled=user.totp_enabled,
+            totp_secret=user.totp_secret,
         )
 
     # ── CRUD ──────────────────────────────────────────────────────────
@@ -301,6 +305,16 @@ class SQLiteUserRepository(UserRepository):
             result = await session.execute(stmt)
             row = result.scalars().first()
             return self._row_to_user(row) if row is not None else None
+
+    async def update_totp(self, user_id: str, *, secret: str | None, enabled: bool) -> User:
+        async with self._sf() as session:
+            row = await session.get(UserRow, user_id)
+            if row is None:
+                raise UserNotFoundError(f"User {user_id} no longer exists")
+            row.totp_secret = secret
+            row.totp_enabled = enabled
+            await session.commit()
+            return self._row_to_user(row)
 
     async def update_system_role(self, user_id: str, system_role: str) -> User:
         """Serialized single-column role write (see base class contract)."""

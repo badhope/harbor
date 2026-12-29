@@ -117,6 +117,9 @@ class LocalAuthProvider(AuthProvider):
         """Get user by OAuth provider and ID."""
         return await self._repo.get_user_by_oauth(provider, oauth_id)
 
+    async def update_totp(self, user_id: str, *, secret: str | None, enabled: bool) -> User:
+        return await self._repo.update_totp(user_id, secret=secret, enabled=enabled)
+
     async def count_users(self) -> int:
         """Return total number of registered users."""
         return await self._repo.count_users()

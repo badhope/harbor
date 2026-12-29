@@ -35,6 +35,7 @@ from app.gateway.auth.oidc_state import (
 from app.gateway.auth.pat import PAT_MAX_NAME_LENGTH
 from app.gateway.auth.session_cookie import ACCESS_TOKEN_COOKIE_NAME, SESSION_PERSISTENCE_COOKIE_NAME, set_session_cookie
 from app.gateway.auth.session_cookie_state import SKIP_AUTH_CSRF_COOKIE_STATE_ATTR
+from app.gateway.auth.totp import build_totp_uri, decrypt_totp_secret, encrypt_totp_secret, generate_totp_secret, verify_totp_code
 from app.gateway.auth.user_provisioning import get_or_provision_oidc_user
 from app.gateway.csrf_middleware import CSRF_COOKIE_NAME, _request_origin, auth_csrf_cookie_settings, generate_csrf_token, is_secure_request
 from app.gateway.deps import get_current_user_from_request, get_local_provider
@@ -55,6 +56,23 @@ class LoginResponse(BaseModel):
 
     expires_in: int  # seconds
     needs_setup: bool = False
+
+
+class TotpStatusResponse(BaseModel):
+    enabled: bool
+
+
+class TotpSetupResponse(BaseModel):
+    secret: str
+    otpauth_uri: str
+
+
+class TotpEnableRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=12)
+
+
+class TotpDisableRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=256)
 
 
 # Top common-password blocklist. Drawn from the public SecLists "10k worst
@@ -434,6 +452,7 @@ async def login_local(
     response: Response,
     form_data: OAuth2PasswordRequestForm = Depends(),
     remember_me: bool = Form(default=True),
+    totp_code: str = Form(default=""),
 ):
     """Local email/password login."""
     client_ip = await _get_client_ip(request)
@@ -447,6 +466,26 @@ async def login_local(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=AuthErrorResponse(code=AuthErrorCode.INVALID_CREDENTIALS, message="Incorrect email or password").model_dump(),
         )
+
+    if user.totp_enabled:
+        if not totp_code.strip():
+            await _record_login_failure(client_ip)
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=AuthErrorResponse(
+                    code=AuthErrorCode.TOTP_REQUIRED,
+                    message="Two-factor authentication code required",
+                ).model_dump(),
+            )
+        if not verify_totp_code(decrypt_totp_secret(user.totp_secret), totp_code):
+            await _record_login_failure(client_ip)
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=AuthErrorResponse(
+                    code=AuthErrorCode.INVALID_TOTP,
+                    message="Invalid two-factor authentication code",
+                ).model_dump(),
+            )
 
     await _record_login_success(client_ip)
     token = create_access_token(str(user.id), token_version=user.token_version)
@@ -741,6 +780,52 @@ async def revoke_pat(request: Request, pat_id: str):
     if not revoked:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Token not found")
     return MessageResponse(message="Token revoked")
+
+
+@router.get("/2fa/status", response_model=TotpStatusResponse, dependencies=[Depends(require_session_source)])
+async def totp_status(request: Request):
+    user = await get_current_user_from_request(request)
+    return TotpStatusResponse(enabled=user.totp_enabled)
+
+
+@router.post("/2fa/setup", response_model=TotpSetupResponse, dependencies=[Depends(require_session_source)])
+async def totp_setup(request: Request):
+    user = await get_current_user_from_request(request)
+    if user.totp_enabled:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Two-factor authentication is already enabled")
+    secret = generate_totp_secret()
+    await get_local_provider().update_totp(str(user.id), secret=encrypt_totp_secret(secret), enabled=False)
+    return TotpSetupResponse(secret=secret, otpauth_uri=build_totp_uri(secret, user.email))
+
+
+@router.post("/2fa/enable", response_model=TotpStatusResponse, dependencies=[Depends(require_session_source)])
+async def totp_enable(request: Request, body: TotpEnableRequest):
+    user = await get_current_user_from_request(request)
+    if user.totp_enabled:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Two-factor authentication is already enabled")
+    secret = decrypt_totp_secret(user.totp_secret)
+    if not secret:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Start two-factor setup first")
+    if not verify_totp_code(secret, body.code):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid authenticator code")
+    updated = await get_local_provider().update_totp(str(user.id), secret=user.totp_secret, enabled=True)
+    return TotpStatusResponse(enabled=updated.totp_enabled)
+
+
+@router.post("/2fa/disable", response_model=TotpStatusResponse, dependencies=[Depends(require_session_source)])
+async def totp_disable(request: Request, body: TotpDisableRequest):
+    from app.gateway.auth.password import verify_password_async
+
+    user = await get_current_user_from_request(request)
+    if not user.totp_enabled:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Two-factor authentication is not enabled")
+    if user.password_hash is None or not await verify_password_async(body.password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=AuthErrorResponse(code=AuthErrorCode.INVALID_CREDENTIALS, message="Current password is incorrect").model_dump(),
+        )
+    updated = await get_local_provider().update_totp(str(user.id), secret=None, enabled=False)
+    return TotpStatusResponse(enabled=updated.totp_enabled)
 
 
 # Per-IP cache: ip → (timestamp, result_dict).

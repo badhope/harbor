@@ -38,6 +38,8 @@ class User(BaseModel):
     # rejected at every authentication surface; the row (credentials, role,
     # OAuth linkage) is retained so re-enabling restores what was suspended.
     disabled: bool = Field(default=False)
+    totp_enabled: bool = Field(default=False, description="Whether local login requires TOTP")
+    totp_secret: str | None = Field(default=None, description="Encrypted TOTP provisioning secret")
 
 
 class UserResponse(BaseModel):

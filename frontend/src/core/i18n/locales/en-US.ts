@@ -3112,6 +3112,22 @@ export const enUS: Translations = {
       networkError: "Network error. Please try again.",
       updating: "Updating...",
       updatePassword: "Update Password",
+      twoFactorTitle: "Two-factor authentication",
+      twoFactorDescription:
+        "Require a 6-digit code from your authenticator app in addition to your password when signing in.",
+      twoFactorEnabled: "Enabled",
+      twoFactorDisabled: "Not enabled",
+      enableTwoFactor: "Enable two-factor authentication",
+      disableTwoFactor: "Disable two-factor authentication",
+      twoFactorSetupHint:
+        "Scan the QR code with an authenticator app such as Google Authenticator or 1Password, or enter the secret manually, then enter the 6-digit code it generates.",
+      twoFactorManualSecret: "Manual secret",
+      twoFactorCodePlaceholder: "6-digit code",
+      confirmTwoFactor: "Confirm and enable",
+      twoFactorPasswordPlaceholder: "Current password (required to disable)",
+      twoFactorEnabledSuccess: "Two-factor authentication enabled",
+      twoFactorDisabledSuccess: "Two-factor authentication disabled",
+      twoFactorActionFailed: "Action failed. Check the code or password.",
       signOut: "Sign Out",
     },
     acknowledge: {
@@ -3658,6 +3674,8 @@ export const enUS: Translations = {
     emailPlaceholder: "you@example.com",
     password: "Password",
     passwordPlaceholder: "•••••••",
+    totpLabel: "Authentication code",
+    totpPlaceholder: "6-digit code",
     rememberMe: "Keep me signed in",
     rememberMeDescription:
       "Keep this browser session when possible. Harbor stores only your email, never your password.",
@@ -3694,6 +3712,8 @@ export const enUS: Translations = {
       password_too_short: "Password must be at least 6 characters.",
       registration_password_too_short:
         "Password must be at least 8 characters.",
+      totp_required: "Enter the 6-digit code from your authenticator app.",
+      invalid_totp: "The authentication code is incorrect. Try again.",
     },
   },
 };

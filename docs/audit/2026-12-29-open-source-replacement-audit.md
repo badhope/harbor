@@ -60,3 +60,12 @@
 | 安全扫描（仅 CI） | `bandit` / `detect-secrets` | 作为本地/CI 补充扫描，与 Harbor 运行时 `skillscan` 并行，不替换现有安全证明与规则 ID | 不要放进运行时依赖 |
 
 暂不推荐在本项目直接替换的仍是 `skillscan`（自定义对抗规则/污点分析）、`OIDC`（Authlib 1.10 弃用迁移期，现有 PyJWT 契约完整）、`acceptance_checks` shell 词法（Windows/PowerShell 边界）和前端 cron（DST 语义已实测不兼容）。
+
+
+## 六、第八轮：认证增强（TOTP 两步验证）已落地
+
+| 位置 | 手写/缺口 | 引入生态 | 结果 |
+| --- | --- | --- | --- |
+| `app/gateway/auth/totp.py`、`routers/auth.py`、`local_provider.py`、`repositories/sqlite.py`、`persistence/user/model.py`、迁移 `0069_user_totp.py`、登录页、账号设置页 | 原本只有密码和 OIDC，没有 2FA；TOTP 的 HMAC-SHA1/时间窗口/otpauth URI 若手写容易出错 | `pyotp 2.12.5`：负责 TOTP 生成、校验（±1 窗口）与 otpauth 配置 URI；Harbor 只补齐加密存储、登录 challenge、管理 API 与前端流程 | 新增加密 `totp_secret`/`totp_enabled` 字段（迁移 `0069_user_totp`），支持设置二维码、确认开启、密码验证关闭、登录时返回 `totp_required`/`invalid_totp` 错误码；secret 不回显、不落明文，沿用 `credentials_key` Fernet 加密 |
+
+验证：`tests/test_totp_2fa.py` **3 passed**（加密往返、登录三态、设置/开启/关闭接口），`tests/test_auth.py` **122 passed**，迁移链/仓储测试 **57 passed**，`tsc --noEmit`、ESLint 与登录页单测 **21 passed**。剩余候选 `bandit`/`detect-secrets` 仅作为 CI 补充扫描，不进入运行时依赖。

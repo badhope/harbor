@@ -41,6 +41,7 @@ dependencies = [
     "httpx-retries>=0.6.0",
     "prometheus-fastapi-instrumentator>=8.1.1",
     "prometheus-client>=0.20",
+    "pyotp>=2.9",
 ]
 
 [project.optional-dependencies]

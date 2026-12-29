@@ -1,7 +1,8 @@
 "use client";
 
 import { LogOutIcon } from "lucide-react";
-import { useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,143 @@ export function AccountSettingsPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [totpLoaded, setTotpLoaded] = useState(false);
+  const [totpEnabled, setTotpEnabled] = useState(false);
+  const [totpSetup, setTotpSetup] = useState<{
+    secret: string;
+    otpauth_uri: string;
+  } | null>(null);
+  const [totpCode, setTotpCode] = useState("");
+  const [totpPassword, setTotpPassword] = useState("");
+  const [totpError, setTotpError] = useState("");
+  const [totpMessage, setTotpMessage] = useState("");
+  const [totpLoading, setTotpLoading] = useState(false);
+
+  useEffect(() => {
+    if (isSsoUser) return;
+    let cancelled = false;
+    void fetch("/api/v1/auth/2fa/status")
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { enabled?: boolean };
+        if (!cancelled) {
+          setTotpEnabled(Boolean(data.enabled));
+          setTotpLoaded(true);
+        }
+      })
+      .catch(() => {
+        // Status failure should not block the rest of account settings.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isSsoUser]);
+
+  const handleTotpSetup = async () => {
+    setTotpError("");
+    setTotpMessage("");
+    setTotpLoading(true);
+    try {
+      const res = await fetch("/api/v1/auth/2fa/setup", {
+        method: "POST",
+        headers: getCsrfHeaders(),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setTotpError(
+          typeof data?.detail === "string"
+            ? data.detail
+            : t.settings.account.twoFactorActionFailed,
+        );
+        return;
+      }
+      const data = (await res.json()) as {
+        secret: string;
+        otpauth_uri: string;
+      };
+      setTotpSetup(data);
+      setTotpCode("");
+    } catch {
+      setTotpError(t.settings.account.networkError);
+    } finally {
+      setTotpLoading(false);
+    }
+  };
+
+  const handleTotpEnable = async () => {
+    setTotpError("");
+    setTotpMessage("");
+    if (totpCode.trim().length !== 6) {
+      setTotpError(t.settings.account.twoFactorActionFailed);
+      return;
+    }
+    setTotpLoading(true);
+    try {
+      const res = await fetch("/api/v1/auth/2fa/enable", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...getCsrfHeaders(),
+        },
+        body: JSON.stringify({ code: totpCode.trim() }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setTotpError(
+          typeof data?.detail === "string"
+            ? data.detail
+            : t.settings.account.twoFactorActionFailed,
+        );
+        return;
+      }
+      setTotpEnabled(true);
+      setTotpSetup(null);
+      setTotpCode("");
+      setTotpMessage(t.settings.account.twoFactorEnabledSuccess);
+    } catch {
+      setTotpError(t.settings.account.networkError);
+    } finally {
+      setTotpLoading(false);
+    }
+  };
+
+  const handleTotpDisable = async () => {
+    setTotpError("");
+    setTotpMessage("");
+    if (!totpPassword) {
+      setTotpError(t.settings.account.twoFactorActionFailed);
+      return;
+    }
+    setTotpLoading(true);
+    try {
+      const res = await fetch("/api/v1/auth/2fa/disable", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...getCsrfHeaders(),
+        },
+        body: JSON.stringify({ password: totpPassword }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setTotpError(
+          typeof data?.detail === "string"
+            ? data.detail
+            : typeof data?.detail?.message === "string"
+              ? data.detail.message
+              : t.settings.account.twoFactorActionFailed,
+        );
+        return;
+      }
+      setTotpEnabled(false);
+      setTotpPassword("");
+      setTotpMessage(t.settings.account.twoFactorDisabledSuccess);
+    } catch {
+      setTotpError(t.settings.account.networkError);
+    } finally {
+      setTotpLoading(false);
+    }
+  };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -152,6 +290,89 @@ export function AccountSettingsPage() {
               user?.oauth_provider ?? "",
             )}
           </p>
+        </SettingsSection>
+      )}
+
+      {!isSsoUser && totpLoaded && (
+        <SettingsSection
+          title={t.settings.account.twoFactorTitle}
+          description={t.settings.account.twoFactorDescription}
+        >
+          <div className="max-w-sm space-y-3">
+            <p className="text-sm font-medium">
+              {totpEnabled
+                ? t.settings.account.twoFactorEnabled
+                : t.settings.account.twoFactorDisabled}
+            </p>
+            {totpError && <p className="text-sm text-red-500">{totpError}</p>}
+            {totpMessage && (
+              <p className="text-sm text-green-500">{totpMessage}</p>
+            )}
+            {totpEnabled ? (
+              <div className="space-y-3">
+                <Input
+                  type="password"
+                  placeholder={t.settings.account.twoFactorPasswordPlaceholder}
+                  value={totpPassword}
+                  onChange={(e) => setTotpPassword(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={totpLoading}
+                  onClick={() => void handleTotpDisable()}
+                >
+                  {t.settings.account.disableTwoFactor}
+                </Button>
+              </div>
+            ) : totpSetup ? (
+              <div className="space-y-3">
+                <p className="text-muted-foreground text-sm">
+                  {t.settings.account.twoFactorSetupHint}
+                </p>
+                <div className="inline-block rounded bg-white p-2">
+                  <QRCodeSVG value={totpSetup.otpauth_uri} size={160} />
+                </div>
+                <p className="text-muted-foreground text-xs">
+                  {t.settings.account.twoFactorManualSecret}
+                </p>
+                <code className="bg-muted block rounded px-2 py-1 text-xs break-all">
+                  {totpSetup.secret}
+                </code>
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  placeholder={t.settings.account.twoFactorCodePlaceholder}
+                  value={totpCode}
+                  onChange={(e) =>
+                    setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                  }
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={totpLoading}
+                  onClick={() => void handleTotpEnable()}
+                >
+                  {t.settings.account.confirmTwoFactor}
+                </Button>
+              </div>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={totpLoading}
+                onClick={() => void handleTotpSetup()}
+              >
+                {t.settings.account.enableTwoFactor}
+              </Button>
+            )}
+          </div>
         </SettingsSection>
       )}
 
