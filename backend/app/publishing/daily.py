@@ -788,18 +788,25 @@ async def _generate_article(
                 "\n注意：上一次输出" + "，且".join(prior_problems or ["不符合发布要求"]) + "。"
                 "请从头重写完整文章，逐节展开细节、代码和验证步骤，闭合所有代码块并写出完整结尾，不要只写大纲或中途停笔。"
             )
-        draft_result = await assist.generate_assist(
-            user_id,
-            {
-                "action": "draft",
-                "platform": platform,
-                "instructions": instructions,
-                "title": "",
-                "summary": "",
-                "content_md": "",
-                "tags": [],
-            },
-        )
+        try:
+            draft_result = await assist.generate_assist(
+                user_id,
+                {
+                    "action": "draft",
+                    "platform": platform,
+                    "instructions": instructions,
+                    "title": "",
+                    "summary": "",
+                    "content_md": "",
+                    "tags": [],
+                },
+            )
+        except Exception as exc:  # noqa: BLE001 - retry once when every free model is busy
+            if attempt == 0:
+                warnings.append(f"初稿生成模型暂时不可用（{str(exc)[:80]}），已重试一次")
+                await asyncio.sleep(3)
+                continue
+            raise
         title = _normalize_title(str(draft_result.get("title") or ""), platform, topic)
         content = _clean_content(str(draft_result.get("content_md") or ""), title)
         visible = _visible_chars(content)
