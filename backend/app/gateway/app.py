@@ -1,5 +1,7 @@
 import asyncio
+import hmac
 import logging
+import os
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import ExitStack, asynccontextmanager, suppress
 from typing import Any
@@ -13,6 +15,8 @@ from harbor_extension_api import (
     RUN_EVIDENCE_READER_RESOLVER_KEY,
     ExtensionPrincipal,
 )
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.gateway.auth_disabled import AUTH_SOURCE_INTERNAL, AUTH_SOURCE_PAT, warn_if_auth_disabled_enabled
 from app.gateway.auth_middleware import AuthMiddleware
@@ -1274,6 +1278,11 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
         ],
     )
 
+    # Prometheus metrics for the Gateway HTTP surface. The /metrics route is
+    # intentionally served only by the internal Gateway port; the route itself
+    # enforces loopback/token access below.
+    Instrumentator().instrument(app)
+
     # Auth: reject unauthenticated requests to non-public paths (fail-closed safety net)
     app.add_middleware(AuthMiddleware)
 
@@ -1554,6 +1563,20 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
             Service health status information.
         """
         return {"status": "healthy", "service": "harbor-gateway"}
+
+    @app.get("/metrics", include_in_schema=False)
+    async def metrics_endpoint(request: Request) -> Response:
+        """Prometheus scrape endpoint for the internal Gateway listener."""
+        expected_token = (os.getenv("HARBOR_METRICS_TOKEN") or "").strip()
+        if expected_token:
+            authorization = request.headers.get("authorization", "")
+            if not hmac.compare_digest(authorization, f"Bearer {expected_token}"):
+                return Response(status_code=403)
+        else:
+            client_host = request.client.host if request.client else ""
+            if client_host not in {"127.0.0.1", "::1", "testclient"}:
+                return Response(status_code=403)
+        return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
     @app.get("/health/ready", tags=["health"])
     async def readiness_check(request: Request, response: Response) -> dict[str, str]:

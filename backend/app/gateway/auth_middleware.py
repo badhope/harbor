@@ -57,6 +57,10 @@ _PUBLIC_EXACT_PATHS: frozenset[str] = frozenset(
         "/api/v1/auth/setup-status",
         "/api/v1/auth/initialize",
         "/api/v1/auth/providers",
+        # Internal Gateway Prometheus scrape endpoint; the route enforces
+        # HARBOR_METRICS_TOKEN or loopback access itself. Nginx does not proxy
+        # /metrics to the Gateway.
+        "/metrics",
     }
 )
 

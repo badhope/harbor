@@ -39,6 +39,8 @@ dependencies = [
     "e2b-code-interpreter>=2.8.1",
     "defusedxml>=0.7.1",
     "httpx-retries>=0.6.0",
+    "prometheus-fastapi-instrumentator>=8.1.1",
+    "prometheus-client>=0.20",
 ]
 
 [project.optional-dependencies]
