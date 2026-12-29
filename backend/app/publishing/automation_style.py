@@ -117,7 +117,10 @@ def unsupported_numeric_claims(text: str, brief: str) -> list[str]:
     # example itself (sleep durations, buffer sizes, thresholds), so prose may
     # cite them without being flagged as fabricated statistics.
     brief_numbers |= set(re.findall(r"\d+(?:\.\d+)?", "\n".join(fenced_blocks)))
-    count_units = {"篇", "条", "次", "个", "台", "人", "天", "周", "个月", "年", "行", "万", "倍", "k", "K"}
+    count_units = {
+        "篇", "条", "次", "个", "台", "人", "天", "周", "个月", "年", "行", "万", "倍", "k", "K",
+        "字", "字符", "句", "段", "张", "份", "组", "处", "类", "种", "位", "层", "页", "步", "轮", "列", "项",
+    }
     found: list[str] = []
     for match in _NUMERIC_CLAIM_RE.finditer(cleaned):
         number = match.group(1)

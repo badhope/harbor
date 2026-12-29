@@ -392,3 +392,10 @@ def test_topic_quality_gate_rejects_known_mcp_api_mistakes():
     instructions = daily._build_instructions("juejin", "tutorial", topic, "2026-12-30")
     for pattern in topic["forbidden_patterns"]:
         assert pattern not in instructions
+
+
+def test_small_unit_count_is_not_treated_as_unsupported_numeric_claim():
+    from app.publishing import automation_style
+
+    assert automation_style.unsupported_numeric_claims("正文只写 1 字也不算跑题。", "素材") == []
+    assert automation_style.unsupported_numeric_claims("把参数从 1 改到 500 个并发。", "素材") == ["500 个"]
