@@ -64,11 +64,10 @@ _TOPICS: dict[str, list[dict[str, Any]]] = {
             "brief": (
                 "写一篇可复现的 MCP 工具开发教程：从工具描述、参数校验（JSON Schema/类型注解）、错误返回结构、超时与重试边界讲起，"
                 "给出一个可复制的最小 Python 示例（只读 SQLite 查询或文本统计），展示如何把工具暴露给支持 MCP/工具调用的客户端。"
-                "真实 SDK 参考（截至 2026-12，以官方 README 为准）：官方 Python 包名是 mcp，当前 2.4.x，要求 Python 3.11+，安装命令是 pip install \"mcp[cli]\"；"
+                "真实 SDK 参考（截至 2026-12，以官方 README 为准）：本文只使用官方 Python SDK，PyPI 包名是 mcp，当前 2.4.x，要求 Python 3.11+，安装命令是 pip install \"mcp[cli]\"；"
                 "2.x 最小服务端写法：from mcp.server import MCPServer; mcp = MCPServer(\"Demo\"); @mcp.tool(); def add(a: int, b: int) -> int: return a + b；"
-                "用 uv run mcp dev server.py 或 mcp run server.py 启动/调试。旧版 1.x 才使用 from mcp.server.fastmcp import FastMCP，不能和 2.x API 混用。"
-                "严重错误写法：from mcp_server import server, tool、@tool(name=...)、register_tool、把 mcp-sqlite 或 mcp-stdio 当成官方 SDK 的导入模块。"
-                "mcp-sqlite 是独立的 SQLite MCP server 项目，mcp-stdio 是 stdio/HTTP 网关，都不是官方 Python SDK 的一部分，本文不要依赖它们。"
+                "用 uv run mcp dev server.py 或 mcp run server.py 启动/调试。旧版 1.x 才使用 from mcp.server.fastmcp import FastMCP，本文统一使用 2.x 的 MCPServer 写法，不混用旧版 API。"
+                "全文只依赖官方 mcp 包，代码里的每个 import 都从官方 SDK 的 mcp、mcp.server 或标准库来，示例围绕 query_db 只读 SQLite 工具展开。"
                 "代码示例必须给出完整可复制的依赖、import、服务端代码和至少一个调用/验证命令；不编造版本号、性能数字、包名或公司新闻，提醒读者按自己使用的 SDK 版本核对接口名和传输方式（stdio/HTTP）。"
             ),
             "forbidden_patterns": [
@@ -556,12 +555,6 @@ def _build_instructions(platform: str, kind: str, topic: dict[str, Any], date: s
             "掘金：标题 20–32 字，用「具体对象/工具/模型名 + 冲突或可验证结果」写法，前 15 字不要铺背景；不要写“我补了 N 条测试/我写了 N 行”内部流水账；开头 3 行内给结果或可拿走的东西；"
             "摘要 50–80 字，写清读者能拿到什么，不要用「本文介绍/本文分享/本文将/带领读者/帮助读者」开头；给 2–3 个标签（一个宽标签 + 一个精准标签）。"
         )
-    forbidden = [str(item) for item in (topic.get("forbidden_patterns") or []) if str(item).strip()]
-    forbidden_rule = (
-        "本选题严禁出现的错误写法/无关依赖（代码与正文都不能出现）：" + "、".join(forbidden) + "。\n"
-        if forbidden
-        else ""
-    )
     return f"""写作任务：为{platform_name}写一篇{kind_label}，主题方向：{topic['title_hint']}。
 核心关键词：{', '.join(topic.get('keywords') or [])}。
 
@@ -580,11 +573,11 @@ def _build_instructions(platform: str, kind: str, topic: dict[str, Any], date: s
 5. 不要编造亲测经历；没有实测的地方写明「示例/按环境核对」，但把已知的真实工程细节写具体：输入、动作、输出、失败信息、限制和验证方法。
 6. 结尾留一个具体的选择或未解决问题，不要问「你怎么看」，不要写「希望对你有帮助」或强行升华。
 7. 正文不要以一级标题开头；代码块要完整可复制，不把伪代码冒充真实运行结果；标题只写一个窄题，不要带「System 404」「Harbor 内容工作室」之类前缀。禁止在正文插入任何外链图片、截图 URL 或伪造的配图，配图由发布流程统一生成。
-7.1 第三方库只允许使用上面“真实素材与边界”明确给出的包名、import 路径和 API；不确定的接口直接引用素材里的写法并注明按官方文档核对，绝不能凭空编造 `mcp_server`、`@tool(name=...)` 这类导入或装饰器。
+7.1 第三方库只允许使用上面“真实素材与边界”明确给出的包名、import 路径和 API；不确定的接口直接引用素材里的写法并注明按官方文档核对，不自行发明模块名、装饰器或参数。
 8. 摘要两句话以内，只陈述素材确认过的事实，不要把推测写成已证实结论；不要用「本文介绍/本文分享/本文将」。
 9. 必须写完整结尾：每个代码块用 ``` 闭合，最后一段落到具体限制或下一步，不能在中途停笔；不要编造素材没有提到的界面、按钮、账号密码或审批流程。
 {f"流量复盘约束（来自最近三平台真实数据，只用于决定选题角度和标题，不要照抄进正文）：{guidance}" if guidance else ""}
-{forbidden_rule}日期参考：{date}。只写这一篇，不要输出解释或写作计划。"""
+日期参考：{date}。只写这一篇，不要输出解释或写作计划。"""
 
 
 def _pick_platform_meta(platform: str, kind: str, topic: dict[str, Any], date: str) -> dict[str, Any]:

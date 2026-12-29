@@ -389,3 +389,6 @@ def test_topic_quality_gate_rejects_known_mcp_api_mistakes():
         "from mcp.server import MCPServer\nmcp = MCPServer('Demo')\n@mcp.tool()\ndef add(a: int, b: int) -> int: return a + b",
         topic,
     )
+    instructions = daily._build_instructions("juejin", "tutorial", topic, "2026-12-30")
+    for pattern in topic["forbidden_patterns"]:
+        assert pattern not in instructions
