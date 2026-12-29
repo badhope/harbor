@@ -4,8 +4,8 @@
 | --- | --- | --- | --- | --- |
 | 2026-12-30 | Wechatsync / Postiz / Mixpost / social-auto-upload | 浅克隆 4 个参考仓并登记 commit、许可证 | 已做完 | `reference/`（仓外只读，未入库） |
 | 2026-12-30 | 四个参考项目 | 建立总计划、参考台账与项目级对照文档 | 已做完 | `docs/reference/PLAN.md`、`docs/reference/*/analysis.md`、`gap.md` |
-| 2026-12-30 | Wechatsync | P0：平台内容预处理策略（HTML 注释/iframe/script/style/空图片清理，代码围栏保护，平台目录暴露 policy） | 已做完 | `backend/app/publishing/adapters/content_policy.py`、测试 `test_publishing_content_policy.py` |
-| 2026-12-30 | Postiz | P0：发布错误结构化分类（7 类、处置提示、可重试标记，旧记录读取时动态分类，接口返回） | 已做完 | `backend/app/publishing/error_kinds.py`、测试 `test_publishing_error_kinds.py` |
+| 2026-12-30 | Wechatsync | P0：平台内容预处理策略（HTML 注释/iframe/script/style/空图片清理，代码围栏保护，平台目录暴露 policy） | 已做完 | `backend/app/publishing/adapters/content_policy.py`、测试 `test_publishing_content_policy.py`；发布域 95 passed，线上验证 content_policy 已返回 |
+| 2026-12-30 | Postiz | P0：发布错误结构化分类（7 类、处置提示、可重试标记，旧记录读取时动态分类，接口返回） | 已做完 | `backend/app/publishing/error_kinds.py`、测试 `test_publishing_error_kinds.py`；发布记录接口已返回 error_kind/label/hint/retryable；首轮提交 `033a6c669` 已三端推送并部署 |
 | 2026-12-30 | Wechatsync | P1：正文图片统一上传接口 / `get_drafts/update/delete` 能力契约 / API 优先草稿路径评估 | 待做 | — |
 | 2026-12-30 | Postiz | P1：发布记录展示错误类型与处置建议；发布状态机统一；结果未知确认流 | 待做 | — |
 | 2026-12-30 | Mixpost | P1：一稿多投批次视图、月历视图、账号级限流状态 | 待做 | — |
