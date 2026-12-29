@@ -1,0 +1,11 @@
+{
+  "name": "Wechatsync",
+  "repo": "https://github.com/wechatsync/Wechatsync",
+  "commit": "f6ff0b0",
+  "license": "GPL-3.0",
+  "tech_stack": ["TypeScript", "Chrome Extension", "CLI", "MCP"],
+  "local_path": "../../../reference/Wechatsync",
+  "cloned_at": "2026-12-30",
+  "license_policy": "reference_only_no_code_copy",
+  "why": "多平台文章同步（含掘金/CSDN/博客园）、平台适配器接口、每平台内容预处理、图片上传与 CLI/MCP 入口"
+}

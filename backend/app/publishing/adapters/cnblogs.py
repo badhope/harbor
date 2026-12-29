@@ -27,7 +27,7 @@ class CNBlogsAdapter(PlatformAdapter):
         return cnblogs.preflight_draft(draft, strict=strict)
 
     def publish(self, draft: dict[str, Any], user_id: str, *, strict: bool = True) -> dict[str, Any]:
-        return cnblogs.publish_draft(draft, strict=strict)
+        return cnblogs.publish_draft(self.prepare_content(draft), strict=strict)
 
     def verify(self, publication: dict[str, Any], user_id: str) -> dict[str, Any]:
         return cnblogs.verify_publication(publication)

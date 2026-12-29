@@ -1,0 +1,11 @@
+{
+  "name": "social-auto-upload",
+  "repo": "https://github.com/dreammis/social-auto-upload",
+  "commit": "ea11309",
+  "license": "MIT",
+  "tech_stack": ["Python", "Playwright", "Patchright", "CLI", "Skill"],
+  "local_path": "../../../reference/social-auto-upload",
+  "cloned_at": "2026-12-30",
+  "license_policy": "mit_reference_rewrite_with_attribution",
+  "why": "Python 多平台自动发布：CLI 分平台命令、按账号隔离 storage_state、账号身份绑定、只读验证、按职责拆分 uploader 模块"
+}

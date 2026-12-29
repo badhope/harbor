@@ -911,7 +911,9 @@ def _build_draft_fields(
 ) -> dict[str, Any]:
     title = article["title"]
     summary = article["summary"]
-    content = article["content_md"]
+    from .adapters.content_policy import preprocess_markdown
+
+    content = preprocess_markdown(platform, article["content_md"])
     tags = article["tags"]
     cover = _generate_cover(title, summary, user_id, date, platform, kind)
     meta = _pick_platform_meta(platform, kind, topic, date)

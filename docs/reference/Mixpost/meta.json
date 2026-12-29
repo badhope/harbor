@@ -1,0 +1,11 @@
+{
+  "name": "Mixpost",
+  "repo": "https://github.com/inovector/mixpost",
+  "commit": "f045f78",
+  "license": "AGPL-3.0",
+  "tech_stack": ["PHP", "Laravel", "Vue", "Inertia"],
+  "local_path": "../../../reference/mixpost",
+  "cloned_at": "2026-12-30",
+  "license_policy": "reference_only_no_code_copy",
+  "why": "自托管社媒排期管理：一条内容多账号投递、发布批次、日历/标签/版本、失败结果与 rate-limit 处理"
+}

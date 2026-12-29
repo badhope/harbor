@@ -284,6 +284,7 @@ class MetaWeblogAdapter(PlatformAdapter):
         preflight = self.preflight(draft, user_id, strict=strict)
         if not preflight["ok"]:
             return _failure(draft, preflight["error"] or "发布前检查未通过")
+        draft = self.prepare_content(draft)
         creds = credentials.load_metaweblog_credentials(user_id)
         if creds is None:
             return _failure(draft, "请先配置自建博客账号")

@@ -10,6 +10,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any
 
+from .content_policy import content_policy_summary
+
 
 class PlatformError(RuntimeError):
     """A user-actionable platform error whose message is safe to display."""
@@ -32,7 +34,14 @@ class PlatformAdapter(ABC):
             "capabilities": list(self.capabilities),
             "default_post_type": self.default_post_type,
             "account_mode": self.account_mode,
+            "content_policy": content_policy_summary(self.id),
         }
+
+    def prepare_content(self, draft: dict[str, Any]) -> dict[str, Any]:
+        """Return a draft copy with platform-safe preprocessed Markdown content."""
+        from .content_policy import preprocess_markdown
+
+        return {**draft, "content_md": preprocess_markdown(self.id, str(draft.get("content_md") or ""))}
 
     @abstractmethod
     def check_account(self, user_id: str) -> dict[str, Any]:

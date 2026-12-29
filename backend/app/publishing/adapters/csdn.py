@@ -1161,6 +1161,7 @@ class CSDNAdapter(PlatformAdapter):
         preflight = self.preflight(draft, user_id, strict=strict)
         if not preflight["ok"]:
             return _failure(draft, preflight["error"] or "发布前检查未通过")
+        draft = self.prepare_content(draft)
         title = str(draft.get("title") or "").strip()
         content = str(draft.get("content_md") or "")
         cover = str(draft.get("featured_image") or "").strip()

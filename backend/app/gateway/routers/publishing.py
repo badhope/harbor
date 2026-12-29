@@ -29,6 +29,7 @@ from app.gateway.persistent_writes import run_drained_write
 from app.publishing import assist, assist_batches, assist_usage, automation_images, cnblogs, collab, daily, identity, operations, registry, templates
 from app.publishing import profile as publishing_profile
 from app.publishing.adapters.base import PlatformError
+from app.publishing.error_kinds import classify_publish_error, classify_record_error
 from app.publishing.store import (
     DraftRevisionConflict,
     create_draft,
@@ -600,6 +601,7 @@ class PlatformResponse(BaseModel):
     capabilities: list[str]
     default_post_type: str
     account_mode: str
+    content_policy: dict[str, Any] = Field(default_factory=dict)
 
 
 class AccountStatusResponse(BaseModel):
@@ -736,6 +738,10 @@ class PublicationResponse(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     verification: dict[str, Any] | None = None
     error: str | None = None
+    error_kind: str | None = None
+    error_label: str | None = None
+    error_hint: str | None = None
+    error_retryable: bool = False
     created_at: str
     published_at: str | None = None
     verified_at: str | None = None
@@ -786,6 +792,7 @@ def _draft_response(draft: dict[str, Any]) -> DraftResponse:
 
 
 def _publication_response(record: dict[str, Any]) -> PublicationResponse:
+    classified = classify_record_error(record) or {}
     return PublicationResponse(
         id=record["id"],
         draft_id=str(record.get("draft_id") or ""),
@@ -805,6 +812,10 @@ def _publication_response(record: dict[str, Any]) -> PublicationResponse:
         warnings=[str(item) for item in (record.get("warnings") or [])],
         verification=record.get("verification") if isinstance(record.get("verification"), dict) else None,
         error=record.get("error"),
+        error_kind=classified.get("code"),
+        error_label=classified.get("label"),
+        error_hint=classified.get("hint"),
+        error_retryable=bool(classified.get("retryable", False)),
         created_at=str(record.get("created_at") or ""),
         published_at=record.get("published_at"),
         verified_at=record.get("verified_at"),
@@ -1427,6 +1438,7 @@ async def publish_draft_record(
         "warnings": result.get("warnings") or [],
         "verification": result.get("verification"),
         "error": result.get("error"),
+        "error_kind": (classify_publish_error(result.get("error"), status=result.get("status")) or {}).get("code"),
         "strict": strict,
         "draft_revision": int(draft.get("revision") or 1),
         "published_at": now if result.get("post_id") else None,

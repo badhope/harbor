@@ -1,0 +1,11 @@
+{
+  "name": "Postiz",
+  "repo": "https://github.com/gitroomhq/postiz-app",
+  "commit": "98ecd96",
+  "license": "AGPL-3.0",
+  "tech_stack": ["TypeScript", "Next.js", "NestJS", "Prisma", "Redis", "Temporal"],
+  "local_path": "../../../reference/postiz-app",
+  "cloned_at": "2026-12-30",
+  "license_policy": "reference_only_no_code_copy",
+  "why": "开源社媒发布平台：发布状态机、错误分类、幂等与结果未知边界、队列编排、分析/审批/日历的产品结构"
+}
