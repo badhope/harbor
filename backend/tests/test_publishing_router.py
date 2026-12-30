@@ -1456,3 +1456,19 @@ def test_uncertain_publish_requires_force_and_writes_result_snapshot(client: Tes
     forced = client.post(f"/api/publishing/drafts/{draft['id']}/publish", json={"force": True}, headers=_headers())
     assert forced.status_code == 200
     assert attempts == 2
+
+
+def test_platforms_catalog_exposes_capability_map(client: TestClient) -> None:
+    response = client.get("/api/publishing/platforms", headers=_headers())
+    assert response.status_code == 200, response.text
+    platforms = {item["id"]: item for item in response.json()}
+    assert platforms["cnblogs"]["capability_map"]["publish"] is True
+    assert platforms["cnblogs"]["capability_map"]["get_drafts"] is False
+    assert set(platforms["cnblogs"]["capability_map"]) >= {
+        "publish",
+        "verify",
+        "get_drafts",
+        "update_post",
+        "delete_post",
+        "upload_content_image",
+    }

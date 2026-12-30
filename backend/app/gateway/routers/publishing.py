@@ -651,6 +651,7 @@ class PlatformResponse(BaseModel):
     name: str
     description: str
     capabilities: list[str]
+    capability_map: dict[str, bool] = Field(default_factory=dict)
     default_post_type: str
     account_mode: str
     content_policy: dict[str, Any] = Field(default_factory=dict)
