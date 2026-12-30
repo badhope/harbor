@@ -50,3 +50,10 @@
 | Postiz | 运营 `error_stats` 失败类型聚合与前端分布展示；`daily` 未知结果保护、错误分类/历史/快照 | 已做完 | `publishing.py`、`daily.py`、`operations-center.tsx`、测试 |
 | Mixpost | 草稿 `tag/q/platform` 过滤与写稿台筛选；账号限流暂停状态（发布 429/批量跳过/账号卡提示/健康状态）；月历叠加定时档期 | 已做完 | `account_state.py`、`publishing.py`、`publishing-workbench.tsx`、`account-card.tsx`、`calendar-panel.tsx` |
 | social-auto-upload | `accounts/<alias>.json` 别名会话与 `account_alias` 发布/复检/记录；快照读取接口 | 已做完（后端基础） | `browser_support.py`、`publishing.py`、`results.py`、测试 |
+
+## 第四轮部署与验收（2026-12-30）
+
+- 测试：发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py` → **110 passed**；`ruff check` 通过；前端 `tsc --noEmit`、改动文件 ESLint、服务器 `pnpm build` 通过。
+- 提交：`6c9eec0ec feat(publishing): expand content policy, image upload, rate limits, filters and error stats`，已推送 GitHub / Gitee / GitCode 三端并同步 `/opt/harbor`、重建前端、重启 `harbor`；`/health` 200。
+- 线上验收：`GET /api/publishing/operations` 返回 `system_status`（含 `paused_accounts`）与 `error_stats`（当前 13 条失败：未分类 5、校验失败 5、限流 2、审核/回读 1）；`GET /api/publishing/drafts?q=SQLite` 返回筛选结果；`GET /api/publishing/accounts` 返回四平台 `health_status`；`GET /api/publishing/calendar?month=2026-12` 事件含 `automation`、`publication` 两类。
+- 真实浏览器截图确认：发布月历已叠加定时任务档期（天蓝色标签）、系统状态卡与失败类型分布正常显示；截图保存 `screenshots/harbor-operations-error-stats-calendar-2026-12-30.png`。
