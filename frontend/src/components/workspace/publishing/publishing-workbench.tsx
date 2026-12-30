@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, History, Inbox as InboxIcon, LayoutDashboard, Leaf, PenLine, Plug, Plus, SlidersHorizontal } from "lucide-react";
+import { BarChart3, History, Inbox as InboxIcon, LayoutDashboard, Leaf, ListChecks, PenLine, Plug, Plus, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -47,6 +47,7 @@ import type {
 import { triggerScheduledTask } from "@/core/scheduled-tasks/api";
 
 import { PublishingAccountCard } from "./account-card";
+import { PublishingBatchDialog } from "./batch-drafts-dialog";
 import { PublishingCollabDialog } from "./collab-dialog";
 import {
   editorStateFromDraft,
@@ -61,6 +62,7 @@ import { PublishingOperationsCenter } from "./operations-center";
 import { PublishingProfileDialog } from "./profile-dialog";
 import { PublishingHistory } from "./publication-history";
 import { PublishingOverview } from "./publishing-overview";
+import { PublishingRemoteDraftsDialog } from "./remote-drafts-dialog";
 import { PublishingTemplateDialog } from "./template-dialog";
 import { PublishingVersionHistoryDialog } from "./version-history-dialog";
 
@@ -94,10 +96,12 @@ export function PublishingWorkbench() {
   const [checkingPreflight, setCheckingPreflight] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [mediaOpen, setMediaOpen] = useState(false);
+  const [batchOpen, setBatchOpen] = useState(false);
   const [restoringVersion, setRestoringVersion] = useState(false);
   const [credentialPlatform, setCredentialPlatform] =
     useState<PublishingPlatform | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [remotePlatform, setRemotePlatform] = useState<PublishingPlatform | null>(null);
   type PublishingTab = "studio" | "accounts" | "history" | "inbox" | "operations" | "overview";
   const [activeTab, setActiveTab] = useState<PublishingTab>("studio");
 
@@ -707,6 +711,16 @@ export function PublishingWorkbench() {
           </Button>
           <Button
             type="button"
+            variant="outline"
+            onClick={() => setBatchOpen(true)}
+            disabled={drafts.length === 0}
+            className="h-11 flex-1 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[15px] text-[var(--harbor-ink)] shadow-none hover:bg-[var(--harbor-accent-soft)] sm:flex-none"
+          >
+            <ListChecks className="size-4" />
+            {pt.batchOperations}
+          </Button>
+          <Button
+            type="button"
             onClick={() => void handleCreate()}
             disabled={creating}
             className="h-11 flex-1 rounded-full bg-[var(--harbor-cta)] px-5 text-[15px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)] sm:flex-none"
@@ -816,6 +830,8 @@ export function PublishingWorkbench() {
               columns: "专栏",
               upload_content_image: "正文图片",
               get_drafts: "远端草稿",
+              update_post: "远端更新",
+              delete_post: "远端删除",
             };
             const caps = Object.entries(platform?.capability_map ?? {})
               .filter(([, enabled]) => enabled)
@@ -890,6 +906,7 @@ export function PublishingWorkbench() {
             void accountsQuery.refetch();
           }}
           onConfigure={(platform) => setCredentialPlatform(platform)}
+          onRemoteDrafts={(platform) => setRemotePlatform(platform)}
         />
       ) : null}
 
@@ -1018,6 +1035,24 @@ export function PublishingWorkbench() {
       <PublishingProfileDialog
         open={profileOpen}
         onOpenChange={setProfileOpen}
+      />
+
+      <PublishingRemoteDraftsDialog
+        open={Boolean(remotePlatform)}
+        platform={remotePlatform}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setRemotePlatform(null);
+        }}
+      />
+
+      <PublishingBatchDialog
+        open={batchOpen}
+        drafts={drafts}
+        onOpenChange={setBatchOpen}
+        onCompleted={() => {
+          void queryClient.invalidateQueries({ queryKey: ["publishing", "drafts"] });
+          void queryClient.invalidateQueries({ queryKey: ["publishing", "publications"] });
+        }}
       />
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>

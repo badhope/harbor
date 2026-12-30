@@ -19,6 +19,8 @@ import type {
   PublishingInboxItem,
   PublishingDraft,
   PublishingDraftInput,
+  PublishingDraftBatchResult,
+  PublishingRemoteDraft,
   PublishingDraftSummary,
   PublishingDraftVersionSummary,
   PublishingMedia,
@@ -236,6 +238,62 @@ export async function restorePublishingDraftVersion(
   return parseOrThrow(response, "恢复版本失败");
 }
 
+
+
+export async function fetchPublishingRemoteDrafts(
+  platformId: string,
+): Promise<PublishingRemoteDraft[]> {
+  const response = await fetch(
+    publishingUrl(
+      `/accounts/${encodeURIComponent(platformId)}/remote-drafts`,
+    ),
+  );
+  return parseOrThrow(response, "读取远端草稿失败");
+}
+
+export async function updatePublishingRemoteDraft(
+  platformId: string,
+  postId: string,
+  draftId: string,
+): Promise<{ ok: boolean; post_id: string }> {
+  const response = await fetch(
+    publishingUrl(
+      `/accounts/${encodeURIComponent(platformId)}/remote-drafts/${encodeURIComponent(postId)}/update`,
+    ),
+    {
+      method: "POST",
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ draft_id: draftId }),
+    },
+  );
+  return parseOrThrow(response, "更新远端草稿失败");
+}
+
+export async function deletePublishingRemoteDraft(
+  platformId: string,
+  postId: string,
+): Promise<{ ok: boolean; post_id: string }> {
+  const response = await fetch(
+    publishingUrl(
+      `/accounts/${encodeURIComponent(platformId)}/remote-drafts/${encodeURIComponent(postId)}`,
+    ),
+    { method: "DELETE", headers: JSON_HEADERS },
+  );
+  return parseOrThrow(response, "删除远端草稿失败");
+}
+
+export async function confirmPublishingAccountStructure(
+  platformId: string,
+): Promise<PublishingAccount> {
+  const response = await fetch(
+    publishingUrl(
+      `/accounts/${encodeURIComponent(platformId)}/structure/confirm`,
+    ),
+    { method: "POST", headers: JSON_HEADERS },
+  );
+  return parseOrThrow(response, "确认账号结构失败");
+}
+
 export async function preflightPublishingDraft(
   draftId: string,
   strict: boolean,
@@ -249,6 +307,22 @@ export async function preflightPublishingDraft(
     },
   );
   return parseOrThrow(response, "发布前检查失败");
+}
+
+
+export async function batchPublishingDrafts(payload: {
+  draft_ids: string[];
+  action: "preflight" | "publish" | "delete";
+  strict?: boolean;
+  confirm?: boolean;
+  force?: boolean;
+}): Promise<PublishingDraftBatchResult> {
+  const response = await fetch(publishingUrl("/drafts/batch"), {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(payload),
+  });
+  return parseOrThrow(response, "批量操作失败");
 }
 
 export async function fetchPublishingMedia(

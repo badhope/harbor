@@ -26,7 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.gateway.authz import require_permission
 from app.gateway.persistent_writes import run_drained_write
-from app.publishing import account_state, assist, assist_batches, assist_usage, automation_images, cnblogs, collab, daily, identity, operations, publish_queue, registry, templates
+from app.publishing import account_state, assist, assist_batches, assist_usage, automation_images, cnblogs, collab, daily, identity, operations, publish_queue, registry, structure_health, templates
 from app.publishing import article as publish_article
 from app.publishing import profile as publishing_profile
 from app.publishing import results as publish_results
@@ -248,6 +248,7 @@ class DraftBatchEntry(BaseModel):
     ok: bool
     status: str = ""
     error: str | None = None
+    warnings: list[str] = Field(default_factory=list)
     post_id: str | None = None
     url: str = ""
     publication_id: str | None = None
@@ -719,8 +720,23 @@ class AccountStatusResponse(BaseModel):
     pause_reason: str = ""
     account_alias: str = ""
     identity_mismatch: bool = False
+    structure_status: str = "unknown"
+    structure_changed: bool = False
+    structure_warning: str = ""
     health_status: str = "unknown"
 
+
+
+class RemoteDraftResponse(BaseModel):
+    id: str
+    title: str
+    status: str = "draft"
+    url: str = ""
+    updated_at: str = ""
+
+
+class RemoteDraftUpdateRequest(BaseModel):
+    draft_id: str
 
 
 class PlatformOptionItem(BaseModel):
@@ -981,15 +997,23 @@ async def get_platform_options(request: Request, platform_id: str) -> PlatformOp
 def _account_status_response(status: dict[str, Any], *, account_alias: str | None = None) -> AccountStatusResponse:
     platform = str(status.get("platform") or "")
     state = account_state.get_account_state(_user_id(), platform) if platform else {}
+    structure: dict[str, Any] = {}
+    if platform and status.get("authenticated"):
+        structure = structure_health.evaluate_structure(
+            _user_id(), platform, status.get("structure_signature")
+        )
     merged = {
         **status,
         **{k: state.get(k) for k in ("paused", "paused_until", "pause_reason")},
+        **structure,
         "account_alias": account_alias or "",
     }
     if merged.get("paused"):
         health = "rate_limited"
     elif bool(merged.get("identity_mismatch")):
         health = "identity_mismatch"
+    elif bool(merged.get("structure_changed")):
+        health = "structure_changed"
     elif not merged.get("configured"):
         health = "not_configured"
     elif merged.get("authenticated"):
@@ -1036,6 +1060,67 @@ async def get_accounts_health(request: Request) -> dict[str, Any]:
         "summary": summary,
         "accounts": items,
     }
+
+
+@router.get("/accounts/{platform_id}/remote-drafts", response_model=list[RemoteDraftResponse])
+@require_permission("publishing", "read")
+async def list_remote_drafts(request: Request, platform_id: str) -> list[RemoteDraftResponse]:
+    adapter = _get_adapter_or_404(platform_id)
+    if "get_drafts" not in adapter.capabilities:
+        raise HTTPException(status_code=400, detail="该平台不支持读取远端草稿")
+    try:
+        items = await asyncio.to_thread(adapter.get_drafts, _user_id())
+    except PlatformError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return [RemoteDraftResponse(**item) for item in items]
+
+
+@router.post("/accounts/{platform_id}/remote-drafts/{post_id}/update")
+@require_permission("publishing", "write")
+async def update_remote_draft(
+    request: Request,
+    platform_id: str,
+    post_id: str,
+    payload: RemoteDraftUpdateRequest,
+) -> dict[str, Any]:
+    adapter = _get_adapter_or_404(platform_id)
+    if "update_post" not in adapter.capabilities:
+        raise HTTPException(status_code=400, detail="该平台不支持更新远端草稿")
+    try:
+        draft = await asyncio.to_thread(get_draft, _user_id(), payload.draft_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="稿件不存在") from exc
+    if draft is None:
+        raise HTTPException(status_code=404, detail="稿件不存在")
+    try:
+        result = await asyncio.to_thread(adapter.update_post, _user_id(), {"post_id": post_id}, draft)
+    except PlatformError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return result
+
+
+@router.delete("/accounts/{platform_id}/remote-drafts/{post_id}")
+@require_permission("publishing", "write")
+async def delete_remote_draft(request: Request, platform_id: str, post_id: str) -> dict[str, Any]:
+    adapter = _get_adapter_or_404(platform_id)
+    if "delete_post" not in adapter.capabilities:
+        raise HTTPException(status_code=400, detail="该平台不支持删除远端草稿")
+    try:
+        result = await asyncio.to_thread(adapter.delete_post, _user_id(), {"post_id": post_id})
+    except PlatformError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return result
+
+
+@router.post("/accounts/{platform_id}/structure/confirm", response_model=AccountStatusResponse)
+@require_permission("publishing", "write")
+async def confirm_account_structure(request: Request, platform_id: str) -> AccountStatusResponse:
+    adapter = _get_adapter_or_404(platform_id)
+    status = await asyncio.to_thread(adapter.check_account, _user_id())
+    signature = status.get("structure_signature")
+    if isinstance(signature, dict) and signature.get("keys"):
+        structure_health.confirm_structure(_user_id(), platform_id, signature)
+    return _account_status_response(status)
 
 
 @router.put("/platforms/{platform_id}/credentials", response_model=AccountStatusResponse)
@@ -1858,12 +1943,22 @@ async def batch_manage_drafts(
         if payload.action == "preflight":
             adapter = _get_adapter_or_404(platform_id)
             result = await asyncio.to_thread(adapter.preflight, draft, _user_id(), strict=payload.strict)
-            ok = bool(result.get("ok"))
-            error = str(result.get("error") or "；".join(str(item) for item in (result.get("errors") or [])) or "") or None
+            errors = [str(item) for item in (result.get("errors") or [])]
+            warnings = [str(item) for item in (result.get("warnings") or [])]
+            profile = await asyncio.to_thread(publishing_profile.get_profile, _user_id())
+            profile_errors, profile_warnings = publishing_profile.check_content_against_profile(draft, profile)
+            for item in profile_errors:
+                if item not in errors:
+                    errors.append(item)
+            for item in profile_warnings:
+                if item not in warnings:
+                    warnings.append(item)
+            ok = bool(result.get("ok")) and not profile_errors
+            error = str(result.get("error") or "；".join(errors) or "") or None
             entries.append(
                 DraftBatchEntry(
                     draft_id=draft_id, platform=platform_id, title=title, action="preflight",
-                    ok=ok, status="preflight", error=error,
+                    ok=ok, status="preflight", error=error, warnings=warnings,
                 )
             )
             success += 1 if ok else 0
@@ -1949,12 +2044,16 @@ async def batch_manage_drafts(
         account_alias = _draft_account_alias(draft, strict=False)
         with browser_support.use_account_alias(account_alias):
             preflight = await asyncio.to_thread(adapter.preflight, draft, _user_id(), strict=True)
-        if not preflight.get("ok"):
+        batch_profile = await asyncio.to_thread(publishing_profile.get_profile, _user_id())
+        profile_errors, profile_warnings = publishing_profile.check_content_against_profile(draft, batch_profile)
+        if not preflight.get("ok") or profile_errors:
             failed += 1
             entries.append(
                 DraftBatchEntry(
                     draft_id=draft_id, platform=platform_id, title=title, action="publish",
-                    ok=False, status="failed", error=str(preflight.get("error") or "发布前检查未通过")[:300],
+                    ok=False, status="failed",
+                    error=str(preflight.get("error") or "；".join([*(preflight.get("errors") or []), *profile_errors]) or "发布前检查未通过")[:300],
+                    warnings=profile_warnings,
                 )
             )
             continue

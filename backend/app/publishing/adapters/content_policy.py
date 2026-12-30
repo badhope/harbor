@@ -65,7 +65,15 @@ _POLICIES: dict[str, ContentPolicy] = {
     "cnblogs": ContentPolicy(platform_id="cnblogs", output_format="markdown", supports_tables=True),
     "csdn": ContentPolicy(platform_id="csdn", output_format="markdown", supports_tables=True),
     "juejin": ContentPolicy(platform_id="juejin", output_format="markdown", supports_tables=True),
-    "metaweblog": ContentPolicy(platform_id="metaweblog", output_format="markdown", supports_tables=True),
+    # MetaWeblog targets arbitrary self-hosted blogs with unknown theme CSS:
+    # degrade pipe tables into readable "表头：值；…" lines so they never
+    # overflow or render unstyled, while native Markdown platforms keep tables.
+    "metaweblog": ContentPolicy(
+        platform_id="metaweblog",
+        output_format="markdown",
+        supports_tables=True,
+        convert_tables_to_text=True,
+    ),
 }
 
 

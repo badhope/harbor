@@ -195,3 +195,70 @@ async def publishing_resource_pack_tool(
     except Exception as exc:  # noqa: BLE001
         return json.dumps({"ok": False, "error": str(exc)[:240]}, ensure_ascii=False)
     return json.dumps(result, ensure_ascii=False)
+
+
+@tool("publishing_platform", parse_docstring=True)
+async def publishing_platform_tool(
+    runtime: Runtime,
+    action: Literal["catalog", "accounts", "options", "preflight", "remote_drafts"],
+    platform: str = "",
+    draft_id: str = "",
+    strict: bool = True,
+) -> str:
+    """Inspect publishing platforms, account health, options and remote drafts.
+
+    Read-only platform tool backed by the same adapter registry as the
+    publishing workbench. Use it to discover supported platforms/capabilities,
+    check account login health, load category/tag/column options, run a draft
+    preflight, or list remote drafts. Publishing and deletions stay in the
+    workbench where they require explicit user confirmation.
+
+    Args:
+        action: Operation to run: catalog, accounts, options, preflight or remote_drafts.
+        platform: Platform id (cnblogs, csdn, juejin, metaweblog) for options/preflight/remote_drafts.
+        draft_id: Local draft id for preflight.
+        strict: Strict preflight mode for the preflight action.
+    """
+    user_id = resolve_runtime_user_id(runtime)
+    if not user_id:
+        return json.dumps({"ok": False, "error": "user context is unavailable"}, ensure_ascii=False)
+    try:
+        from app.publishing import profile as publishing_profile
+        from app.publishing import registry
+        from app.publishing.adapters.base import PlatformError
+        from app.publishing.store import get_draft
+    except Exception as exc:  # noqa: BLE001
+        return json.dumps({"ok": False, "error": f"publishing backend unavailable: {exc}"}, ensure_ascii=False)
+
+    try:
+        if action == "catalog":
+            payload: object = registry.platform_catalog()
+        elif action == "accounts":
+            adapters = registry.list_adapters()
+            payload = await asyncio.gather(
+                *(asyncio.to_thread(adapter.check_account, str(user_id)) for adapter in adapters)
+            )
+        elif action in {"options", "remote_drafts"}:
+            adapter = registry.get_adapter(platform)
+            if action == "options":
+                payload = await asyncio.to_thread(adapter.get_options, str(user_id))
+            else:
+                payload = await asyncio.to_thread(adapter.get_drafts, str(user_id))
+        elif action == "preflight":
+            adapter = registry.get_adapter(platform)
+            draft = await asyncio.to_thread(get_draft, str(user_id), draft_id)
+            if draft is None:
+                return json.dumps({"ok": False, "error": "draft not found"}, ensure_ascii=False)
+            result = await asyncio.to_thread(adapter.preflight, draft, str(user_id), strict=bool(strict))
+            profile = await asyncio.to_thread(publishing_profile.get_profile, str(user_id))
+            errors, warnings = publishing_profile.check_content_against_profile(draft, profile)
+            warnings = list(result.get("warnings") or []) + [item for item in warnings if item not in (result.get("warnings") or [])]
+            errors = list(result.get("errors") or []) + [item for item in errors if item not in (result.get("errors") or [])]
+            payload = {**result, "errors": errors, "warnings": warnings, "ok": bool(result.get("ok")) and not errors}
+        else:  # pragma: no cover - Literal guards this
+            return json.dumps({"ok": False, "error": f"unknown action: {action}"}, ensure_ascii=False)
+    except PlatformError as exc:
+        return json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False)
+    except Exception as exc:  # noqa: BLE001
+        return json.dumps({"ok": False, "error": str(exc)[:240]}, ensure_ascii=False)
+    return json.dumps({"ok": True, "action": action, "data": payload}, ensure_ascii=False, default=str)

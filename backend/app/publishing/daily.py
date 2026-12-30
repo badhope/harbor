@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from . import analytics, assist, automation_images, automation_style, identity, revisit
+from . import analytics, assist, automation_images, automation_style, collab, identity, revisit
 from . import profile as publishing_profile
 from . import results as publish_results
 from .adapters.base import PlatformError
@@ -1148,6 +1148,25 @@ async def _run_slot(
             "cover": fields["featured_image"],
             "preflight": preflight,
             "warnings": state["warnings"],
+        }
+
+    try:
+        review_status = str((await asyncio.to_thread(collab.get_review, user_id, draft["id"])).get("status") or "none")
+    except Exception:  # noqa: BLE001
+        review_status = "none"
+    if review_status in {"submitted", "changes_requested"}:
+        message = "审核中，待通过后再发布" if review_status == "submitted" else "审核要求修改，未发布"
+        state.update({"status": "blocked", "review_status": review_status, "error": message, "updated_at": _now()})
+        _state_write(user_id, date, platform, kind, state)
+        return {
+            "platform": platform,
+            "kind": kind,
+            "status": "blocked",
+            "stage": "review",
+            "draft_id": draft["id"],
+            "title": fields["title"],
+            "review_status": review_status,
+            "error": message,
         }
 
     try:

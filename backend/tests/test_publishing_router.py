@@ -1466,7 +1466,9 @@ def test_platforms_catalog_exposes_capability_map(client: TestClient) -> None:
     assert response.status_code == 200, response.text
     platforms = {item["id"]: item for item in response.json()}
     assert platforms["cnblogs"]["capability_map"]["publish"] is True
-    assert platforms["cnblogs"]["capability_map"]["get_drafts"] is False
+    assert platforms["cnblogs"]["capability_map"]["get_drafts"] is True
+    assert platforms["cnblogs"]["capability_map"]["update_post"] is True
+    assert platforms["cnblogs"]["capability_map"]["delete_post"] is True
     assert set(platforms["cnblogs"]["capability_map"]) >= {
         "publish",
         "verify",

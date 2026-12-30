@@ -179,7 +179,7 @@ class MetaWeblogAdapter(PlatformAdapter):
     id = "metaweblog"
     name = "自建博客"
     description = "通过 MetaWeblog XML-RPC 发布到 WordPress / Typecho / Halo 等自建博客，凭据加密保存。"
-    capabilities = ["draft", "publish", "verify", "upload_content_image", "remote_drafts"]
+    capabilities = ["draft", "publish", "verify", "upload_content_image", "get_drafts", "update_post", "delete_post"]
     default_post_type = "article"
     account_mode = "credentials"
     supports_credentials = True
@@ -209,9 +209,12 @@ class MetaWeblogAdapter(PlatformAdapter):
             endpoint = validate_endpoint(creds["endpoint"])
             proxy = _proxy(endpoint)
             blog = _choose_blog(proxy, creds)
+            from ..structure_health import build_signature
+
             base.update(
                 {
                     "authenticated": True,
+                    "structure_signature": build_signature(list(blog.keys())),
                     "display_name": creds["username"],
                     "blog_title": str(blog.get("blogName") or blog.get("blogTitle") or "").strip(),
                     "blog_url": str(blog.get("url") or endpoint).strip(),
@@ -563,6 +566,8 @@ class MetaWeblogAdapter(PlatformAdapter):
                 continue
             raw_status = str(post.get("post_status") or post.get("status") or "").strip().lower()
             is_draft = raw_status in {"draft", "future", "pending"} or post.get("publish") is False
+            if not is_draft:
+                continue
             items.append(
                 {
                     "id": post_id,
@@ -574,7 +579,16 @@ class MetaWeblogAdapter(PlatformAdapter):
             )
         return items
 
-    def update_post(self, user_id: str, post_id: str, draft: dict[str, Any]) -> dict[str, Any]:
+    @staticmethod
+    def _publication_post_id(publication: dict[str, Any] | str) -> str:
+        if isinstance(publication, dict):
+            return str(publication.get("post_id") or publication.get("id") or "").strip()
+        return str(publication or "").strip()
+
+    def update_post(self, user_id: str, publication: dict[str, Any] | str, draft: dict[str, Any]) -> dict[str, Any]:
+        post_id = self._publication_post_id(publication)
+        if not post_id:
+            raise PlatformError("更新 MetaWeblog 草稿缺少文章 ID")
         prepared = self.prepare_content(draft)
         title = str(prepared.get("title") or "").strip()
         content_md = str(prepared.get("content_md") or "")
@@ -610,7 +624,10 @@ class MetaWeblogAdapter(PlatformAdapter):
             raise PlatformError(_safe_error(exc)) from None
         return {"ok": bool(updated), "post_id": post_id, "status": post_status, "error": None if updated else "MetaWeblog 编辑文章返回 false"}
 
-    def delete_post(self, user_id: str, post_id: str) -> dict[str, Any]:
+    def delete_post(self, user_id: str, publication: dict[str, Any] | str) -> dict[str, Any]:
+        post_id = self._publication_post_id(publication)
+        if not post_id:
+            raise PlatformError("删除 MetaWeblog 草稿缺少文章 ID")
         try:
             proxy, creds, _blog_id = self._remote_context(user_id)
             deleted = proxy.blogger.deletePost("", post_id, creds["username"], creds["password"], True)

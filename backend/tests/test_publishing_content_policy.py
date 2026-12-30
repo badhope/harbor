@@ -61,6 +61,13 @@ def test_content_policy_platform_differences_and_overrides():
     assert 'loading="lazy"' not in cleaned
     assert "[外部文档](https://docs.example.com/a)" in cleaned
     assert "* 保持星号" in cleaned and "| 表格 | 原样 |" in cleaned
+    meta_cleaned = preprocess_markdown("metaweblog", raw)
+    assert "| 指标 | 值 |" not in meta_cleaned
+    assert "指标：延迟；值：12ms" in meta_cleaned
+    assert "| 表格 | 原样 |" in meta_cleaned
+
+    csdn_cleaned = preprocess_markdown("csdn", raw)
+    assert "| 指标 | 值 |" in csdn_cleaned and "| --- | --- |" in csdn_cleaned
 
     table_policy = ContentPolicy(
         platform_id="demo",

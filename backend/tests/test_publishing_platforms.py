@@ -495,10 +495,10 @@ def test_csdn_and_juejin_preflight_validate_platform_rules(monkeypatch: pytest.M
 
     cover = tmp_path / "cover.png"
     cover.write_bytes(b"fake-image")
-    monkeypatch.setattr(csdn_adapter, "session_configured", lambda _platform: True)
-    monkeypatch.setattr(juejin_adapter, "session_configured", lambda _platform: True)
+    monkeypatch.setattr(csdn_adapter.publish, "session_configured", lambda _platform: True)
+    monkeypatch.setattr(juejin_adapter.publish, "session_configured", lambda _platform: True)
     monkeypatch.setattr(
-        juejin_adapter,
+        juejin_adapter.publish,
         "_category_map",
         lambda: {"后端": "1", "AI 编程": "2", "人工智能": "3"},
     )
@@ -694,7 +694,7 @@ def test_juejin_column_list_paginates_and_maps_fields(monkeypatch: pytest.Monkey
             )
 
     fake = FakeClient()
-    monkeypatch.setattr(juejin_adapter, "http_client", lambda *_args, **_kwargs: fake)
+    monkeypatch.setattr(juejin_adapter.options, "http_client", lambda *_args, **_kwargs: fake)
     adapter = registry.get_adapter("juejin")
     columns = adapter._list_columns("2350111542479753")
     assert [call["cursor"] for call in fake.calls] == ["0", "2"]
@@ -793,7 +793,7 @@ def test_csdn_publish_modes_validate_preflight(monkeypatch: pytest.MonkeyPatch, 
 
     from app.publishing.adapters import csdn as csdn_adapter
 
-    monkeypatch.setattr(csdn_adapter, "session_configured", lambda _platform: True)
+    monkeypatch.setattr(csdn_adapter.publish, "session_configured", lambda _platform: True)
     cover = tmp_path / "cover.png"
     cover.write_bytes(b"fake-image")
     csdn = registry.get_adapter("csdn")
@@ -1011,7 +1011,7 @@ def test_csdn_content_image_upload_uses_signed_api_and_hosted_skip(monkeypatch: 
 
     transport = httpx.MockTransport(handler)
     client = httpx.Client(transport=transport)
-    monkeypatch.setattr(csdn_adapter, "http_client", lambda *args, **kwargs: client)
+    monkeypatch.setattr(csdn_adapter.session, "http_client", lambda *args, **kwargs: client)
     result = registry.get_adapter("csdn").upload_content_image("user-a", str(image))
     assert result["ok"] is True
     assert result["url"] == "https://csdn.example.com/uploaded.png"
@@ -1070,7 +1070,7 @@ def test_juejin_content_image_upload_uses_imagex_flow(monkeypatch: pytest.Monkey
         raise AssertionError(f"unexpected request {request.method} {request.url}")
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    monkeypatch.setattr(juejin_adapter, "http_client", lambda *args, **kwargs: client)
+    monkeypatch.setattr(juejin_adapter.session, "http_client", lambda *args, **kwargs: client)
     adapter = registry.get_adapter("juejin")
     result = adapter.upload_content_image("user-a", str(image))
     assert result["ok"] is True
@@ -1091,7 +1091,7 @@ def test_csdn_fast_draft_uses_signed_api(monkeypatch: pytest.MonkeyPatch):
         return httpx.Response(200, json={"code": 200, "data": {"id": "998877"}})
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    monkeypatch.setattr(csdn_adapter, "http_client", lambda *args, **kwargs: client)
+    monkeypatch.setattr(csdn_adapter.publish, "http_client", lambda *args, **kwargs: client)
     adapter = registry.get_adapter("csdn")
     warnings: list[str] = []
     result = adapter._publish_fast_draft(

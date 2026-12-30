@@ -33,20 +33,28 @@ def get_adapter(platform_id: str) -> PlatformAdapter:
 
 
 def tool_groups(platform_id: str | None = None) -> dict[str, list[str]]:
-    """Return registered tool groups per platform for capability inspection."""
+    """Return the real CLI command groups available for each platform.
+
+    Each entry maps to an executable subcommand of ``python -m
+    app.publishing.cli platform <id> <command>`` backed by the same adapter
+    registry as the HTTP API.
+    """
     groups: dict[str, list[str]] = {}
     for adapter in list_adapters():
         if platform_id and adapter.id != platform_id:
             continue
-        base = [f"publishing.{adapter.id}.account", f"publishing.{adapter.id}.options", f"publishing.{adapter.id}.preflight"]
+        commands = ["account", "options", "preflight"]
         if "publish" in adapter.capabilities:
-            base.append(f"publishing.{adapter.id}.publish")
+            commands.append("publish")
         if "verify" in adapter.capabilities:
-            base.append(f"publishing.{adapter.id}.verify")
-        for capability in ("cover_upload", "columns", "upload_content_image", "get_drafts", "update_post", "delete_post"):
-            if capability in adapter.capabilities:
-                base.append(f"publishing.{adapter.id}.{capability}")
-        groups[adapter.id] = base
+            commands.append("verify")
+        if "get_drafts" in adapter.capabilities:
+            commands.append("remote-list")
+        if "update_post" in adapter.capabilities:
+            commands.append("remote-update")
+        if "delete_post" in adapter.capabilities:
+            commands.append("remote-delete")
+        groups[adapter.id] = [f"harbor-publish platform {adapter.id} {command}" for command in commands]
     return groups
 
 

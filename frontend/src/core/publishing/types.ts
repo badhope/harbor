@@ -47,6 +47,9 @@ export interface PublishingAccount {
   paused_until?: string | null;
   pause_reason?: string;
   identity_mismatch?: boolean;
+  structure_status?: "stable" | "changed" | "unknown";
+  structure_changed?: boolean;
+  structure_warning?: string;
   health_status?: string;
 }
 
@@ -258,6 +261,36 @@ export interface PublishingDraftVersionSummary {
   type: DraftType;
   chars: number;
   updated_at: string;
+}
+
+
+export interface PublishingRemoteDraft {
+  id: string;
+  title: string;
+  status: string;
+  url: string;
+  updated_at: string;
+}
+
+export interface PublishingDraftBatchEntry {
+  draft_id: string;
+  platform: string;
+  title: string;
+  action: string;
+  ok: boolean;
+  status: string;
+  error: string | null;
+  warnings: string[];
+  post_id: string | null;
+  url: string;
+  publication_id: string | null;
+}
+
+export interface PublishingDraftBatchResult {
+  action: string;
+  success: number;
+  failed: number;
+  entries: PublishingDraftBatchEntry[];
 }
 
 export interface PublishingPreflight {

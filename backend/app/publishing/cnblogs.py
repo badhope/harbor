@@ -26,6 +26,12 @@ def _redact(message: str) -> str:
     return _HOST_PATH_RE.sub("<服务器路径>", cleaned)
 
 
+
+def _cnblogs_signature(payload: dict[str, Any]) -> dict[str, Any]:
+    from .structure_health import build_signature
+
+    return build_signature(list(payload.keys()))
+
 def check_account() -> dict[str, Any]:
     """Check the saved CNBlogs browser session without exposing host paths."""
     ok, payload, error = run_cnblogs_command(["check"], timeout=30)
@@ -42,6 +48,7 @@ def check_account() -> dict[str, Any]:
             "blog_url": f"https://www.cnblogs.com/{alias}" if alias else "",
             "checked_at": _now(),
             "error": None,
+            "structure_signature": _cnblogs_signature(payload),
         }
     message = _redact(error or "博客园登录会话不可用")
     missing = any(marker in message for marker in _SESSION_MISSING_MARKERS)
@@ -257,3 +264,63 @@ def upload_image(file_path: Path, *, name: str) -> dict[str, Any]:
         "name": str(payload.get("name") or name),
         "mime": str(payload.get("mime") or ""),
     }
+
+def list_remote_drafts(*, limit: int = 20) -> list[dict[str, Any]]:
+    """List recent CNBlogs drafts via the bundled skill's ``list`` command."""
+    ok, payload, error = run_cnblogs_command(
+        ["list", "--type", "article", "--limit", str(max(1, min(limit, 50)))],
+        timeout=60,
+    )
+    if not ok or not isinstance(payload, dict):
+        raise RuntimeError(_redact(error or "读取博客园远端草稿失败"))
+    items: list[dict[str, Any]] = []
+    for post in payload.get("posts") or []:
+        if not isinstance(post, dict) or not post.get("is_draft"):
+            continue
+        post_id = str(post.get("post_id") or "").strip()
+        if not post_id:
+            continue
+        items.append(
+            {
+                "id": post_id,
+                "title": str(post.get("title") or "").strip(),
+                "status": "draft",
+                "url": str(post.get("url") or "").strip(),
+                "updated_at": str(post.get("date_published") or ""),
+            }
+        )
+    return items
+
+
+def update_post(post_id: str, draft: dict[str, Any], *, strict: bool = False) -> dict[str, Any]:
+    """Update an existing CNBlogs draft in place (keeps it as a draft)."""
+    article = draft_to_article(draft)
+    with tempfile.TemporaryDirectory(prefix="harbor-remote-update-") as temp_dir:
+        article_path = Path(temp_dir) / "article.json"
+        article_path.write_text(json.dumps(article, ensure_ascii=False), encoding="utf-8")
+        try:
+            article_path.chmod(0o600)
+        except OSError:
+            pass
+        args = ["update", "--post-id", str(post_id), "--file", str(article_path), "--type", "article", "--draft"]
+        if strict:
+            args.append("--strict")
+        ok, payload, error = run_cnblogs_command(args, timeout=180)
+    if not ok or not isinstance(payload, dict):
+        raise RuntimeError(_redact(error or "更新博客园远端草稿失败"))
+    updated_id = str(payload.get("post_id") or payload.get("id") or post_id)
+    return {
+        "ok": True,
+        "post_id": updated_id,
+        "status": "draft",
+        "url": str(payload.get("url") or payload.get("edit_url") or ""),
+        "error": None,
+    }
+
+
+def delete_post(post_id: str) -> dict[str, Any]:
+    ok, payload, error = run_cnblogs_command(["delete", "--post-id", str(post_id)], timeout=60)
+    if not ok or not isinstance(payload, dict):
+        raise RuntimeError(_redact(error or "删除博客园远端草稿失败"))
+    return {"ok": bool(payload.get("ok", True)), "post_id": str(post_id), "error": None}
+
