@@ -35,7 +35,8 @@
 
 ## 第三轮部署与验收（2026-12-30）
 
-- 测试：发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py` → **102 passed**；`ruff check` 通过；前端 `tsc --noEmit`、改动文件 ESLint、服务器 `pnpm build` 通过。
+- 测试：发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py` → **103 passed**；`ruff check` 通过；前端 `tsc --noEmit`、改动文件 ESLint、服务器 `pnpm build` 通过。
 - 提交：`c8b2ed93f feat(publishing): add status history, unknown-result guard, result snapshots and system status`，已推送 GitHub / Gitee / GitCode 三端并同步 `/opt/harbor`，重启后 `/health` 200。
 - 线上验收：`GET /api/publishing/operations` 返回 `system_status`（当前 23 条发布记录、10 已回读、5 待复检、8 失败发布、13 个定时任务、5 个失败任务）；运营页真实浏览器截图确认「发布月历」正常渲染并可切换月份、「系统状态」四格概览正常显示；截图保存 `screenshots/harbor-operations-calendar-status-2026-12-30.png`。
 - 线上批量发布与月历接口上一轮已验证；本次未触发真实发布。
+- 追加提交 `6dbf663ab fix(publishing): expose adapter capability map in platform catalog`：平台目录接口线上已返回四平台 `capability_map`（publish/verify/cover_upload/columns/get_drafts/update_post/delete_post/upload_content_image），并已三端同步、部署重启。

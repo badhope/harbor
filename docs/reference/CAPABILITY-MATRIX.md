@@ -11,5 +11,5 @@
 
 ## 本轮验证记录
 
-- 后端发布域：`pytest tests/test_publishing_*.py tests/test_netease_music.py` → 102 passed；`ruff check` 通过。
+- 后端发布域：`pytest tests/test_publishing_*.py tests/test_netease_music.py` → 103 passed；`ruff check` 通过。
 - 前端：`npx tsc --noEmit -p tsconfig.json`、改动文件 ESLint 通过；生产构建与线上接口/页面验收后更新 `PROGRESS.md`。
