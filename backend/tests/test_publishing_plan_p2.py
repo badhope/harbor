@@ -21,6 +21,8 @@ def test_article_model_roundtrip_and_mapping() -> None:
     fields = article_to_draft_fields(article, platform="csdn")
     assert fields["platform"] == "csdn" and fields["title"] == "统一文章"
     assert article_mapping(draft, [draft])["mappings"][0]["differs_from_article"] is False
+    same_content_copy = {**draft, "id": "draft-copy"}
+    assert article_mapping(draft, [same_content_copy])["mappings"][0]["differs_from_article"] is False
     changed = {**draft, "id": "draft-2", "title": "改了标题"}
     assert article_mapping(draft, [changed])["mappings"][0]["differs_from_article"] is True
 

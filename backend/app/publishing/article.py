@@ -66,8 +66,22 @@ def article_to_draft_fields(article: Article, *, platform: str) -> dict[str, Any
     return fields
 
 
+def _article_content_signature(article: Article) -> tuple[Any, ...]:
+    return (
+        article.title,
+        article.content_md,
+        article.summary,
+        tuple(article.tags),
+        article.featured_image,
+        article.post_type,
+        article.article_type,
+        article.source_url,
+    )
+
+
 def article_mapping(draft: dict[str, Any], children: list[dict[str, Any]]) -> dict[str, Any]:
     root = article_from_draft(draft)
+    root_signature = _article_content_signature(root)
     return {
         "article": root.to_dict(),
         "mappings": [
@@ -75,7 +89,7 @@ def article_mapping(draft: dict[str, Any], children: list[dict[str, Any]]) -> di
                 "draft_id": str(child.get("draft_id") or ""),
                 "platform": str(child.get("platform") or ""),
                 "title": str(child.get("title") or ""),
-                "differs_from_article": article_from_draft(child).to_dict() != root.to_dict(),
+                "differs_from_article": _article_content_signature(article_from_draft(child)) != root_signature,
             }
             for child in children
         ],

@@ -96,3 +96,9 @@
 - 线上验收：`GET /drafts/{id}/article` 返回 Article 与分发映射；`GET /drafts/{id}/distribution/compare` 返回平台差异；`GET /publications/{id}/revisit` 返回 24h/72h 窗口与流量匹配；`GET /accounts/health` 返回健康汇总；平台目录返回 `tool_groups`；媒体库筛选正常。
 - 真实浏览器截图确认写稿台已展示平台能力标签（例如“博客园 · 发布 · 回读”）；截图保存 `screenshots/harbor-workbench-capability-badges-2026-12-30.png`。
 - `docs/reference/PLAN.md` 全部计划项已勾选。
+
+## 审计纠正（2026-12-30 晚）
+
+- 复核后发现此前把多个 `[~]` 基础版误标为 `[x]`：适配器完整拆分、远端图片转存、CSDN 快速草稿真实接口、进程内队列、24/72h 自动回访、批次取消持久化、媒体库 UI、工具分组实际注册、账号页面结构告警、远端草稿实现等仍未完成。
+- 修复 3 个实质错误：Article 映射把 `source_draft_id` 纳入比较导致误判差异；分发批量发布漏查根稿审核状态；跨平台草稿批量发布漏审核阻断与 Webhook。
+- 计划书已改回 `[~]` 并在 `docs/reference/AUDIT.md` 记录证据；不再把 Mock 测试和接口存在等同于完整对标。

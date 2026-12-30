@@ -12,6 +12,7 @@ from typing import Any
 
 import httpx
 
+from .article import article_from_draft, article_to_draft_fields
 from .error_kinds import classify_record_error
 from .jsonio import now_iso, read_json, write_json
 from .net_guard import validate_outbound_url
@@ -293,10 +294,12 @@ def create_distribution(user_id: str, draft_id: str, platforms: list[str]) -> di
         for platform in wanted:
             if platform in existing_platforms:
                 continue
-            fields = {key: copy.deepcopy(root.get(key)) for key in DRAFT_FIELD_KEYS if key in root}
+            fields = article_to_draft_fields(article_from_draft(root), platform=platform)
+            for key in DRAFT_FIELD_KEYS:
+                if key not in fields and key in root:
+                    fields[key] = copy.deepcopy(root.get(key))
             fields.update(
                 {
-                    "platform": platform,
                     "publish_at": None,
                     "platform_settings": {},
                     "collections": [],

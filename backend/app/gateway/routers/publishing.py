@@ -1392,6 +1392,10 @@ async def publish_publishing_distribution(
     if len(entries) <= 0:
         raise HTTPException(status_code=404, detail="没有可发布的分发稿件")
     root_id = str(matrix.get("root_draft_id") or draft_id)
+    try:
+        root_review_status = str((await asyncio.to_thread(collab.get_review, _user_id(), root_id)).get("status") or "none")
+    except KeyError:
+        root_review_status = "none"
     await asyncio.to_thread(collab.clear_batch_cancel, _user_id(), root_id)
     results: list[DistributionPublishEntry] = []
     published = skipped = failed = 0
@@ -1479,7 +1483,9 @@ async def publish_publishing_distribution(
             )
             continue
         review_status = str(entry.get("review_status") or "none")
-        if review_status in {"submitted", "changes_requested"}:
+        blocking_review = root_review_status if root_review_status in {"submitted", "changes_requested"} else review_status
+        if blocking_review in {"submitted", "changes_requested"}:
+            review_status = blocking_review
             skipped += 1
             results.append(
                 DistributionPublishEntry(
@@ -1779,7 +1785,11 @@ async def list_draft_records(
 
 @router.post("/drafts/batch", response_model=DraftBatchResponse)
 @require_permission("publishing", "write")
-async def batch_manage_drafts(request: Request, payload: DraftBatchRequest) -> DraftBatchResponse:
+async def batch_manage_drafts(
+    request: Request,
+    payload: DraftBatchRequest,
+    background_tasks: BackgroundTasks,
+) -> DraftBatchResponse:
     draft_ids = list(dict.fromkeys(str(item).strip() for item in payload.draft_ids if str(item).strip()))
     if not draft_ids:
         raise HTTPException(status_code=400, detail="draft_ids 不能为空")
@@ -1825,6 +1835,20 @@ async def batch_manage_drafts(request: Request, payload: DraftBatchRequest) -> D
             failed += 0 if ok else 1
             continue
         # publish
+        try:
+            draft_review = str((await asyncio.to_thread(collab.get_review, _user_id(), draft_id)).get("status") or "none")
+        except KeyError:
+            draft_review = "none"
+        if not payload.force and draft_review in {"submitted", "changes_requested"}:
+            failed += 1
+            entries.append(
+                DraftBatchEntry(
+                    draft_id=draft_id, platform=platform_id, title=title, action="publish",
+                    ok=False, status="skipped",
+                    error="审核中，待通过后再发布" if draft_review == "submitted" else "审核要求修改，未发布",
+                )
+            )
+            continue
         previous = await asyncio.to_thread(list_publications, _user_id(), draft_id=draft_id, limit=20)
         if not payload.force:
             revision = int(draft.get("revision") or 1)
@@ -1901,7 +1925,7 @@ async def batch_manage_drafts(request: Request, payload: DraftBatchRequest) -> D
                     "uploaded_images": [], "warnings": [], "verification": None, "error": str(exc),
                 }
             saved = await _persist_publish_result(
-                draft, result, adapter=adapter, strict=True, background_tasks=None, account_alias=account_alias
+                draft, result, adapter=adapter, strict=True, background_tasks=background_tasks, account_alias=account_alias
             )
         ok = str(saved.get("status") or "") in {"verified", "published"}
         success += 1 if ok else 0
