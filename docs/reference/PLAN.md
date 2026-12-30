@@ -2,7 +2,7 @@
 
 > 目标：把参考项目里验证过的做法学过来，按 Harbor 自己的命名、数据模型和 Python/Next.js 架构重写；不照搬代码、不引入参考项目的技术栈，许可证不允许的只学思路。最终能力只能比参考多，不能比参考少。
 >
-> 本文件是唯一总计划：所有剩余缺口都登记在下面的总清单里，不再靠零散对话追问；每完成一项就更新状态、`gap.md`、`CAPABILITY-MATRIX.md` 与 `PROGRESS.md`。`[~]` 表示仅部分落地/尚未真实平台验证，不等于完成。详细审计见 [`AUDIT.md`](AUDIT.md)。
+> 本文件是唯一总计划：所有剩余缺口都登记在下面的总清单里，不再靠零散对话追问；每完成一项就更新状态、`gap.md`、`CAPABILITY-MATRIX.md` 与 `PROGRESS.md`。`[~]` 表示仅部分落地/尚未真实平台验证，不等于完成。详细审计见 [`AUDIT.md`](AUDIT.md)。2026-12-31 第三波已关闭全部剩余 `[~]`，证据见 `AUDIT.md`「第三波真实收口」。
 
 ## 参考仓库与许可证
 
@@ -23,8 +23,8 @@
 - [x] P1 适配器显式能力契约 `get_drafts / update_post / delete_post / upload_content_image` 默认实现与目录 `capability_map`。
 - [x] P1 统一正文图片上传管道：通用管道与 MetaWeblog/CSDN/掘金上传实现已落地；远程图片下载转存与 SSRF 防护已补，CSDN/掘金本地图 + 远程图均已用线上真实会话小样本验证成功（2026-12-30）。
 - [x] P1 平台预处理差异：列表规范化、表格转文本开关、懒加载/`data-src` 图片修复、外链剥离开关。
-- [~] P1 CSDN 草稿直连保存快速路径：`csdn_fast_draft` 开关（默认关闭）与失败回退已实现，但只在 Mock 中验证，尚未用真实 CSDN 会话小样本实测。
-- [~] P2 统一 `Article` 模型已接入分发创建与映射接口；写稿台能力标签已完成；跨平台草稿批量操作只有后端 API（无前端多选 UI，预检未合并内容画像检查）。
+- [x] P1 CSDN 草稿直连保存快速路径：`csdn_fast_draft` 开关（默认关闭）与失败回退已实现；已用线上真实 CSDN 会话创建临时快速草稿、回读标题/正文并清理，拆分后的 `csdn/publish.py` 也已复验通过。
+- [x] P2 统一 `Article` 模型已接入分发创建与映射接口；写稿台能力标签已完成；跨平台草稿批量操作新增前端多选弹窗（预检/发布/删除、严格检查、二次确认、逐条结果），后端预检合并内容画像 errors/warnings，发布也前置阻断画像错误。
 
 ### Postiz —— 发布状态机、错误分类与幂等
 
@@ -32,7 +32,7 @@
 - [x] P1 `status_stage` 状态阶段、`error_history`（最多 10 条）、核验失败追加历史、单稿未知结果未带 `force=true` 返回 409 提示先复检。
 - [x] P1 错误历史运营聚合：运营接口新增 `error_stats`（失败类型计数、提示与最近失败记录），运营页展示失败类型分布。
 - [x] P1 `daily` 定时发布复用未知结果保护（同平台当天存在待复检/未知 post_id 结果时跳过自动重发），并写入错误分类、错误历史与结果快照。
-- [~] P2 平台并发仍是进程内信号量，但已加指数失败退避窗口（429 拦截，force 可强制）；每日自动任务会写入 24h/72h 去重回访快照（`run_due_revisits`）；审核状态阻断单稿/分发/批量草稿（根稿+子稿）；剩余：仍无跨进程队列、标题评分仍是关键词启发式、daily 未接审核、流量仍只匹配最新洞察 top/low。
+- [x] P2 平台并发改为文件锁（`fcntl.flock`）+ 共享状态文件的跨进程并发槽，失败退避（429 拦截、force 可强制）跨进程持久化并清理死进程/超时槽位；每日自动任务仍写入 24h/72h 去重回访快照；审核状态阻断单稿/分发/批量草稿与 daily 自动发布；标题评分改为「流量词 + 历史相似文章表现 + 结构分」可解释评分，流量匹配覆盖 insights 全部文章桶；多进程互斥与退避持久化有子进程测试。
 
 ### Mixpost —— 一条内容多平台投递与日历
 
@@ -51,7 +51,7 @@
 - [x] P1 发布结果结构化快照 `publishing/results/<id>.json`（0600，只读复检字段）。
 - [x] P1 多账号会话隔离：`accounts/<alias>.json` 与 `use_account_alias` 上下文；`platform_settings.account_alias` 接入发布/批量发布/复检并写记录；`GET /accounts?alias=` 检查指定别名；新增 `PUT/DELETE /platforms/{id}/session` 会话导入删除接口，账号卡支持导入 JSON 会话，CSDN/掘金写稿台支持账号别名字段。
 - [x] P1 结果快照读取接口 `GET /publications/{id}/snapshot`（只读，校验归属）与发布记录“结果快照”入口。
-- [~] P2 仅完成签名/上传纯函数与常量拆分（`csdn_api.py`、`juejin_api.py`），CSDN/掘金主体仍各自约 1600/1000 行，未完成 session/options/content_editor/publish/verify 包级拆分；`tool_groups` 只是目录元数据，不是实际工具注册；账号健康巡检覆盖登录态/身份/限流，未区分页面结构变化。
+- [x] P2 适配器完成包级拆分：`adapters/csdn/`、`adapters/juejin/` 按 `session/options/content_editor/publish/verify/remote` 拆包并统一 Mixin 命名；`tool_groups` 对应真实可执行 `harbor-publish` CLI（`registry.tool_groups()` 返回实际命令）并注册只读智能体工具 `publishing_platform`；账号健康巡检新增页面结构签名基线、漂移告警与人工确认接口/按钮。
 
 ## 分阶段路线与验收方式
 

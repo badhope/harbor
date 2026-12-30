@@ -109,3 +109,13 @@
 - 真实会话验证 CSDN/掘金图片上传，发现并修复 CSDN `imageTemplate`/customParam 与掘金 CRC32 十六进制两个 Mock 测不出的问题；本地图与远程图转存均线上实测成功。
 - 发布失败指数退避、每日 24h/72h 回访快照、批次运行状态持久化、媒体库收藏/文件夹 UI、MetaWeblog 远端草稿操作均已落地。
 - 仍未完成项保留在 `PLAN.md` 的 `[~]` 与 `AUDIT.md`：适配器拆包、CSDN 快速草稿实测、跨平台批量 UI、工具实际注册、账号页面结构告警、其余平台远端草稿、表格默认策略。
+
+## 第七轮审计收口（2026-12-31）
+
+- 关闭 `PLAN.md` / `AUDIT.md` 剩余全部 `[~]`：A1 适配器包级拆分（CSDN/掘金按 session/options/content_editor/publish/verify/remote 拆包）；A3 CSDN 快速草稿真实小样本；A8 批量操作前端弹窗 + 画像合并预检；A9 真实 `harbor-publish` CLI 与 `publishing_platform` 工具注册；A10 页面结构签名基线/漂移告警/人工确认；A11 四平台远端草稿列表/更新/删除 + 前端管理弹窗；A12 MetaWeblog 表格转文本；以及 P2 残留（文件锁跨进程并发槽与持久退避、标题评分相似度+结构分、daily 审核阻断、流量全桶匹配）。
+- 测试：发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py` → **133 passed**；`ruff check` 通过；前端 `tsc --noEmit`、改动文件 ESLint、服务器 `pnpm build` 通过。
+- 提交与部署：`c2a3c6d5c feat(publishing): close remaining audit gaps (...)`、`de6ba19f2 fix(publishing): prevent batch and remote draft dialogs from horizontal overflow`、`731e61f6d fix(publishing): correct remote draft dialog actions and loading copy`、`368ffb3f7 fix(publishing): show account structure alert across full card width`，均已推送 GitHub / Gitee / GitCode 三端并部署；线上 `config.yaml` 增加 `publishing_platform` 工具注册，重启后 `/health` 200。
+- 线上真实接口：平台目录四平台能力映射与真实工具命令返回正常；账号健康三可用平台 `structure_status=stable`；CSDN/掘金/博客园远端草稿路由返回 200；批量预检接口 200。
+- 真实平台实测（线上服务器真实会话）：CSDN 快速草稿创建→列表→更新→删除全链路成功；CSDN、掘金、博客园远端草稿分别完成「创建临时草稿 → 列表可见 → 更新标题 → 列表反映 → 删除 → 确认消失」，临时数据已清理。
+- 真实浏览器验收：登录线上工作台确认写稿台展示远端草稿/远端更新/远端删除能力标签；批量操作弹窗与账号页远端草稿弹窗可用。验收中发现并修复：批量弹窗横向溢出（出现横向滚动条、右侧按钮被裁切）、远端草稿删除按钮误显示“批量删除”、加载文案误显示“正在检查账号…”；修复后重新构建部署并复查正常。
+- 结构告警真实验收：受控制造博客园基线字段缺失后，线上账号卡显示「页面结构变化」告警（整行展示，说明新增字段）；点击「已人工确认，更新基线」后提示成功、告警消失，基线恢复真实字段集；最终账号状态为 `cnblogs/csdn/juejin = ok/stable`、`metaweblog = needs_login`。截图保存在 `screenshots/harbor-publishing-*-2026-12-31.png`。

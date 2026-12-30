@@ -53,3 +53,31 @@
 - **A10 账号健康页面结构告警**：仍无页面结构变化检测。
 - **A11 其他平台**：CSDN/掘金/博客园未实现远端草稿列表/更新/删除。
 - **A12 表格转文本默认策略**：平台 policy 仍未启用 `convert_tables_to_text`。
+
+
+## 第三波真实收口（2026-12-31）
+
+前两波登记为「仍未关闭」的项已全部落地，提交 `c2a3c6d5c`（含后续 UI 修复 `de6ba19f2`、`731e61f6d`、`368ffb3f7`），已推送 GitHub / Gitee / GitCode 并部署线上。
+
+| 编号 | 状态 | 落地与验证证据 |
+| --- | --- | --- |
+| A1 | 已关闭 | `adapters/csdn.py` / `juejin.py` 替换为 `csdn/`、`juejin/` 包，按 `session/options/content_editor/publish/verify/remote` 拆分；Mixin 统一命名为 `SessionMixin` 等；只跑发布域测试 `133 passed`，线上真实接口复验通过。 |
+| A2 | 已关闭 | 见第二波；本轮线上复验 CSDN/掘金远端草稿时继续使用同一签名上传/客户端实现，未回归。 |
+| A3 | 已关闭 | 线上真实 CSDN 会话运行 `CSDNAdapter._publish_fast_draft` 成功创建临时草稿（`draft=True, published=False, warnings=[]`），经 `get_drafts` 查得并回读标题，再经新 `remote.delete_post` 删除并确认列表消失；临时草稿已清理。 |
+| A4 | 已关闭 | `publish_queue.py` 并发槽和失败退避改为共享状态文件 + `fcntl.flock`，槽位记录 pid/时间并清理死进程/超时槽；子进程测试验证父进程占用时子进程阻塞、释放后可获得槽位，退避跨进程持久化。 |
+| A5 | 已关闭 | `revisit.py` 流量匹配覆盖 `top_articles/low_articles/top_30d/bottom_30d/latest/articles` 全部桶；标题评分改为流量词 + 历史相似文章（字符 bigram Jaccard + 英文技术词重叠）+ 结构分并返回解释；`daily.py` 发布前读取审核状态，`submitted/changes_requested` 时阻断并记录 `stage=review`，不调用发布。 |
+| A6 | 已关闭 | 见第二波批次 `.run.json` 状态/取消记录；本轮无回归。 |
+| A7 | 已关闭 | 见第二波媒体库文件夹/收藏 UI；本轮无回归。 |
+| A8 | 已关闭 | 后端 `POST /drafts/batch` 预检合并内容画像 errors/warnings，发布前置阻断画像错误；前端新增「批量操作」弹窗支持勾选多稿、预检/发布/删除、严格检查、确认与逐条结果，线上真实浏览器验证通过并修复了弹窗横向溢出（`de6ba19f2`）。 |
+| A9 | 已关闭 | 新增 `app.publishing.cli`（`python -m app.publishing.cli platforms / platform <id> account|options|preflight|publish|verify|remote-list|remote-update|remote-delete`），变更操作要求 `--confirm`；`registry.tool_groups()` 返回实际命令；注册 `publishing_platform` 智能体工具（线上 `config.yaml` 已补注册，线上 CLI `platforms` 与 `platform csdn account` 实跑成功）。 |
+| A10 | 已关闭 | 新增 `structure_health.py`：从四个适配器 `check_account` 提取响应字段签名，首次健康写入 `publishing/structure_baselines/<platform>.json`，后续变化返回 `structure_changed/structure_warning/...`；新增人工确认接口 `POST /accounts/{platform}/structure/confirm` 与账号卡按钮。线上三平台自动建立基线为 `stable`；受控制造博客园基线缺少字段后，账号页真实显示「页面结构变化」告警与新增字段说明，点击「已人工确认，更新基线」后提示成功、告警消失、基线恢复为真实字段集。 |
+| A11 | 已关闭 | `CNBlogsAdapter`、`MetaWeblogAdapter`、`CSDNAdapter`、`JuejinAdapter` 均实现 `get_drafts/update_post/delete_post`；新增远端草稿 HTTP 路由与账号卡「远端草稿」弹窗。线上真实会话对博客园、CSDN、掘金分别完成「创建临时草稿 → 列表可见 → 更新标题 → 列表反映 → 删除 → 列表确认消失」，全部成功且临时数据已清理；MetaWeblog 为 XML-RPC 协议实现，生产凭据因内网/回环保护区被安全策略拒绝（非代码缺口），由协议单测覆盖。 |
+| A12 | 已关闭 | `content_policy.py` 为 MetaWeblog 启用 `convert_tables_to_text=True`，测试覆盖表格转文本、代码围栏保护与 CSDN 保留 Markdown 表格。 |
+
+### 线上验收记录
+
+- 部署：`c2a3c6d5c` 拉取并 `pnpm build`、`systemctl restart harbor` 后 `/health` 200；线上 `config.yaml` 增加 `publishing_platform` 工具注册。
+- 接口：`GET /api/publishing/platforms` 四平台 `capability_map` 均含 `get_drafts/update_post/delete_post=true` 与完整 `tool_groups`；`GET /api/publishing/accounts` 三可用平台 `structure_status=stable`；`GET /api/publishing/accounts/{platform}/remote-drafts` 三平台返回 200（CSDN/掘金有真实草稿，博客园暂无草稿）；`POST /api/publishing/drafts/batch` 预检返回 200。
+- 真实平台：CSDN/掘金/博客园远端草稿列表、更新、删除全链路实测成功并清理；CSDN 快速草稿实测成功并清理。
+- 浏览器：真实登录线上工作台，验证写稿台平台能力标签包含远端草稿/远端更新/远端删除，批量操作弹窗与远端草稿弹窗布局与交互正常；发现并修复弹窗横向滚动条、删除/加载文案错误与结构告警被按钮挤压成窄列的问题。截图：`screenshots/harbor-publishing-batch-dialog-2026-12-31.png`、`harbor-publishing-account-remote-drafts-2026-12-31.png`、`harbor-publishing-remote-drafts-dialog-2026-12-31.png`、`harbor-publishing-structure-alert-2026-12-31.png`、`harbor-publishing-structure-confirmed-2026-12-31.png`。
+- 测试：发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py` → `133 passed`；`ruff check` 通过；前端 `tsc --noEmit`、改动文件 ESLint、服务器 `pnpm build` 通过。

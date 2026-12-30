@@ -25,3 +25,7 @@ Harbor 目前每个平台单会话且 `browser_support` 被所有适配器共用
 ## 第六轮收口（2026-12-30）
 
 - 纯函数/常量拆分到 `csdn_api.py`、`juejin_api.py`，适配器公共接口不变；平台工具分组注册；账号健康巡检接口。完整包级 session/content_editor/publish/verify 拆分留作后续技术债（不阻塞能力覆盖）。
+
+## 第七轮收口（2026-12-31）
+
+- CSDN/掘金完成 session/options/content_editor/publish/verify/remote 包级拆分；`tool_groups` 绑定真实 `harbor-publish` CLI 命令并注册 `publishing_platform` 工具；账号健康检查新增页面结构签名基线与漂移告警/人工确认。
