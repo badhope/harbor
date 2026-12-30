@@ -113,7 +113,7 @@ export function PublishingRemoteDraftsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto rounded-[24px] p-6 sm:max-w-[760px]">
+      <DialogContent className="max-h-[85vh] overflow-x-hidden overflow-y-auto rounded-[24px] p-6 sm:max-w-[760px]">
         <DialogHeader>
           <DialogTitle>
             {pt.remoteDrafts}

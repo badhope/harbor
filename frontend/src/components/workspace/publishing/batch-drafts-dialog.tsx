@@ -86,13 +86,13 @@ export function PublishingBatchDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto rounded-[24px] p-6 sm:max-w-[720px]">
+      <DialogContent className="max-h-[85vh] overflow-x-hidden overflow-y-auto rounded-[24px] p-6 sm:max-w-[720px]">
         <DialogHeader>
           <DialogTitle>{pt.batchOperations}</DialogTitle>
           <DialogDescription>{pt.batchDescription}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             {(["preflight", "publish", "delete"] as BatchAction[]).map(
               (item) => (
