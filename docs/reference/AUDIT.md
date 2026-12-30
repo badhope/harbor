@@ -29,3 +29,27 @@
 
 - 发布域单元/路由测试 119+ passed、线上健康检查 200、平台目录 `capability_map`/`tool_groups`、运营 `error_stats`/`system_status`、月历事件、Article 投影、分发对比、回访接口、账号健康接口均有实际响应或浏览器截图验证。
 - 真实发布相关能力（CSDN/掘金图片上传、CSDN 快速草稿）尚未在生产发布流程中真实使用，必须做小样本实测后才能勾回 `[x]`。
+
+
+## 继续修复（2026-12-30 晚第二波）
+
+### 已关闭
+
+- **A2 正文远程图片转存**：CSDN/掘金正文图片支持下载远程图片并上传，带 SSRF 校验；2026-12-30 用线上真实会话对 CSDN、掘金分别验证了本地 PNG 上传和远程 `https://httpbin.org/image/png` 转存，均成功返回平台图片 URL。真实测试还发现并修复了两个 Mock 测不出来的 bug：
+  - CSDN 签名请求必须传 `imageTemplate="standard"`，且 OBS 表单要带签名返回的全部 `customParam`（含 `x:watermark` / `x:templateName`），否则 OBS 返回空响应无法解析。
+  - 掘金 TOS 的 `Content-CRC32` 必须是 8 位十六进制字符串，原来传十进制导致 `4007 mismatch checksum`。
+- **A4 失败退避**：`publish_queue` 增加按平台指数退避（30s 起、封顶 30 分钟），单稿与两种批量发布都接入 429/跳过；成功发布清零，失败类型为限流/瞬时错误时记录。仍是进程内状态，无跨进程队列。
+- **A5 24h/72h 回访**：每日发布任务前会自动运行 `run_due_revisits`，按发布龄写入 24h/72h 去重回访快照，并保留历史 `revisits/<publication>.json`；标题评分仍是关键词启发式。
+- **A6 批次运行状态**：新增 `.run.json` 运行记录（run_id、状态、计数、取消标记、起止时间）和 `GET /drafts/{id}/distribution/run`；取消同步更新运行记录。仍是同步执行。
+- **A7 媒体库 UI**：媒体弹窗接入只看收藏、按文件夹筛选、单图文件夹编辑与收藏切换。
+- **A11 部分**：MetaWeblog 适配器实现 `get_drafts / update_post / delete_post` 真实 XML-RPC 调用并补单测；CSDN/掘金/博客园的远端草稿方法仍只有契约。
+
+### 仍未关闭
+
+- **A1 适配器包级拆分**：`csdn.py`/`juejin.py` 主体仍是大类，只拆了签名上传纯函数；未完成 session/options/content_editor/publish/verify 拆包。
+- **A3 CSDN 快速草稿真实接口**：仍只有 Mock 测试，未用真实 CSDN 账号创建草稿验证（默认关闭，失败回退编辑器）。
+- **A8 跨平台草稿批量前端 UI**：仍只有后端 `POST /drafts/batch`，没有多选操作入口；预检未合并内容画像。
+- **A9 工具分组实际注册**：`tool_groups` 仍是目录元数据，不是实际工具/命令注册。
+- **A10 账号健康页面结构告警**：仍无页面结构变化检测。
+- **A11 其他平台**：CSDN/掘金/博客园未实现远端草稿列表/更新/删除。
+- **A12 表格转文本默认策略**：平台 policy 仍未启用 `convert_tables_to_text`。

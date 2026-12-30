@@ -179,7 +179,7 @@ class MetaWeblogAdapter(PlatformAdapter):
     id = "metaweblog"
     name = "自建博客"
     description = "通过 MetaWeblog XML-RPC 发布到 WordPress / Typecho / Halo 等自建博客，凭据加密保存。"
-    capabilities = ["draft", "publish", "verify", "upload_content_image"]
+    capabilities = ["draft", "publish", "verify", "upload_content_image", "remote_drafts"]
     default_post_type = "article"
     account_mode = "credentials"
     supports_credentials = True
@@ -536,6 +536,89 @@ class MetaWeblogAdapter(PlatformAdapter):
             "error": None if ok else "; ".join(verification.get("failures") or []) or "回读校验未通过",
             "verified_at": _now(),
         }
+
+    def _remote_context(self, user_id: str) -> tuple[xmlrpc.client.ServerProxy, dict[str, Any], str]:
+        creds = credentials.load_metaweblog_credentials(user_id)
+        if creds is None:
+            raise PlatformError("请先配置自建博客账号")
+        endpoint = validate_endpoint(creds["endpoint"])
+        proxy = _proxy(endpoint)
+        blog = _choose_blog(proxy, creds)
+        return proxy, creds, str(blog["blogid"])
+
+    def get_drafts(self, user_id: str, *, limit: int = 20) -> list[dict[str, Any]]:
+        try:
+            proxy, creds, blog_id = self._remote_context(user_id)
+            raw = proxy.metaWeblog.getRecentPosts(blog_id, creds["username"], creds["password"], max(1, min(limit, 50)))
+        except PlatformError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            raise PlatformError(_safe_error(exc)) from None
+        items: list[dict[str, Any]] = []
+        for post in raw or []:
+            if not isinstance(post, dict):
+                continue
+            post_id = str(post.get("postid") or post.get("postId") or "").strip()
+            if not post_id:
+                continue
+            raw_status = str(post.get("post_status") or post.get("status") or "").strip().lower()
+            is_draft = raw_status in {"draft", "future", "pending"} or post.get("publish") is False
+            items.append(
+                {
+                    "id": post_id,
+                    "title": str(post.get("title") or "").strip(),
+                    "status": "draft" if is_draft else "publish",
+                    "url": str(post.get("permaLink") or post.get("link") or "").strip(),
+                    "updated_at": str(post.get("dateCreated") or ""),
+                }
+            )
+        return items
+
+    def update_post(self, user_id: str, post_id: str, draft: dict[str, Any]) -> dict[str, Any]:
+        prepared = self.prepare_content(draft)
+        title = str(prepared.get("title") or "").strip()
+        content_md = str(prepared.get("content_md") or "")
+        if not title:
+            raise PlatformError("更新远端文章需要标题")
+        struct: dict[str, Any] = {
+            "title": title,
+            "description": _render_html(content_md),
+            "mt_keywords": ", ".join(str(item).strip() for item in (prepared.get("tags") or []) if str(item).strip()),
+        }
+        summary = str(prepared.get("summary") or "").strip()
+        if summary:
+            struct["excerpt"] = summary
+        categories = [
+            str(item).strip()
+            for item in [*(prepared.get("categories") or []), *(prepared.get("collections") or [])]
+            if str(item).strip()
+        ]
+        if categories:
+            struct["categories"] = categories
+        settings = prepared.get("platform_settings") if isinstance(prepared.get("platform_settings"), dict) else {}
+        post_status = str(settings.get("metaweblog_post_status") or "").strip().lower()
+        if post_status not in {"publish", "draft"}:
+            post_status = "draft" if str(prepared.get("access") or "public") == "private" else "publish"
+        try:
+            proxy, creds, _blog_id = self._remote_context(user_id)
+            updated = proxy.metaWeblog.editPost(
+                post_id, creds["username"], creds["password"], struct, post_status != "draft"
+            )
+        except PlatformError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            raise PlatformError(_safe_error(exc)) from None
+        return {"ok": bool(updated), "post_id": post_id, "status": post_status, "error": None if updated else "MetaWeblog 编辑文章返回 false"}
+
+    def delete_post(self, user_id: str, post_id: str) -> dict[str, Any]:
+        try:
+            proxy, creds, _blog_id = self._remote_context(user_id)
+            deleted = proxy.blogger.deletePost("", post_id, creds["username"], creds["password"], True)
+        except PlatformError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            raise PlatformError(_safe_error(exc)) from None
+        return {"ok": bool(deleted), "post_id": post_id, "error": None if deleted else "MetaWeblog 删除文章返回 false"}
 
     def save_credentials(self, user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         endpoint = validate_endpoint(str(payload.get("endpoint") or ""))

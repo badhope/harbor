@@ -276,6 +276,21 @@ export async function uploadPublishingMedia(
   return parseOrThrow(response, "上传图片失败");
 }
 
+export async function updatePublishingMedia(
+  mediaId: string,
+  payload: { folder?: string; favorite?: boolean },
+): Promise<PublishingMedia> {
+  const response = await fetch(
+    publishingUrl(`/media/${encodeURIComponent(mediaId)}`),
+    {
+      method: "PATCH",
+      headers: JSON_HEADERS,
+      body: JSON.stringify(payload),
+    },
+  );
+  return parseOrThrow(response, "更新媒体信息失败");
+}
+
 export async function deletePublishingMedia(mediaId: string): Promise<void> {
   const response = await fetch(
     publishingUrl(`/media/${encodeURIComponent(mediaId)}`),

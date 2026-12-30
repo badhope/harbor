@@ -277,6 +277,7 @@ class DistributionPublishEntry(BaseModel):
 class DistributionPublishResponse(BaseModel):
     ok: bool
     root_draft_id: str
+    run_id: str = ""
     published: int = 0
     skipped: int = 0
     failed: int = 0
@@ -1397,6 +1398,7 @@ async def publish_publishing_distribution(
     except KeyError:
         root_review_status = "none"
     await asyncio.to_thread(collab.clear_batch_cancel, _user_id(), root_id)
+    run = await asyncio.to_thread(collab.start_batch_run, _user_id(), root_id, len(entries))
     results: list[DistributionPublishEntry] = []
     published = skipped = failed = 0
     for entry_index, entry in enumerate(entries):
@@ -1482,6 +1484,17 @@ async def publish_publishing_distribution(
                 )
             )
             continue
+        wait_seconds = publish_queue.retry_after_seconds(platform)
+        if wait_seconds > 0 and not payload.only_failed:
+            skipped += 1
+            results.append(
+                DistributionPublishEntry(
+                    draft_id=child_id, platform=platform, platform_label=platform_label, title=title,
+                    action="skipped", status="failed", ok=False,
+                    error=f"平台失败退避中，请约 {int(wait_seconds) + 1} 秒后再试", error_kind="transient",
+                )
+            )
+            continue
         review_status = str(entry.get("review_status") or "none")
         blocking_review = root_review_status if root_review_status in {"submitted", "changes_requested"} else review_status
         if blocking_review in {"submitted", "changes_requested"}:
@@ -1538,9 +1551,20 @@ async def publish_publishing_distribution(
                 error_kind=(classify_record_error(saved) or {}).get("code"),
             )
         )
+    run_status = "cancelled" if any(item.action == "cancelled" for item in results) else "completed"
+    await asyncio.to_thread(
+        collab.finish_batch_run,
+        _user_id(),
+        root_id,
+        status=run_status,
+        published=published,
+        failed=failed,
+        skipped=skipped,
+    )
     return DistributionPublishResponse(
         ok=failed == 0,
         root_draft_id=root_id,
+        run_id=str(run.get("run_id") or ""),
         published=published,
         skipped=skipped,
         failed=failed,
@@ -1628,6 +1652,17 @@ async def compare_publishing_distribution(request: Request, draft_id: str) -> di
         return await asyncio.to_thread(collab.compare_distribution, _user_id(), draft_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="稿件不存在") from exc
+
+
+@router.get("/drafts/{draft_id}/distribution/run")
+@require_permission("publishing", "read")
+async def get_publishing_distribution_run(request: Request, draft_id: str) -> dict[str, Any]:
+    try:
+        matrix = await asyncio.to_thread(collab.get_distribution, _user_id(), draft_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="稿件不存在") from exc
+    root_id = str(matrix.get("root_draft_id") or draft_id)
+    return {"root_draft_id": root_id, "run": await asyncio.to_thread(collab.get_batch_run, _user_id(), root_id)}
 
 
 @router.post("/drafts/{draft_id}/distribution/cancel")
@@ -1898,6 +1933,15 @@ async def batch_manage_drafts(
                 DraftBatchEntry(
                     draft_id=draft_id, platform=platform_id, title=title, action="publish",
                     ok=False, status="skipped", error=f"平台限流暂停中，暂停至 {pause.get('paused_until')}",
+                )
+            )
+            continue
+        wait_seconds = publish_queue.retry_after_seconds(platform_id)
+        if wait_seconds > 0 and not payload.force:
+            entries.append(
+                DraftBatchEntry(
+                    draft_id=draft_id, platform=platform_id, title=title, action="publish",
+                    ok=False, status="skipped", error=f"平台失败退避中，请约 {int(wait_seconds) + 1} 秒后再试",
                 )
             )
             continue
@@ -2207,8 +2251,12 @@ async def _persist_publish_result(
                 adapter.id,
                 reason=str(saved.get("error") or "平台触发限流")[:200],
             )
+            publish_queue.record_failure(adapter.id)
+        elif saved.get("error_kind") == "transient" and saved.get("status") in {"failed", "verification_failed"}:
+            publish_queue.record_failure(adapter.id)
         elif saved.get("status") in {"verified", "published"}:
             await asyncio.to_thread(account_state.clear_pause, _user_id(), adapter.id)
+            publish_queue.clear_failures(adapter.id)
     except Exception:  # noqa: BLE001
         logger.warning("Could not update account rate-limit state", exc_info=True)
     event = "publish_verified" if saved.get("status") == "verified" else "publish_failed" if saved.get("status") in {"failed", "verification_failed"} else "publish_completed"
@@ -2285,6 +2333,12 @@ async def publish_draft_record(
                 raise HTTPException(
                     status_code=429,
                     detail=f"平台限流暂停中，暂停至 {pause.get('paused_until')}；确认后可用 force=true 强制尝试",
+                )
+            wait_seconds = publish_queue.retry_after_seconds(str(draft.get("platform") or "cnblogs"))
+            if wait_seconds > 0:
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"平台失败退避中，请约 {int(wait_seconds) + 1} 秒后再试；确认后可用 force=true 强制尝试",
                 )
         try:
             review_status = str((await asyncio.to_thread(collab.get_review, _user_id(), draft_id)).get("status") or "none")

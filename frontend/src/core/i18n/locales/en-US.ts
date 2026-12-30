@@ -3619,6 +3619,12 @@ export const enUS: Translations = {
     mediaDelete: "Delete record",
     mediaDeleteHint:
       "Deleting a record does not remove the uploaded image from CNBlogs.",
+    mediaFavoriteOnly: "Favorites only",
+    mediaFavorite: "Favorite",
+    mediaUnfavorite: "Remove favorite",
+    mediaFolderFilter: "Filter by folder",
+    mediaFolderPlaceholder: "Folder",
+    mediaFolderSaved: "Media info updated",
     mediaInserted: "Inserted at the end of the body.",
     mediaCoverSet: "Set as cover image.",
     mediaDeleted: "Deleted the local media record.",

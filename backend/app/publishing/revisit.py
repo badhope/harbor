@@ -14,7 +14,7 @@ from typing import Any
 from . import collab
 from .analytics import load_latest_insights
 from .jsonio import now_iso, read_json, write_json
-from .store import get_draft, get_publication, publishing_user_root
+from .store import get_draft, get_publication, list_publications, publishing_user_root
 
 _WINDOWS = (24, 72)
 
@@ -154,8 +154,58 @@ def publication_revisit(
         latest = read_json(revisit_dir(user_id) / f"{publication_id}.json", default=[]) or []
         if not isinstance(latest, list):
             latest = []
-        latest.append({"age_hours": age_hours, "windows": windows, "traffic": traffic, "checked_at": payload["checked_at"]})
+        recorded_windows = {
+            int(item.get("window_hours"))
+            for item in latest
+            if isinstance(item, dict) and item.get("window_hours") is not None
+        }
+        new_entries: list[dict[str, Any]] = []
+        for window in windows:
+            hours = int(window["hours"])
+            if not window.get("due") or hours in recorded_windows:
+                continue
+            new_entries.append(
+                {
+                    "window_hours": hours,
+                    "age_hours": age_hours,
+                    "windows": windows,
+                    "traffic": traffic,
+                    "checked_at": payload["checked_at"],
+                }
+            )
+        latest.extend(new_entries)
         write_json(revisit_dir(user_id) / f"{publication_id}.json", latest[-20:], mode=0o600, dir_mode=0o700)
+        payload["recorded_windows"] = [entry["window_hours"] for entry in new_entries]
     except Exception:  # noqa: BLE001 - revisit persistence is auxiliary
-        pass
+        payload["recorded_windows"] = []
     return payload
+
+
+def run_due_revisits(
+    user_id: str,
+    *,
+    platform: str | None = None,
+    now: datetime | None = None,
+    limit: int = 80,
+) -> list[dict[str, Any]]:
+    """Create 24h/72h revisit snapshots for recent published items once per window."""
+    current = now or datetime.now(UTC)
+    done: list[dict[str, Any]] = []
+    for publication in list_publications(user_id, limit=limit):
+        if platform and str(publication.get("platform") or "") != platform:
+            continue
+        if not publication.get("published_at"):
+            continue
+        try:
+            payload = publication_revisit(user_id, str(publication["id"]), now=current)
+        except Exception:  # noqa: BLE001 - revisit must not block publishing
+            continue
+        if payload and payload.get("recorded_windows"):
+            done.append(
+                {
+                    "publication_id": payload.get("publication_id"),
+                    "windows": payload.get("recorded_windows"),
+                    "age_hours": payload.get("age_hours"),
+                }
+            )
+    return done

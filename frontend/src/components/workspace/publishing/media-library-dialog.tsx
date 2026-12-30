@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImagePlus, Images, Trash2, Upload } from "lucide-react";
+import { ImagePlus, Images, Star, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -18,6 +18,7 @@ import { useI18n } from "@/core/i18n/hooks";
 import {
   deletePublishingMedia,
   fetchPublishingMedia,
+  updatePublishingMedia,
   uploadPublishingMedia,
 } from "@/core/publishing/api";
 import { formatDateTime as formatTime } from "@/core/publishing/format";
@@ -47,13 +48,43 @@ export function PublishingMediaLibraryDialog({
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [favoriteOnly, setFavoriteOnly] = useState(false);
+  const [folderFilter, setFolderFilter] = useState("");
+  const [folderDrafts, setFolderDrafts] = useState<Record<string, string>>({});
 
   const mediaQuery = useQuery({
     queryKey: ["publishing", "media"],
     queryFn: () => fetchPublishingMedia(100),
     enabled: open,
   });
-  const media = mediaQuery.data ?? [];
+  const allMedia = mediaQuery.data ?? [];
+  const media = allMedia.filter((item) => {
+    if (favoriteOnly && !item.favorite) return false;
+    const query = folderFilter.trim().toLowerCase();
+    if (query && !(item.folder ?? "").toLowerCase().includes(query)) return false;
+    return true;
+  });
+
+  async function handleToggleFavorite(item: PublishingMedia) {
+    try {
+      await updatePublishingMedia(item.id, { favorite: !item.favorite });
+      await queryClient.invalidateQueries({ queryKey: ["publishing", "media"] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : pt.publishFailed);
+    }
+  }
+
+  async function handleSaveFolder(item: PublishingMedia) {
+    const nextFolder = (folderDrafts[item.id] ?? item.folder ?? "").trim();
+    if (nextFolder === (item.folder ?? "")) return;
+    try {
+      await updatePublishingMedia(item.id, { folder: nextFolder });
+      await queryClient.invalidateQueries({ queryKey: ["publishing", "media"] });
+      toast.success(pt.mediaFolderSaved);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : pt.publishFailed);
+    }
+  }
 
   async function handleUpload(file: File | undefined) {
     if (!file || uploading) return;
@@ -103,6 +134,24 @@ export function PublishingMediaLibraryDialog({
           <DialogDescription className="text-[14px] leading-6">{pt.mediaLibraryDescription}</DialogDescription>
         </DialogHeader>
 
+        <div className="flex flex-wrap items-center gap-2 py-1">
+          <Button
+            type="button"
+            variant={favoriteOnly ? "default" : "outline"}
+            onClick={() => setFavoriteOnly((value) => !value)}
+            className="h-9 rounded-full px-3.5 text-[13px] shadow-none"
+          >
+            <Star className={`size-3.5 ${favoriteOnly ? "fill-current" : ""}`} />
+            {pt.mediaFavoriteOnly}
+          </Button>
+          <input
+            value={folderFilter}
+            onChange={(event) => setFolderFilter(event.target.value)}
+            placeholder={pt.mediaFolderFilter}
+            className="h-9 min-w-[160px] rounded-full border border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3.5 text-[13px] outline-none"
+          />
+        </div>
+
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
           {mediaQuery.isLoading ? (
             <p className="text-muted-foreground p-6 text-center text-[15px]">
@@ -150,6 +199,29 @@ export function PublishingMediaLibraryDialog({
                     >
                       {item.url}
                     </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      value={folderDrafts[item.id] ?? item.folder ?? ""}
+                      onChange={(event) =>
+                        setFolderDrafts((current) => ({ ...current, [item.id]: event.target.value }))
+                      }
+                      onBlur={() => void handleSaveFolder(item)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") void handleSaveFolder(item);
+                      }}
+                      placeholder={pt.mediaFolderPlaceholder}
+                      className="h-8 min-w-0 flex-1 rounded-full border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)] px-3 text-[12px] outline-none"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void handleToggleFavorite(item)}
+                      className="h-8 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3 text-[12px] shadow-none"
+                    >
+                      <Star className={`size-3.5 ${item.favorite ? "fill-current" : ""}`} />
+                      {item.favorite ? pt.mediaUnfavorite : pt.mediaFavorite}
+                    </Button>
                   </div>
                   <div className="flex flex-wrap gap-2 border-t border-[var(--harbor-border-soft)] pt-3">
                     <Button

@@ -58,7 +58,7 @@ def _csdn_upload_image_bytes(client: httpx.Client, data: bytes, suffix: str = "p
         signature_res = client.post(
             f"{_CSDN_BIZAPI}{api_path}",
             headers=_csdn_signed_headers(api_path, "POST"),
-            json={"imageTemplate": "", "appName": "direct_blog_markdown", "imageSuffix": ext},
+            json={"imageTemplate": "standard", "appName": "direct_blog_markdown", "imageSuffix": ext},
         )
         signature_res.raise_for_status()
         signature_json = signature_res.json()
@@ -76,14 +76,11 @@ def _csdn_upload_image_bytes(client: httpx.Client, data: bytes, suffix: str = "p
         "callbackBodyType": str(upload_data.get("callbackBodyType") or ""),
         "callbackUrl": str(upload_data.get("callbackUrl") or ""),
         "AccessKeyId": str(upload_data.get("accessId") or ""),
-        "x:rtype": str(custom_param.get("rtype") or ""),
-        "x:filePath": str(custom_param.get("filePath") or ""),
-        "x:isAudit": str(custom_param.get("isAudit", 0)),
-        "x:x-image-app": str(custom_param.get("x-image-app") or ""),
-        "x:type": str(custom_param.get("type") or ""),
-        "x:x-image-suffix": str(custom_param.get("x-image-suffix") or ext),
-        "x:username": str(custom_param.get("username") or ""),
     }
+    for key, value in custom_param.items():
+        form[f"x:{key}"] = str(value)
+    form.setdefault("x:x-image-suffix", ext)
+    form.setdefault("x:isAudit", "0")
     host = str(upload_data.get("host") or "").strip()
     if not host:
         raise PlatformError("CSDN 图片上传签名缺少上传地址")

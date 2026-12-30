@@ -3058,6 +3058,12 @@ export interface Translations {
     mediaInsert: string;
     mediaDelete: string;
     mediaDeleteHint: string;
+    mediaFavoriteOnly: string;
+    mediaFavorite: string;
+    mediaUnfavorite: string;
+    mediaFolderFilter: string;
+    mediaFolderPlaceholder: string;
+    mediaFolderSaved: string;
     mediaInserted: string;
     mediaCoverSet: string;
     mediaDeleted: string;

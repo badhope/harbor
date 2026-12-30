@@ -9,6 +9,7 @@ as applied, then open the public page and verify title/body/state.
 
 from __future__ import annotations
 
+import mimetypes
 import re
 import tempfile
 import time
@@ -61,6 +62,7 @@ from app.publishing.adapters.utils import (
     text_list as _text_list,
 )
 from app.publishing.content_images import process_content_images
+from app.publishing.net_guard import validate_outbound_url
 
 _PLATFORM_ID = "csdn"
 _API_LIST = "https://blog.csdn.net/community/home-api/v1/get-business-list"
@@ -292,24 +294,39 @@ class CSDNAdapter(PlatformAdapter):
             "error": None,
         }
 
-    def upload_content_image(self, user_id: str, image_path: str) -> dict[str, Any]:
-        path = Path(image_path).expanduser()
-        if not path.is_file():
-            raise PlatformError("正文图片文件不存在")
-        data = path.read_bytes()
+    def _upload_image_bytes(self, user_id: str, data: bytes, suffix: str, name: str = "image") -> dict[str, Any]:
         if not data:
             raise PlatformError("正文图片内容为空")
         if len(data) > 10 * 1024 * 1024:
             raise PlatformError("正文图片超过 10MB，未上传")
-        suffix = path.suffix.lower().lstrip(".") or "png"
         with http_client(self.id, referer="https://editor.csdn.net/") as client:
             url = _csdn_upload_image_bytes(client, data, suffix)
-        return {"ok": True, "url": url, "name": path.name}
+        return {"ok": True, "url": url, "name": name}
+
+    def upload_content_image(self, user_id: str, image_path: str) -> dict[str, Any]:
+        path = Path(image_path).expanduser()
+        if not path.is_file():
+            raise PlatformError("正文图片文件不存在")
+        suffix = path.suffix.lower().lstrip(".") or "png"
+        return self._upload_image_bytes(user_id, path.read_bytes(), suffix, path.name)
 
     def _upload_local_content_source(self, user_id: str, source: str) -> dict[str, Any]:
         parsed = urlparse(source)
         if parsed.scheme in {"http", "https"}:
-            return {"url": source, "skipped": True}
+            validate_outbound_url(source, label="正文图片地址")
+            with httpx.Client(timeout=15, follow_redirects=True) as client:
+                response = client.get(source)
+                response.raise_for_status()
+                content_type = str(response.headers.get("content-type") or "").split(";")[0].strip().lower()
+                if not content_type.startswith("image/"):
+                    raise PlatformError("正文图片地址返回的不是图片")
+                data = response.content
+            name = Path(unquote(parsed.path)).name or "image.png"
+            suffix = Path(name).suffix.lower().lstrip(".") or mimetypes.guess_type(name)[0]
+            if not isinstance(suffix, str) or not suffix:
+                suffix = "png"
+            suffix = suffix.split("/")[-1]
+            return self._upload_image_bytes(user_id, data, suffix, name)
         raw_path = unquote(parsed.path) if parsed.scheme == "file" else source
         path = Path(raw_path).expanduser()
         if not path.is_file():

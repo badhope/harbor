@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from . import analytics, assist, automation_images, automation_style, identity
+from . import analytics, assist, automation_images, automation_style, identity, revisit
 from . import profile as publishing_profile
 from . import results as publish_results
 from .adapters.base import PlatformError
@@ -1306,6 +1306,10 @@ async def run_daily_publishing(
             raise ValueError(f"{platform} 不支持写作类型：{item}")
     day = _local_date(date)
     if not dry_run and day == _local_date():
+        try:
+            await asyncio.to_thread(revisit.run_due_revisits, user_id, platform=platform)
+        except Exception:  # noqa: BLE001 - revisit is best-effort
+            logger.exception("Publication revisit crashed for %s", platform)
         try:
             await recheck_recent_publications(user_id, platform)
         except Exception:  # noqa: BLE001 - recheck is best-effort

@@ -126,7 +126,7 @@ def _juejin_upload_image_bytes(client: httpx.Client, data: bytes, mime: str = "i
             headers={
                 "Authorization": str(store_info.get("Auth") or ""),
                 "Content-Type": mime or "application/octet-stream",
-                "Content-CRC32": str(zlib.crc32(data) & 0xFFFFFFFF),
+                "Content-CRC32": f"{zlib.crc32(data) & 0xFFFFFFFF:08x}",
             },
             content=data,
         )

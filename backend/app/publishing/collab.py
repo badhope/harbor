@@ -366,10 +366,67 @@ def _batch_cancel_path(user_id: str, root_draft_id: str) -> Path:
     return _distribution_dir(user_id) / f"{root_draft_id}.cancel"
 
 
+def _batch_run_path(user_id: str, root_draft_id: str) -> Path:
+    return _distribution_dir(user_id) / f"{root_draft_id}.run.json"
+
+
+def start_batch_run(user_id: str, root_draft_id: str, total: int) -> dict[str, Any]:
+    record = {
+        "run_id": uuid.uuid4().hex,
+        "root_draft_id": root_draft_id,
+        "status": "running",
+        "total": int(total),
+        "published": 0,
+        "failed": 0,
+        "skipped": 0,
+        "cancel_requested": False,
+        "started_at": _now(),
+        "updated_at": _now(),
+        "finished_at": None,
+    }
+    write_json(_batch_run_path(user_id, root_draft_id), record, mode=0o600, dir_mode=0o700)
+    return record
+
+
+def update_batch_run(user_id: str, root_draft_id: str, **changes: Any) -> dict[str, Any] | None:
+    path = _batch_run_path(user_id, root_draft_id)
+    record = read_json(path, default=None)
+    if not isinstance(record, dict):
+        return None
+    record.update(changes)
+    record["updated_at"] = _now()
+    write_json(path, record, mode=0o600, dir_mode=0o700)
+    return record
+
+
+def finish_batch_run(
+    user_id: str, root_draft_id: str, *, status: str, published: int, failed: int, skipped: int
+) -> dict[str, Any] | None:
+    return update_batch_run(
+        user_id,
+        root_draft_id,
+        status=status,
+        published=published,
+        failed=failed,
+        skipped=skipped,
+        finished_at=_now(),
+    )
+
+
+def get_batch_run(user_id: str, root_draft_id: str) -> dict[str, Any] | None:
+    record = read_json(_batch_run_path(user_id, root_draft_id), default=None)
+    return record if isinstance(record, dict) else None
+
+
 def mark_batch_cancel(user_id: str, root_draft_id: str) -> None:
     path = _batch_cancel_path(user_id, root_draft_id)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(_now(), encoding="utf-8")
+    run = read_json(_batch_run_path(user_id, root_draft_id), default=None)
+    if isinstance(run, dict) and run.get("status") == "running":
+        run["cancel_requested"] = True
+        run["updated_at"] = _now()
+        write_json(_batch_run_path(user_id, root_draft_id), run, mode=0o600, dir_mode=0o700)
 
 
 def clear_batch_cancel(user_id: str, root_draft_id: str) -> None:
