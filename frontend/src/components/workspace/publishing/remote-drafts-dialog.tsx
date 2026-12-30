@@ -122,7 +122,7 @@ export function PublishingRemoteDraftsDialog({
           <DialogDescription>{pt.remoteDraftsHint}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           <div className="flex justify-end">
             <Button
               type="button"
@@ -134,14 +134,14 @@ export function PublishingRemoteDraftsDialog({
               <RefreshCw
                 className={loading ? "size-3.5 animate-spin" : "size-3.5"}
               />
-              {pt.refreshAccounts}
+              {pt.refreshRemoteDrafts}
             </Button>
           </div>
 
           {loading && items.length === 0 ? (
             <div className="flex items-center justify-center gap-2 py-10 text-sm text-[var(--harbor-muted-fg)]">
               <Loader2 className="size-4 animate-spin" />
-              {pt.checkingAccounts}
+              {pt.loadingRemoteDrafts}
             </div>
           ) : error ? (
             <p className="rounded-xl bg-destructive/5 px-3 py-2 text-sm text-destructive">
@@ -204,7 +204,7 @@ export function PublishingRemoteDraftsDialog({
                         className="shrink-0 text-destructive"
                       >
                         <Trash2 className="size-3.5" />
-                        {pt.batchDelete}
+                        {pt.deleteRemote}
                       </Button>
                     )}
                   </div>

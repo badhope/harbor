@@ -3092,6 +3092,9 @@ export interface Translations {
     remoteUpdated: string;
     remoteDeleted: string;
     deleteRemoteConfirm: string;
+    deleteRemote: string;
+    loadingRemoteDrafts: string;
+    refreshRemoteDrafts: string;
     remoteUpdateFailed: string;
     remoteDeleteFailed: string;
     mediaInserted: string;
