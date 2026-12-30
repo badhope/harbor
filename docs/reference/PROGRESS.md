@@ -61,4 +61,5 @@
 
 ## 第四轮补充（2026-12-30）
 
-- 预检新增同平台 ±1 小时排期冲突 warning；发布记录新增“结果快照”入口（调用 `GET /publications/{id}/snapshot`）；提交与部署后更新验收。
+- 预检新增同平台 ±1 小时排期冲突 warning；发布记录新增“结果快照”入口（调用 `GET /publications/{id}/snapshot`）。
+- 提交 `673bab60a feat(publishing): warn on schedule conflicts and link publication snapshots` 已推送三端并部署，前端重建、服务重启后 `/health` 200。
