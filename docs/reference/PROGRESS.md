@@ -88,3 +88,11 @@
 | Postiz | 平台并发信号量队列、24h/72h 回访与标题候选评分、审核状态介入单稿/分发/批量发布 | 已做完 | `publish_queue.py`、`revisit.py`、`collab.py`、`publishing.py`、测试 |
 | Mixpost | 分发版本对比前端提示、仅重试失败/取消批次、媒体文件夹与收藏接口 | 已做完 | `collab.py`、`publishing.py`、`store.py`、`collab-dialog.tsx`、测试 |
 | social-auto-upload | CSDN/掘金签名上传纯函数拆分、平台工具分组、账号健康巡检 | 已做完 | `csdn_api.py`、`juejin_api.py`、`registry.py`、`publishing.py`、测试 |
+
+## 第六轮部署与验收（2026-12-30）
+
+- 测试：发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py` → **119 passed**；`ruff check`、前端 `tsc --noEmit`、ESLint、服务器 `pnpm build` 通过。
+- 提交：`281881040 feat(publishing): complete P2 parity items (article, queue, revisit, diff, media, split)` 与修复提交 `9a1640a00 fix(publishing): support dict traffic insights in revisit scoring` 已推送 GitHub / Gitee / GitCode 三端并部署，重启后 `/health` 200。
+- 线上验收：`GET /drafts/{id}/article` 返回 Article 与分发映射；`GET /drafts/{id}/distribution/compare` 返回平台差异；`GET /publications/{id}/revisit` 返回 24h/72h 窗口与流量匹配；`GET /accounts/health` 返回健康汇总；平台目录返回 `tool_groups`；媒体库筛选正常。
+- 真实浏览器截图确认写稿台已展示平台能力标签（例如“博客园 · 发布 · 回读”）；截图保存 `screenshots/harbor-workbench-capability-badges-2026-12-30.png`。
+- `docs/reference/PLAN.md` 全部计划项已勾选。
