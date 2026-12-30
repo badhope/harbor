@@ -3162,6 +3162,7 @@ export const enUS: Translations = {
     overviewTitle: "Publishing overview",
     overviewDescription: "The last seven days of publishing pace, read-back checks, and platform health.",
     currentDraft: "Current draft",
+    draftFilterPlaceholder: "Filter drafts by title or tag",
     tabAccounts: "Accounts",
     tabHistory: "History",
 
@@ -3233,6 +3234,8 @@ export const enUS: Translations = {
     operationsTitle: "Operations review",
     operationsCalendarTitle: "Publishing calendar",
     operationsHealthTitle: "System status",
+    operationsErrorStatsTitle: "Failure types",
+    operationsErrorStatsEmpty: "No publishing failures yet",
     operationsHealthPublished: "Published / verified",
     operationsHealthPendingReview: "Pending review",
     operationsHealthFailed: "Failed publications",
@@ -3333,6 +3336,7 @@ export const enUS: Translations = {
     accountNotConfigured: "Not configured",
     accountHint:
       "CNBlogs uses the server session; self-hosted blog credentials are encrypted on the server and can be updated or removed here.",
+    accountRateLimited: (time) => `Rate limited — paused until ${time || "later"}`,
     openBlog: "Open blog",
     configureAccount: "Configure account",
     updateCredentials: "Update credentials",

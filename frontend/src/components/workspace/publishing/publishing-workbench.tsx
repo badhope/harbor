@@ -70,6 +70,7 @@ export function PublishingWorkbench() {
   const queryClient = useQueryClient();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [draftFilter, setDraftFilter] = useState("");
   const [form, setForm] = useState<DraftEditorState | null>(null);
   const [dirty, setDirty] = useState(false);
   const [strict, setStrict] = useState(true);
@@ -157,6 +158,11 @@ export function PublishingWorkbench() {
   });
 
   const drafts = draftsQuery.data ?? [];
+  const filteredDrafts = draftFilter.trim()
+    ? drafts.filter((draft) =>
+        `${draft.title} ${draft.summary} ${(draft.tags ?? []).join(" ")}`.toLowerCase().includes(draftFilter.trim().toLowerCase()),
+      )
+    : drafts;
   const publications = publicationsQuery.data ?? [];
   const latestPublication = selectedId
     ? (publications.find((item) => item.draft_id === selectedId) ?? null)
@@ -770,6 +776,14 @@ export function PublishingWorkbench() {
             >
               {pt.currentDraft}
             </label>
+            <input
+              type="search"
+              value={draftFilter}
+              onChange={(event) => setDraftFilter(event.target.value)}
+              placeholder={pt.draftFilterPlaceholder}
+              aria-label={pt.draftFilterPlaceholder}
+              className="h-12 min-w-0 rounded-[14px] border border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3 text-[15px] text-[var(--harbor-ink)] sm:w-48"
+            />
             <select
               id="publishing-draft-select"
               value={selectedId ?? ""}
@@ -777,16 +791,16 @@ export function PublishingWorkbench() {
                 const next = drafts.find((item) => item.id === event.target.value);
                 if (next) void handleSelect(next);
               }}
-              disabled={draftsQuery.isLoading || drafts.length === 0}
+              disabled={draftsQuery.isLoading || filteredDrafts.length === 0}
               className="h-12 min-w-0 flex-1 rounded-[14px] border border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3 text-[16px] text-[var(--harbor-ink)] disabled:opacity-60"
             >
               {draftsQuery.isLoading ? (
                 <option value="">{pt.loadingDrafts}</option>
               ) : null}
-              {!draftsQuery.isLoading && drafts.length === 0 ? (
+              {!draftsQuery.isLoading && filteredDrafts.length === 0 ? (
                 <option value="">{pt.noDraftsTitle}</option>
               ) : null}
-              {drafts.map((draft) => (
+              {filteredDrafts.map((draft) => (
                 <option key={draft.id} value={draft.id}>
                   {draft.title || pt.untitled} · {platformLabel(draft.platform)}
                 </option>

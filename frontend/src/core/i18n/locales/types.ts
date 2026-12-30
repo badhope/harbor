@@ -2620,6 +2620,7 @@ export interface Translations {
     overviewTitle: string;
     overviewDescription: string;
     currentDraft: string;
+    draftFilterPlaceholder: string;
     tabStudio: string;
     tabAccounts: string;
     tabHistory: string;
@@ -2691,6 +2692,8 @@ export interface Translations {
     operationsTitle: string;
     operationsCalendarTitle: string;
     operationsHealthTitle: string;
+    operationsErrorStatsTitle: string;
+    operationsErrorStatsEmpty: string;
     operationsHealthPublished: string;
     operationsHealthPendingReview: string;
     operationsHealthFailed: string;
@@ -2791,6 +2794,7 @@ export interface Translations {
     accountNeedsLogin: string;
     accountNotConfigured: string;
     accountHint: string;
+    accountRateLimited: (time: string) => string;
     openBlog: string;
     configureAccount: string;
     updateCredentials: string;

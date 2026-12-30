@@ -585,6 +585,35 @@ export function PublishingOperationsCenter({
         </section>
       ) : null}
 
+      {operations?.error_stats ? (
+        <section className="rounded-[26px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-5 shadow-[0_22px_54px_-48px_var(--harbor-shadow)] md:p-6">
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-full bg-[var(--harbor-accent-soft)] text-[var(--harbor-accent-strong)]">
+              <CircleAlert className="size-4" />
+            </span>
+            <h3 className="font-landing-serif text-[22px] font-medium text-[var(--harbor-ink)]">
+              {pt.operationsErrorStatsTitle}
+            </h3>
+            <span className="text-[14px] text-[var(--harbor-muted-fg)]">{operations.error_stats.total}</span>
+          </div>
+          {operations.error_stats.by_kind.length === 0 ? (
+            <p className="mt-3 text-[14px] text-[var(--harbor-muted-fg)]">{pt.operationsErrorStatsEmpty}</p>
+          ) : (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {operations.error_stats.by_kind.map((item) => (
+                <span
+                  key={item.code}
+                  title={item.hint}
+                  className="rounded-full border border-[var(--harbor-border)] bg-[var(--harbor-bg-soft)]/55 px-3 py-1.5 text-[13px] text-[var(--harbor-ink)]"
+                >
+                  {item.label} · {item.count}
+                </span>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : null}
+
       {loading && !operations ? (
         <p className="rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] px-6 py-12 text-center text-[15px] text-[var(--harbor-muted-fg)]">
           {pt.operationsLoading}

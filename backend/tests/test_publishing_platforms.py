@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import stat
 import threading
+import xmlrpc.client
 from pathlib import Path
 from socketserver import ThreadingMixIn
 from types import SimpleNamespace
@@ -87,6 +88,7 @@ def fake_blog(monkeypatch: pytest.MonkeyPatch):
         "posts": {},
         "next_id": 1,
         "calls": [],
+        "media": {},
     }
 
     def _check(username: str, password: str) -> None:
@@ -129,11 +131,20 @@ def fake_blog(monkeypatch: pytest.MonkeyPatch):
         _check(username, password)
         return [{"categoryId": "tech", "categoryName": "技术"}, {"categoryId": "life", "categoryName": "生活"}]
 
+    def new_media(blogid: str, username: str, password: str, struct: dict[str, Any]):
+        state["calls"].append(("newMediaObject", blogid, struct.get("name")))
+        _check(username, password)
+        name = str(struct.get("name") or "image.png")
+        bits = struct.get("bits")
+        state["media"][name] = bytes(bits.data) if isinstance(bits, xmlrpc.client.Binary) else bytes(bits or b"")
+        return {"url": f"https://blog.example.com/wp-content/uploads/{name}"}
+
     server = _XmlRpcServer(("127.0.0.1", 0), requestHandler=_XmlRpcHandler, logRequests=False)
     server.register_function(get_users_blogs, "blogger.getUsersBlogs")
     server.register_function(new_post, "metaWeblog.newPost")
     server.register_function(get_post, "metaWeblog.getPost")
     server.register_function(get_categories, "metaWeblog.getCategories")
+    server.register_function(new_media, "metaWeblog.newMediaObject")
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     port = server.socket.getsockname()[1]
@@ -917,3 +928,37 @@ def test_publishing_http_client_retries_only_idempotent_reads() -> None:
         calls.clear()
         assert client.post("https://example.invalid/write").status_code == 503
         assert calls == ["POST"]
+
+
+
+def test_metaweblog_content_image_upload_and_publish_pipeline(fake_blog, tmp_path: Path):
+    user = "user-a"
+    adapter = registry.get_adapter("metaweblog")
+    adapter.save_credentials(
+        user,
+        {"endpoint": fake_blog["endpoint"], "username": "admin", "password": "app-password"},
+    )
+    image = tmp_path / "diagram.png"
+    image.write_bytes(b"fake-png-bytes")
+    uploaded = adapter.upload_content_image(user, str(image))
+    assert uploaded["ok"] is True
+    assert uploaded["url"].endswith("/diagram.png")
+    assert fake_blog["state"]["media"]["diagram.png"] == b"fake-png-bytes"
+
+    missing = tmp_path / "missing.png"
+    draft = _metaweblog_draft(
+        content_md=(
+            f"正文\n\n![图]({image})\n\n"
+            f"![失败图]({missing})\n\n"
+            "![站内图](https://blog.example.com/wp-content/uploads/existing.png)"
+        )
+    )
+    result = adapter.publish(draft, user, strict=True)
+    assert result["status"] in {"verified", "published"}
+    assert len(result["uploaded_images"]) == 1
+    assert result["uploaded_images"][0]["url"].endswith("/diagram.png")
+    assert any("正文图片上传失败" in item for item in result["warnings"])
+    post = fake_blog["state"]["posts"]["1"]
+    assert "https://blog.example.com/wp-content/uploads/diagram.png" in post["description"]
+    assert str(missing) in post["description"]
+    assert "https://blog.example.com/wp-content/uploads/existing.png" in post["description"]

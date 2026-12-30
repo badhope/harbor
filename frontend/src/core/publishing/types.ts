@@ -14,6 +14,7 @@ export interface PublishingPlatformSettings {
   csdn_topic?: string;
   juejin_topic?: string;
   metaweblog_post_status?: string;
+  account_alias?: string;
 }
 
 export interface PublishingPlatform {
@@ -21,8 +22,10 @@ export interface PublishingPlatform {
   name: string;
   description: string;
   capabilities: string[];
+  capability_map?: Record<string, boolean>;
   default_post_type: DraftType;
   account_mode: string;
+  content_policy?: Record<string, unknown>;
 }
 
 export interface PublishingAccount {
@@ -38,6 +41,11 @@ export interface PublishingAccount {
   username?: string;
   checked_at: string;
   error: string | null;
+  paused?: boolean;
+  paused_until?: string | null;
+  pause_reason?: string;
+  identity_mismatch?: boolean;
+  health_status?: string;
 }
 
 export interface PublishingDraftFields {
@@ -559,7 +567,23 @@ export interface PublishingOperations {
     failed_publications?: number;
     scheduled_tasks_total?: number;
     failed_tasks?: number;
+    paused_accounts?: number;
     last_run_at?: string | null;
+  };
+  error_stats?: {
+    total: number;
+    by_kind: Array<{ code: string; label: string; hint: string; count: number }>;
+    recent: Array<{
+      id: string;
+      title: string;
+      platform: string;
+      platform_name: string;
+      status: string;
+      error: string;
+      error_kind: string;
+      error_label: string;
+      created_at: string;
+    }>;
   };
 }
 
@@ -628,7 +652,7 @@ export interface PublishingDistributionPublishResult {
 
 export interface PublishingCalendarEvent {
   date: string;
-  kind: "draft" | "publication";
+  kind: "draft" | "publication" | "automation";
   id: string;
   title: string;
   platform: string;

@@ -40,3 +40,13 @@
 - 线上验收：`GET /api/publishing/operations` 返回 `system_status`（当前 23 条发布记录、10 已回读、5 待复检、8 失败发布、13 个定时任务、5 个失败任务）；运营页真实浏览器截图确认「发布月历」正常渲染并可切换月份、「系统状态」四格概览正常显示；截图保存 `screenshots/harbor-operations-calendar-status-2026-12-30.png`。
 - 线上批量发布与月历接口上一轮已验证；本次未触发真实发布。
 - 追加提交 `6dbf663ab fix(publishing): expose adapter capability map in platform catalog`：平台目录接口线上已返回四平台 `capability_map`（publish/verify/cover_upload/columns/get_drafts/update_post/delete_post/upload_content_image），并已三端同步、部署重启。
+
+
+## 第四轮 P1 持续补齐（2026-12-30）
+
+| 参考项目 | 事项 | 状态 | 产物 |
+| --- | --- | --- | --- |
+| Wechatsync | 内容预处理扩展（列表规范化、表格转文本、懒加载修复、外链剥离）；通用正文图片管道与 MetaWeblog 真实 `newMediaObject` 上传/失败回退 | 已做完 | `content_policy.py`、`content_images.py`、`metaweblog.py`、测试 |
+| Postiz | 运营 `error_stats` 失败类型聚合与前端分布展示；`daily` 未知结果保护、错误分类/历史/快照 | 已做完 | `publishing.py`、`daily.py`、`operations-center.tsx`、测试 |
+| Mixpost | 草稿 `tag/q/platform` 过滤与写稿台筛选；账号限流暂停状态（发布 429/批量跳过/账号卡提示/健康状态）；月历叠加定时档期 | 已做完 | `account_state.py`、`publishing.py`、`publishing-workbench.tsx`、`account-card.tsx`、`calendar-panel.tsx` |
+| social-auto-upload | `accounts/<alias>.json` 别名会话与 `account_alias` 发布/复检/记录；快照读取接口 | 已做完（后端基础） | `browser_support.py`、`publishing.py`、`results.py`、测试 |

@@ -9,15 +9,20 @@ operator explicitly enables ``HARBOR_PUBLISHING_ALLOW_PRIVATE_ENDPOINTS``.
 
 from __future__ import annotations
 
+import mimetypes
 import socket
 import xmlrpc.client
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
+from urllib.parse import unquote, urlparse
 
+import httpx
 from defusedxml.xmlrpc import DefusedExpatParser
 from markdown_it import MarkdownIt
 
 from .. import credentials
+from ..content_images import process_content_images
 from ..jsonio import now_iso as _now
 from ..net_guard import validate_outbound_url
 from .base import PlatformAdapter, PlatformError
@@ -174,7 +179,7 @@ class MetaWeblogAdapter(PlatformAdapter):
     id = "metaweblog"
     name = "自建博客"
     description = "通过 MetaWeblog XML-RPC 发布到 WordPress / Typecho / Halo 等自建博客，凭据加密保存。"
-    capabilities = ["draft", "publish", "verify"]
+    capabilities = ["draft", "publish", "verify", "upload_content_image"]
     default_post_type = "article"
     account_mode = "credentials"
     supports_credentials = True
@@ -280,6 +285,85 @@ class MetaWeblogAdapter(PlatformAdapter):
         message = "；".join(errors) if errors else None
         return {"ok": not errors, "errors": errors, "warnings": warnings, "error": message}
 
+    def _upload_bytes(
+        self,
+        proxy: xmlrpc.client.ServerProxy,
+        creds: dict[str, Any],
+        blog_id: str,
+        *,
+        filename: str,
+        data: bytes,
+        mime: str,
+    ) -> str:
+        if not data:
+            raise PlatformError("图片内容为空")
+        if len(data) > 10 * 1024 * 1024:
+            raise PlatformError("正文图片超过 10MB，未上传")
+        response = proxy.metaWeblog.newMediaObject(
+            blog_id,
+            creds["username"],
+            creds["password"],
+            {"name": filename, "type": mime, "bits": xmlrpc.client.Binary(data)},
+        )
+        url = str((response or {}).get("url") or "").strip() if isinstance(response, dict) else ""
+        if not url:
+            raise PlatformError("MetaWeblog 没有返回图片地址")
+        return url
+
+    def upload_content_image(self, user_id: str, image_path: str) -> dict[str, Any]:
+        creds = credentials.load_metaweblog_credentials(user_id)
+        if creds is None:
+            raise PlatformError("请先配置自建博客账号")
+        endpoint = validate_endpoint(creds["endpoint"])
+        path = Path(image_path).expanduser()
+        if not path.is_file():
+            raise PlatformError("正文图片文件不存在")
+        filename = path.name
+        mime = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+        data = path.read_bytes()
+        try:
+            proxy = _proxy(endpoint)
+            blog = _choose_blog(proxy, creds)
+            url = self._upload_bytes(proxy, creds, str(blog["blogid"]), filename=filename, data=data, mime=mime)
+        except PlatformError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            raise PlatformError(_safe_error(exc)) from None
+        return {"ok": True, "url": url, "name": filename}
+
+    def _upload_source_image(
+        self,
+        proxy: xmlrpc.client.ServerProxy,
+        creds: dict[str, Any],
+        blog_id: str,
+        source: str,
+        blog_host: str,
+    ) -> dict[str, Any]:
+        parsed = urlparse(source)
+        if parsed.scheme in {"http", "https"}:
+            if blog_host and (parsed.hostname or "").lower() == blog_host.lower():
+                return {"url": source, "skipped": True}
+            validate_endpoint(source)
+            with httpx.Client(timeout=15, follow_redirects=True) as client:
+                response = client.get(source)
+                response.raise_for_status()
+                content_type = str(response.headers.get("content-type") or "").split(";")[0].strip()
+                if not content_type.startswith("image/"):
+                    raise PlatformError("正文图片地址返回的不是图片")
+                data = response.content
+            name = Path(unquote(parsed.path)).name or "content-image.png"
+            mime = content_type
+        else:
+            raw_path = unquote(parsed.path) if parsed.scheme == "file" else source
+            path = Path(raw_path).expanduser()
+            if not path.is_file():
+                raise PlatformError("正文图片文件不存在")
+            name = path.name
+            mime = mimetypes.guess_type(name)[0] or "application/octet-stream"
+            data = path.read_bytes()
+        url = self._upload_bytes(proxy, creds, blog_id, filename=name, data=data, mime=mime)
+        return {"url": url, "ok": True, "name": name}
+
     def publish(self, draft: dict[str, Any], user_id: str, *, strict: bool = True) -> dict[str, Any]:
         preflight = self.preflight(draft, user_id, strict=strict)
         if not preflight["ok"]:
@@ -300,9 +384,20 @@ class MetaWeblogAdapter(PlatformAdapter):
                 for item in [*(draft.get("categories") or []), *(draft.get("collections") or [])]
                 if str(item).strip()
             ]
+            warnings: list[str] = []
+            uploaded_images: list[dict[str, Any]] = []
+            content_markdown = str(draft.get("content_md") or "")
+            blog_host = urlparse(str(blog.get("url") or endpoint)).hostname or ""
+            content_markdown, image_results, image_warnings = process_content_images(
+                content_markdown,
+                skip_domains=(blog_host,) if blog_host else (),
+                uploader=lambda image: self._upload_source_image(proxy, creds, blog_id, image.src, blog_host),
+            )
+            uploaded_images = [item for item in image_results if item.get("ok") and not item.get("skipped")]
+            warnings.extend(image_warnings)
             struct: dict[str, Any] = {
                 "title": title,
-                "description": _render_html(str(draft.get("content_md") or "")),
+                "description": _render_html(content_markdown),
                 "mt_keywords": ", ".join(tags),
             }
             summary = str(draft.get("summary") or "").strip()
@@ -333,7 +428,6 @@ class MetaWeblogAdapter(PlatformAdapter):
 
         fallback_url = f"{endpoint}?p={post_id}"
         edit_url = f"{endpoint}?p={post_id}&action=edit"
-        warnings: list[str] = []
         verification: dict[str, Any] | None = None
         try:
             verification = self._verify_with_proxy(
@@ -367,7 +461,7 @@ class MetaWeblogAdapter(PlatformAdapter):
                 "post_status": "draft" if not publish_flag else "publish",
                 "platform_settings": draft.get("platform_settings") if isinstance(draft.get("platform_settings"), dict) else {},
             },
-            "uploaded_images": [],
+            "uploaded_images": uploaded_images,
             "warnings": warnings,
             "verification": verification,
             "error": error,

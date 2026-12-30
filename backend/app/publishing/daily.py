@@ -20,9 +20,12 @@ from zoneinfo import ZoneInfo
 
 from . import analytics, assist, automation_images, automation_style, identity
 from . import profile as publishing_profile
+from . import results as publish_results
 from .adapters.base import PlatformError
+from .error_kinds import classify_publish_error
 from .jsonio import now_iso, read_json, write_json
 from .registry import PLATFORM_LABELS, get_adapter
+from .status_machine import append_error_history
 from .store import create_draft, create_publication, list_publications, publishing_user_root, update_publication
 
 logger = logging.getLogger(__name__)
@@ -986,6 +989,10 @@ def _publication_record(adapter: Any, draft: dict[str, Any], result: dict[str, A
         "warnings": result.get("warnings") or [],
         "verification": result.get("verification"),
         "error": result.get("error"),
+        "error_kind": (classify_publish_error(result.get("error"), status=result.get("status")) or {}).get("code"),
+        "error_history": append_error_history(
+            [], error=result.get("error"), status=str(result.get("status") or "failed"), at=now
+        ),
         "strict": True,
         "draft_revision": int(draft.get("revision") or 1),
         "published_at": now if result.get("post_id") else None,
@@ -1015,6 +1022,31 @@ async def _run_slot(
             "publication_id": existing.get("publication_id"),
         }
     if not dry_run and not force:
+        recent_publications = await asyncio.to_thread(list_publications, user_id, limit=40)
+        uncertain = next(
+            (
+                item
+                for item in recent_publications
+                if item.get("platform") == platform
+                and (
+                    item.get("status") == "verification_failed"
+                    or (item.get("status") == "failed" and item.get("post_id"))
+                )
+                and str(item.get("created_at") or item.get("published_at") or "")[:10] == date
+            ),
+            None,
+        )
+        if uncertain is not None:
+            return {
+                "platform": platform,
+                "kind": kind,
+                "status": "skipped",
+                "reason": "今日存在待复检的发布结果，已跳过自动重发，请先复检",
+                "title": str(uncertain.get("title") or ""),
+                "url": str(uncertain.get("url") or ""),
+                "draft_id": uncertain.get("draft_id"),
+                "publication_id": uncertain.get("id"),
+            }
         skip_reason = await asyncio.to_thread(analytics.should_skip_slot, user_id, platform, kind)
         if skip_reason:
             return {
@@ -1154,6 +1186,10 @@ async def _run_slot(
         }
     record = _publication_record(adapter, draft, result)
     saved = await asyncio.to_thread(create_publication, user_id, record)
+    try:
+        await asyncio.to_thread(publish_results.write_result_snapshot, user_id, saved)
+    except Exception:  # noqa: BLE001 - snapshot is an auxiliary audit artifact
+        logger.warning("Could not write daily publication result snapshot", exc_info=True)
     status = str(result.get("status") or "failed")
     success = status in {"verified", "published"} or bool(result.get("post_id") and status == "verification_failed")
     if status == "verified":

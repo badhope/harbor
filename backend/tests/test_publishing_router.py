@@ -1447,6 +1447,9 @@ def test_uncertain_publish_requires_force_and_writes_result_snapshot(client: Tes
     assert snapshot.is_file()
     assert snapshot.stat().st_mode & 0o777 == 0o600
     assert '"readonly_recheck": true' in snapshot.read_text(encoding="utf-8")
+    snapshot_api = client.get(f"/api/publishing/publications/{body['id']}/snapshot", headers=_headers())
+    assert snapshot_api.status_code == 200
+    assert snapshot_api.json()["title"] == "未知结果测试"
 
     second = client.post(f"/api/publishing/drafts/{draft['id']}/publish", headers=_headers())
     assert second.status_code == 409
@@ -1472,3 +1475,121 @@ def test_platforms_catalog_exposes_capability_map(client: TestClient) -> None:
         "delete_post",
         "upload_content_image",
     }
+
+
+def test_rate_limited_account_blocks_publish_and_can_force(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    from app.publishing import account_state
+
+    created = client.post(
+        "/api/publishing/drafts",
+        json={"title": "限流测试", "content_md": "正文内容", "summary": "摘要"},
+        headers=_headers(),
+    )
+    draft = created.json()
+    account_state.record_rate_limit("user-a", "cnblogs", reason="请求数限制", minutes=30)
+    calls = 0
+
+    def fake_publish(saved_draft: dict[str, Any], *, strict: bool = True) -> dict[str, Any]:
+        nonlocal calls
+        calls += 1
+        return {
+            "ok": True,
+            "status": "verified",
+            "post_id": "778899",
+            "post_type": "article",
+            "url": "https://www.cnblogs.com/badhope/p/778899.html",
+            "edit_url": "",
+            "draft": False,
+            "published": True,
+            "fields": {},
+            "uploaded_images": [],
+            "warnings": [],
+            "verification": {"ok": True, "failures": []},
+            "error": None,
+        }
+
+    monkeypatch.setattr(cnblogs, "publish_draft", fake_publish)
+    blocked = client.post(f"/api/publishing/drafts/{draft['id']}/publish", headers=_headers())
+    assert blocked.status_code == 429
+    assert "限流暂停" in blocked.json()["detail"]
+    assert calls == 0
+    forced = client.post(f"/api/publishing/drafts/{draft['id']}/publish", json={"force": True}, headers=_headers())
+    assert forced.status_code == 200
+    assert calls == 1
+    assert account_state.get_account_state("user-a", "cnblogs")["paused"] is False
+
+
+def test_draft_list_filters_by_tag_query_and_platform(client: TestClient) -> None:
+    first = client.post(
+        "/api/publishing/drafts",
+        json={"title": "SQLite 查询实战", "content_md": "正文", "tags": ["SQLite", "Python"]},
+        headers=_headers(),
+    ).json()
+    client.post(
+        "/api/publishing/drafts",
+        json={"title": "前端布局笔记", "content_md": "正文", "tags": ["CSS"], "platform": "juejin"},
+        headers=_headers(),
+    )
+    by_tag = client.get("/api/publishing/drafts?tag=sqlite", headers=_headers())
+    assert [item["id"] for item in by_tag.json()] == [first["id"]]
+    by_query = client.get("/api/publishing/drafts?q=布局", headers=_headers())
+    assert by_query.status_code == 200 and len(by_query.json()) == 1
+    by_platform = client.get("/api/publishing/drafts?platform=juejin", headers=_headers())
+    assert by_platform.status_code == 200 and len(by_platform.json()) == 1
+
+
+def test_publish_uses_account_alias_and_exposes_snapshot(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    from app.publishing.adapters import browser_support
+
+    created = client.post(
+        "/api/publishing/drafts",
+        json={
+            "title": "别名账号发布",
+            "content_md": "正文内容",
+            "summary": "摘要",
+            "platform_settings": {"account_alias": "work"},
+        },
+        headers=_headers(),
+    )
+    draft = created.json()
+    seen_aliases: list[str | None] = []
+
+    class FakeAdapter:
+        id = "cnblogs"
+        name = "博客园"
+
+        def publish(self, saved_draft: dict[str, Any], user_id: str, *, strict: bool = True) -> dict[str, Any]:
+            seen_aliases.append(browser_support.active_account_alias())
+            return {
+                "ok": True,
+                "status": "verified",
+                "post_id": "112233",
+                "post_type": "article",
+                "url": "https://www.cnblogs.com/badhope/p/112233.html",
+                "edit_url": "",
+                "draft": False,
+                "published": True,
+                "fields": {},
+                "uploaded_images": [],
+                "warnings": [],
+                "verification": {"ok": True, "failures": []},
+                "error": None,
+            }
+
+    monkeypatch.setattr(publishing, "_get_adapter_or_404", lambda platform: FakeAdapter())
+    published = client.post(
+        f"/api/publishing/drafts/{draft['id']}/publish",
+        json={"force": True},
+        headers=_headers(),
+    )
+    assert published.status_code == 200, published.text
+    record = published.json()
+    assert seen_aliases == ["work"]
+    assert record["status"] == "verified"
+    snapshot = client.get(f"/api/publishing/publications/{record['id']}/snapshot", headers=_headers())
+    assert snapshot.status_code == 200, snapshot.text
+    assert snapshot.json()["readonly_recheck"] is True
+    assert snapshot.json()["id"] == record["id"]
+    assert client.get(
+        f"/api/publishing/publications/{record['id']}/snapshot", headers=_headers("user-b")
+    ).status_code == 404

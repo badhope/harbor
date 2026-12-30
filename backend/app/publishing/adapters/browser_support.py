@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
@@ -28,12 +30,42 @@ _BROWSER_ARGS = ["--disable-blink-features=AutomationControlled", "--no-sandbox"
 _HIDDEN_SCRIPT = "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"
 
 
-def session_file(platform: str) -> Path:
-    return get_paths().base_dir / platform / "session.json"
+_ALIAS_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$")
+_ACCOUNT_ALIAS: ContextVar[str | None] = ContextVar("harbor_publishing_account_alias", default=None)
 
 
-def load_storage_state(platform: str) -> dict[str, Any] | None:
-    path = session_file(platform)
+def normalize_alias(alias: str | None) -> str | None:
+    value = str(alias or "").strip()
+    if not value:
+        return None
+    if not _ALIAS_RE.fullmatch(value):
+        raise ValueError("account_alias 只能包含字母、数字、下划线和短横线，且不超过 40 个字符")
+    return value
+
+
+@contextmanager
+def use_account_alias(alias: str | None) -> Iterator[None]:
+    token = _ACCOUNT_ALIAS.set(normalize_alias(alias))
+    try:
+        yield
+    finally:
+        _ACCOUNT_ALIAS.reset(token)
+
+
+def active_account_alias() -> str | None:
+    return _ACCOUNT_ALIAS.get()
+
+
+def session_file(platform: str, alias: str | None = None) -> Path:
+    resolved = normalize_alias(alias if alias is not None else _ACCOUNT_ALIAS.get())
+    base = get_paths().base_dir / platform
+    if resolved:
+        return base / "accounts" / f"{resolved}.json"
+    return base / "session.json"
+
+
+def load_storage_state(platform: str, alias: str | None = None) -> dict[str, Any] | None:
+    path = session_file(platform, alias)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (FileNotFoundError, OSError, ValueError):
@@ -45,15 +77,15 @@ def load_storage_state(platform: str) -> dict[str, Any] | None:
     return data
 
 
-def session_configured(platform: str) -> bool:
-    return load_storage_state(platform) is not None
-def identity_file(platform: str) -> Path:
+def session_configured(platform: str, alias: str | None = None) -> bool:
+    return load_storage_state(platform, alias) is not None
+def identity_file(platform: str, alias: str | None = None) -> Path:
     """Sidecar file binding a saved browser session to one platform account."""
-    return session_file(platform).with_suffix(".identity.json")
+    return session_file(platform, alias).with_suffix(".identity.json")
 
 
-def load_session_identity(platform: str) -> dict[str, str] | None:
-    path = identity_file(platform)
+def load_session_identity(platform: str, alias: str | None = None) -> dict[str, str] | None:
+    path = identity_file(platform, alias)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (FileNotFoundError, OSError, ValueError):
@@ -63,7 +95,7 @@ def load_session_identity(platform: str) -> dict[str, str] | None:
     return {str(key): str(value).strip() for key, value in data.items() if str(value or "").strip()}
 
 
-def bind_session_identity(platform: str, identity: dict[str, Any]) -> dict[str, Any]:
+def bind_session_identity(platform: str, identity: dict[str, Any], *, alias: str | None = None) -> dict[str, Any]:
     """Bind the first observed account identity, then reject a different account.
 
     Inspired by social-auto-upload's storage_state + identity sidecar pattern
@@ -75,9 +107,9 @@ def bind_session_identity(platform: str, identity: dict[str, Any]) -> dict[str, 
     observed = {str(key): str(value).strip() for key, value in identity.items() if str(value or "").strip()}
     if not observed:
         return {"ok": True, "mismatch": False, "identity": None}
-    current = load_session_identity(platform)
+    current = load_session_identity(platform, alias)
     if current is None:
-        write_json(identity_file(platform), observed, mode=0o600)
+        write_json(identity_file(platform, alias), observed, mode=0o600)
         return {"ok": True, "mismatch": False, "identity": observed, "created": True}
     changed = [key for key, value in observed.items() if key in current and current[key] != value]
     if changed:
@@ -90,7 +122,7 @@ def bind_session_identity(platform: str, identity: dict[str, Any]) -> dict[str, 
         }
     merged = {**current, **{key: value for key, value in observed.items() if key not in current}}
     if merged != current:
-        write_json(identity_file(platform), merged, mode=0o600)
+        write_json(identity_file(platform, alias), merged, mode=0o600)
     return {"ok": True, "mismatch": False, "identity": merged}
 
 

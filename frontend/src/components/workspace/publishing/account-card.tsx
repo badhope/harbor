@@ -4,6 +4,7 @@ import { BookOpen, ExternalLink, Globe2, KeyRound, RefreshCw } from "lucide-reac
 
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/core/i18n/hooks";
+import { formatShortDateTime } from "@/core/publishing/format";
 import type {
   PublishingAccount,
   PublishingPlatform,
@@ -154,6 +155,12 @@ export function PublishingAccountCard({
                         : pt.accountHint}
                     </p>
                   )}
+                  {account?.paused ? (
+                    <p className="mt-2 rounded-lg bg-amber-500/10 px-3 py-2 text-[13px] leading-5 text-amber-900">
+                      {pt.accountRateLimited(account.paused_until ? formatShortDateTime(account.paused_until) : "")}
+                      {account.pause_reason ? ` · ${account.pause_reason}` : ""}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="flex shrink-0 flex-wrap items-center gap-2">

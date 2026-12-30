@@ -7,8 +7,8 @@ Harbor 目前每个平台单会话且 `browser_support` 被所有适配器共用
 ## P1（部分完成）
 
 1. **会话身份指纹**（已完成基础版）：新增 `session.identity.json`（0600）旁文件绑定账号；CSDN 以 `username`、掘金以 `user_id` 在 `check_account` 校验，发现变化返回 `identity_mismatch` 并标记未认证，不覆盖原绑定；测试 `test_publishing_session_identity.py`。
-2. **多账号会话隔离**：在 `.harbor/<platform>/accounts/<alias>.json` 支持多账号别名，默认账号仍映射旧 `session.json`；发布请求可带 `account_alias`，发布记录保存账号别名与身份快照，验证时核对同一账号。
-3. **发布结果文件/快照**（已完成基础版）：`publishing/results/<id>.json`（0600）保存标题/URL/post_id/账号/错误分类/状态/`readonly_recheck`，发布落库与复检后写入；不改用自动重发。
+2. **多账号会话隔离**（后端基础已完成）：`browser_support` 支持 `accounts/<alias>.json` 与别名的身份旁文件；草稿 `platform_settings.account_alias` 透传到发布/批量发布/复检并写入记录；`GET /accounts?alias=` 可检查别名会话；前端别名编辑/会话导入待补。
+3. **发布结果文件/快照**（已完成基础版+读取接口）：`results/<id>.json`（0600）发布与复检后写入；新增 `GET /publications/{id}/snapshot` 只读读取。
 
 ## P2（待做）
 

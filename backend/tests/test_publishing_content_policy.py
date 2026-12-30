@@ -41,3 +41,35 @@ def test_preprocess_preserves_clean_content_and_platform_summary():
     assert summary["strip_unsafe_html"] is True
     for item in registry.platform_catalog():
         assert item["content_policy"]["platform_id"] == item["id"]
+
+
+def test_content_policy_platform_differences_and_overrides():
+    from app.publishing.adapters.content_policy import ContentPolicy
+
+    raw = (
+        "## 对比\n\n"
+        "* 第一项\n"
+        "+ 第二项\n\n"
+        "| 指标 | 值 |\n| --- | --- |\n| 延迟 | 12ms |\n\n"
+        '<p><img data-src="https://cdn.example.com/a.png" loading="lazy" alt="图"></p>\n\n'
+        "看[外部文档](https://docs.example.com/a)。\n\n"
+        "```\n* 保持星号\n| 表格 | 原样 |\n```"
+    )
+    cleaned = preprocess_markdown("cnblogs", raw)
+    assert "- 第一项" in cleaned and "- 第二项" in cleaned
+    assert '<img src="https://cdn.example.com/a.png"' in cleaned
+    assert 'loading="lazy"' not in cleaned
+    assert "[外部文档](https://docs.example.com/a)" in cleaned
+    assert "* 保持星号" in cleaned and "| 表格 | 原样 |" in cleaned
+
+    table_policy = ContentPolicy(
+        platform_id="demo",
+        supports_tables=False,
+        convert_tables_to_text=True,
+        allow_external_links=False,
+    )
+    converted = preprocess_markdown("demo", raw, policy_override=table_policy)
+    assert "| 指标 | 值 |" not in converted
+    assert "指标：延迟；值：12ms" in converted
+    assert "外部文档" in converted and "https://docs.example.com/a" not in converted
+    assert "| 表格 | 原样 |" in converted

@@ -17,8 +17,8 @@
 
 1. **发布记录展示错误类型与建议**（已完成）：前端 `publication-history.tsx` 显示错误类型标签与处置建议，`collab-dialog.tsx` 分发列表显示错误分类提示；中英文 i18n 已补。
 2. **发布状态机显式化**（已完成基础版）：新增 `status_machine.publication_stage`，发布记录返回 `status_stage`（draft / published / verified / reviewing / failed，未知 post_id 失败归 reviewing），保留原状态字段兼容。
-3. **错误历史**（已完成记录层）：发布记录新增 `error_history`（最多 10 条，连续重复去重，含时间/状态/短消息/错误分类），核验失败追加；前端展示历史失败次数；运营页高频失败聚合视图待做。
-4. **结果未知确认流**（已完成单稿入口）：单稿发布若存在 `verification_failed` 或带 `post_id` 的失败记录，未带 `force=true` 返回 409 提示先复检；分发批量发布已自动跳过；`daily` 定时任务后续复用同一保护。
+3. **错误历史**（已完成记录层+运营聚合）：发布记录 `error_history`；前端展示历史失败次数；运营接口 `error_stats` 聚合失败类型并在运营页展示。
+4. **结果未知确认流**（已完成单稿入口+批量+daily）：单稿未带 `force=true` 409；批量自动跳过；`daily` 当天存在待复检/未知 post_id 结果时跳过自动重发。
 
 ## P2（待做）
 

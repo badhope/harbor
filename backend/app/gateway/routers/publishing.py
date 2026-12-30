@@ -26,9 +26,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.gateway.authz import require_permission
 from app.gateway.persistent_writes import run_drained_write
-from app.publishing import assist, assist_batches, assist_usage, automation_images, cnblogs, collab, daily, identity, operations, registry, templates
+from app.publishing import account_state, assist, assist_batches, assist_usage, automation_images, cnblogs, collab, daily, identity, operations, registry, templates
 from app.publishing import profile as publishing_profile
 from app.publishing import results as publish_results
+from app.publishing.adapters import browser_support
 from app.publishing.adapters.base import PlatformError
 from app.publishing.error_kinds import classify_publish_error, classify_record_error
 from app.publishing.status_machine import append_error_history, publication_stage
@@ -87,6 +88,7 @@ _PLATFORM_SETTING_ENUM_VALUES = {
     "metaweblog_post_status": {"publish", "draft"},
 }
 _PLATFORM_SETTING_TEXT_KEYS = {
+    "account_alias": 40,
     "csdn_activity": 100,
     "csdn_topic": 100,
     "juejin_topic": 60,
@@ -120,6 +122,11 @@ def _clean_platform_settings(value: dict[str, Any]) -> dict[str, str | bool]:
         limit = _PLATFORM_SETTING_TEXT_KEYS[key]
         if len(text) > limit:
             raise ValueError(f"平台选项 {key} 不能超过 {limit} 个字符")
+        if key == "account_alias" and text:
+            try:
+                browser_support.normalize_alias(text)
+            except ValueError as exc:
+                raise ValueError(str(exc)) from None
         if text:
             cleaned[key] = text
     return cleaned
@@ -244,7 +251,7 @@ class DistributionPublishResponse(BaseModel):
 
 class CalendarEventResponse(BaseModel):
     date: str
-    kind: Literal["draft", "publication"]
+    kind: Literal["draft", "publication", "automation"]
     id: str
     title: str
     platform: str
@@ -670,6 +677,12 @@ class AccountStatusResponse(BaseModel):
     username: str = ""
     checked_at: str
     error: str | None = None
+    paused: bool = False
+    paused_until: str | None = None
+    pause_reason: str = ""
+    account_alias: str = ""
+    identity_mismatch: bool = False
+    health_status: str = "unknown"
 
 
 
@@ -815,6 +828,7 @@ class OperationsResponse(BaseModel):
     upcoming: list[dict[str, Any]] = Field(default_factory=list)
     scheduled_tasks: list[dict[str, Any]] = Field(default_factory=list)
     system_status: dict[str, Any] = Field(default_factory=dict)
+    error_stats: dict[str, Any] = Field(default_factory=dict)
 
 
 def _summary(draft: dict[str, Any]) -> DraftSummary:
@@ -923,14 +937,44 @@ async def get_platform_options(request: Request, platform_id: str) -> PlatformOp
     return PlatformOptionsResponse(**options)
 
 
+def _account_status_response(status: dict[str, Any], *, account_alias: str | None = None) -> AccountStatusResponse:
+    platform = str(status.get("platform") or "")
+    state = account_state.get_account_state(_user_id(), platform) if platform else {}
+    merged = {
+        **status,
+        **{k: state.get(k) for k in ("paused", "paused_until", "pause_reason")},
+        "account_alias": account_alias or "",
+    }
+    if merged.get("paused"):
+        health = "rate_limited"
+    elif bool(merged.get("identity_mismatch")):
+        health = "identity_mismatch"
+    elif not merged.get("configured"):
+        health = "not_configured"
+    elif merged.get("authenticated"):
+        health = "ok"
+    else:
+        health = "needs_login"
+    merged["health_status"] = health
+    return AccountStatusResponse(**merged)
+
+
 @router.get("/accounts", response_model=list[AccountStatusResponse])
 @require_permission("publishing", "read")
-async def list_accounts(request: Request) -> list[AccountStatusResponse]:
+async def list_accounts(
+    request: Request,
+    alias: str | None = Query(default=None),
+) -> list[AccountStatusResponse]:
+    try:
+        account_alias = browser_support.normalize_alias(alias)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     adapters = registry.list_adapters()
-    statuses = await asyncio.gather(
-        *(asyncio.to_thread(adapter.check_account, _user_id()) for adapter in adapters)
-    )
-    return [AccountStatusResponse(**status) for status in statuses]
+    with browser_support.use_account_alias(account_alias):
+        statuses = await asyncio.gather(
+            *(asyncio.to_thread(adapter.check_account, _user_id()) for adapter in adapters)
+        )
+    return [_account_status_response(status, account_alias=account_alias) for status in statuses]
 
 
 @router.put("/platforms/{platform_id}/credentials", response_model=AccountStatusResponse)
@@ -947,7 +991,7 @@ async def save_platform_credentials(
         status = await asyncio.to_thread(adapter.save_credentials, _user_id(), payload.model_dump())
     except PlatformError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return AccountStatusResponse(**status)
+    return _account_status_response(status)
 
 
 @router.delete("/platforms/{platform_id}/credentials", status_code=204)
@@ -1091,6 +1135,37 @@ async def _operations_payload(request: Request) -> dict[str, Any]:
         publications = await asyncio.to_thread(list_publications, user_id, limit=500)
         tasks = data.get("scheduled_tasks") or []
         runs = (data.get("automation") or {}).get("recent_runs") or []
+        error_buckets: dict[str, dict[str, Any]] = {}
+        recent_errors: list[dict[str, Any]] = []
+        for item in publications:
+            classified = classify_record_error(item) or {}
+            if not item.get("error") and item.get("status") not in {"failed", "verification_failed"}:
+                continue
+            code = str(classified.get("code") or "unknown")
+            bucket = error_buckets.setdefault(
+                code,
+                {"code": code, "label": str(classified.get("label") or "未知错误"), "hint": str(classified.get("hint") or ""), "count": 0},
+            )
+            bucket["count"] += 1
+            if len(recent_errors) < 5:
+                recent_errors.append(
+                    {
+                        "id": str(item.get("id") or ""),
+                        "title": str(item.get("title") or item.get("draft_title") or ""),
+                        "platform": str(item.get("platform") or "cnblogs"),
+                        "platform_name": str(item.get("platform_name") or ""),
+                        "status": str(item.get("status") or "failed"),
+                        "error": str(item.get("error") or "")[:200],
+                        "error_kind": code,
+                        "error_label": bucket["label"],
+                        "created_at": str(item.get("created_at") or ""),
+                    }
+                )
+        data["error_stats"] = {
+            "total": sum(bucket["count"] for bucket in error_buckets.values()),
+            "by_kind": sorted(error_buckets.values(), key=lambda item: (-item["count"], item["code"])),
+            "recent": recent_errors,
+        }
         data["system_status"] = {
             "publications_total": len(publications),
             "published_verified": sum(1 for item in publications if item.get("status") in {"verified", "published"}),
@@ -1105,6 +1180,11 @@ async def _operations_payload(request: Request) -> dict[str, Any]:
             ),
             "scheduled_tasks_total": len(tasks),
             "failed_tasks": sum(1 for item in tasks if item.get("last_error")),
+            "paused_accounts": sum(
+                1
+                for adapter in registry.list_adapters()
+                if account_state.get_account_state(user_id, adapter.id).get("paused")
+            ),
             "last_run_at": (runs[0].get("updated_at") if runs and isinstance(runs[0], dict) else None),
         }
     except Exception:
@@ -1245,8 +1325,21 @@ async def publish_publishing_distribution(
                     )
                 )
                 continue
+        pause = await asyncio.to_thread(account_state.get_account_state, _user_id(), platform)
+        if pause.get("paused"):
+            failed += 1
+            results.append(
+                DistributionPublishEntry(
+                    draft_id=child_id, platform=platform, platform_label=platform_label, title=title,
+                    action="failed", status="failed", ok=False,
+                    error=f"平台限流暂停中，暂停至 {pause.get('paused_until')}", error_kind="rate_limit",
+                )
+            )
+            continue
         adapter = _get_adapter_or_404(platform)
-        preflight = await asyncio.to_thread(adapter.preflight, child, _user_id(), strict=True)
+        account_alias = _draft_account_alias(child, strict=False)
+        with browser_support.use_account_alias(account_alias):
+            preflight = await asyncio.to_thread(adapter.preflight, child, _user_id(), strict=True)
         if not preflight.get("ok"):
             failed += 1
             results.append(
@@ -1259,7 +1352,8 @@ async def publish_publishing_distribution(
             continue
         async with _publish_lock(_user_id(), child_id):
             try:
-                result = await asyncio.to_thread(adapter.publish, child, _user_id(), strict=True)
+                with browser_support.use_account_alias(account_alias):
+                    result = await asyncio.to_thread(adapter.publish, child, _user_id(), strict=True)
             except PlatformError as exc:
                 result = {
                     "ok": False, "status": "failed", "post_id": None, "post_type": str(child.get("type") or "article"),
@@ -1267,7 +1361,7 @@ async def publish_publishing_distribution(
                     "uploaded_images": [], "warnings": [], "verification": None, "error": str(exc),
                 }
             saved = await _persist_publish_result(
-                child, result, adapter=adapter, strict=True, background_tasks=background_tasks
+                child, result, adapter=adapter, strict=True, background_tasks=background_tasks, account_alias=account_alias
             )
         status = str(saved.get("status") or "failed")
         ok = status in {"verified", "published"}
@@ -1342,6 +1436,27 @@ async def get_publishing_calendar(
                 error_kind=(error or {}).get("code"),
             )
         )
+    try:
+        repo = getattr(request.app.state, "scheduled_task_repo", None)
+        if repo is not None:
+            tasks = await repo.list_by_user(user_id, include_latest_occurrence=False)
+            for task in operations.summarize_scheduled_tasks(tasks):
+                next_run = str(task.get("next_run_at") or "")
+                if next_run[:7] != month_key:
+                    continue
+                task_platform = str(task.get("platform") or "")
+                if platform and task_platform and task_platform.lower() != platform.lower():
+                    continue
+                events.append(
+                    CalendarEventResponse(
+                        date=next_run[:10], kind="automation", id=str(task.get("id") or ""),
+                        title=str(task.get("title") or "自动任务"), platform=task_platform,
+                        platform_label=str(task.get("platform_label") or task_platform or "自动任务"),
+                        status=str(task.get("status") or "scheduled"),
+                    )
+                )
+    except Exception:
+        logger.warning("Could not load scheduled tasks for calendar", exc_info=True)
     events.sort(key=lambda item: (item.date, item.kind, item.title))
     return CalendarResponse(month=month_key, events=events)
 
@@ -1455,9 +1570,36 @@ async def delete_publishing_template(request: Request, template_id: str) -> Resp
 
 @router.get("/drafts", response_model=list[DraftSummary])
 @require_permission("publishing", "read")
-async def list_draft_records(request: Request) -> list[DraftSummary]:
+async def list_draft_records(
+    request: Request,
+    platform: str | None = Query(default=None),
+    tag: str | None = Query(default=None),
+    q: str | None = Query(default=None),
+) -> list[DraftSummary]:
     drafts = await asyncio.to_thread(list_drafts, _user_id())
-    return [_summary(draft) for draft in drafts]
+    platform_filter = (platform or "").strip().lower()
+    tag_filter = (tag or "").strip().lower()
+    query_filter = (q or "").strip().lower()
+    results: list[DraftSummary] = []
+    for draft in drafts:
+        if platform_filter and str(draft.get("platform") or "cnblogs").lower() != platform_filter:
+            continue
+        tags = [str(item).strip().lower() for item in (draft.get("tags") or []) if str(item).strip()]
+        if tag_filter and tag_filter not in tags:
+            continue
+        if query_filter:
+            haystack = " ".join(
+                [
+                    str(draft.get("title") or ""),
+                    str(draft.get("summary") or ""),
+                    str(draft.get("content_md") or "")[:2000],
+                    " ".join(tags),
+                ]
+            ).lower()
+            if query_filter not in haystack:
+                continue
+        results.append(_summary(draft))
+    return results
 
 
 @router.post("/drafts", response_model=DraftResponse, status_code=201)
@@ -1614,6 +1756,17 @@ async def preflight_draft_record(
     return PreflightResponse(ok=ok, errors=errors, warnings=warnings, error=error)
 
 
+def _draft_account_alias(draft: dict[str, Any], *, strict: bool = False) -> str | None:
+    settings = draft.get("platform_settings") if isinstance(draft.get("platform_settings"), dict) else {}
+    raw = settings.get("account_alias") or draft.get("account_alias")
+    try:
+        return browser_support.normalize_alias(raw)
+    except ValueError:
+        if strict:
+            raise HTTPException(status_code=400, detail="account_alias 只能包含字母、数字、下划线和短横线") from None
+        return None
+
+
 async def _persist_publish_result(
     draft: dict[str, Any],
     result: dict[str, Any],
@@ -1621,6 +1774,7 @@ async def _persist_publish_result(
     adapter: Any,
     strict: bool,
     background_tasks: BackgroundTasks | None = None,
+    account_alias: str | None = None,
 ) -> dict[str, Any]:
     now = _now()
     record = {
@@ -1645,6 +1799,7 @@ async def _persist_publish_result(
         "error_history": append_error_history(
             [], error=result.get("error"), status=str(result.get("status") or "failed"), at=now
         ),
+        "account_alias": account_alias or _draft_account_alias(draft) or "",
         "strict": strict,
         "draft_revision": int(draft.get("revision") or 1),
         "published_at": now if result.get("post_id") else None,
@@ -1655,6 +1810,18 @@ async def _persist_publish_result(
         await asyncio.to_thread(publish_results.write_result_snapshot, _user_id(), saved)
     except Exception:  # noqa: BLE001 - snapshot is an auxiliary audit artifact
         logger.warning("Could not write publication result snapshot", exc_info=True)
+    try:
+        if saved.get("error_kind") == "rate_limit":
+            await asyncio.to_thread(
+                account_state.record_rate_limit,
+                _user_id(),
+                adapter.id,
+                reason=str(saved.get("error") or "平台触发限流")[:200],
+            )
+        elif saved.get("status") in {"verified", "published"}:
+            await asyncio.to_thread(account_state.clear_pause, _user_id(), adapter.id)
+    except Exception:  # noqa: BLE001
+        logger.warning("Could not update account rate-limit state", exc_info=True)
     event = "publish_verified" if saved.get("status") == "verified" else "publish_failed" if saved.get("status") in {"failed", "verification_failed"} else "publish_completed"
     if background_tasks is not None:
         background_tasks.add_task(
@@ -1722,9 +1889,19 @@ async def publish_draft_record(
                     status_code=409,
                     detail="上次发布结果待复检，请先复检；确认要再次发布时带上 force=true",
                 )
+            pause = await asyncio.to_thread(
+                account_state.get_account_state, _user_id(), str(draft.get("platform") or "cnblogs")
+            )
+            if pause.get("paused"):
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"平台限流暂停中，暂停至 {pause.get('paused_until')}；确认后可用 force=true 强制尝试",
+                )
         adapter = _get_adapter_or_404(str(draft.get("platform") or "cnblogs"))
+        account_alias = _draft_account_alias(draft, strict=True)
         try:
-            result = await asyncio.to_thread(adapter.publish, draft, _user_id(), strict=strict)
+            with browser_support.use_account_alias(account_alias):
+                result = await asyncio.to_thread(adapter.publish, draft, _user_id(), strict=strict)
         except PlatformError as exc:
             result = {
                 "ok": False,
@@ -1742,7 +1919,7 @@ async def publish_draft_record(
                 "error": str(exc),
             }
     saved = await _persist_publish_result(
-        draft, result, adapter=adapter, strict=strict, background_tasks=background_tasks
+        draft, result, adapter=adapter, strict=strict, background_tasks=background_tasks, account_alias=account_alias
     )
     return _publication_response(saved)
 
@@ -1891,6 +2068,21 @@ async def list_publication_records(
     return PublicationListResponse(publications=[_publication_response(record) for record in records])
 
 
+@router.get("/publications/{publication_id}/snapshot")
+@require_permission("publishing", "read")
+async def get_publication_result_snapshot(request: Request, publication_id: str) -> dict[str, Any]:
+    try:
+        record = await asyncio.to_thread(get_publication, _user_id(), publication_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="发布记录不存在") from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="发布记录不存在")
+    snapshot = await asyncio.to_thread(publish_results.read_result_snapshot, _user_id(), publication_id)
+    if snapshot is None:
+        raise HTTPException(status_code=404, detail="结果快照尚未生成")
+    return snapshot
+
+
 @router.post("/publications/{publication_id}/verify", response_model=PublicationResponse)
 @require_permission("publishing", "write")
 async def verify_publication_record(request: Request, publication_id: str) -> PublicationResponse:
@@ -1901,8 +2093,10 @@ async def verify_publication_record(request: Request, publication_id: str) -> Pu
     if record is None:
         raise HTTPException(status_code=404, detail="发布记录不存在")
     adapter = _get_adapter_or_404(str(record.get("platform") or "cnblogs"))
+    account_alias = str(record.get("account_alias") or "").strip() or None
     try:
-        result = await asyncio.to_thread(adapter.verify, record, _user_id())
+        with browser_support.use_account_alias(account_alias):
+            result = await asyncio.to_thread(adapter.verify, record, _user_id())
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except PlatformError as exc:

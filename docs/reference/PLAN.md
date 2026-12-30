@@ -1,6 +1,8 @@
 # Harbor 开源对标学习计划
 
 > 目标：把参考项目里验证过的做法学过来，按 Harbor 自己的命名、数据模型和 Python/Next.js 架构重写；不照搬代码、不引入参考项目的技术栈，许可证不允许的只学思路。最终能力只能比参考多，不能比参考少。
+>
+> 本文件是唯一总计划：所有剩余缺口都登记在下面的总清单里，不再靠零散对话追问；每完成一项就更新状态、`gap.md`、`CAPABILITY-MATRIX.md` 与 `PROGRESS.md`。
 
 ## 参考仓库与许可证
 
@@ -13,42 +15,46 @@
 
 参考仓统一放在项目目录 `../../reference/<name>/`，只读使用，不提交到 Harbor 仓库；`meta.json` 记录 commit/许可证/目录，`analysis.md` 记录逐文件对照，`gap.md` 记录 Harbor 缺口和落地状态。
 
-## 分阶段路线
+## 总清单（所有待补能力，按参考项目分组）
 
-### 阶段 0：基线与计划（已完成）
-- 完成 4 个参考仓浅克隆、commit/许可证登记。
-- 输出逐文件对照文档与 P0/P1/P2 差距表。
-- 在 `PROGRESS.md` 维护每轮落地项、测试、提交和未完成项。
+### Wechatsync —— 平台适配与内容预处理
 
-### 阶段 1：Wechatsync —— 平台适配与内容预处理
-- 学 `PlatformAdapter` / `AdapterRegistry` / `PreprocessConfig` / `CodeAdapter.processImages` 的职责拆分。
-- 本轮 P0：落地 Harbor 的平台内容预处理策略（`content_policy.py`），统一清理 HTML 注释、iframe/script/style、空图片、行尾空白与多余空行，代码围栏原样保留；平台目录暴露 `content_policy`。
-- 本轮已完成：平台 `ContentPolicy` 预处理与目录暴露。
-- 后续 P1：正文图片统一上传接口（进度、跳过已托管域名、失败回退原 URL、封面/正文分离）；适配器 `get_drafts/update/delete` 可选能力统一成显式契约；Markdown 草稿快速保存路径（API 优先，UI 兜底）评估。
-- 后续 P2：平台预处理差异（表格转文本、列表规范化、外链保留白名单）；多平台同一 Article 模型。
+- [x] P0 平台 `ContentPolicy` + `preprocess_markdown`（清注释/不可信标签/空图片/空白压缩，代码围栏保护）与平台目录暴露。
+- [x] P1 适配器显式能力契约 `get_drafts / update_post / delete_post / upload_content_image` 默认实现与目录 `capability_map`。
+- [~] P1 统一正文图片上传管道：通用 `content_images.process_content_images`（跳过平台域名、失败回退原 URL、上传摘要）与 MetaWeblog `newMediaObject` 真实上传已落地；CSDN/掘金上传器待接（当前回退原链接）。
+- [x] P1 平台预处理差异：列表规范化、表格转文本开关、懒加载/`data-src` 图片修复、外链剥离开关。
+- [ ] P1 CSDN 草稿直连保存快速路径：保留现有 UI 编辑器发布为主路径；接口依赖平台私有签名，待小样本安全评估后默认关闭接入。
+- [ ] P2 多平台同一 `Article` 领域模型与分发矩阵映射；适配器能力目录展示到写稿台；跨平台草稿批量操作（保留独立预检与幂等）。
 
-### 阶段 2：Postiz —— 发布状态机、错误分类与幂等
-- 学 `Post.state`（QUEUE/PUBLISHED/ERROR）、`Errors` 留档、`SocialAbstract.handleErrors` 的错误类型分类，以及发布工作流“结果未知不得自动重试、标记 unconfirmed”的边界。
-- 本轮 P0：落地 `error_kinds.py`，把发布失败/回读失败归为 `auth / captcha / rate_limit / validation / review / transient / unknown`，发布记录接口返回 `error_kind / error_label / error_hint / error_retryable`，旧记录读取时动态分类。
-- 本轮已完成：发布错误分类、发布记录/分发条目错误类型与建议展示。
-- 后续 P1：失败重试前“结果未知”单稿确认；草稿/发布/审核中/待回读状态统一成可枚举状态机；错误历史。
-- 后续 P2：发布批次/队列、按平台并发限制、24h/72h 流量回访。
+### Postiz —— 发布状态机、错误分类与幂等
 
-### 阶段 3：Mixpost —— 一条内容多平台投递与日历
-- 学一条逻辑帖子关联多个账号投递、独立 `provider_post_id/errors/publish_state`、`PostStatus` 与 `PostScheduleStatus` 分离、日历/标签/版本。
-- 本轮已完成：分发矩阵批量发布接口与协作弹窗按钮（逐平台独立预检/落库/幂等，已发布或待复检自动跳过）；发布月历接口 `GET /api/publishing/calendar?month=YYYY-MM` 与运营页月历面板（合并排期草稿与发布记录）。
-- 后续 P1：账号级限流状态、草稿标签/活动筛选、月历加入每日定时档期过滤/跳转、系统状态区块。
-- 后续 P2：草稿标签/活动筛选、平台版本快照对比、账号级限流 `release/retry-after` 状态。
+- [x] P0 7 类发布错误分类、发布记录/分发条目错误类型与处置建议展示。
+- [x] P1 `status_stage` 状态阶段、`error_history`（最多 10 条）、核验失败追加历史、单稿未知结果未带 `force=true` 返回 409 提示先复检。
+- [x] P1 错误历史运营聚合：运营接口新增 `error_stats`（失败类型计数、提示与最近失败记录），运营页展示失败类型分布。
+- [x] P1 `daily` 定时发布复用未知结果保护（同平台当天存在待复检/未知 post_id 结果时跳过自动重发），并写入错误分类、错误历史与结果快照。
+- [ ] P2 平台级并发/限流队列（轻量信号量+失败退避，不绕过平台风控）；24h/72h 发布后流量回访与标题候选评分；审批批次与发布状态联动。
 
-### 阶段 4：social-auto-upload —— 会话身份绑定与适配器拆分
-- 学 `session.py` 的账号身份绑定（storage_state 旁记录账号名/头像，校验时发现串号直接报错）、`verification.py` 的只读核验、`article.py/publication.py/schedule.py/constants.py` 的按职责拆分。
-- 本轮已完成：会话身份旁文件 `session.identity.json` 绑定平台账号，CSDN/掘金 `check_account` 校验并返回 `identity_mismatch`。
-- 后续 P1：多账号别名隔离与 `account_alias` 发布参数；发布失败保存结构化结果快照文件（URL/标题/账号）。
-- 后续 P2：把超大适配器文件按 `session / content / options / publish / verify` 拆分；评估独立 CLI 入口复用现有工具层。
+### Mixpost —— 一条内容多平台投递与日历
 
-## 验收方式
+- [x] P1 分发矩阵批量发布（显式确认、逐平台预检/落库/Webhook、已发布与待复检跳过、幂等）与协作弹窗按钮。
+- [x] P1 发布月历（排期草稿 + 发布记录）与运营页月历面板。
+- [x] P1 系统状态概览（已回读/待复检/失败发布/失败任务/最近运行）。
+- [x] P1 草稿标签/活动筛选：草稿列表接口支持 `tag` / `q` / `platform` 过滤；写稿台草稿选择器增加标题/标签关键词筛选。
+- [x] P1 账号级限流/暂停状态（基础版）：`account_state.py` 记录 `paused_until`/原因，限流失败自动暂停 30 分钟，发布前检查返回 429（`force=true` 可强制尝试），批量发布跳过并提示，账号接口返回 `paused`/`health_status`，账号卡显示暂停提示。
+- [x] P1 月历叠加每日定时档期（自动任务 next_run 事件，天蓝色标签）与按平台筛选。
+- [ ] P2 同帖平台版本 diff/对比；发布批次取消/重试（保留幂等与未知结果边界）；媒体库文件夹/收藏；定时发布同平台时间窗冲突提醒。
 
-1. 每个参考项目先写 `analysis.md`（逐文件对照）和 `gap.md`（缺口→动作→状态），再改 Harbor 代码。
-2. 每项改动先写测试，再改代码；独立 commit，三端推送。
-3. 涉及真实发布的改动必须经过线上回读；纯基础设施改动跑发布域测试与线上健康检查。
-4. 每轮更新 `PROGRESS.md`，未完成项明确留下阶段标签，不把“看了文档”写成“已落地”。
+### social-auto-upload —— 会话身份、隔离、快照与拆分
+
+- [x] P1 会话身份指纹 `session.identity.json`（0600）与 CSDN/掘金 `check_account` 串号提示。
+- [x] P1 发布结果结构化快照 `publishing/results/<id>.json`（0600，只读复检字段）。
+- [~] P1 多账号会话隔离（后端基础已落地）：`browser_support.session_file/identity_file` 支持 `accounts/<alias>.json` 与 `use_account_alias` 上下文；草稿 `platform_settings.account_alias` 接入单稿/批量发布与复检、发布记录保存别名；`GET /accounts?alias=` 可检查指定别名会话；前端别名编辑/会话导入待补。
+- [x] P1 结果快照读取接口 `GET /publications/{id}/snapshot`（只读，校验归属）；运营页入口待补。
+- [ ] P2 大适配器按 `session / options / content_editor / publish / verify` 拆分（先拆纯函数与常量，保持公共接口）；平台工具分组注册；账号健康巡检（身份不一致/会话失效/页面结构变化分类告警）。
+
+## 分阶段路线与验收方式
+
+1. 每项改动先写测试，再改代码；独立 commit，三端（GitHub/Gitee/GitCode）推送。
+2. 涉及真实发布的改动必须经过线上回读；纯基础设施改动跑发布域测试与线上健康检查。
+3. 每轮更新 `PROGRESS.md`、对应 `gap.md`、`CAPABILITY-MATRIX.md`；界面改动必须线上真实浏览器截图验收。
+4. 不把“看了文档”写成“已落地”；剩余项保持未勾选，直到代码、测试、线上验证齐全。

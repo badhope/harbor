@@ -2967,6 +2967,7 @@ export const zhCN: Translations = {
     overviewTitle: "发布概览",
     overviewDescription: "最近七天的发布节奏、复检情况与平台连接状态都在这里。",
     currentDraft: "当前稿件",
+    draftFilterPlaceholder: "按标题或标签筛选稿件",
     tabAccounts: "平台账号",
     tabHistory: "发布记录",
 
@@ -3038,6 +3039,8 @@ export const zhCN: Translations = {
     operationsTitle: "运营复盘",
     operationsCalendarTitle: "发布月历",
     operationsHealthTitle: "系统状态",
+    operationsErrorStatsTitle: "失败类型分布",
+    operationsErrorStatsEmpty: "还没有发布失败记录",
     operationsHealthPublished: "已发布/已回读",
     operationsHealthPendingReview: "待复检",
     operationsHealthFailed: "发布失败",
@@ -3138,6 +3141,7 @@ export const zhCN: Translations = {
     accountNotConfigured: "未配置",
     accountHint:
       "博客园沿用服务器登录态；自建博客凭据加密保存，可随时更新或清除。",
+    accountRateLimited: (time) => `平台限流暂停中，暂停至 ${time || "稍后"}`,
     openBlog: "打开博客",
     configureAccount: "配置账号",
     updateCredentials: "更新凭据",

@@ -17,6 +17,7 @@ function shiftMonth(month: string, delta: number): string {
 }
 
 function eventTone(event: PublishingCalendarEvent): string {
+  if (event.kind === "automation") return "bg-sky-500/15 text-sky-900";
   if (event.kind === "draft") return "bg-amber-500/15 text-amber-900";
   if (event.status === "verified" || event.status === "published") return "bg-emerald-500/15 text-emerald-900";
   return "bg-destructive/10 text-destructive";
