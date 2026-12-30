@@ -1749,6 +1749,33 @@ async def preflight_draft_record(
     for item in profile_warnings:
         if item not in warnings:
             warnings.append(item)
+    raw_publish_at = str(draft.get("publish_at") or "").strip()
+    if raw_publish_at:
+        try:
+            target_time = datetime.fromisoformat(raw_publish_at.replace("Z", "+00:00"))
+            if target_time.tzinfo is None:
+                target_time = target_time.replace(tzinfo=UTC)
+            same_platform = [
+                other
+                for other in await asyncio.to_thread(list_drafts, _user_id())
+                if other.get("id") != draft.get("id")
+                and str(other.get("platform") or "cnblogs") == str(draft.get("platform") or "cnblogs")
+                and str(other.get("publish_at") or "").strip()
+            ]
+            conflicts = []
+            for other in same_platform:
+                try:
+                    other_time = datetime.fromisoformat(str(other.get("publish_at")).replace("Z", "+00:00"))
+                    if other_time.tzinfo is None:
+                        other_time = other_time.replace(tzinfo=UTC)
+                except ValueError:
+                    continue
+                if abs((other_time - target_time).total_seconds()) < 3600:
+                    conflicts.append(str(other.get("title") or other.get("id") or "未命名稿件"))
+            if conflicts:
+                warnings.append("同平台相近时间已有排期稿件：" + "、".join(conflicts[:3]))
+        except ValueError:
+            pass
     ok = bool(result.get("ok")) and not errors
     if not ok and not errors and not result.get("error"):
         errors.append("发布前检查未通过")

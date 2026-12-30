@@ -57,3 +57,8 @@
 - 提交：`6c9eec0ec feat(publishing): expand content policy, image upload, rate limits, filters and error stats`，已推送 GitHub / Gitee / GitCode 三端并同步 `/opt/harbor`、重建前端、重启 `harbor`；`/health` 200。
 - 线上验收：`GET /api/publishing/operations` 返回 `system_status`（含 `paused_accounts`）与 `error_stats`（当前 13 条失败：未分类 5、校验失败 5、限流 2、审核/回读 1）；`GET /api/publishing/drafts?q=SQLite` 返回筛选结果；`GET /api/publishing/accounts` 返回四平台 `health_status`；`GET /api/publishing/calendar?month=2026-12` 事件含 `automation`、`publication` 两类。
 - 真实浏览器截图确认：发布月历已叠加定时任务档期（天蓝色标签）、系统状态卡与失败类型分布正常显示；截图保存 `screenshots/harbor-operations-error-stats-calendar-2026-12-30.png`。
+
+
+## 第四轮补充（2026-12-30）
+
+- 预检新增同平台 ±1 小时排期冲突 warning；发布记录新增“结果快照”入口（调用 `GET /publications/{id}/snapshot`）；提交与部署后更新验收。

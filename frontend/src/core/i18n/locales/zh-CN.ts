@@ -3361,6 +3361,7 @@ export const zhCN: Translations = {
     publicationErrorHistory: (count) => `历史失败 ${count} 次`,
     statusFailed: "发布失败",
     viewPublished: "查看文章",
+    viewSnapshot: "结果快照",
     recheck: "复检",
     openDraft: "打开稿件",
     rechecking: "复检中…",

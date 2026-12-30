@@ -74,6 +74,10 @@ export async function fetchPublishingDrafts(): Promise<
   return parseOrThrow(response, "加载稿件失败");
 }
 
+export function publicationSnapshotUrl(publicationId: string): string {
+  return publishingUrl(`/publications/${encodeURIComponent(publicationId)}/snapshot`);
+}
+
 export async function fetchPublishingDraft(
   draftId: string,
 ): Promise<PublishingDraft> {

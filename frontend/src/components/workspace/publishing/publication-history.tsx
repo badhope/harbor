@@ -11,6 +11,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/core/i18n/hooks";
+import { publicationSnapshotUrl } from "@/core/publishing/api";
 import type { Publication, PublicationStatus } from "@/core/publishing/types";
 
 function verificationFailures(record: Publication): string[] {
@@ -195,6 +196,14 @@ export function PublishingHistory({
                           <ExternalLink className="size-4" />
                         </a>
                       ) : null}
+                      <a
+                        href={publicationSnapshotUrl(record.id)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-10 items-center rounded-full px-3.5 text-[14px] text-[var(--harbor-muted-fg)] transition-colors hover:bg-[var(--harbor-accent-soft)]"
+                      >
+                        {pt.viewSnapshot}
+                      </a>
                       {canRecheck ? (
                         <Button
                           type="button"

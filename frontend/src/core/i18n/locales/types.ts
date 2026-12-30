@@ -3007,6 +3007,7 @@ export interface Translations {
     publicationErrorHistory: (count: number) => string;
     statusFailed: string;
     viewPublished: string;
+    viewSnapshot: string;
     recheck: string;
     openDraft: string;
     rechecking: string;

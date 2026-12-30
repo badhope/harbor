@@ -42,14 +42,15 @@
 - [x] P1 草稿标签/活动筛选：草稿列表接口支持 `tag` / `q` / `platform` 过滤；写稿台草稿选择器增加标题/标签关键词筛选。
 - [x] P1 账号级限流/暂停状态（基础版）：`account_state.py` 记录 `paused_until`/原因，限流失败自动暂停 30 分钟，发布前检查返回 429（`force=true` 可强制尝试），批量发布跳过并提示，账号接口返回 `paused`/`health_status`，账号卡显示暂停提示。
 - [x] P1 月历叠加每日定时档期（自动任务 next_run 事件，天蓝色标签）与按平台筛选。
-- [ ] P2 同帖平台版本 diff/对比；发布批次取消/重试（保留幂等与未知结果边界）；媒体库文件夹/收藏；定时发布同平台时间窗冲突提醒。
+- [x] P2 定时发布同平台时间窗冲突提醒（预检同平台 ±1 小时已有排期时给出 warning）。
+- [ ] P2 同帖平台版本 diff/对比；发布批次取消/重试（保留幂等与未知结果边界）；媒体库文件夹/收藏。
 
 ### social-auto-upload —— 会话身份、隔离、快照与拆分
 
 - [x] P1 会话身份指纹 `session.identity.json`（0600）与 CSDN/掘金 `check_account` 串号提示。
 - [x] P1 发布结果结构化快照 `publishing/results/<id>.json`（0600，只读复检字段）。
 - [~] P1 多账号会话隔离（后端基础已落地）：`browser_support.session_file/identity_file` 支持 `accounts/<alias>.json` 与 `use_account_alias` 上下文；草稿 `platform_settings.account_alias` 接入单稿/批量发布与复检、发布记录保存别名；`GET /accounts?alias=` 可检查指定别名会话；前端别名编辑/会话导入待补。
-- [x] P1 结果快照读取接口 `GET /publications/{id}/snapshot`（只读，校验归属）；运营页入口待补。
+- [x] P1 结果快照读取接口 `GET /publications/{id}/snapshot`（只读，校验归属）与发布记录“结果快照”入口。
 - [ ] P2 大适配器按 `session / options / content_editor / publish / verify` 拆分（先拆纯函数与常量，保持公共接口）；平台工具分组注册；账号健康巡检（身份不一致/会话失效/页面结构变化分类告警）。
 
 ## 分阶段路线与验收方式

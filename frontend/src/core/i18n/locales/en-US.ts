@@ -3562,6 +3562,7 @@ export const enUS: Translations = {
     publicationErrorHistory: (count) => `${count} past failures`,
     statusFailed: "Publish failed",
     viewPublished: "View article",
+    viewSnapshot: "Result snapshot",
     recheck: "Re-check",
     openDraft: "Open draft",
     rechecking: "Re-checking…",
