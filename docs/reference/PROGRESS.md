@@ -71,3 +71,10 @@
 | --- | --- | --- | --- |
 | Wechatsync | CSDN 签名直传正文图片、掘金 ImageX（AWS4 签名）正文图片上传并接入发布流程；CSDN 快速草稿 API（`csdn_fast_draft` 默认关闭、失败回退编辑器，写稿台开关） | 已做完 | `csdn.py`、`juejin.py`、`draft-editor.tsx`、平台测试 |
 | social-auto-upload | 会话导入/删除接口 `PUT/DELETE /platforms/{id}/session`；账号卡导入 JSON 会话；CSDN/掘金写稿台账号别名字段 | 已做完 | `browser_support.py`、`publishing.py`、`account-card.tsx`、`draft-editor.tsx`、路由测试 |
+
+## 第五轮部署与验收（2026-12-30）
+
+- 测试：发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py` → **114 passed**；`ruff check`、前端 `tsc --noEmit`、ESLint、服务器 `pnpm build` 通过。
+- 提交：`cd68aea9d feat(publishing): add CSDN/Juejin image upload, fast draft and session import` 已推送 GitHub / Gitee / GitCode 三端并部署，重启后 `/health` 200。
+- 线上验收：平台目录返回 `upload_content_image: true`（CSDN/掘金/MetaWeblog）；真实浏览器截图确认平台账号页三个浏览器平台显示“导入会话”入口；截图保存 `screenshots/harbor-account-session-import-2026-12-30.png`。
+- P1 清单已全部勾选，剩余为 P2 项（Article 统一模型/能力目录展示、并发限流队列、24h/72h 回访、版本 diff、批次取消重试、媒体文件夹、适配器拆分、工具分组）。
