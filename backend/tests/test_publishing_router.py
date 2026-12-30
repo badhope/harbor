@@ -1626,3 +1626,122 @@ def test_platform_session_import_and_delete_api(client: TestClient) -> None:
     removed = client.delete("/api/publishing/platforms/csdn/session?alias=work", headers=_headers())
     assert removed.status_code == 204
     assert browser_support.session_file("csdn", "work").exists() is False
+
+
+def test_article_projection_compare_batch_drafts_and_media_favorites(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    from app.publishing.store import create_media, publishing_user_root
+
+    root = client.post(
+        "/api/publishing/drafts",
+        json={"title": "根稿", "content_md": "正文", "summary": "摘要", "tags": ["Python"]},
+        headers=_headers(),
+    ).json()
+    dist = client.post(
+        f"/api/publishing/drafts/{root['id']}/distribution",
+        json={"platforms": ["csdn"]},
+        headers=_headers(),
+    ).json()
+    child_id = next(item["draft_id"] for item in dist["entries"] if item["platform"] == "csdn")
+    client.put(
+        f"/api/publishing/drafts/{child_id}",
+        json={"title": "CSDN 改标题", "expected_revision": 1},
+        headers=_headers(),
+    )
+    projection = client.get(f"/api/publishing/drafts/{root['id']}/article", headers=_headers())
+    assert projection.status_code == 200
+    assert projection.json()["article"]["title"] == "根稿"
+    compare = client.get(f"/api/publishing/drafts/{root['id']}/distribution/compare", headers=_headers())
+    assert compare.status_code == 200
+    csdn_entry = next(item for item in compare.json()["entries"] if item["draft_id"] == child_id)
+    assert "title" in csdn_entry["diff_fields"]
+
+    # review submitted blocks batch publish for that child
+    client.post(
+        f"/api/publishing/drafts/{child_id}/reviews",
+        json={"decision": "submitted", "note": "待审"},
+        headers=_headers(),
+    )
+    fake_calls: list[str] = []
+
+    class FakeAdapter:
+        id = "cnblogs"
+        name = "博客园"
+
+        def preflight(self, draft: dict[str, Any], user_id: str, *, strict: bool = True) -> dict[str, Any]:
+            return {"ok": True, "errors": [], "warnings": [], "error": None}
+
+        def publish(self, draft: dict[str, Any], user_id: str, *, strict: bool = True) -> dict[str, Any]:
+            fake_calls.append(draft["id"])
+            return {
+                "ok": True, "status": "verified", "post_id": "5566", "post_type": "article",
+                "url": "https://example.com/5566", "edit_url": "", "draft": False, "published": True,
+                "fields": {}, "uploaded_images": [], "warnings": [], "verification": {"ok": True, "failures": []}, "error": None,
+            }
+
+    monkeypatch.setattr(publishing, "_get_adapter_or_404", lambda platform: FakeAdapter())
+    batch_publish = client.post(
+        f"/api/publishing/drafts/{root['id']}/distribution/publish",
+        json={"confirm": True},
+        headers=_headers(),
+    )
+    assert batch_publish.status_code == 200, batch_publish.text
+    body = batch_publish.json()
+    assert body["published"] == 1 and body["skipped"] == 1
+    assert fake_calls == [root["id"]]
+
+    # batch drafts preflight / publish / delete
+    preflight = client.post(
+        "/api/publishing/drafts/batch",
+        json={"draft_ids": [child_id], "action": "preflight"},
+        headers=_headers(),
+    )
+    assert preflight.status_code == 200 and preflight.json()["success"] == 1
+    no_confirm = client.post(
+        "/api/publishing/drafts/batch",
+        json={"draft_ids": [root["id"]], "action": "delete"},
+        headers=_headers(),
+    )
+    assert no_confirm.status_code == 400
+    deleted = client.post(
+        "/api/publishing/drafts/batch",
+        json={"draft_ids": [child_id], "action": "delete", "confirm": True},
+        headers=_headers(),
+    )
+    assert deleted.status_code == 200 and deleted.json()["entries"][0]["status"] == "deleted"
+
+    media = create_media(
+        "user-a",
+        {"platform": "cnblogs", "platform_name": "博客园", "url": "https://example.com/a.png", "name": "a.png", "mime": "image/png"},
+    )
+    updated = client.patch(
+        f"/api/publishing/media/{media['id']}",
+        json={"folder": "封面", "favorite": True},
+        headers=_headers(),
+    )
+    assert updated.status_code == 200 and updated.json()["favorite"] is True
+    listed = client.get("/api/publishing/media?folder=%E5%B0%81%E9%9D%A2&favorite_only=true", headers=_headers())
+    assert [item["id"] for item in listed.json()["media"]] == [media["id"]]
+    assert publishing_user_root("user-a").is_dir()
+
+
+def test_cancel_marker_and_accounts_health_and_tool_groups(client: TestClient) -> None:
+    from app.publishing import collab
+
+    root = client.post(
+        "/api/publishing/drafts",
+        json={"title": "取消测试", "content_md": "正文"},
+        headers=_headers(),
+    ).json()
+    assert collab.is_batch_cancelled("user-a", root["id"]) is False
+    cancelled = client.post(f"/api/publishing/drafts/{root['id']}/distribution/cancel", headers=_headers())
+    assert cancelled.status_code == 200 and cancelled.json()["cancel_requested"] is True
+    assert collab.is_batch_cancelled("user-a", root["id"]) is True
+    collab.clear_batch_cancel("user-a", root["id"])
+    assert collab.is_batch_cancelled("user-a", root["id"]) is False
+
+    platforms = client.get("/api/publishing/platforms", headers=_headers()).json()
+    assert all(item["tool_groups"] for item in platforms)
+    health = client.get("/api/publishing/accounts/health", headers=_headers())
+    assert health.status_code == 200
+    body = health.json()
+    assert len(body["accounts"]) == 4 and isinstance(body["summary"], dict)

@@ -24,6 +24,7 @@ export interface PublishingPlatform {
   description: string;
   capabilities: string[];
   capability_map?: Record<string, boolean>;
+  tool_groups?: string[];
   default_post_type: DraftType;
   account_mode: string;
   content_policy?: Record<string, unknown>;
@@ -391,6 +392,8 @@ export interface PublishingMedia {
   name: string;
   mime: string;
   original_name: string;
+  folder?: string;
+  favorite?: boolean;
   created_at: string;
 }
 
@@ -620,7 +623,21 @@ export interface PublishingDistributionEntry {
   error_kind?: string | null;
   error_label?: string | null;
   error_hint?: string | null;
+  review_status?: string;
   created_at: string | null;
+}
+
+export interface PublishingDistributionCompareEntry {
+  draft_id: string;
+  platform: string;
+  platform_label: string;
+  is_root: boolean;
+  diff_fields: string[];
+}
+
+export interface PublishingDistributionCompare {
+  root_draft_id: string;
+  entries: PublishingDistributionCompareEntry[];
 }
 
 export interface PublishingDistribution {

@@ -24,7 +24,7 @@
 - [x] P1 统一正文图片上传管道：通用 `content_images.process_content_images`（跳过平台域名、失败回退原 URL、上传摘要）；MetaWeblog `newMediaObject`、CSDN 签名直传、掘金 ImageX（AWS4 签名）均实现真实上传并接入发布流程。
 - [x] P1 平台预处理差异：列表规范化、表格转文本开关、懒加载/`data-src` 图片修复、外链剥离开关。
 - [x] P1 CSDN 草稿直连保存快速路径：`csdn_fast_draft` 开关（默认关闭）启用签名 API `saveArticle` 保存草稿，失败自动回退 UI 编辑器；写稿台已加开关。
-- [ ] P2 多平台同一 `Article` 领域模型与分发矩阵映射；适配器能力目录展示到写稿台；跨平台草稿批量操作（保留独立预检与幂等）。
+- [x] P2 多平台统一 `Article` 领域模型（`article.py` + `GET /drafts/{id}/article` 映射分发矩阵）；写稿台展示平台能力目录；跨平台草稿批量预检/批量发布/批量删除 `POST /drafts/batch`（保留独立预检、幂等锁与确认门禁）。
 
 ### Postiz —— 发布状态机、错误分类与幂等
 
@@ -32,7 +32,7 @@
 - [x] P1 `status_stage` 状态阶段、`error_history`（最多 10 条）、核验失败追加历史、单稿未知结果未带 `force=true` 返回 409 提示先复检。
 - [x] P1 错误历史运营聚合：运营接口新增 `error_stats`（失败类型计数、提示与最近失败记录），运营页展示失败类型分布。
 - [x] P1 `daily` 定时发布复用未知结果保护（同平台当天存在待复检/未知 post_id 结果时跳过自动重发），并写入错误分类、错误历史与结果快照。
-- [ ] P2 平台级并发/限流队列（轻量信号量+失败退避，不绕过平台风控）；24h/72h 发布后流量回访与标题候选评分；审批批次与发布状态联动。
+- [x] P2 平台级并发队列（`publish_queue.py` 按平台信号量，环境变量可配）；`GET /publications/{id}/revisit` 24h/72h 回访窗口与标题候选评分（基于最新流量洞察）；审核状态接入分发矩阵/批量发布/单稿发布（审核中与待修改阻断，`force=true` 可强制）。
 
 ### Mixpost —— 一条内容多平台投递与日历
 
@@ -43,7 +43,7 @@
 - [x] P1 账号级限流/暂停状态（基础版）：`account_state.py` 记录 `paused_until`/原因，限流失败自动暂停 30 分钟，发布前检查返回 429（`force=true` 可强制尝试），批量发布跳过并提示，账号接口返回 `paused`/`health_status`，账号卡显示暂停提示。
 - [x] P1 月历叠加每日定时档期（自动任务 next_run 事件，天蓝色标签）与按平台筛选。
 - [x] P2 定时发布同平台时间窗冲突提醒（预检同平台 ±1 小时已有排期时给出 warning）。
-- [ ] P2 同帖平台版本 diff/对比；发布批次取消/重试（保留幂等与未知结果边界）；媒体库文件夹/收藏。
+- [x] P2 分发版本对比 `GET /drafts/{id}/distribution/compare` 与协作弹窗差异提示；批量发布支持 `only_failed` 仅重试失败、`POST /drafts/{id}/distribution/cancel` 取消批次标记；媒体库支持 `PATCH /media/{id}` 文件夹/收藏与列表筛选。
 
 ### social-auto-upload —— 会话身份、隔离、快照与拆分
 
@@ -51,7 +51,7 @@
 - [x] P1 发布结果结构化快照 `publishing/results/<id>.json`（0600，只读复检字段）。
 - [x] P1 多账号会话隔离：`accounts/<alias>.json` 与 `use_account_alias` 上下文；`platform_settings.account_alias` 接入发布/批量发布/复检并写记录；`GET /accounts?alias=` 检查指定别名；新增 `PUT/DELETE /platforms/{id}/session` 会话导入删除接口，账号卡支持导入 JSON 会话，CSDN/掘金写稿台支持账号别名字段。
 - [x] P1 结果快照读取接口 `GET /publications/{id}/snapshot`（只读，校验归属）与发布记录“结果快照”入口。
-- [ ] P2 大适配器按 `session / options / content_editor / publish / verify` 拆分（先拆纯函数与常量，保持公共接口）；平台工具分组注册；账号健康巡检（身份不一致/会话失效/页面结构变化分类告警）。
+- [x] P2 纯函数与常量拆分（`csdn_api.py`、`juejin_api.py`，公共适配器接口不变）；平台工具分组注册（目录 `tool_groups`）；账号健康巡检 `GET /accounts/health`（`ok/needs_login/not_configured/identity_mismatch/rate_limited` 分类汇总）。
 
 ## 分阶段路线与验收方式
 

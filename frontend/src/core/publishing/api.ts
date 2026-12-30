@@ -13,6 +13,7 @@ import type {
   PublishingAssistUsage,
   PublishingCoverInput,
   PublishingDistribution,
+  PublishingDistributionCompare,
   PublishingDistributionPublishResult,
   PublishingCalendar,
   PublishingInboxItem,
@@ -560,16 +561,38 @@ export async function createPublishingDistribution(
 export async function publishPublishingDistribution(
   draftId: string,
   platforms?: string[],
+  options?: { onlyFailed?: boolean },
 ): Promise<PublishingDistributionPublishResult> {
   const response = await fetch(
     publishingUrl(`/drafts/${encodeURIComponent(draftId)}/distribution/publish`),
     {
       method: "POST",
       headers: JSON_HEADERS,
-      body: JSON.stringify({ confirm: true, ...(platforms ? { platforms } : {}) }),
+      body: JSON.stringify({
+        confirm: true,
+        ...(platforms ? { platforms } : {}),
+        ...(options?.onlyFailed ? { only_failed: true } : {}),
+      }),
     },
   );
   return parseOrThrow(response, "批量发布分发稿件失败");
+}
+
+export async function fetchPublishingDistributionCompare(
+  draftId: string,
+): Promise<PublishingDistributionCompare> {
+  const response = await fetch(
+    publishingUrl(`/drafts/${encodeURIComponent(draftId)}/distribution/compare`),
+  );
+  return parseOrThrow(response, "加载分发版本对比失败");
+}
+
+export async function cancelPublishingDistributionBatch(draftId: string): Promise<void> {
+  const response = await fetch(
+    publishingUrl(`/drafts/${encodeURIComponent(draftId)}/distribution/cancel`),
+    { method: "POST", headers: JSON_HEADERS },
+  );
+  if (!response.ok) await parseOrThrow(response, "取消分发批次失败");
 }
 
 export async function fetchPublishingCalendar(

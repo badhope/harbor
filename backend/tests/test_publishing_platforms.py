@@ -967,6 +967,7 @@ def test_metaweblog_content_image_upload_and_publish_pipeline(fake_blog, tmp_pat
 
 def test_csdn_content_image_upload_uses_signed_api_and_hosted_skip(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     from app.publishing.adapters import csdn as csdn_adapter
+    from app.publishing.adapters.csdn_api import _CSDN_API_KEY
 
     image = tmp_path / "diagram.PNG"
     image.write_bytes(b"fake-csdn-image")
@@ -975,7 +976,7 @@ def test_csdn_content_image_upload_uses_signed_api_and_hosted_skip(monkeypatch: 
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append((request.method, str(request.url)))
         if request.url.path.endswith("/upload/signature"):
-            assert request.headers.get("x-ca-key") == csdn_adapter._CSDN_API_KEY
+            assert request.headers.get("x-ca-key") == _CSDN_API_KEY
             assert request.headers.get("x-ca-signature")
             return httpx.Response(
                 200,

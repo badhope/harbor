@@ -20,7 +20,9 @@ import { useI18n } from "@/core/i18n/hooks";
 import {
   addPublishingReview,
   addPublishingTitleVariant,
+  cancelPublishingDistributionBatch,
   createPublishingDistribution,
+  fetchPublishingDistributionCompare,
   deletePublishingTitleVariant,
   fetchPublishingDistribution,
   fetchPublishingReview,
@@ -56,6 +58,11 @@ export function PublishingCollabDialog({
   const distributionQuery = useQuery({
     queryKey: ["publishing", "distribution", draftId],
     queryFn: () => fetchPublishingDistribution(draftId!),
+    enabled: open && Boolean(draftId),
+  });
+  const compareQuery = useQuery({
+    queryKey: ["publishing", "distribution-compare", draftId],
+    queryFn: () => fetchPublishingDistributionCompare(draftId!),
     enabled: open && Boolean(draftId),
   });
   const variantsQuery = useQuery({
@@ -100,12 +107,12 @@ export function PublishingCollabDialog({
     }
   }
 
-  async function handleBatchPublish() {
+  async function handleBatchPublish(onlyFailed = false) {
     if (!draftId || busy) return;
     if (!window.confirm(pt.collabBatchPublishConfirm)) return;
-    setBusy("batch-publish");
+    setBusy(onlyFailed ? "batch-retry" : "batch-publish");
     try {
-      const result = await publishPublishingDistribution(draftId);
+      const result = await publishPublishingDistribution(draftId, undefined, { onlyFailed });
       await queryClient.invalidateQueries({ queryKey: ["publishing", "distribution", draftId] });
       await queryClient.invalidateQueries({ queryKey: ["publishing", "drafts"] });
       await queryClient.invalidateQueries({ queryKey: ["publishing", "publications"] });
@@ -114,6 +121,16 @@ export function PublishingCollabDialog({
       toast.error(error instanceof Error ? error.message : pt.collabActionFailed);
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function handleCancelBatch() {
+    if (!draftId || busy) return;
+    try {
+      await cancelPublishingDistributionBatch(draftId);
+      toast.success(pt.collabBatchCancelled);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : pt.collabActionFailed);
     }
   }
 
@@ -187,14 +204,33 @@ export function PublishingCollabDialog({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[13px] leading-6 text-[var(--harbor-muted-fg)]">{pt.collabDistributionHint}</p>
             {entries.length > 0 ? (
-              <Button
-                type="button"
-                disabled={busy === "batch-publish"}
-                onClick={() => void handleBatchPublish()}
-                className="h-9 shrink-0 rounded-full bg-[var(--harbor-cta)] px-4 text-[13px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)]"
-              >
-                {pt.collabBatchPublish}
-              </Button>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy === "batch-retry"}
+                  onClick={() => void handleBatchPublish(true)}
+                  className="h-9 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3.5 text-[13px] shadow-none"
+                >
+                  {pt.collabRetryFailed}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void handleCancelBatch()}
+                  className="h-9 rounded-full border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-3.5 text-[13px] shadow-none"
+                >
+                  {pt.collabCancelBatch}
+                </Button>
+                <Button
+                  type="button"
+                  disabled={busy === "batch-publish"}
+                  onClick={() => void handleBatchPublish()}
+                  className="h-9 shrink-0 rounded-full bg-[var(--harbor-cta)] px-4 text-[13px] text-[var(--harbor-cta-fg)] shadow-none hover:bg-[var(--harbor-cta-hover)]"
+                >
+                  {pt.collabBatchPublish}
+                </Button>
+              </div>
             ) : null}
           </div>
           {distributionQuery.isLoading ? (
@@ -214,6 +250,15 @@ export function PublishingCollabDialog({
                       <span className="rounded-full bg-[var(--harbor-surface)] px-2.5 py-0.5 text-[12px] text-[var(--harbor-muted-fg)]">
                         {entry.status === "draft" ? pt.collabStatusDraft : entry.status === "verified" ? pt.collabStatusPublished : entry.status}
                       </span>
+                      {entry.review_status === "submitted" ? (
+                        <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[12px] text-amber-900">
+                          {pt.collabReviewPending}
+                        </span>
+                      ) : entry.review_status === "changes_requested" ? (
+                        <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-[12px] text-destructive">
+                          {pt.collabReviewChangesRequested}
+                        </span>
+                      ) : null}
                     </div>
                     <p className="mt-1 line-clamp-1 text-[14px] text-[var(--harbor-text-soft)]">
                       {entry.title || pt.untitled}
@@ -224,6 +269,15 @@ export function PublishingCollabDialog({
                         {entry.error_hint ?? entry.error}
                       </p>
                     ) : null}
+                    {(() => {
+                      const diff = compareQuery.data?.entries.find((item) => item.draft_id === entry.draft_id);
+                      if (!diff || diff.diff_fields.length === 0) return null;
+                      return (
+                        <p className="mt-1 text-[12px] leading-5 text-[var(--harbor-muted-fg)]">
+                          {pt.collabDiffFields(diff.diff_fields.join(" / "))}
+                        </p>
+                      );
+                    })()}
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {entry.publication_url ? (

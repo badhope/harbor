@@ -32,5 +32,24 @@ def get_adapter(platform_id: str) -> PlatformAdapter:
     return adapter
 
 
+def tool_groups(platform_id: str | None = None) -> dict[str, list[str]]:
+    """Return registered tool groups per platform for capability inspection."""
+    groups: dict[str, list[str]] = {}
+    for adapter in list_adapters():
+        if platform_id and adapter.id != platform_id:
+            continue
+        base = [f"publishing.{adapter.id}.account", f"publishing.{adapter.id}.options", f"publishing.{adapter.id}.preflight"]
+        if "publish" in adapter.capabilities:
+            base.append(f"publishing.{adapter.id}.publish")
+        if "verify" in adapter.capabilities:
+            base.append(f"publishing.{adapter.id}.verify")
+        for capability in ("cover_upload", "columns", "upload_content_image", "get_drafts", "update_post", "delete_post"):
+            if capability in adapter.capabilities:
+                base.append(f"publishing.{adapter.id}.{capability}")
+        groups[adapter.id] = base
+    return groups
+
+
 def platform_catalog() -> list[dict[str, object]]:
-    return [adapter.catalog_entry() for adapter in list_adapters()]
+    groups = tool_groups()
+    return [{**adapter.catalog_entry(), "tool_groups": groups.get(adapter.id, [])} for adapter in list_adapters()]

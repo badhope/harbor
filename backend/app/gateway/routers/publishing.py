@@ -26,9 +26,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.gateway.authz import require_permission
 from app.gateway.persistent_writes import run_drained_write
-from app.publishing import account_state, assist, assist_batches, assist_usage, automation_images, cnblogs, collab, daily, identity, operations, registry, templates
+from app.publishing import account_state, assist, assist_batches, assist_usage, automation_images, cnblogs, collab, daily, identity, operations, publish_queue, registry, templates
+from app.publishing import article as publish_article
 from app.publishing import profile as publishing_profile
 from app.publishing import results as publish_results
+from app.publishing import revisit as publish_revisit
 from app.publishing.adapters import browser_support
 from app.publishing.adapters.base import PlatformError
 from app.publishing.error_kinds import classify_publish_error, classify_record_error
@@ -49,6 +51,7 @@ from app.publishing.store import (
     list_publications,
     restore_draft_version,
     update_draft,
+    update_media,
     update_publication,
 )
 from harbor.runtime.user_context import get_effective_user_id
@@ -225,6 +228,36 @@ class DistributionPublishRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     confirm: bool = False
     platforms: list[str] | None = Field(default=None, max_length=4)
+    only_failed: bool = False
+
+
+class DraftBatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    draft_ids: list[str] = Field(min_length=1, max_length=50)
+    action: Literal["preflight", "publish", "delete"]
+    strict: bool = True
+    confirm: bool = False
+    force: bool = False
+
+
+class DraftBatchEntry(BaseModel):
+    draft_id: str
+    platform: str = ""
+    title: str = ""
+    action: str
+    ok: bool
+    status: str = ""
+    error: str | None = None
+    post_id: str | None = None
+    url: str = ""
+    publication_id: str | None = None
+
+
+class DraftBatchResponse(BaseModel):
+    action: str
+    success: int = 0
+    failed: int = 0
+    entries: list[DraftBatchEntry] = Field(default_factory=list)
 
 
 class DistributionPublishEntry(BaseModel):
@@ -232,7 +265,7 @@ class DistributionPublishEntry(BaseModel):
     platform: str
     platform_label: str
     title: str
-    action: Literal["published", "skipped", "failed"]
+    action: Literal["published", "skipped", "failed", "cancelled"]
     status: str
     ok: bool
     publication_id: str | None = None
@@ -331,6 +364,7 @@ class DistributionEntryResponse(BaseModel):
     error_kind: str | None = None
     error_label: str | None = None
     error_hint: str | None = None
+    review_status: str = "none"
     created_at: str | None
 
 
@@ -660,6 +694,7 @@ class PlatformResponse(BaseModel):
     description: str
     capabilities: list[str]
     capability_map: dict[str, bool] = Field(default_factory=dict)
+    tool_groups: list[str] = Field(default_factory=list)
     default_post_type: str
     account_mode: str
     content_policy: dict[str, Any] = Field(default_factory=dict)
@@ -738,6 +773,8 @@ class MediaResponse(BaseModel):
     name: str
     mime: str
     original_name: str = ""
+    folder: str = ""
+    favorite: bool = False
     created_at: str
 
 
@@ -908,6 +945,8 @@ def _media_response(record: dict[str, Any]) -> MediaResponse:
         name=str(record.get("name") or ""),
         mime=str(record.get("mime") or ""),
         original_name=str(record.get("original_name") or ""),
+        folder=str(record.get("folder") or ""),
+        favorite=bool(record.get("favorite", False)),
         created_at=str(record.get("created_at") or ""),
     )
 
@@ -976,6 +1015,26 @@ async def list_accounts(
             *(asyncio.to_thread(adapter.check_account, _user_id()) for adapter in adapters)
         )
     return [_account_status_response(status, account_alias=account_alias) for status in statuses]
+
+
+@router.get("/accounts/health")
+@require_permission("publishing", "read")
+async def get_accounts_health(request: Request) -> dict[str, Any]:
+    adapters = registry.list_adapters()
+    statuses = await asyncio.gather(
+        *(asyncio.to_thread(adapter.check_account, _user_id()) for adapter in adapters)
+    )
+    items = [_account_status_response(status).model_dump() for status in statuses]
+    summary: dict[str, int] = {}
+    for item in items:
+        key = str(item.get("health_status") or "unknown")
+        summary[key] = summary.get(key, 0) + 1
+    return {
+        "ok": bool(items) and all(item.get("health_status") in {"ok", "rate_limited"} for item in items),
+        "generated_at": _now(),
+        "summary": summary,
+        "accounts": items,
+    }
 
 
 @router.put("/platforms/{platform_id}/credentials", response_model=AccountStatusResponse)
@@ -1332,9 +1391,24 @@ async def publish_publishing_distribution(
             raise HTTPException(status_code=400, detail="没有匹配的平台分发稿件")
     if len(entries) <= 0:
         raise HTTPException(status_code=404, detail="没有可发布的分发稿件")
+    root_id = str(matrix.get("root_draft_id") or draft_id)
+    await asyncio.to_thread(collab.clear_batch_cancel, _user_id(), root_id)
     results: list[DistributionPublishEntry] = []
     published = skipped = failed = 0
-    for entry in entries:
+    for entry_index, entry in enumerate(entries):
+        if await asyncio.to_thread(collab.is_batch_cancelled, _user_id(), root_id):
+            for remaining in entries[entry_index:]:
+                skipped += 1
+                results.append(
+                    DistributionPublishEntry(
+                        draft_id=str(remaining.get("draft_id") or ""),
+                        platform=str(remaining.get("platform") or "cnblogs"),
+                        platform_label=str(remaining.get("platform_label") or remaining.get("platform") or ""),
+                        title=str(remaining.get("title") or ""),
+                        action="cancelled", status="cancelled", ok=False, error="批次已取消", error_kind="unknown",
+                    )
+                )
+            break
         child_id = str(entry.get("draft_id") or "")
         platform = str(entry.get("platform") or "cnblogs")
         platform_label = str(entry.get("platform_label") or platform)
@@ -1354,6 +1428,22 @@ async def publish_publishing_distribution(
             continue
         previous = await asyncio.to_thread(list_publications, _user_id(), draft_id=child_id, limit=1)
         latest = previous[0] if previous else None
+        if payload.only_failed and (
+            latest is None
+            or str(latest.get("status") or "") != "failed"
+            or bool(latest.get("post_id"))
+        ):
+            skipped += 1
+            results.append(
+                DistributionPublishEntry(
+                    draft_id=child_id, platform=platform, platform_label=platform_label, title=title,
+                    action="skipped", status=str(latest.get("status") or "draft") if latest else "draft", ok=True,
+                    publication_id=str(latest.get("id") or "") if latest else None,
+                    url=str(latest.get("url") or "") if latest else "",
+                    error="仅重试失败批次：当前不是可安全重试的失败记录",
+                )
+            )
+            continue
         if latest is not None:
             latest_status = str(latest.get("status") or "failed")
             if latest_status in {"verified", "published"}:
@@ -1388,6 +1478,18 @@ async def publish_publishing_distribution(
                 )
             )
             continue
+        review_status = str(entry.get("review_status") or "none")
+        if review_status in {"submitted", "changes_requested"}:
+            skipped += 1
+            results.append(
+                DistributionPublishEntry(
+                    draft_id=child_id, platform=platform, platform_label=platform_label, title=title,
+                    action="skipped", status="review_blocked", ok=False,
+                    error="审核中，待通过后再发布" if review_status == "submitted" else "审核要求修改，未发布",
+                    error_kind="review",
+                )
+            )
+            continue
         adapter = _get_adapter_or_404(platform)
         account_alias = _draft_account_alias(child, strict=False)
         with browser_support.use_account_alias(account_alias):
@@ -1402,7 +1504,7 @@ async def publish_publishing_distribution(
                 )
             )
             continue
-        async with _publish_lock(_user_id(), child_id):
+        async with _publish_lock(_user_id(), child_id), publish_queue.platform_publish_slot(platform):
             try:
                 with browser_support.use_account_alias(account_alias):
                     result = await asyncio.to_thread(adapter.publish, child, _user_id(), strict=True)
@@ -1432,7 +1534,7 @@ async def publish_publishing_distribution(
         )
     return DistributionPublishResponse(
         ok=failed == 0,
-        root_draft_id=str(matrix.get("root_draft_id") or draft_id),
+        root_draft_id=root_id,
         published=published,
         skipped=skipped,
         failed=failed,
@@ -1511,6 +1613,27 @@ async def get_publishing_calendar(
         logger.warning("Could not load scheduled tasks for calendar", exc_info=True)
     events.sort(key=lambda item: (item.date, item.kind, item.title))
     return CalendarResponse(month=month_key, events=events)
+
+
+@router.get("/drafts/{draft_id}/distribution/compare")
+@require_permission("publishing", "read")
+async def compare_publishing_distribution(request: Request, draft_id: str) -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(collab.compare_distribution, _user_id(), draft_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="稿件不存在") from exc
+
+
+@router.post("/drafts/{draft_id}/distribution/cancel")
+@require_permission("publishing", "write")
+async def cancel_publishing_distribution_batch(request: Request, draft_id: str) -> dict[str, Any]:
+    try:
+        matrix = await asyncio.to_thread(collab.get_distribution, _user_id(), draft_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="稿件不存在") from exc
+    root_id = str(matrix.get("root_draft_id") or draft_id)
+    await asyncio.to_thread(collab.mark_batch_cancel, _user_id(), root_id)
+    return {"ok": True, "root_draft_id": root_id, "cancel_requested": True}
 
 
 @router.get("/drafts/{draft_id}/title-variants", response_model=TitleVariantsResponse)
@@ -1654,6 +1777,169 @@ async def list_draft_records(
     return results
 
 
+@router.post("/drafts/batch", response_model=DraftBatchResponse)
+@require_permission("publishing", "write")
+async def batch_manage_drafts(request: Request, payload: DraftBatchRequest) -> DraftBatchResponse:
+    draft_ids = list(dict.fromkeys(str(item).strip() for item in payload.draft_ids if str(item).strip()))
+    if not draft_ids:
+        raise HTTPException(status_code=400, detail="draft_ids 不能为空")
+    if payload.action in {"publish", "delete"} and not payload.confirm:
+        raise HTTPException(status_code=400, detail="批量发布/删除需要明确确认（confirm=true）")
+    entries: list[DraftBatchEntry] = []
+    success = failed = 0
+    for draft_id in draft_ids:
+        try:
+            draft = await asyncio.to_thread(get_draft, _user_id(), draft_id)
+        except ValueError:
+            draft = None
+        if draft is None:
+            failed += 1
+            entries.append(DraftBatchEntry(draft_id=draft_id, action=payload.action, ok=False, status="not_found", error="稿件不存在"))
+            continue
+        platform_id = str(draft.get("platform") or "cnblogs")
+        title = str(draft.get("title") or "")
+        if payload.action == "delete":
+            deleted = await asyncio.to_thread(delete_draft, _user_id(), draft_id)
+            entries.append(
+                DraftBatchEntry(
+                    draft_id=draft_id, platform=platform_id, title=title, action="delete",
+                    ok=deleted, status="deleted" if deleted else "not_found",
+                    error=None if deleted else "稿件不存在",
+                )
+            )
+            success += 1 if deleted else 0
+            failed += 0 if deleted else 1
+            continue
+        if payload.action == "preflight":
+            adapter = _get_adapter_or_404(platform_id)
+            result = await asyncio.to_thread(adapter.preflight, draft, _user_id(), strict=payload.strict)
+            ok = bool(result.get("ok"))
+            error = str(result.get("error") or "；".join(str(item) for item in (result.get("errors") or [])) or "") or None
+            entries.append(
+                DraftBatchEntry(
+                    draft_id=draft_id, platform=platform_id, title=title, action="preflight",
+                    ok=ok, status="preflight", error=error,
+                )
+            )
+            success += 1 if ok else 0
+            failed += 0 if ok else 1
+            continue
+        # publish
+        previous = await asyncio.to_thread(list_publications, _user_id(), draft_id=draft_id, limit=20)
+        if not payload.force:
+            revision = int(draft.get("revision") or 1)
+            already = next(
+                (
+                    item
+                    for item in previous
+                    if item.get("status") in {"verified", "published"}
+                    and int(item.get("draft_revision") or 0) == revision
+                    and item.get("draft") is not True
+                ),
+                None,
+            )
+            if already is not None:
+                failed += 1
+                entries.append(
+                    DraftBatchEntry(
+                        draft_id=draft_id, platform=platform_id, title=title, action="publish",
+                        ok=False, status="skipped", error="当前版本已经发布过", publication_id=str(already.get("id") or ""),
+                        url=str(already.get("url") or ""),
+                    )
+                )
+                continue
+            uncertain = next(
+                (
+                    item
+                    for item in previous
+                    if item.get("status") == "verification_failed"
+                    or (item.get("status") == "failed" and item.get("post_id"))
+                ),
+                None,
+            )
+            if uncertain is not None:
+                failed += 1
+                entries.append(
+                    DraftBatchEntry(
+                        draft_id=draft_id, platform=platform_id, title=title, action="publish",
+                        ok=False, status="skipped", error="上次发布结果待复检，请先复检",
+                        publication_id=str(uncertain.get("id") or ""), url=str(uncertain.get("url") or ""),
+                    )
+                )
+                continue
+        pause = await asyncio.to_thread(account_state.get_account_state, _user_id(), platform_id)
+        if pause.get("paused"):
+            failed += 1
+            entries.append(
+                DraftBatchEntry(
+                    draft_id=draft_id, platform=platform_id, title=title, action="publish",
+                    ok=False, status="skipped", error=f"平台限流暂停中，暂停至 {pause.get('paused_until')}",
+                )
+            )
+            continue
+        adapter = _get_adapter_or_404(platform_id)
+        account_alias = _draft_account_alias(draft, strict=False)
+        with browser_support.use_account_alias(account_alias):
+            preflight = await asyncio.to_thread(adapter.preflight, draft, _user_id(), strict=True)
+        if not preflight.get("ok"):
+            failed += 1
+            entries.append(
+                DraftBatchEntry(
+                    draft_id=draft_id, platform=platform_id, title=title, action="publish",
+                    ok=False, status="failed", error=str(preflight.get("error") or "发布前检查未通过")[:300],
+                )
+            )
+            continue
+        async with _publish_lock(_user_id(), draft_id), publish_queue.platform_publish_slot(platform_id):
+            try:
+                with browser_support.use_account_alias(account_alias):
+                    result = await asyncio.to_thread(adapter.publish, draft, _user_id(), strict=True)
+            except PlatformError as exc:
+                result = {
+                    "ok": False, "status": "failed", "post_id": None, "post_type": str(draft.get("type") or "article"),
+                    "url": "", "edit_url": "", "draft": False, "published": False, "fields": {},
+                    "uploaded_images": [], "warnings": [], "verification": None, "error": str(exc),
+                }
+            saved = await _persist_publish_result(
+                draft, result, adapter=adapter, strict=True, background_tasks=None, account_alias=account_alias
+            )
+        ok = str(saved.get("status") or "") in {"verified", "published"}
+        success += 1 if ok else 0
+        failed += 0 if ok else 1
+        entries.append(
+            DraftBatchEntry(
+                draft_id=draft_id, platform=platform_id, title=title, action="publish",
+                ok=ok, status=str(saved.get("status") or "failed"), error=saved.get("error"),
+                post_id=saved.get("post_id"), url=str(saved.get("url") or ""), publication_id=str(saved.get("id") or ""),
+            )
+        )
+    return DraftBatchResponse(action=payload.action, success=success, failed=failed, entries=entries)
+
+
+@router.get("/drafts/{draft_id}/article")
+@require_permission("publishing", "read")
+async def get_publishing_article_projection(request: Request, draft_id: str) -> dict[str, Any]:
+    try:
+        draft = await asyncio.to_thread(get_draft, _user_id(), draft_id)
+    except ValueError:
+        draft = None
+    if draft is None:
+        raise HTTPException(status_code=404, detail="稿件不存在")
+    try:
+        matrix = await asyncio.to_thread(collab.get_distribution, _user_id(), draft_id)
+        root_id = str(matrix.get("root_draft_id") or draft_id)
+        root = await asyncio.to_thread(get_draft, _user_id(), root_id) or draft
+        children = []
+        for entry in matrix.get("entries") or []:
+            child = await asyncio.to_thread(get_draft, _user_id(), str(entry.get("draft_id") or ""))
+            if child is not None:
+                children.append({**entry, **child})
+        return publish_article.article_mapping(root, children)
+    except KeyError:
+        return publish_article.article_mapping(draft, [draft])
+
+
+@router.post("/drafts", response_model=DraftResponse, status_code=201)
 @router.post("/drafts", response_model=DraftResponse, status_code=201)
 @require_permission("publishing", "write")
 async def create_draft_record(request: Request, payload: DraftCreateRequest) -> DraftResponse:
@@ -1976,11 +2262,22 @@ async def publish_draft_record(
                     status_code=429,
                     detail=f"平台限流暂停中，暂停至 {pause.get('paused_until')}；确认后可用 force=true 强制尝试",
                 )
-        adapter = _get_adapter_or_404(str(draft.get("platform") or "cnblogs"))
+        try:
+            review_status = str((await asyncio.to_thread(collab.get_review, _user_id(), draft_id)).get("status") or "none")
+        except KeyError:
+            review_status = "none"
+        if not force and review_status in {"submitted", "changes_requested"}:
+            raise HTTPException(
+                status_code=409,
+                detail="审核中，待通过后再发布" if review_status == "submitted" else "审核要求修改，请处理后重试（force=true 可强制）",
+            )
+        platform_id = str(draft.get("platform") or "cnblogs")
+        adapter = _get_adapter_or_404(platform_id)
         account_alias = _draft_account_alias(draft, strict=True)
         try:
-            with browser_support.use_account_alias(account_alias):
-                result = await asyncio.to_thread(adapter.publish, draft, _user_id(), strict=strict)
+            async with publish_queue.platform_publish_slot(platform_id):
+                with browser_support.use_account_alias(account_alias):
+                    result = await asyncio.to_thread(adapter.publish, draft, _user_id(), strict=strict)
         except PlatformError as exc:
             result = {
                 "ok": False,
@@ -2071,9 +2368,35 @@ async def generate_cover_media(request: Request, payload: CoverGenerateRequest) 
 async def list_media_records(
     request: Request,
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
+    folder: str | None = Query(default=None, max_length=60),
+    favorite_only: bool = False,
 ) -> MediaListResponse:
-    records = await asyncio.to_thread(list_media, _user_id(), limit=limit)
+    records = await asyncio.to_thread(
+        list_media, _user_id(), limit=limit, folder=folder, favorite_only=favorite_only
+    )
     return MediaListResponse(media=[_media_response(record) for record in records])
+
+
+class MediaUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    folder: str | None = Field(default=None, max_length=60)
+    favorite: bool | None = None
+
+
+@router.patch("/media/{media_id}", response_model=MediaResponse)
+@require_permission("publishing", "write")
+async def update_media_record(request: Request, media_id: str, payload: MediaUpdateRequest) -> MediaResponse:
+    fields: dict[str, Any] = {}
+    if payload.folder is not None:
+        fields["folder"] = payload.folder.strip()
+    if payload.favorite is not None:
+        fields["favorite"] = bool(payload.favorite)
+    if not fields:
+        raise HTTPException(status_code=400, detail="没有可更新的字段")
+    updated = await run_drained_write("Update media", update_media, (), _user_id(), media_id, fields)
+    if updated is None:
+        raise HTTPException(status_code=404, detail="图片不存在")
+    return _media_response(updated)
 
 
 @router.post("/media", response_model=MediaResponse, status_code=201)
@@ -2160,6 +2483,18 @@ async def get_publication_result_snapshot(request: Request, publication_id: str)
     if snapshot is None:
         raise HTTPException(status_code=404, detail="结果快照尚未生成")
     return snapshot
+
+
+@router.get("/publications/{publication_id}/revisit")
+@require_permission("publishing", "read")
+async def get_publication_revisit(request: Request, publication_id: str) -> dict[str, Any]:
+    try:
+        payload = await asyncio.to_thread(publish_revisit.publication_revisit, _user_id(), publication_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="发布记录不存在") from exc
+    if payload is None:
+        raise HTTPException(status_code=404, detail="发布记录不存在")
+    return payload
 
 
 @router.post("/publications/{publication_id}/verify", response_model=PublicationResponse)

@@ -325,19 +325,48 @@ def create_media(user_id: str, record: dict[str, Any]) -> dict[str, Any]:
     return media
 
 
-def list_media(user_id: str, *, limit: int = 100) -> list[dict[str, Any]]:
+def list_media(
+    user_id: str,
+    *,
+    limit: int = 100,
+    folder: str | None = None,
+    favorite_only: bool = False,
+) -> list[dict[str, Any]]:
     directory = _media_dir(user_id)
     if not directory.is_dir():
         return []
     records: list[dict[str, Any]] = []
+    folder_filter = (folder or "").strip().lower()
     for path in directory.glob("*.json"):
         if not _ID_RE.fullmatch(path.stem):
             continue
         data = _read_json(path)
-        if data is not None:
-            records.append(data)
+        if data is None:
+            continue
+        if favorite_only and not bool(data.get("favorite")):
+            continue
+        if folder_filter and str(data.get("folder") or "").strip().lower() != folder_filter:
+            continue
+        records.append(data)
+    records.sort(key=lambda item: (not bool(item.get("favorite")), str(item.get("created_at") or "")), reverse=False)
+    # favorites first, then newest first within each group
     records.sort(key=lambda item: str(item.get("created_at") or ""), reverse=True)
+    records.sort(key=lambda item: bool(item.get("favorite")), reverse=True)
     return records[: max(1, limit)]
+
+
+def update_media(user_id: str, media_id: str, fields: dict[str, Any]) -> dict[str, Any] | None:
+    with _WRITE_LOCK:
+        try:
+            path = _media_dir(user_id) / f"{_validate_id(media_id)}.json"
+        except ValueError:
+            return None
+        current = _read_json(path)
+        if current is None:
+            return None
+        updated = {**current, **fields, "id": current["id"], "created_at": current["created_at"]}
+        _write_json(path, updated)
+        return updated
 
 
 def delete_media(user_id: str, media_id: str) -> bool:

@@ -267,6 +267,7 @@ def get_distribution(user_id: str, draft_id: str) -> dict[str, Any]:
                 "error_kind": (latest_error or {}).get("code"),
                 "error_label": (latest_error or {}).get("label"),
                 "error_hint": (latest_error or {}).get("hint"),
+                "review_status": _latest_review_status(user_id, child_id),
                 "created_at": entry.get("created_at") or child.get("created_at"),
             }
         )
@@ -309,6 +310,71 @@ def create_distribution(user_id: str, draft_id: str, platforms: list[str]) -> di
         group = {"root_draft_id": root_id, "entries": entries, "updated_at": _now()}
         _write_json(_distribution_dir(user_id) / f"{root_id}.json", group)
     return get_distribution(user_id, root_id)
+
+
+_COMPARE_FIELDS = ("title", "summary", "tags", "featured_image", "categories", "collections", "content_md")
+
+
+def _field_digest(value: Any) -> Any:
+    if isinstance(value, list):
+        return [str(item) for item in value]
+    text = str(value or "")
+    if len(text) > 80:
+        return {"length": len(text), "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]}
+    return text
+
+
+def compare_distribution(user_id: str, draft_id: str) -> dict[str, Any]:
+    root_id, group = _matrix_entries(user_id, draft_id)
+    root = get_draft(user_id, root_id)
+    if root is None:
+        raise KeyError("稿件不存在")
+    entries: list[dict[str, Any]] = []
+    for entry in group.get("entries", []):
+        if not isinstance(entry, dict):
+            continue
+        child_id = str(entry.get("draft_id") or "")
+        child = get_draft(user_id, child_id) if _ID_RE.fullmatch(child_id) else None
+        if child is None:
+            continue
+        diffs: list[str] = []
+        fields: dict[str, Any] = {}
+        for key in _COMPARE_FIELDS:
+            base_value = root.get(key)
+            value = child.get(key)
+            same = base_value == value
+            if not same:
+                diffs.append(key)
+            fields[key] = {"same": same, "base": _field_digest(base_value), "value": _field_digest(value)}
+        entries.append(
+            {
+                "draft_id": child_id,
+                "platform": str(child.get("platform") or entry.get("platform") or "cnblogs"),
+                "platform_label": PLATFORM_LABELS.get(str(child.get("platform") or entry.get("platform") or "cnblogs"), str(child.get("platform") or "")),
+                "is_root": child_id == root_id,
+                "diff_fields": diffs,
+                "fields": fields,
+            }
+        )
+    return {"root_draft_id": root_id, "entries": entries}
+
+
+def _batch_cancel_path(user_id: str, root_draft_id: str) -> Path:
+    return _distribution_dir(user_id) / f"{root_draft_id}.cancel"
+
+
+def mark_batch_cancel(user_id: str, root_draft_id: str) -> None:
+    path = _batch_cancel_path(user_id, root_draft_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(_now(), encoding="utf-8")
+
+
+def clear_batch_cancel(user_id: str, root_draft_id: str) -> None:
+    _batch_cancel_path(user_id, root_draft_id).unlink(missing_ok=True)
+
+
+def is_batch_cancelled(user_id: str, root_draft_id: str) -> bool:
+    return _batch_cancel_path(user_id, root_draft_id).is_file()
 
 
 # ── Title variants ─────────────────────────────────────────────────────────
@@ -365,6 +431,13 @@ def delete_title_variant(user_id: str, draft_id: str, variant_id: str) -> bool:
 
 
 # ── Reviews ────────────────────────────────────────────────────────────────
+
+
+def _latest_review_status(user_id: str, draft_id: str) -> str:
+    data = _read(_review_path(user_id, draft_id)) or {}
+    entries = data.get("entries") if isinstance(data.get("entries"), list) else []
+    latest = entries[-1] if entries and isinstance(entries[-1], dict) else None
+    return str(latest.get("decision") or "none") if latest else "none"
 
 
 def _review_path(user_id: str, draft_id: str) -> Path:

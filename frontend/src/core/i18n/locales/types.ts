@@ -2663,6 +2663,12 @@ export interface Translations {
     collabBatchPublish: string;
     collabBatchPublishConfirm: string;
     collabBatchPublishDone: string;
+    collabRetryFailed: string;
+    collabCancelBatch: string;
+    collabBatchCancelled: string;
+    collabDiffFields: (fields: string) => string;
+    collabReviewPending: string;
+    collabReviewChangesRequested: string;
     collabDistributionCreated: string;
     collabTitlesTitle: string;
     collabTitlesHint: string;

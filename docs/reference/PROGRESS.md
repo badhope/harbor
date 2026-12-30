@@ -78,3 +78,13 @@
 - 提交：`cd68aea9d feat(publishing): add CSDN/Juejin image upload, fast draft and session import` 已推送 GitHub / Gitee / GitCode 三端并部署，重启后 `/health` 200。
 - 线上验收：平台目录返回 `upload_content_image: true`（CSDN/掘金/MetaWeblog）；真实浏览器截图确认平台账号页三个浏览器平台显示“导入会话”入口；截图保存 `screenshots/harbor-account-session-import-2026-12-30.png`。
 - P1 清单已全部勾选，剩余为 P2 项（Article 统一模型/能力目录展示、并发限流队列、24h/72h 回访、版本 diff、批次取消重试、媒体文件夹、适配器拆分、工具分组）。
+
+
+## 第六轮 P2 收口（2026-12-30）
+
+| 参考项目 | 事项 | 状态 | 产物 |
+| --- | --- | --- | --- |
+| Wechatsync | 统一 `Article` 模型与分发映射、写稿台能力目录标签、跨平台草稿批量预检/发布/删除 | 已做完 | `article.py`、`publishing.py`、`publishing-workbench.tsx`、测试 |
+| Postiz | 平台并发信号量队列、24h/72h 回访与标题候选评分、审核状态介入单稿/分发/批量发布 | 已做完 | `publish_queue.py`、`revisit.py`、`collab.py`、`publishing.py`、测试 |
+| Mixpost | 分发版本对比前端提示、仅重试失败/取消批次、媒体文件夹与收藏接口 | 已做完 | `collab.py`、`publishing.py`、`store.py`、`collab-dialog.tsx`、测试 |
+| social-auto-upload | CSDN/掘金签名上传纯函数拆分、平台工具分组、账号健康巡检 | 已做完 | `csdn_api.py`、`juejin_api.py`、`registry.py`、`publishing.py`、测试 |

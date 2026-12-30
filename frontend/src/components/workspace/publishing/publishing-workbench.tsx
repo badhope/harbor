@@ -807,6 +807,31 @@ export function PublishingWorkbench() {
               ))}
             </select>
           </div>
+          {(() => {
+            const platform = (platformsQuery.data ?? []).find((item) => item.id === form?.platform);
+            const capabilityLabels: Record<string, string> = {
+              publish: "发布",
+              verify: "回读",
+              cover_upload: "封面上传",
+              columns: "专栏",
+              upload_content_image: "正文图片",
+              get_drafts: "远端草稿",
+            };
+            const caps = Object.entries(platform?.capability_map ?? {})
+              .filter(([, enabled]) => enabled)
+              .map(([key]) => capabilityLabels[key] ?? key);
+            if (!platform || caps.length === 0) return null;
+            return (
+              <div className="flex flex-wrap items-center gap-2 rounded-[18px] border border-[var(--harbor-border-soft)] bg-[var(--harbor-panel)] px-4 py-2.5 text-[13px] text-[var(--harbor-muted-fg)]">
+                <span className="font-medium text-[var(--harbor-ink)]">{platform.name}</span>
+                {caps.map((cap) => (
+                  <span key={cap} className="rounded-full bg-[var(--harbor-accent-soft)] px-2.5 py-0.5 text-[var(--harbor-accent-strong)]">
+                    {cap}
+                  </span>
+                ))}
+              </div>
+            );
+          })()}
           {draftQuery.isError ? (
             <div className="text-destructive rounded-xl border p-4 text-[15px]">
               {pt.loadDraftError}
