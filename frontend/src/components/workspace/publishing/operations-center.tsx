@@ -134,11 +134,11 @@ function statusLabel(status: string, pt: ReturnType<typeof useI18n>["t"]["publis
     case "verified":
       return pt.operationsStatusVerified;
     case "published":
-      return pt.operationsStatusPublished;
+      return pt.operationsSystemPublished;
     case "unverified":
       return pt.operationsStatusUnverified;
     case "failed":
-      return pt.operationsStatusFailed;
+      return pt.operationsSystemFailed;
     case "skipped":
       return pt.operationsStatusSkipped;
     case "running":
@@ -540,6 +540,50 @@ export function PublishingOperationsCenter({
       ) : null}
 
       <PublishingCalendarPanel />
+
+      {operations?.system_status ? (
+        <section className="rounded-[26px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-5 shadow-[0_22px_54px_-48px_var(--harbor-shadow)] md:p-6">
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-full bg-[var(--harbor-accent-soft)] text-[var(--harbor-accent-strong)]">
+              <Activity className="size-4" />
+            </span>
+            <h3 className="font-landing-serif text-[22px] font-medium text-[var(--harbor-ink)]">
+              {pt.operationsHealthTitle}
+            </h3>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-2xl bg-[var(--harbor-bg-soft)]/55 px-4 py-3">
+              <p className="text-[13px] text-[var(--harbor-muted-fg)]">{pt.operationsHealthPublished}</p>
+              <p className="mt-1 text-[22px] font-medium text-[var(--harbor-ink)]">
+                {formatNumber(operations.system_status.published_verified)}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[var(--harbor-bg-soft)]/55 px-4 py-3">
+              <p className="text-[13px] text-[var(--harbor-muted-fg)]">{pt.operationsHealthPendingReview}</p>
+              <p className="mt-1 text-[22px] font-medium text-[var(--harbor-ink)]">
+                {formatNumber(operations.system_status.pending_review)}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[var(--harbor-bg-soft)]/55 px-4 py-3">
+              <p className="text-[13px] text-[var(--harbor-muted-fg)]">{pt.operationsHealthFailed}</p>
+              <p className="mt-1 text-[22px] font-medium text-[var(--harbor-ink)]">
+                {formatNumber(operations.system_status.failed_publications)}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[var(--harbor-bg-soft)]/55 px-4 py-3">
+              <p className="text-[13px] text-[var(--harbor-muted-fg)]">{pt.operationsHealthFailedTasks}</p>
+              <p className="mt-1 text-[22px] font-medium text-[var(--harbor-ink)]">
+                {formatNumber(operations.system_status.failed_tasks)}
+              </p>
+            </div>
+          </div>
+          {operations.system_status.last_run_at ? (
+            <p className="mt-3 text-[13px] text-[var(--harbor-muted-fg)]">
+              {pt.operationsHealthLastRun}：{formatShortDateTime(operations.system_status.last_run_at)}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       {loading && !operations ? (
         <p className="rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] px-6 py-12 text-center text-[15px] text-[var(--harbor-muted-fg)]">

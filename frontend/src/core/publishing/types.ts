@@ -142,6 +142,13 @@ export interface Publication {
   error_label?: string | null;
   error_hint?: string | null;
   error_retryable?: boolean;
+  status_stage?: string;
+  error_history?: Array<{
+    at: string;
+    status: string;
+    error: string;
+    error_kind: string;
+  }>;
   created_at: string;
   published_at: string | null;
   verified_at: string | null;
@@ -545,6 +552,15 @@ export interface PublishingOperations {
     url: string;
   }>;
   scheduled_tasks: PublishingOperationsScheduledTask[];
+  system_status?: {
+    publications_total?: number;
+    published_verified?: number;
+    pending_review?: number;
+    failed_publications?: number;
+    scheduled_tasks_total?: number;
+    failed_tasks?: number;
+    last_run_at?: string | null;
+  };
 }
 
 

@@ -28,8 +28,10 @@ from app.gateway.authz import require_permission
 from app.gateway.persistent_writes import run_drained_write
 from app.publishing import assist, assist_batches, assist_usage, automation_images, cnblogs, collab, daily, identity, operations, registry, templates
 from app.publishing import profile as publishing_profile
+from app.publishing import results as publish_results
 from app.publishing.adapters.base import PlatformError
 from app.publishing.error_kinds import classify_publish_error, classify_record_error
+from app.publishing.status_machine import append_error_history, publication_stage
 from app.publishing.store import (
     DraftRevisionConflict,
     create_draft,
@@ -792,6 +794,8 @@ class PublicationResponse(BaseModel):
     error_label: str | None = None
     error_hint: str | None = None
     error_retryable: bool = False
+    status_stage: str = "draft"
+    error_history: list[dict[str, Any]] = Field(default_factory=list)
     created_at: str
     published_at: str | None = None
     verified_at: str | None = None
@@ -809,6 +813,7 @@ class OperationsResponse(BaseModel):
     resources: dict[str, Any] | None = None
     upcoming: list[dict[str, Any]] = Field(default_factory=list)
     scheduled_tasks: list[dict[str, Any]] = Field(default_factory=list)
+    system_status: dict[str, Any] = Field(default_factory=dict)
 
 
 def _summary(draft: dict[str, Any]) -> DraftSummary:
@@ -866,6 +871,8 @@ def _publication_response(record: dict[str, Any]) -> PublicationResponse:
         error_label=classified.get("label"),
         error_hint=classified.get("hint"),
         error_retryable=bool(classified.get("retryable", False)),
+        status_stage=publication_stage(record),
+        error_history=[item for item in (record.get("error_history") or []) if isinstance(item, dict)],
         created_at=str(record.get("created_at") or ""),
         published_at=record.get("published_at"),
         verified_at=record.get("verified_at"),
@@ -1079,6 +1086,29 @@ async def _operations_payload(request: Request) -> dict[str, Any]:
     except Exception:
         logger.warning("Could not load publishing scheduled tasks for operations overview", exc_info=True)
         data["scheduled_tasks"] = []
+    try:
+        publications = await asyncio.to_thread(list_publications, user_id, limit=500)
+        tasks = data.get("scheduled_tasks") or []
+        runs = (data.get("automation") or {}).get("recent_runs") or []
+        data["system_status"] = {
+            "publications_total": len(publications),
+            "published_verified": sum(1 for item in publications if item.get("status") in {"verified", "published"}),
+            "pending_review": sum(
+                1
+                for item in publications
+                if item.get("status") == "verification_failed"
+                or (item.get("status") == "failed" and item.get("post_id"))
+            ),
+            "failed_publications": sum(
+                1 for item in publications if item.get("status") == "failed" and not item.get("post_id")
+            ),
+            "scheduled_tasks_total": len(tasks),
+            "failed_tasks": sum(1 for item in tasks if item.get("last_error")),
+            "last_run_at": (runs[0].get("updated_at") if runs and isinstance(runs[0], dict) else None),
+        }
+    except Exception:
+        logger.warning("Could not build publishing system status", exc_info=True)
+        data["system_status"] = {}
     return data
 
 
@@ -1611,12 +1641,19 @@ async def _persist_publish_result(
         "verification": result.get("verification"),
         "error": result.get("error"),
         "error_kind": (classify_publish_error(result.get("error"), status=result.get("status")) or {}).get("code"),
+        "error_history": append_error_history(
+            [], error=result.get("error"), status=str(result.get("status") or "failed"), at=now
+        ),
         "strict": strict,
         "draft_revision": int(draft.get("revision") or 1),
         "published_at": now if result.get("post_id") else None,
         "verified_at": now if result.get("status") == "verified" else None,
     }
     saved = await run_drained_write("Save publication record", create_publication, (), _user_id(), record)
+    try:
+        await asyncio.to_thread(publish_results.write_result_snapshot, _user_id(), saved)
+    except Exception:  # noqa: BLE001 - snapshot is an auxiliary audit artifact
+        logger.warning("Could not write publication result snapshot", exc_info=True)
     event = "publish_verified" if saved.get("status") == "verified" else "publish_failed" if saved.get("status") in {"failed", "verification_failed"} else "publish_completed"
     if background_tasks is not None:
         background_tasks.add_task(
@@ -1669,6 +1706,20 @@ async def publish_draft_record(
                 raise HTTPException(
                     status_code=409,
                     detail="当前版本已经发布过；如需再次发布，请确认后重试（force=true）",
+                )
+            uncertain = next(
+                (
+                    item
+                    for item in previous
+                    if item.get("status") == "verification_failed"
+                    or (item.get("status") == "failed" and item.get("post_id"))
+                ),
+                None,
+            )
+            if uncertain is not None:
+                raise HTTPException(
+                    status_code=409,
+                    detail="上次发布结果待复检，请先复检；确认要再次发布时带上 force=true",
                 )
         adapter = _get_adapter_or_404(str(draft.get("platform") or "cnblogs"))
         try:
@@ -1855,6 +1906,12 @@ async def verify_publication_record(request: Request, publication_id: str) -> Pu
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except PlatformError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    history = append_error_history(
+        record.get("error_history") if isinstance(record.get("error_history"), list) else [],
+        error=result.get("error"),
+        status=str(result.get("status") or "failed"),
+    )
+    classified = classify_publish_error(result.get("error"), status=result.get("status")) or {}
     updated = await run_drained_write(
         "Update publication verification",
         update_publication,
@@ -1865,9 +1922,15 @@ async def verify_publication_record(request: Request, publication_id: str) -> Pu
             "status": result["status"],
             "verification": result.get("verification"),
             "error": result.get("error"),
+            "error_kind": classified.get("code") if result.get("error") else None,
+            "error_history": history,
             "verified_at": result.get("verified_at"),
         },
     )
     if updated is None:
         raise HTTPException(status_code=404, detail="发布记录不存在")
+    try:
+        await asyncio.to_thread(publish_results.write_result_snapshot, _user_id(), updated)
+    except Exception:  # noqa: BLE001
+        logger.warning("Could not write publication result snapshot", exc_info=True)
     return _publication_response(updated)

@@ -15,8 +15,8 @@
 
 ## P1（待做）
 
-1. **统一正文图片上传接口**：参考 `CodeAdapter.processImages`，给适配器增加可选 `upload_content_images(content_md)`，支持跳过平台已托管域名、进度、失败原 URL 回退；优先给 CSDN/掘金补“正文图片→平台图床”，再评估博客园复用。
-2. **适配器可选能力契约**：在 `PlatformAdapter` 增加 `get_drafts / update / delete / upload_content_image` 的默认 `NotImplemented`/能力位，避免调用方靠平台名硬编码判断。
+1. **统一正文图片上传接口**（契约已加，平台实现待做）：`upload_content_image` 默认契约与 `capability_map` 已落地；CSDN/掘金正文图片实际托管上传、跳过已托管域名与失败回退待做。
+2. **适配器可选能力契约**（已完成基础版）：`PlatformAdapter` 增加 `get_drafts / update_post / delete_post / upload_content_image` 默认抛 `PlatformError`；`catalog_entry` 返回 `capability_map`，调用方按能力位判断。
 3. **API 快速草稿路径**：评估掘金 `article_draft/create` 已有（Harbor 已在用）与 CSDN `saveArticle` 直连可行性；只作为“快速保存草稿/失败兜底”，正式发布仍保留 UI 选项与回读，随后小样本实测。
 4. **平台预处理差异补充**：表格转文本开关（为未来不支持 Markdown 表格的平台）、列表规范化、外链白名单、懒加载图片处理。
 

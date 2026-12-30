@@ -212,6 +212,9 @@ def test_publish_persists_record_and_verify_updates_it(client: TestClient, monke
     body = verified.json()
     assert body["status"] == "verification_failed"
     assert body["verified_at"] == "2026-12-24T12:00:00Z"
+    assert body["status_stage"] == "reviewing"
+    assert body["error_history"][0]["error"] == "公开页 404"
+    assert body["error_history"][0]["error_kind"] == "review"
 
 
 def test_failed_publish_is_recorded_without_retry(client: TestClient, monkeypatch: pytest.MonkeyPatch):
@@ -1401,3 +1404,55 @@ def test_publishing_calendar_merges_scheduled_drafts_and_publications(client: Te
     assert set(body["events"][0]) >= {"date", "kind", "title", "platform", "platform_label", "status"}
     filtered = client.get("/api/publishing/calendar?month=2026-12&platform=csdn", headers=_headers()).json()
     assert filtered["events"] == []
+
+
+def test_uncertain_publish_requires_force_and_writes_result_snapshot(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    from app.publishing.results import snapshot_path
+
+    created = client.post(
+        "/api/publishing/drafts",
+        json={"title": "未知结果测试", "content_md": "正文内容", "summary": "摘要"},
+        headers=_headers(),
+    )
+    draft = created.json()
+    attempts = 0
+
+    def fake_publish(saved_draft: dict[str, Any], *, strict: bool = True) -> dict[str, Any]:
+        nonlocal attempts
+        attempts += 1
+        return {
+            "ok": False,
+            "status": "failed",
+            "post_id": "999001",
+            "post_type": "article",
+            "url": "",
+            "edit_url": "",
+            "draft": False,
+            "published": False,
+            "fields": {},
+            "uploaded_images": [],
+            "warnings": [],
+            "verification": None,
+            "error": "请求超时，结果未知",
+        }
+
+    monkeypatch.setattr(cnblogs, "publish_draft", fake_publish)
+    first = client.post(f"/api/publishing/drafts/{draft['id']}/publish", headers=_headers())
+    assert first.status_code == 200, first.text
+    body = first.json()
+    assert body["status"] == "failed"
+    assert body["status_stage"] == "reviewing"
+    assert body["error_history"][0]["error_kind"] == "transient"
+    snapshot = snapshot_path("user-a", body["id"])
+    assert snapshot.is_file()
+    assert snapshot.stat().st_mode & 0o777 == 0o600
+    assert '"readonly_recheck": true' in snapshot.read_text(encoding="utf-8")
+
+    second = client.post(f"/api/publishing/drafts/{draft['id']}/publish", headers=_headers())
+    assert second.status_code == 409
+    assert "复检" in second.json()["detail"]
+    assert attempts == 1
+
+    forced = client.post(f"/api/publishing/drafts/{draft['id']}/publish", json={"force": True}, headers=_headers())
+    assert forced.status_code == 200
+    assert attempts == 2

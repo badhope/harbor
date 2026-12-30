@@ -224,6 +224,11 @@ export function PublishingHistory({
                           {record.error_hint ? `：${record.error_hint}` : ""}
                         </p>
                       ) : null}
+                      {(record.error_history?.length ?? 0) > 1 ? (
+                        <p className="mt-1 text-[12px] opacity-70">
+                          {pt.publicationErrorHistory(record.error_history?.length ?? 0)}
+                        </p>
+                      ) : null}
                     </div>
                   ) : null}
                   {failures.length > 0 ? (

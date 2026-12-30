@@ -17,6 +17,15 @@
 | 2026-12-30 | social-auto-upload | P1：多账号会话隔离、发布结果独立快照；P2：适配器按职责拆分 | 待做 | — |
 
 > 状态只认已提交并验证的改动；“看懂了”不记为完成。每个落地项完成后同步更新本表与对应 `gap.md`。
+## 第三轮 P1 补齐（2026-12-30）
+
+| 参考项目 | 事项 | 状态 | 产物 |
+| --- | --- | --- | --- |
+| Postiz | 发布状态阶段 `status_stage`、错误历史 `error_history`（最多 10 条）、核验失败追加历史、单稿未知结果未带 `force=true` 返回 409 提示先复检 | 已做完 | `status_machine.py`、`publishing.py`、`publication-history.tsx`、`test_publishing_status_machine.py` |
+| Wechatsync | 适配器能力契约 `get_drafts/update_post/delete_post/upload_content_image` 默认实现与目录 `capability_map` | 已做完 | `adapters/base.py`、`test_publishing_status_machine.py` |
+| Mixpost | 运营接口 `system_status` 与运营页系统状态卡（已回读/待复检/失败发布/失败任务/最近运行） | 已做完 | `publishing.py`、`operations-center.tsx`、类型与 i18n |
+| social-auto-upload | 发布记录结构化结果快照 `results/<id>.json`（0600，只读复检字段，发布与复检后写入） | 已做完 | `results.py`、`publishing.py`、路由测试 |
+
 ## 第二轮部署与验收（2026-12-30）
 
 - 提交：`7b12d6282 feat(publishing): batch distribution publish, calendar and session identity`，已推送 GitHub / Gitee / GitCode 三端。

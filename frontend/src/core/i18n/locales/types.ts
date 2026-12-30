@@ -2690,6 +2690,12 @@ export interface Translations {
     webhookTestFailed: string;
     operationsTitle: string;
     operationsCalendarTitle: string;
+    operationsHealthTitle: string;
+    operationsHealthPublished: string;
+    operationsHealthPendingReview: string;
+    operationsHealthFailed: string;
+    operationsHealthFailedTasks: string;
+    operationsHealthLastRun: string;
     operationsCalendarPrev: string;
     operationsCalendarNext: string;
     operationsCalendarEmpty: string;
@@ -2727,9 +2733,9 @@ export interface Translations {
     operationsUpcomingTitle: string;
     operationsUpcomingEmpty: string;
     operationsStatusVerified: string;
-    operationsStatusPublished: string;
+    operationsSystemPublished: string;
     operationsStatusUnverified: string;
-    operationsStatusFailed: string;
+    operationsSystemFailed: string;
     operationsStatusSkipped: string;
     operationsStatusRunning: string;
     operationsStatusScheduled: string;
@@ -2994,6 +3000,7 @@ export interface Translations {
     statusDraft: string;
     statusScheduled: string;
     statusVerificationFailed: string;
+    publicationErrorHistory: (count: number) => string;
     statusFailed: string;
     viewPublished: string;
     recheck: string;
