@@ -64,6 +64,39 @@ def session_file(platform: str, alias: str | None = None) -> Path:
     return base / "session.json"
 
 
+def save_storage_state(platform: str, state: dict[str, Any], alias: str | None = None) -> dict[str, Any]:
+    """Persist a validated Playwright storage state and clear stale identity binding."""
+    if not isinstance(state, dict):
+        raise ValueError("会话文件必须是 JSON 对象")
+    cookies = state.get("cookies")
+    if not isinstance(cookies, list) or not cookies or not all(isinstance(item, dict) for item in cookies):
+        raise ValueError("会话文件缺少 cookies 列表")
+    if len(cookies) > 500:
+        raise ValueError("会话 cookies 数量过多")
+    origins = state.get("origins")
+    if origins is not None and (not isinstance(origins, list) or not all(isinstance(item, dict) for item in origins)):
+        raise ValueError("会话 origins 必须是数组")
+    cleaned = {"cookies": cookies, "origins": origins or []}
+    path = session_file(platform, alias)
+    write_json(path, cleaned, mode=0o600, dir_mode=0o700)
+    try:
+        identity_file(platform, alias).unlink()
+    except FileNotFoundError:
+        pass
+    return cleaned
+
+
+def delete_storage_state(platform: str, alias: str | None = None) -> bool:
+    removed = False
+    for path in (session_file(platform, alias), identity_file(platform, alias)):
+        try:
+            path.unlink()
+            removed = True
+        except FileNotFoundError:
+            pass
+    return removed
+
+
 def load_storage_state(platform: str, alias: str | None = None) -> dict[str, Any] | None:
     path = session_file(platform, alias)
     try:

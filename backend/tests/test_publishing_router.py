@@ -1593,3 +1593,36 @@ def test_publish_uses_account_alias_and_exposes_snapshot(client: TestClient, mon
     assert client.get(
         f"/api/publishing/publications/{record['id']}/snapshot", headers=_headers("user-b")
     ).status_code == 404
+
+
+def test_platform_session_import_and_delete_api(client: TestClient) -> None:
+    from app.publishing.adapters import browser_support
+
+    state = {"cookies": [{"name": "session", "value": "abc", "domain": "csdn.net", "path": "/"}], "origins": []}
+    saved = client.put(
+        "/api/publishing/platforms/csdn/session?alias=work",
+        json=state,
+        headers=_headers(),
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["cookies"] == 1
+    assert saved.json()["account_alias"] == "work"
+    assert browser_support.session_file("csdn", "work").is_file()
+    assert browser_support.load_storage_state("csdn", "work") == state
+
+    invalid = client.put(
+        "/api/publishing/platforms/csdn/session",
+        json={"cookies": []},
+        headers=_headers(),
+    )
+    assert invalid.status_code == 400
+    wrong_platform = client.put(
+        "/api/publishing/platforms/metaweblog/session",
+        json=state,
+        headers=_headers(),
+    )
+    assert wrong_platform.status_code == 400
+
+    removed = client.delete("/api/publishing/platforms/csdn/session?alias=work", headers=_headers())
+    assert removed.status_code == 204
+    assert browser_support.session_file("csdn", "work").exists() is False

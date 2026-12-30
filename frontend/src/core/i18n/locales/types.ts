@@ -2795,6 +2795,11 @@ export interface Translations {
     accountNotConfigured: string;
     accountHint: string;
     accountRateLimited: (time: string) => string;
+    importSession: string;
+    importSessionDone: (count: number) => string;
+    importSessionFailed: string;
+    accountAliasLabel: string;
+    accountAliasHint: string;
     openBlog: string;
     configureAccount: string;
     updateCredentials: string;
@@ -2918,6 +2923,8 @@ export interface Translations {
     csdnMultiPlatformLabel: string;
     csdnMultiPlatformHint: string;
     csdnGitcodeBackupLabel: string;
+    csdnFastDraftLabel: string;
+    csdnFastDraftHint: string;
     csdnGitcodeBackupHint: string;
     csdnPublishModeLabel: string;
     csdnPublishModeHint: string;

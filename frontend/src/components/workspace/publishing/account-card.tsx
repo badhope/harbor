@@ -1,9 +1,11 @@
 "use client";
 
 import { BookOpen, ExternalLink, Globe2, KeyRound, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/core/i18n/hooks";
+import { importPublishingSession } from "@/core/publishing/api";
 import { formatShortDateTime } from "@/core/publishing/format";
 import type {
   PublishingAccount,
@@ -34,6 +36,17 @@ export function PublishingAccountCard({
 }) {
   const { t } = useI18n();
   const pt = t.publishing;
+
+  async function handleImportSession(platformId: string, file: File) {
+    try {
+      const parsed = JSON.parse(await file.text()) as Record<string, unknown>;
+      const result = await importPublishingSession(platformId, parsed);
+      toast.success(pt.importSessionDone(result.cookies));
+      onRefresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : pt.importSessionFailed);
+    }
+  }
 
   return (
     <section className="rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-5 shadow-[0_24px_60px_-48px_var(--harbor-shadow)] md:p-6">
@@ -174,6 +187,21 @@ export function PublishingAccountCard({
                       {pt.openBlog}
                       <ExternalLink className="size-4" />
                     </a>
+                  ) : null}
+                  {platform.account_mode !== "credentials" ? (
+                    <label className="inline-flex h-10 cursor-pointer items-center rounded-full border border-[var(--harbor-border-strong)] bg-[var(--harbor-panel)] px-4 text-[14px] text-[var(--harbor-ink)] transition-colors hover:bg-[var(--harbor-accent-soft)]">
+                      {pt.importSession}
+                      <input
+                        type="file"
+                        accept="application/json,.json"
+                        className="hidden"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (file) void handleImportSession(platform.id, file);
+                          event.target.value = "";
+                        }}
+                      />
+                    </label>
                   ) : null}
                   {platform.account_mode === "credentials" && onConfigure ? (
                     <Button

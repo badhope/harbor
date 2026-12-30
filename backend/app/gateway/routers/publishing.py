@@ -80,6 +80,7 @@ _PLATFORM_SETTING_BOOL_KEYS = {
     "csdn_source_authorized",
     "csdn_multi_platform",
     "csdn_gitcode_backup",
+    "csdn_fast_draft",
 }
 _PLATFORM_SETTING_ENUM_VALUES = {
     "csdn_declaration": {"none", "ai_assisted", "network_curated", "personal_opinion"},
@@ -992,6 +993,57 @@ async def save_platform_credentials(
     except PlatformError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return _account_status_response(status)
+
+
+class PlatformSessionResponse(BaseModel):
+    ok: bool
+    platform: str
+    account_alias: str = ""
+    cookies: int = 0
+
+
+@router.put("/platforms/{platform_id}/session", response_model=PlatformSessionResponse)
+@require_permission("publishing", "write")
+async def import_platform_session(
+    request: Request,
+    platform_id: str,
+    payload: dict[str, Any],
+    alias: str | None = Query(default=None),
+) -> PlatformSessionResponse:
+    adapter = _get_adapter_or_404(platform_id)
+    if adapter.account_mode == "credentials":
+        raise HTTPException(status_code=400, detail="该平台使用加密凭据，不需要导入浏览器会话")
+    try:
+        account_alias = browser_support.normalize_alias(alias)
+        state = await asyncio.to_thread(browser_support.save_storage_state, platform_id, payload, account_alias)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail="保存会话文件失败") from exc
+    return PlatformSessionResponse(
+        ok=True,
+        platform=platform_id,
+        account_alias=account_alias or "",
+        cookies=len(state.get("cookies") or []),
+    )
+
+
+@router.delete("/platforms/{platform_id}/session", status_code=204)
+@require_permission("publishing", "write")
+async def delete_platform_session(
+    request: Request,
+    platform_id: str,
+    alias: str | None = Query(default=None),
+) -> Response:
+    adapter = _get_adapter_or_404(platform_id)
+    if adapter.account_mode == "credentials":
+        raise HTTPException(status_code=400, detail="该平台使用加密凭据，不需要删除浏览器会话")
+    try:
+        account_alias = browser_support.normalize_alias(alias)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await asyncio.to_thread(browser_support.delete_storage_state, platform_id, account_alias)
+    return Response(status_code=204)
 
 
 @router.delete("/platforms/{platform_id}/credentials", status_code=204)

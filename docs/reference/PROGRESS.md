@@ -63,3 +63,11 @@
 
 - 预检新增同平台 ±1 小时排期冲突 warning；发布记录新增“结果快照”入口（调用 `GET /publications/{id}/snapshot`）。
 - 提交 `673bab60a feat(publishing): warn on schedule conflicts and link publication snapshots` 已推送三端并部署，前端重建、服务重启后 `/health` 200。
+
+
+## 第五轮 P1 收口（2026-12-30）
+
+| 参考项目 | 事项 | 状态 | 产物 |
+| --- | --- | --- | --- |
+| Wechatsync | CSDN 签名直传正文图片、掘金 ImageX（AWS4 签名）正文图片上传并接入发布流程；CSDN 快速草稿 API（`csdn_fast_draft` 默认关闭、失败回退编辑器，写稿台开关） | 已做完 | `csdn.py`、`juejin.py`、`draft-editor.tsx`、平台测试 |
+| social-auto-upload | 会话导入/删除接口 `PUT/DELETE /platforms/{id}/session`；账号卡导入 JSON 会话；CSDN/掘金写稿台账号别名字段 | 已做完 | `browser_support.py`、`publishing.py`、`account-card.tsx`、`draft-editor.tsx`、路由测试 |

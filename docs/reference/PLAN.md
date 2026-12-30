@@ -21,9 +21,9 @@
 
 - [x] P0 平台 `ContentPolicy` + `preprocess_markdown`（清注释/不可信标签/空图片/空白压缩，代码围栏保护）与平台目录暴露。
 - [x] P1 适配器显式能力契约 `get_drafts / update_post / delete_post / upload_content_image` 默认实现与目录 `capability_map`。
-- [~] P1 统一正文图片上传管道：通用 `content_images.process_content_images`（跳过平台域名、失败回退原 URL、上传摘要）与 MetaWeblog `newMediaObject` 真实上传已落地；CSDN/掘金上传器待接（当前回退原链接）。
+- [x] P1 统一正文图片上传管道：通用 `content_images.process_content_images`（跳过平台域名、失败回退原 URL、上传摘要）；MetaWeblog `newMediaObject`、CSDN 签名直传、掘金 ImageX（AWS4 签名）均实现真实上传并接入发布流程。
 - [x] P1 平台预处理差异：列表规范化、表格转文本开关、懒加载/`data-src` 图片修复、外链剥离开关。
-- [ ] P1 CSDN 草稿直连保存快速路径：保留现有 UI 编辑器发布为主路径；接口依赖平台私有签名，待小样本安全评估后默认关闭接入。
+- [x] P1 CSDN 草稿直连保存快速路径：`csdn_fast_draft` 开关（默认关闭）启用签名 API `saveArticle` 保存草稿，失败自动回退 UI 编辑器；写稿台已加开关。
 - [ ] P2 多平台同一 `Article` 领域模型与分发矩阵映射；适配器能力目录展示到写稿台；跨平台草稿批量操作（保留独立预检与幂等）。
 
 ### Postiz —— 发布状态机、错误分类与幂等
@@ -49,7 +49,7 @@
 
 - [x] P1 会话身份指纹 `session.identity.json`（0600）与 CSDN/掘金 `check_account` 串号提示。
 - [x] P1 发布结果结构化快照 `publishing/results/<id>.json`（0600，只读复检字段）。
-- [~] P1 多账号会话隔离（后端基础已落地）：`browser_support.session_file/identity_file` 支持 `accounts/<alias>.json` 与 `use_account_alias` 上下文；草稿 `platform_settings.account_alias` 接入单稿/批量发布与复检、发布记录保存别名；`GET /accounts?alias=` 可检查指定别名会话；前端别名编辑/会话导入待补。
+- [x] P1 多账号会话隔离：`accounts/<alias>.json` 与 `use_account_alias` 上下文；`platform_settings.account_alias` 接入发布/批量发布/复检并写记录；`GET /accounts?alias=` 检查指定别名；新增 `PUT/DELETE /platforms/{id}/session` 会话导入删除接口，账号卡支持导入 JSON 会话，CSDN/掘金写稿台支持账号别名字段。
 - [x] P1 结果快照读取接口 `GET /publications/{id}/snapshot`（只读，校验归属）与发布记录“结果快照”入口。
 - [ ] P2 大适配器按 `session / options / content_editor / publish / verify` 拆分（先拆纯函数与常量，保持公共接口）；平台工具分组注册；账号健康巡检（身份不一致/会话失效/页面结构变化分类告警）。
 

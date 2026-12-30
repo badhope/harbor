@@ -15,9 +15,9 @@
 
 ## P1（部分完成）
 
-1. **统一正文图片上传接口**（部分完成）：`upload_content_image` 契约、通用 `content_images.process_content_images`、MetaWeblog `newMediaObject` 真实上传与失败回退已完成；CSDN/掘金实际托管上传器待做。
+1. **统一正文图片上传接口**（已完成）：`upload_content_image` 契约、通用管道、MetaWeblog `newMediaObject`、CSDN 签名直传、掘金 ImageX（AWS4 签名）真实上传与失败回退均已落地；正文仅上传本地图片，远程非平台链接保留原链。
 2. **适配器可选能力契约**（已完成基础版）：`PlatformAdapter` 增加 `get_drafts / update_post / delete_post / upload_content_image` 默认抛 `PlatformError`；`catalog_entry` 返回 `capability_map`，调用方按能力位判断。
-3. **API 快速草稿路径**：评估掘金 `article_draft/create` 已有（Harbor 已在用）与 CSDN `saveArticle` 直连可行性；只作为“快速保存草稿/失败兜底”，正式发布仍保留 UI 选项与回读，随后小样本实测。
+3. **API 快速草稿路径**（已完成）：`csdn_fast_draft` 默认关闭，打开后草稿模式优先走签名 `saveArticle`，失败自动回退编辑器；写稿台已有开关。
 4. **平台预处理差异补充**（已完成）：表格转文本开关、列表规范化、外链剥离开关、懒加载/`data-src` 图片修复。
 
 ## P2（待做）

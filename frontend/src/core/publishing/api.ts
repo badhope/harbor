@@ -62,6 +62,23 @@ export async function fetchPublishingPlatforms(): Promise<
   return parseOrThrow(response, "加载发布平台失败");
 }
 
+export async function importPublishingSession(
+  platformId: string,
+  state: Record<string, unknown>,
+  alias?: string,
+): Promise<{ ok: boolean; platform: string; account_alias: string; cookies: number }> {
+  const query = alias ? `?alias=${encodeURIComponent(alias)}` : "";
+  const response = await fetch(
+    publishingUrl(`/platforms/${encodeURIComponent(platformId)}/session${query}`),
+    {
+      method: "PUT",
+      headers: JSON_HEADERS,
+      body: JSON.stringify(state),
+    },
+  );
+  return parseOrThrow(response, "导入平台会话失败");
+}
+
 export async function fetchPublishingAccounts(): Promise<PublishingAccount[]> {
   const response = await fetch(publishingUrl("/accounts"));
   return parseOrThrow(response, "检查平台账号失败");

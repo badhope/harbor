@@ -1226,6 +1226,24 @@ export function PublishingDraftEditor({
                       updateSetting("csdn_gitcode_backup", value)
                     }
                   />
+                  <ToggleOption
+                    label={pt.csdnFastDraftLabel}
+                    hint={pt.csdnFastDraftHint}
+                    checked={Boolean(settings.csdn_fast_draft)}
+                    onCheckedChange={(value) =>
+                      updateSetting("csdn_fast_draft", value)
+                    }
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <Field label={pt.accountAliasLabel} hint={pt.accountAliasHint}>
+                    <Input
+                      value={String(settings.account_alias ?? "")}
+                      placeholder="work"
+                      maxLength={40}
+                      onChange={(event) => updateSetting("account_alias", event.target.value)}
+                    />
+                  </Field>
                 </div>
               </div>
             </div>
@@ -1239,7 +1257,7 @@ export function PublishingDraftEditor({
               <p className="mt-1.5 text-[14px] leading-6 text-[var(--harbor-muted-fg)]">
                 {pt.juejinOptionsHint}
               </p>
-              <div className="mt-5 max-w-2xl">
+              <div className="mt-5 grid max-w-2xl gap-4">
                 <Field label={pt.juejinTopicLabel} hint={pt.juejinTopicHint}>
                   <Input
                     value={juejinTopic}
@@ -1247,6 +1265,14 @@ export function PublishingDraftEditor({
                     placeholder={pt.juejinTopicPlaceholder}
                     maxLength={60}
                     className={INPUT_CLASS}
+                  />
+                </Field>
+                <Field label={pt.accountAliasLabel} hint={pt.accountAliasHint}>
+                  <Input
+                    value={String(settings.account_alias ?? "")}
+                    placeholder="work"
+                    maxLength={40}
+                    onChange={(event) => updateSetting("account_alias", event.target.value)}
                   />
                 </Field>
               </div>

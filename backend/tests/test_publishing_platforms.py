@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 from xmlrpc.server import SimpleXMLRPCRequestHandler, SimpleXMLRPCServer
 
+import httpx
 import pytest
 from fastapi import FastAPI, Request, Response
 from fastapi.testclient import TestClient
@@ -962,3 +963,156 @@ def test_metaweblog_content_image_upload_and_publish_pipeline(fake_blog, tmp_pat
     assert "https://blog.example.com/wp-content/uploads/diagram.png" in post["description"]
     assert str(missing) in post["description"]
     assert "https://blog.example.com/wp-content/uploads/existing.png" in post["description"]
+
+
+def test_csdn_content_image_upload_uses_signed_api_and_hosted_skip(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    from app.publishing.adapters import csdn as csdn_adapter
+
+    image = tmp_path / "diagram.PNG"
+    image.write_bytes(b"fake-csdn-image")
+    calls: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.method, str(request.url)))
+        if request.url.path.endswith("/upload/signature"):
+            assert request.headers.get("x-ca-key") == csdn_adapter._CSDN_API_KEY
+            assert request.headers.get("x-ca-signature")
+            return httpx.Response(
+                200,
+                json={
+                    "code": 200,
+                    "data": {
+                        "filePath": "blog/images/diagram.png",
+                        "host": "https://obs.example.com/upload",
+                        "accessId": "ak",
+                        "policy": "policy",
+                        "signature": "sig",
+                        "callbackUrl": "https://callback.example.com",
+                        "callbackBody": "{}",
+                        "callbackBodyType": "application/json",
+                        "customParam": {
+                            "rtype": "1",
+                            "filePath": "blog/images/diagram.png",
+                            "isAudit": 1,
+                            "x-image-app": "app",
+                            "type": "direct",
+                            "x-image-suffix": "png",
+                            "username": "tester",
+                        },
+                    },
+                },
+            )
+        if str(request.url) == "https://obs.example.com/upload":
+            body = request.read()
+            assert b"diagram.png" in body or b"image.png" in body
+            return httpx.Response(200, json={"code": 200, "data": {"imageUrl": "https://csdn.example.com/uploaded.png"}})
+        raise AssertionError(f"unexpected request {request.url}")
+
+    transport = httpx.MockTransport(handler)
+    client = httpx.Client(transport=transport)
+    monkeypatch.setattr(csdn_adapter, "http_client", lambda *args, **kwargs: client)
+    result = registry.get_adapter("csdn").upload_content_image("user-a", str(image))
+    assert result["ok"] is True
+    assert result["url"] == "https://csdn.example.com/uploaded.png"
+    assert [method for method, _ in calls] == ["POST", "POST"]
+    assert "capability_map" in registry.get_adapter("csdn").catalog_entry()
+    assert registry.get_adapter("csdn").catalog_entry()["capability_map"]["upload_content_image"] is True
+
+
+def test_juejin_content_image_upload_uses_imagex_flow(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    from app.publishing.adapters import juejin as juejin_adapter
+
+    image = tmp_path / "架构.png"
+    image.write_bytes(b"fake-juejin-image")
+    calls: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.method, request.url.path or "/"))
+        if request.url.host == "api.juejin.cn" and request.url.path.endswith("/gen_token"):
+            return httpx.Response(
+                200,
+                json={
+                    "err_no": 0,
+                    "data": {
+                        "token": {
+                            "AccessKeyId": "ak",
+                            "SecretAccessKey": "sk",
+                            "SessionToken": "token",
+                            "ExpiredTime": "2099-01-01T00:00:00Z",
+                        }
+                    },
+                },
+            )
+        if request.url.host == "imagex.bytedanceapi.com" and request.url.params.get("Action") == "ApplyImageUpload":
+            assert "AWS4-HMAC-SHA256" in request.headers.get("authorization", "")
+            return httpx.Response(
+                200,
+                json={
+                    "Result": {
+                        "UploadAddress": {
+                            "SessionKey": "session-1",
+                            "StoreInfos": [{"StoreUri": "tos/store/arch.png", "Auth": "auth-token"}],
+                            "UploadHosts": ["upload.example.com"],
+                        }
+                    }
+                },
+            )
+        if request.url.host == "upload.example.com":
+            assert request.headers.get("authorization") == "auth-token"
+            assert request.headers.get("content-crc32")
+            return httpx.Response(200, text="ok")
+        if request.url.host == "imagex.bytedanceapi.com" and request.url.params.get("Action") == "CommitImageUpload":
+            assert "AWS4-HMAC-SHA256" in request.headers.get("authorization", "")
+            return httpx.Response(200, json={"Result": {"Results": [{"Uri": "tos/store/arch.png"}]}})
+        if request.url.host == "api.juejin.cn" and request.url.path.endswith("/get_img_url"):
+            return httpx.Response(200, json={"err_no": 0, "data": {"main_url": "https://p3-juejin.byteimg.com/arch.png"}})
+        raise AssertionError(f"unexpected request {request.method} {request.url}")
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(juejin_adapter, "http_client", lambda *args, **kwargs: client)
+    adapter = registry.get_adapter("juejin")
+    result = adapter.upload_content_image("user-a", str(image))
+    assert result["ok"] is True
+    assert result["url"] == "https://p3-juejin.byteimg.com/arch.png"
+    assert [method for method, _ in calls] == ["GET", "GET", "PUT", "POST", "GET"]
+    assert adapter.catalog_entry()["capability_map"]["upload_content_image"] is True
+
+
+def test_csdn_fast_draft_uses_signed_api(monkeypatch: pytest.MonkeyPatch):
+    from app.publishing.adapters import csdn as csdn_adapter
+
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        assert request.url.path.endswith("/mdeditor/saveArticle")
+        assert request.headers.get("x-ca-signature")
+        return httpx.Response(200, json={"code": 200, "data": {"id": "998877"}})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(csdn_adapter, "http_client", lambda *args, **kwargs: client)
+    adapter = registry.get_adapter("csdn")
+    warnings: list[str] = []
+    result = adapter._publish_fast_draft(
+        "user-a",
+        {
+            "title": "快速草稿",
+            "content_md": "正文",
+            "summary": "摘要",
+            "tags": ["Python"],
+            "categories": ["后端"],
+            "article_type": "original",
+            "access": "public",
+            "platform_settings": {"csdn_fast_draft": True},
+        },
+        title="快速草稿",
+        content="正文 **加粗**",
+        uploaded_images=[],
+        warnings=warnings,
+    )
+    assert result is not None
+    assert result["post_id"] == "998877"
+    assert result["draft"] is True
+    assert result["fields"]["fast_draft"] is True
+    assert warnings == []
+    assert len(calls) == 1

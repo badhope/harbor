@@ -9,14 +9,20 @@ as applied, then open the public page and verify title/body/state.
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import re
 import tempfile
 import time
+import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote, urlparse
 
 import httpx
+from markdown_it import MarkdownIt
 
 from app.publishing.adapters.base import PlatformAdapter, PlatformError
 from app.publishing.adapters.browser_support import (
@@ -53,6 +59,7 @@ from app.publishing.adapters.utils import (
 from app.publishing.adapters.utils import (
     text_list as _text_list,
 )
+from app.publishing.content_images import process_content_images
 
 _PLATFORM_ID = "csdn"
 _API_LIST = "https://blog.csdn.net/community/home-api/v1/get-business-list"
@@ -125,11 +132,98 @@ def _parse_publish_at(value: str) -> datetime | None:
     return parsed.astimezone(UTC)
 
 
+_CSDN_API_KEY = "203803574"
+_CSDN_API_SECRET = "9znpamsyl2c7cdrr9sas0le9vbc3r6ba"
+_CSDN_BIZAPI = "https://bizapi.csdn.net"
+_CSDN_IMAGE_SUFFIXES = {"jpg", "jpeg", "png", "gif", "webp"}
+
+
+def _csdn_signed_headers(api_path: str, method: str = "POST") -> dict[str, str]:
+    nonce = str(uuid.uuid4())
+    if method == "GET":
+        sign_str = f"GET\n*/*\n\n\n\nx-ca-key:{_CSDN_API_KEY}\nx-ca-nonce:{nonce}\n{api_path}"
+    else:
+        sign_str = (
+            f"POST\n*/*\n\napplication/json\n\n"
+            f"x-ca-key:{_CSDN_API_KEY}\nx-ca-nonce:{nonce}\n{api_path}"
+        )
+    signature = base64.b64encode(
+        hmac.new(_CSDN_API_SECRET.encode("utf-8"), sign_str.encode("utf-8"), hashlib.sha256).digest()
+    ).decode("ascii")
+    headers = {
+        "Accept": "*/*",
+        "x-ca-key": _CSDN_API_KEY,
+        "x-ca-nonce": nonce,
+        "x-ca-signature": signature,
+        "x-ca-signature-headers": "x-ca-key,x-ca-nonce",
+        "Origin": "https://editor.csdn.net",
+        "Referer": "https://editor.csdn.net/",
+    }
+    if method == "POST":
+        headers["Content-Type"] = "application/json"
+    return headers
+
+
+def _csdn_upload_image_bytes(client: httpx.Client, data: bytes, suffix: str = "png") -> str:
+    ext = suffix.lower().lstrip(".")
+    if ext not in _CSDN_IMAGE_SUFFIXES:
+        ext = "png"
+    api_path = "/resource-api/v1/image/direct/upload/signature"
+    try:
+        signature_res = client.post(
+            f"{_CSDN_BIZAPI}{api_path}",
+            headers=_csdn_signed_headers(api_path, "POST"),
+            json={"imageTemplate": "", "appName": "direct_blog_markdown", "imageSuffix": ext},
+        )
+        signature_res.raise_for_status()
+        signature_json = signature_res.json()
+    except Exception as exc:  # noqa: BLE001
+        raise PlatformError(f"CSDN 图片上传签名获取失败：{safe_error(exc)}") from None
+    if signature_json.get("code") != 200 or not isinstance(signature_json.get("data"), dict):
+        raise PlatformError(f"CSDN 图片上传签名失败：{str(signature_json.get('msg') or signature_json.get('message') or '未知错误')[:160]}")
+    upload_data = signature_json["data"]
+    custom_param = upload_data.get("customParam") if isinstance(upload_data.get("customParam"), dict) else {}
+    form = {
+        "key": str(upload_data.get("filePath") or ""),
+        "policy": str(upload_data.get("policy") or ""),
+        "signature": str(upload_data.get("signature") or ""),
+        "callbackBody": str(upload_data.get("callbackBody") or ""),
+        "callbackBodyType": str(upload_data.get("callbackBodyType") or ""),
+        "callbackUrl": str(upload_data.get("callbackUrl") or ""),
+        "AccessKeyId": str(upload_data.get("accessId") or ""),
+        "x:rtype": str(custom_param.get("rtype") or ""),
+        "x:filePath": str(custom_param.get("filePath") or ""),
+        "x:isAudit": str(custom_param.get("isAudit", 0)),
+        "x:x-image-app": str(custom_param.get("x-image-app") or ""),
+        "x:type": str(custom_param.get("type") or ""),
+        "x:x-image-suffix": str(custom_param.get("x-image-suffix") or ext),
+        "x:username": str(custom_param.get("username") or ""),
+    }
+    host = str(upload_data.get("host") or "").strip()
+    if not host:
+        raise PlatformError("CSDN 图片上传签名缺少上传地址")
+    try:
+        obs_res = client.post(
+            host,
+            data=form,
+            files={"file": (f"image.{ext}", data, "application/octet-stream")},
+            headers={"Origin": "https://editor.csdn.net", "Referer": "https://editor.csdn.net/"},
+        )
+        obs_res.raise_for_status()
+        obs_json = obs_res.json()
+    except Exception as exc:  # noqa: BLE001
+        raise PlatformError(f"CSDN 图片上传失败：{safe_error(exc)}") from None
+    image_url = str(((obs_json.get("data") or {}).get("imageUrl") if isinstance(obs_json.get("data"), dict) else "") or "").strip()
+    if obs_json.get("code") != 200 or not image_url:
+        raise PlatformError(f"CSDN 图片上传失败：{str(obs_json.get('msg') or obs_json.get('message') or '未返回图片地址')[:160]}")
+    return image_url
+
+
 class CSDNAdapter(PlatformAdapter):
     id = _PLATFORM_ID
     name = "CSDN"
     description = "通过 CSDN Markdown 编辑器发布文章，支持专栏、6–8 个标签、封面与发布后回读。"
-    capabilities = ["publish", "verify", "cover_upload", "columns"]
+    capabilities = ["publish", "verify", "cover_upload", "columns", "upload_content_image"]
     default_post_type = "article"
     account_mode = "browser_session"
     supports_credentials = False
@@ -206,6 +300,107 @@ class CSDNAdapter(PlatformAdapter):
             }
         )
         return base
+
+    def _publish_fast_draft(
+        self,
+        user_id: str,
+        draft: dict[str, Any],
+        *,
+        title: str,
+        content: str,
+        uploaded_images: list[dict[str, Any]],
+        warnings: list[str],
+    ) -> dict[str, Any] | None:
+        tags = _text_list(draft.get("tags"))
+        categories = _text_list(draft.get("categories"))
+        html_content = MarkdownIt("commonmark", {"html": False}).enable("table").render(content or "")
+        payload = {
+            "title": title,
+            "markdowncontent": content,
+            "content": html_content,
+            "readType": str(draft.get("access") or "public").strip().lower() or "public",
+            "level": 0,
+            "tags": ",".join(tags),
+            "status": 2,
+            "categories": ",".join(categories),
+            "type": str(draft.get("article_type") or "original").strip().lower() or "original",
+            "original_link": str(draft.get("source_url") or "").strip(),
+            "authorized_status": bool((draft.get("platform_settings") or {}).get("csdn_source_authorized")),
+            "not_auto_saved": "1",
+            "source": "pc_mdeditor",
+            "cover_images": [],
+            "cover_type": 1,
+            "is_new": 1,
+            "vote_id": 0,
+            "resource_id": "",
+            "pubStatus": "draft",
+            "creator_activity_id": "",
+        }
+        api_path = "/blog-console-api/v3/mdeditor/saveArticle"
+        try:
+            with http_client(self.id, referer="https://editor.csdn.net/") as client:
+                response = client.post(
+                    f"{_CSDN_BIZAPI}{api_path}",
+                    headers=_csdn_signed_headers(api_path, "POST"),
+                    json=payload,
+                )
+                response.raise_for_status()
+                data = response.json()
+        except Exception as exc:  # noqa: BLE001
+            warnings.append("CSDN 快速草稿保存失败，已回退编辑器保存：" + safe_error(exc))
+            return None
+        if data.get("code") != 200 or not isinstance(data.get("data"), dict) or not data["data"].get("id"):
+            message = str(data.get("msg") or data.get("message") or "未返回草稿 ID")
+            warnings.append(f"CSDN 快速草稿未成功，已回退编辑器保存：{message[:160]}")
+            return None
+        post_id = str(data["data"]["id"])
+        edit_url = f"https://editor.csdn.net/md?articleId={post_id}"
+        return {
+            "ok": True,
+            "status": "published",
+            "post_id": post_id,
+            "post_type": "article",
+            "url": edit_url,
+            "edit_url": edit_url,
+            "draft": True,
+            "published": False,
+            "fields": {
+                "title": title,
+                "tags": tags,
+                "categories": categories,
+                "summary": str(draft.get("summary") or ""),
+                "publish_mode": "draft",
+                "fast_draft": True,
+            },
+            "uploaded_images": uploaded_images,
+            "warnings": warnings,
+            "verification": None,
+            "error": None,
+        }
+
+    def upload_content_image(self, user_id: str, image_path: str) -> dict[str, Any]:
+        path = Path(image_path).expanduser()
+        if not path.is_file():
+            raise PlatformError("正文图片文件不存在")
+        data = path.read_bytes()
+        if not data:
+            raise PlatformError("正文图片内容为空")
+        if len(data) > 10 * 1024 * 1024:
+            raise PlatformError("正文图片超过 10MB，未上传")
+        suffix = path.suffix.lower().lstrip(".") or "png"
+        with http_client(self.id, referer="https://editor.csdn.net/") as client:
+            url = _csdn_upload_image_bytes(client, data, suffix)
+        return {"ok": True, "url": url, "name": path.name}
+
+    def _upload_local_content_source(self, user_id: str, source: str) -> dict[str, Any]:
+        parsed = urlparse(source)
+        if parsed.scheme in {"http", "https"}:
+            return {"url": source, "skipped": True}
+        raw_path = unquote(parsed.path) if parsed.scheme == "file" else source
+        path = Path(raw_path).expanduser()
+        if not path.is_file():
+            raise PlatformError("正文图片文件不存在")
+        return self.upload_content_image(user_id, str(path))
 
     @staticmethod
     def _option_items(values: list[str]) -> list[dict[str, Any]]:
@@ -1180,6 +1375,20 @@ class CSDNAdapter(PlatformAdapter):
         mode = str(settings.get("csdn_publish_mode") or "publish").strip().lower()
         publish_at = str(draft.get("publish_at") or "").strip()
         warnings: list[str] = []
+        uploaded_images: list[dict[str, Any]] = []
+        content, image_results, image_warnings = process_content_images(
+            content,
+            skip_domains=("csdnimg.cn", "csdn.net"),
+            uploader=lambda image: self._upload_local_content_source(user_id, image.src),
+        )
+        uploaded_images = [item for item in image_results if item.get("ok") and not item.get("skipped")]
+        warnings.extend(image_warnings)
+        if mode == "draft" and settings.get("csdn_fast_draft") is True and content:
+            fast = self._publish_fast_draft(
+                user_id, draft, title=title, content=content, uploaded_images=uploaded_images, warnings=warnings
+            )
+            if fast is not None:
+                return fast
         try:
             with tempfile.TemporaryDirectory(prefix="harbor-csdn-cover-") as cover_dir:
                 cover_path: Path | None = None
@@ -1283,7 +1492,7 @@ class CSDNAdapter(PlatformAdapter):
                             "draft": True,
                             "published": False,
                             "fields": {**common_fields, "draft": True},
-                            "uploaded_images": [],
+                            "uploaded_images": uploaded_images,
                             "warnings": warnings,
                             "verification": verification,
                             "error": None if verification.get("ok") else "草稿保存后回读未通过",
@@ -1349,7 +1558,7 @@ class CSDNAdapter(PlatformAdapter):
                             "draft": False,
                             "published": True,
                             "fields": {**common_fields, "publish_at": publish_at, "scheduled": True},
-                            "uploaded_images": [],
+                            "uploaded_images": uploaded_images,
                             "warnings": warnings,
                             "verification": verification,
                             "error": None,
@@ -1370,7 +1579,7 @@ class CSDNAdapter(PlatformAdapter):
                         "draft": False,
                         "published": True,
                         "fields": common_fields,
-                        "uploaded_images": [],
+                        "uploaded_images": uploaded_images,
                         "warnings": warnings,
                         "verification": verification,
                         "error": None if verification.get("ok") else "发布成功但回读校验未通过",

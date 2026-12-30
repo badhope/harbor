@@ -9,6 +9,7 @@ export interface PublishingPlatformSettings {
   csdn_source_authorized?: boolean;
   csdn_multi_platform?: boolean;
   csdn_gitcode_backup?: boolean;
+  csdn_fast_draft?: boolean;
   csdn_publish_mode?: "publish" | "draft" | "scheduled";
   csdn_activity?: string;
   csdn_topic?: string;
