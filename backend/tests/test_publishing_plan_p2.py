@@ -75,3 +75,8 @@ def test_revisit_windows_and_title_scoring(monkeypatch, tmp_path) -> None:
     by_id = {item["id"]: item for item in scored}
     assert by_id["2"]["matched_bottom"] == ["部署"]
     assert by_id["2"]["score"] < 0
+    dict_insights = {"platforms": {"csdn": {**insights["platforms"][0], "platform": "csdn"}}}
+    dict_scored = revisit.score_title_candidates(
+        [{"id": "1", "title": "SQLite 查询实战"}], dict_insights, "csdn"
+    )
+    assert dict_scored[0]["score"] == 300

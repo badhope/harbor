@@ -36,13 +36,26 @@ def revisit_dir(user_id: str) -> Path:
     return publishing_user_root(user_id) / "revisits"
 
 
+def _platform_items(insights: dict[str, Any] | None) -> list[dict[str, Any]]:
+    platforms = (insights or {}).get("platforms")
+    if isinstance(platforms, dict):
+        items: list[dict[str, Any]] = []
+        for key, value in platforms.items():
+            if isinstance(value, dict):
+                items.append({"platform": str(value.get("platform") or key), **value})
+        return items
+    if isinstance(platforms, list):
+        return [item for item in platforms if isinstance(item, dict)]
+    return []
+
+
 def _traffic_for_publication(insights: dict[str, Any] | None, publication: dict[str, Any]) -> dict[str, Any]:
     if not insights:
         return {"matched": False, "views": None, "platform_median": None}
     platform = str(publication.get("platform") or "")
     url = str(publication.get("url") or "")
     title = str(publication.get("title") or "")
-    for item in insights.get("platforms") or []:
+    for item in _platform_items(insights):
         if str(item.get("platform") or "") != platform:
             continue
         articles = [*(item.get("top_articles") or []), *(item.get("low_articles") or [])]
@@ -65,7 +78,7 @@ def _traffic_for_publication(insights: dict[str, Any] | None, publication: dict[
 def score_title_candidates(variants: list[dict[str, Any]], insights: dict[str, Any] | None, platform: str) -> list[dict[str, Any]]:
     top_terms: dict[str, float] = {}
     low_terms: dict[str, float] = {}
-    for item in (insights or {}).get("platforms") or []:
+    for item in _platform_items(insights):
         if str(item.get("platform") or "") != platform:
             continue
         for concept in item.get("top_concepts") or []:
