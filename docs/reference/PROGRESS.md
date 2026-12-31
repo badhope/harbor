@@ -128,5 +128,5 @@
 - 文档更新：根 README 移除“正在从旧 Harbor 迁移”旧表述并列出当前发布能力；`docs/guide/publishing.md` 更新为六页签并补收口能力与代码结构说明。
 - 旧代码复核：发布域无未引用模块，候选未引用函数均有真实调用，未误删；保留本地 gitignored 备份/验收截图。
 - 验证：发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py` → `133 passed`；`ruff check` 通过；前端 `tsc --noEmit`、改动文件 ESLint、`pnpm build` 通过。
-- 提交与部署：`be1b72802 refactor(publishing): split API router, editor and operations modules` 已推送三端并部署；线上 `/health` 200，真实接口与浏览器复验通过。
+- 提交与部署：`be1b72802 refactor(publishing): split API router, editor and operations modules` 已推送三端并部署；文档提交 `8c8d6d422`；线上真实浏览器验收发现桌面侧栏展开时六页签文字被截断（如“平台账号 3/4”），先后提交 `2fd7fbfb7 fix(publishing): keep workbench tab labels readable at desktop width` 与 `a648f2282 fix(publishing): tighten workbench tab spacing for full labels`，三端推送并重新构建部署；`/health` 200，刷新线上页面确认六页签完整显示（写稿台 33 / 平台账号 3/4 / 发布记录 26 / 互动收件箱 / 运营复盘 / 概览），截图 `screenshots/harbor-publishing-workbench-tabs-2026-12-31.png`。
 

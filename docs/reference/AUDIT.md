@@ -98,4 +98,5 @@
 
 - 代码提交 `be1b72802` 推送 GitHub / Gitee / GitCode 三端并部署到 `1.15.52.23:/opt/harbor`；`/health` 200。
 - 线上真实接口：`GET /api/publishing/platforms` 四平台数据与 `capability_map`/`tool_groups` 正常；`GET /api/publishing/accounts` 三可用平台 `ok/stable`、MetaWeblog `needs_login`；工单/草稿列表等只读接口无回归；真实浏览器打开写稿台与运营复盘页确认平台设置面板、批量弹窗入口、运营卡片渲染正常且无横向溢出。
+- 浏览器复验发现工作台六页签在 1920 宽、侧栏展开时文字被截断；提交 `2fd7fbfb7` 与 `a648f2282` 两种尺寸收紧图标/间距/字号后三端推送并重新构建部署，刷新线上页面确认六个页签完整显示，截图 `screenshots/harbor-publishing-workbench-tabs-2026-12-31.png`。
 

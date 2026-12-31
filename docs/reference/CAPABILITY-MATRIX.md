@@ -23,5 +23,5 @@
 - 后端：发布路由拆包后 65 个唯一端点方法+路径与拆分前一致（缺失 0、新增 0、重复装饰器 1→0）；发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py` → `133 passed`；`ruff check` 通过。
 - 前端：`npx tsc --noEmit -p tsconfig.json`、改动文件 ESLint、`pnpm build` 通过。
 - 文档：README 与 `docs/guide/publishing.md` 已更新为当前六页签与收口能力；详见 `AUDIT.md`「第四波代码治理审计」与 `PROGRESS.md` 第八轮。
-- 线上：代码提交 `be1b72802` 部署后 `/health` 200，平台目录、账号健康、发布相关只读接口与真实浏览器页面验收无回归。
+- 线上：代码提交 `be1b72802` 部署后 `/health` 200，平台目录、账号健康、发布相关只读接口与真实浏览器页面验收无回归；页签截断修复 `2fd7fbfb7` + `a648f2282` 重新部署后 `health` 200，线上浏览器确认六个页签完整显示。
 

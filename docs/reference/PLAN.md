@@ -67,5 +67,5 @@
 - [x] 前端稿编辑器拆出 `draft-editor-model.ts`（状态类型与转换）、`draft-editor-fields.tsx`（字段与开关控件）、`draft-platform-settings.tsx`（CNBlogs/CSDN/掘金/MetaWeblog 平台设置面板）；运营中心拆出 `operations-cards.tsx`（状态/流量/互动/自动化卡片）。
 - [x] 陈旧内容清理：根 README 改为当前已落地的内容发布能力（移除“正在从旧 Harbor 迁移”表述）；`docs/guide/publishing.md` 更新为六页签并补充批量操作、远端草稿、结构健康、CLI/工具与代码结构说明。
 - [x] 旧代码复核：全仓扫描发布域未被引用模块与候选未引用函数，候选均有真实调用点（含同文件调用/测试调用），未删除仍被使用的代码；无未引用发布模块。
-- [x] 验证：发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py` → `133 passed`；`ruff check` 通过；前端 `tsc --noEmit`、改动文件 ESLint、`pnpm build` 通过；代码提交 `be1b72802`。
+- [x] 验证：发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py` → `133 passed`；`ruff check` 通过；前端 `tsc --noEmit`、改动文件 ESLint、`pnpm build` 通过；代码提交 `be1b72802`、`2fd7fbfb7`、`a648f2282`（线上浏览器验收发现并修复工作台六页签在桌面侧栏展开时文字截断，收紧图标/间距/字号）。
 
