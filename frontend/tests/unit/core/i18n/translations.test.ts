@@ -14,11 +14,11 @@ describe("core copy loading", () => {
     expect(chinese.inputBox.disclaimer).toBe(
       "内容由AI生成，重要信息请务必核查",
     );
-    expect(english.channels.descriptions.buzz).toBe(
-      "Buzz channels and direct messages through your Harbor agent.",
+    expect(english.channels.descriptions.feishu).toBe(
+      "Feishu and Lark messages through your Harbor app.",
     );
-    expect(chinese.channels.descriptions.buzz).toBe(
-      "通过 Harbor 智能体接收 Buzz 频道消息和私聊。",
+    expect(chinese.channels.descriptions.feishu).toBe(
+      "通过 Harbor 应用接收飞书和 Lark 消息。",
     );
     expect(chinese.knowledge.scope.title).toBe("知识库范围");
   });

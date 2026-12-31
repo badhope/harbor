@@ -117,6 +117,18 @@ LARK_CLI_SANDBOX_RUNTIME_SOURCE_ENV = "HARBOR_LARK_CLI_SANDBOX_RUNTIME_DIR"
 LARK_CLI_DOWNLOAD_TIMEOUT_SECONDS = 60
 LARK_CLI_NPM_INSTALL_TIMEOUT_SECONDS = 180
 LARK_HTTP_TIMEOUT_SECONDS = 20
+
+
+def _open_lark_http(request: urllib.request.Request | str, *, timeout: float):
+    """Open only absolute HTTP(S) URLs; never local files or custom schemes."""
+    url = request.full_url if isinstance(request, urllib.request.Request) else request
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ValueError(f"Unsupported Lark HTTP URL scheme: {parsed.scheme or '<missing>'}")
+    # Every urlopen in this module goes through this scheme check.
+    return urllib.request.urlopen(request, timeout=timeout)  # nosec B310
+
+
 LARK_CONFIG_POLL_TIMEOUT_SECONDS = 45
 LARK_AUTH_COMPLETE_DEFAULT_WAIT_SECONDS = 45
 LARK_AUTH_COMPLETE_MIN_WAIT_SECONDS = 5
@@ -1184,7 +1196,7 @@ def _download_lark_release_asset(version: str, asset_name: str, *, max_bytes: in
         headers={"Accept": "application/octet-stream", "User-Agent": "harbor"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=LARK_CLI_DOWNLOAD_TIMEOUT_SECONDS) as response:
+        with _open_lark_http(request, timeout=LARK_CLI_DOWNLOAD_TIMEOUT_SECONDS) as response:
             chunks: list[bytes] = []
             total = 0
             while chunk := response.read(1024 * 1024):
@@ -2318,7 +2330,7 @@ def _probe_provisioner_capabilities(config: AppConfig, *, timeout: float = 5.0) 
     url = f"{base.rstrip('/')}/api/capabilities"
     try:
         request = urllib.request.Request(url, headers={"User-Agent": "harbor", **headers})
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _open_lark_http(request, timeout=timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))
         if not isinstance(payload, dict) or any(not isinstance(payload.get(key), bool) for key in ("lark_cli_init_image", "lark_cli_broker_image")):
             return None
@@ -3281,7 +3293,7 @@ def _post_lark_form(url: str, body: bytes) -> dict[str, Any]:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=LARK_HTTP_TIMEOUT_SECONDS) as response:
+        with _open_lark_http(request, timeout=LARK_HTTP_TIMEOUT_SECONDS) as response:
             raw = response.read().decode("utf-8")
     except Exception as exc:  # noqa: BLE001 - network boundary
         raise ValueError(f"Lark app registration request failed: {exc}") from exc
@@ -3597,7 +3609,7 @@ def _resolve_latest_lark_cli_version() -> str:
             LARK_CLI_LATEST_RELEASE_API,
             headers={"Accept": "application/vnd.github+json", "User-Agent": "harbor"},
         )
-        with urllib.request.urlopen(request, timeout=LARK_HTTP_TIMEOUT_SECONDS) as response:
+        with _open_lark_http(request, timeout=LARK_HTTP_TIMEOUT_SECONDS) as response:
             raw = response.read().decode("utf-8")
         data = json.loads(raw)
         tag = str(data.get("tag_name") or "").strip() if isinstance(data, dict) else ""
@@ -3625,7 +3637,7 @@ def _cached_latest_lark_cli_version() -> str | None:
             LARK_CLI_LATEST_RELEASE_API,
             headers={"Accept": "application/vnd.github+json", "User-Agent": "harbor"},
         )
-        with urllib.request.urlopen(request, timeout=LARK_HTTP_TIMEOUT_SECONDS) as response:
+        with _open_lark_http(request, timeout=LARK_HTTP_TIMEOUT_SECONDS) as response:
             data = json.loads(response.read().decode("utf-8"))
         tag = str(data.get("tag_name") or "").strip() if isinstance(data, dict) else ""
         version = _normalize_lark_cli_version_tag(tag)
@@ -3655,7 +3667,7 @@ def _download_lark_archive(version: str) -> Path:
     archive_path = Path(archive_name)
     url = _lark_archive_url(version)
     try:
-        with urllib.request.urlopen(url, timeout=LARK_CLI_DOWNLOAD_TIMEOUT_SECONDS) as response:
+        with _open_lark_http(url, timeout=LARK_CLI_DOWNLOAD_TIMEOUT_SECONDS) as response:
             total = 0
             with archive_path.open("wb") as out:
                 while chunk := response.read(1024 * 1024):

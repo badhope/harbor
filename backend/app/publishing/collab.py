@@ -112,7 +112,7 @@ def sync_inbox(user_id: str) -> dict[str, Any]:
                         if not isinstance(raw, dict):
                             continue
                         raw_id = str(raw.get("id") or raw.get("url") or raw.get("title") or index)
-                        source_key = f"{day}:{platform}:{action_name}:{hashlib.sha1(raw_id.encode()).hexdigest()[:12]}"
+                        source_key = f"{day}:{platform}:{action_name}:{hashlib.sha1(raw_id.encode(), usedforsecurity=False).hexdigest()[:12]}"
                         if source_key in existing:
                             continue
                         title = str(raw.get("title") or raw.get("url") or f"{label} 互动")

@@ -199,7 +199,7 @@ def generate_cover(
 
     brand_font = _font(22)
     draw.text((margin, height - 58), brand, font=brand_font, fill=palette["muted"])
-    seed = hashlib.md5(title.encode("utf-8")).hexdigest()[:4].upper()
+    seed = hashlib.md5(title.encode("utf-8"), usedforsecurity=False).hexdigest()[:4].upper()
     code_font = _font(20, bold=True)
     code = f"NO.{seed}"
     draw.text((width - margin - _text_width(draw, code, code_font), height - 56), code, font=code_font, fill=palette["muted"])

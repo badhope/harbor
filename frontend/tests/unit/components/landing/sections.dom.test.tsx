@@ -326,7 +326,7 @@ describe("Landing Section shell & content sections", () => {
     );
     expect(screen.getByText("MIT Open Source")).toBeDefined();
     expect(screen.getByText("LangGraph + Extensible Hooks")).toBeDefined();
-    expect(screen.getByText("Web · Lark · Slack · Telegram")).toBeDefined();
+    expect(screen.getByText("Web · Lark · WeCom · QQ")).toBeDefined();
 
     expect(
       screen.getByRole("link", { name: "Join on GitHub" }).getAttribute("href"),

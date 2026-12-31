@@ -20,28 +20,9 @@ test("renders QQ with caller-provided accessible label and styling", () => {
   );
 });
 
-test("renders collision-safe official Buzz marks", () => {
-  const { container } = render(
-    <>
-      <ChannelProviderIcon provider="buzz" />
-      <ChannelProviderIcon provider="BUZZ" />
-    </>,
-  );
-
-  const icons = Array.from(container.querySelectorAll("svg"));
-  expect(icons).toHaveLength(2);
-  expect(icons.map((icon) => icon.getAttribute("viewBox"))).toEqual([
-    "0 0 466 309",
-    "0 0 466 309",
-  ]);
-  expect(icons.map((icon) => icon.getAttribute("fill"))).toEqual([
-    "currentColor",
-    "currentColor",
-  ]);
-
-  const maskIds = Array.from(container.querySelectorAll("mask"), (mask) =>
-    mask.getAttribute("id"),
-  );
-  expect(maskIds).toHaveLength(2);
-  expect(new Set(maskIds).size).toBe(2);
+test("renders a generic fallback icon for unknown providers", () => {
+  const { container } = render(<ChannelProviderIcon provider="unknown-provider" />);
+  const icon = container.querySelector("svg");
+  expect(icon).not.toBeNull();
+  expect(icon?.getAttribute("aria-hidden")).toBe("true");
 });

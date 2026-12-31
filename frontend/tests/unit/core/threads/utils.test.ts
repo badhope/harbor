@@ -140,7 +140,7 @@ test("reads IM channel source metadata", () => {
   });
 });
 
-test("formats the Buzz channel source label", () => {
+test("keeps an unknown channel provider id as its fallback label", () => {
   expect(
     channelSourceOfThread({
       metadata: {
@@ -153,7 +153,7 @@ test("formats the Buzz channel source label", () => {
   ).toEqual({
     type: "im_channel",
     provider: "buzz",
-    label: "Buzz",
+    label: "buzz",
   });
 });
 

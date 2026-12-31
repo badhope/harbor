@@ -122,7 +122,7 @@ describe("origin labels", () => {
     const labels: Array<[ThreadOrigin, string]> = [
       [{ kind: "im_channel", provider: "feishu" }, "来自飞书"],
       [{ kind: "im_channel", provider: "wecom" }, "来自企业微信"],
-      [{ kind: "im_channel", provider: "slack" }, "来自 Slack"],
+      [{ kind: "im_channel", provider: "slack" }, "来自 slack"],
       [{ kind: "schedule" }, "定时运行"],
       [{ kind: "github", provider: "github" }, "来自 GitHub"],
       [{ kind: "extension", namespace: null }, "来自扩展"],

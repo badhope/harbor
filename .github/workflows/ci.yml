@@ -91,6 +91,8 @@ jobs:
           assert len(set(versions.values())) == 1, versions
           print("versions:", versions)
           PY
+      - name: Agent guidance
+        run: python scripts/check_agent_guidance.py
       - name: Privacy check
         run: |
           python - <<'PY'

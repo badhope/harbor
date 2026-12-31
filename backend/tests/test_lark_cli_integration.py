@@ -4259,3 +4259,23 @@ def test_lark_config_credentials_route_rejects_invalid_brand(tmp_path):
         )
 
     assert response.status_code == 422
+
+
+def test_lark_http_helper_rejects_non_http_schemes_and_opens_https(monkeypatch):
+    with pytest.raises(ValueError, match="Unsupported Lark HTTP URL scheme"):
+        lark_cli._open_lark_http("file:///etc/passwd", timeout=1)
+    with pytest.raises(ValueError, match="Unsupported Lark HTTP URL scheme"):
+        lark_cli._open_lark_http("ftp://example.com/archive.zip", timeout=1)
+
+    seen = {}
+    sentinel = object()
+
+    def fake_urlopen(request, *, timeout):
+        seen["request"] = request
+        seen["timeout"] = timeout
+        return sentinel
+
+    monkeypatch.setattr(lark_cli.urllib.request, "urlopen", fake_urlopen)
+    request = lark_cli.urllib.request.Request("https://github.com/larksuite/cli/releases/latest")
+    assert lark_cli._open_lark_http(request, timeout=3) is sentinel
+    assert seen == {"request": request, "timeout": 3}

@@ -670,9 +670,11 @@ function createStaticClient(): LangGraphClient {
     return [staticDemoThreadState(await loadStaticDemoThread(threadId))];
   }) as typeof client.threads.getHistory;
 
+  // The static demo returns the updated thread; the SDK overload narrows to
+  // Promise<void> for the minimal-update signature.
   client.threads.update = (async (threadId) => {
     return loadStaticDemoThread(threadId);
-  }) as typeof client.threads.update;
+  }) as unknown as typeof client.threads.update;
 
   client.runs.list = (async () => []) as typeof client.runs.list;
   client.runs.cancel = (async () => undefined) as typeof client.runs.cancel;

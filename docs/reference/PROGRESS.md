@@ -140,3 +140,12 @@
 - 测试与构建：后端 `ruff check` 通过，发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py -q` → **135 passed**；前端 `tsc --noEmit`、改动文件 ESLint、`pnpm build` 通过；发布页初始块 1771.5 KB → 1602.5 KB（-169 KB，约 -9.5%），生成 25 个异步入口。
 - 提交与部署：`9d6c0eb2c feat(publishing): paginate publication history and release publish locks`、`ae75a57a3 perf(publishing): lazy-load workbench panels and add history pagination UI` 已推送 GitHub / Gitee / GitCode 三端；服务器拉取、`pnpm build` exit 0、`systemctl restart harbor` 后 `/health` 200。
 - 线上验收：`GET /publications?limit=10&offset=0/10/20/30` 返回 `total=26`、切片 10/10/6/0；运营 `system_status.publications_total=26`；真实浏览器确认页签键盘切换、`aria-controls`/`tabpanel` 关联、懒加载 chunk 数 35→36→37→38、批量弹窗打开与发布记录页文案/总数正常。截图 `screenshots/harbor-publishing-history-2026-12-31.png`。
+
+## 第十轮 全仓 Bug 扫描与依赖治理（2026-12-31）
+
+- 静态与安全扫描：Ruff 全仓通过、tsc 全量通过、Bandit 244,478 行 High/Medium 逐项复核（均为沙箱设计、DefusedExpatParser、参数化 SQL、SafeLoader 子类或关键字参数误报）；3 处非安全弱哈希补 `usedforsecurity=False`；飞书 CLI 所有 `urlopen` 统一走 `_open_lark_http`，拒绝非 http/https 协议并补单测。
+- 真实缺陷修复：移除国外 IM 渠道后残留的前端失效测试与孤立 LICENSE 清理（导航注册表补 publishing 权限断言、关于页/翻译/来源回退/Buzz 图标/落地页断言同步）；后端 CI 入口测试改指 `ci.yml` 并在 hygiene job 接入 `scripts/check_agent_guidance.py`；适配 `@langchain/langgraph-sdk 1.18.3` 的 `state_updated_at` 与静态 client 类型。
+- 前端依赖治理：移除未使用的 `nuxt-og-image`/`h3`/`defu`（-137 包）；升级 Streamdown、LangChain Core/LangGraph SDK、AI SDK、KaTeX；通过 overrides 修补 mermaid/dompurify/lodash-es/uuid/katex/parse5/brace-expansion/minimatch/ws；`pnpm audit --prod` 由 54 项漏洞降至 1 项（仅 Nextra 构建期 Zod 4.3.6，上游 #5036 未修，强升会破坏文档构建已回退）。`pnpm build` 通过。
+- 后端依赖治理：`uv.lock` 升级 orjson 3.13.0、setuptools 84.2.1、e2b 2.68.1 / e2b-code-interpreter 2.11.16（移除受漏洞影响的 wcmatch/bracex），修正 lock 中 langchain-openviking 固定约束不一致；`pip-audit` 由 8 项降至仅剩无修复版本的 orjson / Pillow 告警，记录跟踪。
+- 验证：改动后端定向测试 `575 passed, 12 skipped`（含 lark、publishing、loop_detection）；agent guidance `14 passed`；`uv lock --check` 通过；前端 tsc、改动文件 ESLint 与定向 Rstest（导航/i18n/来源/关于页/渠道图标/落地页/Streamdown）全部通过；`pnpm build` exit 0。全量测试因规模过大改用分片定向复跑，未跑完部分见审计报告后续待办。
+- 审计报告：`docs/audit/2026-12-31-full-repo-bug-scan.md`。

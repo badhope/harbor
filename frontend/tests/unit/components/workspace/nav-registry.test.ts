@@ -6,6 +6,7 @@ import { type NavGateContext } from "@/core/settings/nav-layout";
 
 const userWithRuns = { permissions: ["runs:read"] };
 const userWithoutRuns = { permissions: [] };
+const userWithPublishing = { permissions: ["publishing:read"] };
 
 function ctx(overrides: Partial<NavGateContext> = {}): NavGateContext {
   return {
@@ -23,6 +24,7 @@ test("registry defines the shipped menu in order", () => {
     "chats",
     "agents",
     "scheduled-tasks",
+    "publishing",
     "usage",
     "capabilities",
   ]);
@@ -58,6 +60,7 @@ test("search and the page entries are configurable", () => {
     "chats",
     "agents",
     "scheduled-tasks",
+    "publishing",
     "usage",
     "capabilities",
   ]);
@@ -80,6 +83,18 @@ test("usage is enabled only with runs:read outside static mode", () => {
   expect(usage?.isEnabled?.(ctx({ user: userWithRuns }))).toBe(true);
   expect(
     usage?.isEnabled?.(ctx({ user: userWithRuns, staticMode: true })),
+  ).toBe(false);
+});
+
+test("publishing is enabled only with publishing:read outside static mode", () => {
+  const publishing = NAV_ITEMS.find((item) => item.key === "publishing");
+
+  expect(publishing).toBeDefined();
+  expect(publishing?.isEnabled?.(ctx())).toBe(false);
+  expect(publishing?.isEnabled?.(ctx({ user: userWithoutRuns }))).toBe(false);
+  expect(publishing?.isEnabled?.(ctx({ user: userWithPublishing }))).toBe(true);
+  expect(
+    publishing?.isEnabled?.(ctx({ user: userWithPublishing, staticMode: true })),
   ).toBe(false);
 });
 

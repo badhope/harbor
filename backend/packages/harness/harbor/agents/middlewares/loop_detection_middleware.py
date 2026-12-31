@@ -285,7 +285,7 @@ def _hash_tool_calls(tool_calls: list[dict]) -> str:
     # Sort so permutations of the same multiset of calls yield the same ordering.
     normalized.sort()
     blob = json.dumps(normalized, sort_keys=True, default=str)
-    return hashlib.md5(blob.encode()).hexdigest()[:12]
+    return hashlib.md5(blob.encode(), usedforsecurity=False).hexdigest()[:12]
 
 
 def _extract_error_signature(result: ToolMessage) -> str | None:

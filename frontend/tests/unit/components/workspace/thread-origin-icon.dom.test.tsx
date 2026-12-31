@@ -47,8 +47,8 @@ const CASES: Array<{
   },
   {
     origin: { kind: "im_channel", provider: "slack" },
-    en: "From Slack",
-    zh: "来自 Slack",
+    en: "From slack",
+    zh: "来自 slack",
   },
   {
     origin: { kind: "github", provider: "github" },
