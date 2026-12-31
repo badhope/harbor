@@ -81,3 +81,21 @@
 - 真实平台：CSDN/掘金/博客园远端草稿列表、更新、删除全链路实测成功并清理；CSDN 快速草稿实测成功并清理。
 - 浏览器：真实登录线上工作台，验证写稿台平台能力标签包含远端草稿/远端更新/远端删除，批量操作弹窗与远端草稿弹窗布局与交互正常；发现并修复弹窗横向滚动条、删除/加载文案错误与结构告警被按钮挤压成窄列的问题。截图：`screenshots/harbor-publishing-batch-dialog-2026-12-31.png`、`harbor-publishing-account-remote-drafts-2026-12-31.png`、`harbor-publishing-remote-drafts-dialog-2026-12-31.png`、`harbor-publishing-structure-alert-2026-12-31.png`、`harbor-publishing-structure-confirmed-2026-12-31.png`。
 - 测试：发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py` → `133 passed`；`ruff check` 通过；前端 `tsc --noEmit`、改动文件 ESLint、服务器 `pnpm build` 通过。
+
+## 第四波代码治理审计（2026-12-31）
+
+本轮按“检查完成情况、更新已有代码、去除旧代码旧内容、模块化、优化强化”的要求做全量代码审计与重构，未引入新功能、未改外部 API 契约。
+
+| 编号 | 发现 | 处理 | 验证 |
+| --- | --- | --- | --- |
+| B1 | `backend/app/gateway/routers/publishing.py` 2722 行单文件混放全部模型、辅助函数与 65 个路由；`create_draft_record` 上重复声明两个相同的 `@router.post("/drafts")` 装饰器 | 拆为 `app/gateway/routers/publishing/` 包：`schemas.py`（Pydantic 模型与校验）、`common.py`（锁、响应转换、适配器解析、发布结果持久化）、`platforms.py`、`assist.py`、`operations.py`、`distribution.py`、`templates.py`、`drafts.py`、`media.py`、`publications.py`；删除重复装饰器；保留测试依赖的兼容属性与动态重定向 | 拆分前后路由集合对比：65 个唯一方法+路径一致、缺失 0、新增 0；发布域 `133 passed`；`ruff check` 通过 |
+| B2 | `backend/app/publishing/daily.py` 1359 行，其中约 250 行为静态选题与标签数据 | 拆出 `app/publishing/daily_topics.py`；`daily.py` 继续导出 `_TOPICS` / `_LENGTH_RULES` / `_PLATFORM_TAGS` 等名称，内部调用与测试 monkeypatch 点保持不变 | `test_publishing_daily.py`、`test_publishing_closeout.py` `24 passed`；全量发布域 `133 passed` |
+| B3 | 前端 `draft-editor.tsx` 1499 行包含纯数据转换、控件、设置面板与主流程；`operations-center.tsx` 861 行混合辅助函数与多个卡片组件 | 拆出 `draft-editor-model.ts`、`draft-editor-fields.tsx`、`draft-platform-settings.tsx`、`operations-cards.tsx`；`draft-editor.tsx` 1029 行，`operations-center.tsx` 452 行 | `tsc --noEmit`、改动文件 ESLint、`pnpm build` 通过 |
+| B4 | 根 `README.md` 仍写“正在从旧 Harbor 迁移…当前已落地 cnblogs-publish”；`docs/guide/publishing.md` 仍写四页签，缺收口能力说明 | README 改为当前内容发布能力清单；指南更新为六页签并补充批量操作、远端草稿、页面结构健康、CLI/智能体工具和模块结构章节 | 文档复核无“旧 Harbor 迁移”与“四个页签”过期描述（历史计划文件保持原记录） |
+| B5 | 疑似死代码候选（`collect_traffic`、`run_batch`、`update_batch_run`、`build_pack`、`upload_pack` 等）需要确认能否删除 | 逐一检查全仓与同文件调用：均为真实调用链（路由/任务/内部函数），未删除；快速引用扫描未发现未被引用的发布域模块；历史 `config.yaml.bak-*`、本地 `screenshots/`、临时目录均为本地忽略/验收证据，保留不动 | 静态引用核对记录与 `git status` |
+
+### 线上验收
+
+- 代码提交 `be1b72802` 推送 GitHub / Gitee / GitCode 三端并部署到 `1.15.52.23:/opt/harbor`；`/health` 200。
+- 线上真实接口：`GET /api/publishing/platforms` 四平台数据与 `capability_map`/`tool_groups` 正常；`GET /api/publishing/accounts` 三可用平台 `ok/stable`、MetaWeblog `needs_login`；工单/草稿列表等只读接口无回归；真实浏览器打开写稿台与运营复盘页确认平台设置面板、批量弹窗入口、运营卡片渲染正常且无横向溢出。
+

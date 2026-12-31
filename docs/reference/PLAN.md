@@ -59,3 +59,13 @@
 2. 涉及真实发布的改动必须经过线上回读；纯基础设施改动跑发布域测试与线上健康检查。
 3. 每轮更新 `PROGRESS.md`、对应 `gap.md`、`CAPABILITY-MATRIX.md`；界面改动必须线上真实浏览器截图验收。
 4. 不把“看了文档”写成“已落地”；剩余项保持未勾选，直到代码、测试、线上验证齐全。
+
+## 代码治理与模块化（2026-12-31 第四波）
+
+- [x] 后端发布路由按域拆为 `app/gateway/routers/publishing/` 包（`schemas` / `common` / `platforms` / `assist` / `operations` / `distribution` / `templates` / `drafts` / `media` / `publications`），拆分前后 65 个唯一端点方法+路径完全一致，顺手移除 `POST /drafts` 重复装饰器；保留 `publishing.router`、`publishing._get_adapter_or_404`、`publishing.MAX_MEDIA_BYTES`、`publishing.automation_images`、`publishing.cnblogs` 兼容属性。
+- [x] 日常发布选题/长度规则/标签表数据拆到 `app/publishing/daily_topics.py`，`daily.py` 保留原导出名，测试 monkeypatch 点不变。
+- [x] 前端稿编辑器拆出 `draft-editor-model.ts`（状态类型与转换）、`draft-editor-fields.tsx`（字段与开关控件）、`draft-platform-settings.tsx`（CNBlogs/CSDN/掘金/MetaWeblog 平台设置面板）；运营中心拆出 `operations-cards.tsx`（状态/流量/互动/自动化卡片）。
+- [x] 陈旧内容清理：根 README 改为当前已落地的内容发布能力（移除“正在从旧 Harbor 迁移”表述）；`docs/guide/publishing.md` 更新为六页签并补充批量操作、远端草稿、结构健康、CLI/工具与代码结构说明。
+- [x] 旧代码复核：全仓扫描发布域未被引用模块与候选未引用函数，候选均有真实调用点（含同文件调用/测试调用），未删除仍被使用的代码；无未引用发布模块。
+- [x] 验证：发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py` → `133 passed`；`ruff check` 通过；前端 `tsc --noEmit`、改动文件 ESLint、`pnpm build` 通过；代码提交 `be1b72802`。
+

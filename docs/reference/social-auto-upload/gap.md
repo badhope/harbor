@@ -29,3 +29,8 @@ Harbor 目前每个平台单会话且 `browser_support` 被所有适配器共用
 ## 第七轮收口（2026-12-31）
 
 - CSDN/掘金完成 session/options/content_editor/publish/verify/remote 包级拆分；`tool_groups` 绑定真实 `harbor-publish` CLI 命令并注册 `publishing_platform` 工具；账号健康检查新增页面结构签名基线与漂移告警/人工确认。
+
+## 第八轮代码治理（2026-12-31）
+
+- 发布域路由、日常发布数据与前端稿编辑器/运营中心完成模块化拆分，旧 README 与发布指南已更新；能力覆盖结论不变，详见 `AUDIT.md` 第四波与 `PROGRESS.md` 第八轮。
+

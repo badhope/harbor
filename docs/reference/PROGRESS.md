@@ -119,3 +119,14 @@
 - 真实平台实测（线上服务器真实会话）：CSDN 快速草稿创建→列表→更新→删除全链路成功；CSDN、掘金、博客园远端草稿分别完成「创建临时草稿 → 列表可见 → 更新标题 → 列表反映 → 删除 → 确认消失」，临时数据已清理。
 - 真实浏览器验收：登录线上工作台确认写稿台展示远端草稿/远端更新/远端删除能力标签；批量操作弹窗与账号页远端草稿弹窗可用。验收中发现并修复：批量弹窗横向溢出（出现横向滚动条、右侧按钮被裁切）、远端草稿删除按钮误显示“批量删除”、加载文案误显示“正在检查账号…”；修复后重新构建部署并复查正常。
 - 结构告警真实验收：受控制造博客园基线字段缺失后，线上账号卡显示「页面结构变化」告警（整行展示，说明新增字段）；点击「已人工确认，更新基线」后提示成功、告警消失，基线恢复真实字段集；最终账号状态为 `cnblogs/csdn/juejin = ok/stable`、`metaweblog = needs_login`。截图保存在 `screenshots/harbor-publishing-*-2026-12-31.png`。
+
+## 第八轮代码治理与模块化（2026-12-31）
+
+- 发布路由拆包：`app/gateway/routers/publishing.py`（2722 行）拆为 `app/gateway/routers/publishing/` 包，按模型/公共辅助/平台/写作/运营/分发/模板/稿件/媒体/发布记录分域；修复 `POST /drafts` 重复路由装饰器；保留测试依赖的 `router`、`_get_adapter_or_404`、`MAX_MEDIA_BYTES`、`automation_images`、`cnblogs` 兼容属性。
+- 日常发布数据拆分：`daily.py` 的选题/长度规则/标签表拆到 `daily_topics.py`，`_TOPICS`/`_LENGTH_RULES`/`_PLATFORM_TAGS` 导出名与测试 monkeypatch 点不变。
+- 前端拆分：稿编辑器拆出 `draft-editor-model.ts`、`draft-editor-fields.tsx`、`draft-platform-settings.tsx`；运营中心拆出 `operations-cards.tsx`。
+- 文档更新：根 README 移除“正在从旧 Harbor 迁移”旧表述并列出当前发布能力；`docs/guide/publishing.md` 更新为六页签并补收口能力与代码结构说明。
+- 旧代码复核：发布域无未引用模块，候选未引用函数均有真实调用，未误删；保留本地 gitignored 备份/验收截图。
+- 验证：发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py` → `133 passed`；`ruff check` 通过；前端 `tsc --noEmit`、改动文件 ESLint、`pnpm build` 通过。
+- 提交与部署：`be1b72802 refactor(publishing): split API router, editor and operations modules` 已推送三端并部署；线上 `/health` 200，真实接口与浏览器复验通过。
+
