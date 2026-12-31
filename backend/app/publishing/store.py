@@ -296,7 +296,7 @@ def update_publication(user_id: str, publication_id: str, fields: dict[str, Any]
         return updated
 
 
-def list_publications(user_id: str, *, draft_id: str | None = None, limit: int = 30) -> list[dict[str, Any]]:
+def _sorted_publications(user_id: str, *, draft_id: str | None = None) -> list[dict[str, Any]]:
     directory = _publications_dir(user_id)
     if not directory.is_dir():
         return []
@@ -311,7 +311,36 @@ def list_publications(user_id: str, *, draft_id: str | None = None, limit: int =
             continue
         records.append(data)
     records.sort(key=lambda item: str(item.get("created_at") or ""), reverse=True)
-    return records[: max(1, limit)]
+    return records
+
+
+def list_publications(
+    user_id: str,
+    *,
+    draft_id: str | None = None,
+    limit: int = 30,
+    offset: int = 0,
+) -> list[dict[str, Any]]:
+    records, _ = list_publications_page(user_id, draft_id=draft_id, limit=limit, offset=offset)
+    return records
+
+
+def list_publications_page(
+    user_id: str,
+    *,
+    draft_id: str | None = None,
+    limit: int = 30,
+    offset: int = 0,
+) -> tuple[list[dict[str, Any]], int]:
+    """Return one newest-first page plus the total count before slicing."""
+    records = _sorted_publications(user_id, draft_id=draft_id)
+    total = len(records)
+    start = max(0, offset)
+    return records[start : start + max(1, limit)], total
+
+
+def list_all_publications(user_id: str, *, draft_id: str | None = None) -> list[dict[str, Any]]:
+    return _sorted_publications(user_id, draft_id=draft_id)
 
 
 def create_media(user_id: str, record: dict[str, Any]) -> dict[str, Any]:
@@ -348,10 +377,11 @@ def list_media(
         if folder_filter and str(data.get("folder") or "").strip().lower() != folder_filter:
             continue
         records.append(data)
-    records.sort(key=lambda item: (not bool(item.get("favorite")), str(item.get("created_at") or "")), reverse=False)
     # favorites first, then newest first within each group
-    records.sort(key=lambda item: str(item.get("created_at") or ""), reverse=True)
-    records.sort(key=lambda item: bool(item.get("favorite")), reverse=True)
+    records.sort(
+        key=lambda item: (bool(item.get("favorite")), str(item.get("created_at") or "")),
+        reverse=True,
+    )
     return records[: max(1, limit)]
 
 

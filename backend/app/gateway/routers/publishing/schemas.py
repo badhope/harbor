@@ -784,6 +784,9 @@ class PublicationResponse(BaseModel):
 
 class PublicationListResponse(BaseModel):
     publications: list[PublicationResponse]
+    total: int = 0
+    limit: int = 30
+    offset: int = 0
 
 
 class OperationsResponse(BaseModel):

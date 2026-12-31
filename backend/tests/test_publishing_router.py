@@ -16,7 +16,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from app.gateway.authz import AuthContext, Permissions
 from app.gateway.routers import publishing
 from app.publishing import assist, assist_batches, assist_usage, cnblogs
-from app.publishing.store import publishing_user_root
+from app.publishing.store import create_publication, publishing_user_root
 from harbor.config import paths as paths_module
 from harbor.config.paths import Paths
 from harbor.runtime.user_context import reset_current_user, set_current_user
@@ -1747,3 +1747,52 @@ def test_cancel_marker_and_accounts_health_and_tool_groups(client: TestClient) -
     assert health.status_code == 200
     body = health.json()
     assert len(body["accounts"]) == 4 and isinstance(body["summary"], dict)
+
+
+def test_publication_list_paginates_with_total_and_user_isolation(client: TestClient) -> None:
+    for index in range(35):
+        create_publication(
+            "user-a",
+            {
+                "draft_id": "a" * 32,
+                "draft_title": f"稿件 {index}",
+                "platform": "cnblogs",
+                "platform_name": "博客园",
+                "title": f"发布记录 {index}",
+                "status": "verified",
+                "post_id": f"post-{index}",
+                "created_at": f"2026-12-31T00:00:{index:02d}Z",
+            },
+        )
+
+    first = client.get("/api/publishing/publications?limit=10&offset=0", headers=_headers())
+    assert first.status_code == 200
+    body = first.json()
+    assert body["total"] == 35 and body["limit"] == 10 and body["offset"] == 0
+    assert len(body["publications"]) == 10
+    assert body["publications"][0]["title"] == "发布记录 34"
+
+    last = client.get("/api/publishing/publications?limit=10&offset=30", headers=_headers())
+    assert last.status_code == 200
+    assert last.json()["total"] == 35 and len(last.json()["publications"]) == 5
+
+    beyond = client.get("/api/publishing/publications?limit=10&offset=40", headers=_headers())
+    assert beyond.status_code == 200
+    assert beyond.json()["total"] == 35 and beyond.json()["publications"] == []
+
+    assert client.get("/api/publishing/publications?limit=10", headers=_headers("user-b")).json()["total"] == 0
+    assert client.get("/api/publishing/publications?limit=101", headers=_headers()).status_code == 422
+    assert client.get("/api/publishing/publications?offset=-1", headers=_headers()).status_code == 422
+
+
+def test_publish_lock_is_released_and_not_retained() -> None:
+    import gc
+
+    from app.gateway.routers.publishing import common as publishing_common
+
+    lock = publishing_common._publish_lock("lock-user", "lock-draft")
+    assert publishing_common._publish_lock("lock-user", "lock-draft") is lock
+    assert "lock-user:lock-draft" in publishing_common._PUBLISH_LOCKS
+    del lock
+    gc.collect()
+    assert "lock-user:lock-draft" not in publishing_common._PUBLISH_LOCKS

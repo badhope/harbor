@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import sys
+import weakref
 from datetime import UTC, datetime
 from io import BytesIO
 from typing import Any
@@ -34,7 +35,7 @@ from .schemas import (
 logger = logging.getLogger(__name__)
 
 
-_PUBLISH_LOCKS: dict[str, asyncio.Lock] = {}
+_PUBLISH_LOCKS: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
 
 
 def _publish_lock(user_id: str, draft_id: str) -> asyncio.Lock:

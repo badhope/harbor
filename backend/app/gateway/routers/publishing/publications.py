@@ -18,7 +18,7 @@ from app.publishing.error_kinds import classify_publish_error
 from app.publishing.status_machine import append_error_history
 from app.publishing.store import (
     get_publication,
-    list_publications,
+    list_publications_page,
     update_publication,
 )
 
@@ -42,9 +42,17 @@ async def list_publication_records(
     request: Request,
     draft_id: str | None = Query(default=None),
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PublicationListResponse:
-    records = await asyncio.to_thread(list_publications, _user_id(), draft_id=draft_id, limit=limit)
-    return PublicationListResponse(publications=[_publication_response(record) for record in records])
+    records, total = await asyncio.to_thread(
+        list_publications_page, _user_id(), draft_id=draft_id, limit=limit, offset=offset
+    )
+    return PublicationListResponse(
+        publications=[_publication_response(record) for record in records],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/publications/{publication_id}/snapshot")

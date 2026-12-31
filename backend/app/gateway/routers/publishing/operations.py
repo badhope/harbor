@@ -13,7 +13,7 @@ from app.gateway.persistent_writes import run_drained_write
 from app.publishing import account_state, collab, operations, registry
 from app.publishing.error_kinds import classify_record_error
 from app.publishing.store import (
-    list_publications,
+    list_all_publications,
 )
 
 from .common import (
@@ -43,7 +43,7 @@ async def _operations_payload(request: Request) -> dict[str, Any]:
         logger.warning("Could not load publishing scheduled tasks for operations overview", exc_info=True)
         data["scheduled_tasks"] = []
     try:
-        publications = await asyncio.to_thread(list_publications, user_id, limit=500)
+        publications = await asyncio.to_thread(list_all_publications, user_id)
         tasks = data.get("scheduled_tasks") or []
         runs = (data.get("automation") or {}).get("recent_runs") or []
         error_buckets: dict[str, dict[str, Any]] = {}
