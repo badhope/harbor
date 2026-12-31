@@ -734,7 +734,7 @@ export function PublishingWorkbench() {
       <div
         role="tablist"
         aria-label={pt.title}
-        className="grid grid-cols-2 gap-2 rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-2 shadow-[0_18px_44px_-42px_var(--harbor-shadow)] sm:grid-cols-3 lg:grid-cols-6"
+        className="grid grid-cols-2 gap-1.5 rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-2 shadow-[0_18px_44px_-42px_var(--harbor-shadow)] sm:grid-cols-3 lg:grid-cols-6"
       >
         {tabs.map((tab) => {
           const active = activeTab === tab.id;
@@ -747,11 +747,11 @@ export function PublishingWorkbench() {
               onClick={() => switchTab(tab.id)}
               className={
                 active
-                  ? "flex min-w-0 items-center justify-between gap-2 rounded-[18px] bg-[var(--harbor-cta)] px-4 py-3.5 text-left text-[var(--harbor-cta-fg)] shadow-sm"
-                  : "flex min-w-0 items-center justify-between gap-2 rounded-[18px] px-4 py-3.5 text-left text-[var(--harbor-ink)] transition-colors hover:bg-[var(--harbor-accent-soft)]"
+                  ? "flex min-w-0 items-center justify-between gap-1.5 rounded-[18px] bg-[var(--harbor-cta)] px-3 py-3.5 text-left text-[var(--harbor-cta-fg)] shadow-sm"
+                  : "flex min-w-0 items-center justify-between gap-1.5 rounded-[18px] px-3 py-3.5 text-left text-[var(--harbor-ink)] transition-colors hover:bg-[var(--harbor-accent-soft)]"
               }
             >
-              <span className="flex min-w-0 items-center gap-3">
+              <span className="flex min-w-0 items-center gap-2">
                 <span
                   className={
                     active
@@ -761,7 +761,7 @@ export function PublishingWorkbench() {
                 >
                   {tab.icon}
                 </span>
-                <span className="truncate text-[15px] font-semibold md:text-[17px]">
+                <span className="truncate text-[14px] font-semibold md:text-[15px]">
                   {tab.label}
                 </span>
               </span>
@@ -769,8 +769,8 @@ export function PublishingWorkbench() {
                 <span
                   className={
                     active
-                      ? "shrink-0 font-landing-serif text-[19px] leading-none font-medium text-white md:text-[24px]"
-                      : "shrink-0 font-landing-serif text-[19px] leading-none font-medium text-[var(--harbor-ink)] md:text-[24px]"
+                      ? "shrink-0 font-landing-serif text-[18px] leading-none font-medium text-white md:text-[21px]"
+                      : "shrink-0 font-landing-serif text-[18px] leading-none font-medium text-[var(--harbor-ink)] md:text-[21px]"
                   }
                 >
                   {tab.count}
