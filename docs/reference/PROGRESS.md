@@ -149,3 +149,4 @@
 - 后端依赖治理：`uv.lock` 升级 orjson 3.13.0、setuptools 84.2.1、e2b 2.68.1 / e2b-code-interpreter 2.11.16（移除受漏洞影响的 wcmatch/bracex），修正 lock 中 langchain-openviking 固定约束不一致；`pip-audit` 由 8 项降至仅剩无修复版本的 orjson / Pillow 告警，记录跟踪。
 - 验证：改动后端定向测试 `575 passed, 12 skipped`（含 lark、publishing、loop_detection）；agent guidance `14 passed`；`uv lock --check` 通过；前端 tsc、改动文件 ESLint 与定向 Rstest（导航/i18n/来源/关于页/渠道图标/落地页/Streamdown）全部通过；`pnpm build` exit 0。全量测试因规模过大改用分片定向复跑，未跑完部分见审计报告后续待办。
 - 审计报告：`docs/audit/2026-12-31-full-repo-bug-scan.md`。
+- 部署与线上验收：服务器恢复后按 `--extra browser` 同步后端锁定依赖（orjson 3.13.0 / setuptools 84.2.1）；因 4GB 轻量机运行 `next build` 会触发 OOM 失联，前端改用本地已通过的 `.next` 生产构建产物同步到服务器，`harbor.service` 正常运行，`https://harbor.badhope.top/health` 200，首页标题 `Harbor · 内容港` 200，本地 Gateway 8001 / Next 3000 / Nginx 2026 全部就绪。
