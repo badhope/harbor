@@ -747,11 +747,11 @@ export function PublishingWorkbench() {
               onClick={() => switchTab(tab.id)}
               className={
                 active
-                  ? "flex min-w-0 items-center justify-between gap-1.5 rounded-[18px] bg-[var(--harbor-cta)] px-3 py-3.5 text-left text-[var(--harbor-cta-fg)] shadow-sm"
-                  : "flex min-w-0 items-center justify-between gap-1.5 rounded-[18px] px-3 py-3.5 text-left text-[var(--harbor-ink)] transition-colors hover:bg-[var(--harbor-accent-soft)]"
+                  ? "flex min-w-0 items-center justify-between gap-1 rounded-[18px] bg-[var(--harbor-cta)] px-2.5 py-3.5 text-left text-[var(--harbor-cta-fg)] shadow-sm"
+                  : "flex min-w-0 items-center justify-between gap-1 rounded-[18px] px-2.5 py-3.5 text-left text-[var(--harbor-ink)] transition-colors hover:bg-[var(--harbor-accent-soft)]"
               }
             >
-              <span className="flex min-w-0 items-center gap-2">
+              <span className="flex min-w-0 items-center gap-1.5">
                 <span
                   className={
                     active
@@ -769,8 +769,8 @@ export function PublishingWorkbench() {
                 <span
                   className={
                     active
-                      ? "shrink-0 font-landing-serif text-[18px] leading-none font-medium text-white md:text-[21px]"
-                      : "shrink-0 font-landing-serif text-[18px] leading-none font-medium text-[var(--harbor-ink)] md:text-[21px]"
+                      ? "shrink-0 font-landing-serif text-[17px] leading-none font-medium text-white md:text-[19px]"
+                      : "shrink-0 font-landing-serif text-[17px] leading-none font-medium text-[var(--harbor-ink)] md:text-[19px]"
                   }
                 >
                   {tab.count}
