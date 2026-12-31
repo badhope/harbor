@@ -1,8 +1,9 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, History, Inbox as InboxIcon, LayoutDashboard, Leaf, ListChecks, PenLine, Plug, Plus, SlidersHorizontal } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BarChart3, History, Inbox as InboxIcon, LayoutDashboard, Leaf, ListChecks, Loader2, PenLine, Plug, Plus, SlidersHorizontal } from "lucide-react";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -46,25 +47,83 @@ import type {
 } from "@/core/publishing/types";
 import { triggerScheduledTask } from "@/core/scheduled-tasks/api";
 
-import { PublishingAccountCard } from "./account-card";
-import { PublishingBatchDialog } from "./batch-drafts-dialog";
-import { PublishingCollabDialog } from "./collab-dialog";
 import {
   editorStateFromDraft,
   payloadFromEditorState,
-  PublishingDraftEditor,
   type DraftEditorState,
-} from "./draft-editor";
-import { PublishingInboxPanel } from "./inbox-panel";
-import { PublishingMediaLibraryDialog } from "./media-library-dialog";
-import { PublishingMetaweblogDialog } from "./metaweblog-account-dialog";
-import { PublishingOperationsCenter } from "./operations-center";
-import { PublishingProfileDialog } from "./profile-dialog";
-import { PublishingHistory } from "./publication-history";
-import { PublishingOverview } from "./publishing-overview";
-import { PublishingRemoteDraftsDialog } from "./remote-drafts-dialog";
-import { PublishingTemplateDialog } from "./template-dialog";
-import { PublishingVersionHistoryDialog } from "./version-history-dialog";
+} from "./draft-editor-model";
+
+function TabPanelLoading() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex items-center justify-center gap-2 rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] py-14 text-[15px] text-[var(--harbor-muted-fg)]"
+    >
+      <Loader2 className="size-4 animate-spin" />
+      <span>正在加载…</span>
+    </div>
+  );
+}
+
+const dialogLoading = () => null;
+
+const PublishingAccountCard = dynamic(
+  () => import("./account-card").then((module) => module.PublishingAccountCard),
+  { ssr: false, loading: TabPanelLoading },
+);
+const PublishingBatchDialog = dynamic(
+  () => import("./batch-drafts-dialog").then((module) => module.PublishingBatchDialog),
+  { ssr: false, loading: dialogLoading },
+);
+const PublishingCollabDialog = dynamic(
+  () => import("./collab-dialog").then((module) => module.PublishingCollabDialog),
+  { ssr: false, loading: dialogLoading },
+);
+const PublishingInboxPanel = dynamic(
+  () => import("./inbox-panel").then((module) => module.PublishingInboxPanel),
+  { ssr: false, loading: TabPanelLoading },
+);
+const PublishingMediaLibraryDialog = dynamic(
+  () => import("./media-library-dialog").then((module) => module.PublishingMediaLibraryDialog),
+  { ssr: false, loading: dialogLoading },
+);
+const PublishingMetaweblogDialog = dynamic(
+  () => import("./metaweblog-account-dialog").then((module) => module.PublishingMetaweblogDialog),
+  { ssr: false, loading: dialogLoading },
+);
+const PublishingOperationsCenter = dynamic(
+  () => import("./operations-center").then((module) => module.PublishingOperationsCenter),
+  { ssr: false, loading: TabPanelLoading },
+);
+const PublishingOverview = dynamic(
+  () => import("./publishing-overview").then((module) => module.PublishingOverview),
+  { ssr: false, loading: TabPanelLoading },
+);
+const PublishingProfileDialog = dynamic(
+  () => import("./profile-dialog").then((module) => module.PublishingProfileDialog),
+  { ssr: false, loading: dialogLoading },
+);
+const PublishingRemoteDraftsDialog = dynamic(
+  () => import("./remote-drafts-dialog").then((module) => module.PublishingRemoteDraftsDialog),
+  { ssr: false, loading: dialogLoading },
+);
+const PublishingTemplateDialog = dynamic(
+  () => import("./template-dialog").then((module) => module.PublishingTemplateDialog),
+  { ssr: false, loading: dialogLoading },
+);
+const PublishingVersionHistoryDialog = dynamic(
+  () => import("./version-history-dialog").then((module) => module.PublishingVersionHistoryDialog),
+  { ssr: false, loading: dialogLoading },
+);
+const PublishingDraftEditor = dynamic(
+  () => import("./draft-editor").then((module) => module.PublishingDraftEditor),
+  { ssr: false, loading: TabPanelLoading },
+);
+const PublishingHistory = dynamic(
+  () => import("./publication-history").then((module) => module.PublishingHistory),
+  { ssr: false, loading: TabPanelLoading },
+);
 
 export function PublishingWorkbench() {
   const { t } = useI18n();
@@ -125,6 +184,23 @@ export function PublishingWorkbench() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  function handleTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const currentIndex = tabs.findIndex((tab) => tab.id === activeTab);
+    let nextIndex = currentIndex < 0 ? 0 : currentIndex;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % tabs.length;
+    if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = tabs.length - 1;
+    const nextTab = tabs[nextIndex]!;
+    switchTab(nextTab.id);
+    requestAnimationFrame(() => {
+      document.getElementById(`publishing-tab-${nextTab.id}`)?.focus();
+    });
+  }
+
   const platformsQuery = useQuery({
     queryKey: ["publishing", "platforms"],
     queryFn: fetchPublishingPlatforms,
@@ -139,9 +215,14 @@ export function PublishingWorkbench() {
     queryKey: ["publishing", "drafts"],
     queryFn: fetchPublishingDrafts,
   });
-  const publicationsQuery = useQuery({
+  const publicationsQuery = useInfiniteQuery({
     queryKey: ["publishing", "publications"],
-    queryFn: () => fetchPublishingPublications(30),
+    queryFn: ({ pageParam }) => fetchPublishingPublications(30, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) => {
+      const nextOffset = lastPage.offset + lastPage.publications.length;
+      return nextOffset < lastPage.total ? nextOffset : undefined;
+    },
   });
   const assistUsageQuery = useQuery({
     queryKey: ["publishing", "assist-usage"],
@@ -167,7 +248,9 @@ export function PublishingWorkbench() {
         `${draft.title} ${draft.summary} ${(draft.tags ?? []).join(" ")}`.toLowerCase().includes(draftFilter.trim().toLowerCase()),
       )
     : drafts;
-  const publications = publicationsQuery.data ?? [];
+  const publicationPages = publicationsQuery.data?.pages ?? [];
+  const publications = publicationPages.flatMap((page) => page.publications);
+  const publicationsTotal = publicationPages[0]?.total ?? publications.length;
   const latestPublication = selectedId
     ? (publications.find((item) => item.draft_id === selectedId) ?? null)
     : null;
@@ -661,7 +744,7 @@ export function PublishingWorkbench() {
     {
       id: "history" as const,
       label: pt.tabHistory,
-      count: publications.length,
+      count: publicationsTotal,
       icon: <History className="size-5" />,
     },
     {
@@ -734,6 +817,7 @@ export function PublishingWorkbench() {
       <div
         role="tablist"
         aria-label={pt.title}
+        onKeyDown={handleTabKeyDown}
         className="grid grid-cols-2 gap-1.5 rounded-[24px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-2 shadow-[0_18px_44px_-42px_var(--harbor-shadow)] sm:grid-cols-3 lg:grid-cols-6"
       >
         {tabs.map((tab) => {
@@ -741,9 +825,12 @@ export function PublishingWorkbench() {
           return (
             <button
               key={tab.id}
+              id={`publishing-tab-${tab.id}`}
               type="button"
               role="tab"
               aria-selected={active}
+              aria-controls={`publishing-panel-${tab.id}`}
+              tabIndex={active ? 0 : -1}
               onClick={() => switchTab(tab.id)}
               className={
                 active
@@ -781,6 +868,13 @@ export function PublishingWorkbench() {
         })}
       </div>
 
+      <div
+        id={`publishing-panel-${activeTab}`}
+        role="tabpanel"
+        aria-labelledby={`publishing-tab-${activeTab}`}
+        tabIndex={0}
+        className="outline-none"
+      >
       {activeTab === "studio" ? (
         <div className="mx-auto w-full max-w-[1040px] space-y-5">
           <div className="flex flex-col gap-3 rounded-[22px] border border-[var(--harbor-border)] bg-[var(--harbor-panel)] p-4 shadow-[0_20px_50px_-46px_var(--harbor-shadow)] sm:flex-row sm:items-center">
@@ -913,11 +1007,15 @@ export function PublishingWorkbench() {
       {activeTab === "history" ? (
         <PublishingHistory
           publications={publications}
+          total={publicationsTotal}
           loading={publicationsQuery.isLoading}
+          loadingMore={publicationsQuery.isFetchingNextPage}
+          hasMore={Boolean(publicationsQuery.hasNextPage)}
           verifyingId={verifyingId}
           onVerify={(id) => void handleVerify(id)}
           onOpenDraft={(draftId) => void handleOpenDraftById(draftId)}
           onRetry={(record) => setRetryTarget(record)}
+          onLoadMore={() => void publicationsQuery.fetchNextPage()}
         />
       ) : null}
 
@@ -949,6 +1047,8 @@ export function PublishingWorkbench() {
           assistUsageLoading={assistUsageQuery.isLoading}
         />
       ) : null}
+
+      </div>
 
       <Dialog open={Boolean(retryTarget)} onOpenChange={(open) => { if (!open && !retryingPublication) setRetryTarget(null); }}>
         <DialogContent className="max-w-md rounded-[24px] p-6">
@@ -985,7 +1085,7 @@ export function PublishingWorkbench() {
         </DialogContent>
       </Dialog>
 
-      <PublishingCollabDialog
+      {collabOpen ? <PublishingCollabDialog
         open={collabOpen}
         onOpenChange={setCollabOpen}
         draftId={form?.id ?? null}
@@ -995,33 +1095,33 @@ export function PublishingWorkbench() {
           toast.success(pt.collabTitleApplied);
         }}
         onOpenDraft={(draftId) => void handleOpenDraftById(draftId)}
-      />
+      /> : null}
 
-      <PublishingTemplateDialog
+      {templateOpen ? <PublishingTemplateDialog
         open={templateOpen}
         onOpenChange={setTemplateOpen}
         currentDraft={form ? payloadFromEditorState(form) : null}
         platforms={platformsQuery.data ?? []}
         onApply={handleApplyTemplate}
-      />
+      /> : null}
 
-      <PublishingVersionHistoryDialog
+      {historyOpen ? <PublishingVersionHistoryDialog
         draftId={form?.id ?? null}
         open={historyOpen}
         currentRevision={form?.revision}
         restoring={restoringVersion}
         onOpenChange={setHistoryOpen}
         onRestore={(revision) => void handleRestoreVersion(revision)}
-      />
+      /> : null}
 
-      <PublishingMediaLibraryDialog
+      {mediaOpen ? <PublishingMediaLibraryDialog
         open={mediaOpen}
         onOpenChange={setMediaOpen}
         onUseCover={handleUseCover}
         onInsertBody={handleInsertBody}
-      />
+      /> : null}
 
-      <PublishingMetaweblogDialog
+      {credentialPlatform ? <PublishingMetaweblogDialog
         open={Boolean(credentialPlatform)}
         account={accountsQuery.data?.find(
           (item) => item.platform === "metaweblog",
@@ -1030,22 +1130,22 @@ export function PublishingWorkbench() {
           if (!open) setCredentialPlatform(null);
         }}
         onSaved={handleCredentialSaved}
-      />
+      /> : null}
 
-      <PublishingProfileDialog
+      {profileOpen ? <PublishingProfileDialog
         open={profileOpen}
         onOpenChange={setProfileOpen}
-      />
+      /> : null}
 
-      <PublishingRemoteDraftsDialog
+      {remotePlatform ? <PublishingRemoteDraftsDialog
         open={Boolean(remotePlatform)}
         platform={remotePlatform}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) setRemotePlatform(null);
         }}
-      />
+      /> : null}
 
-      <PublishingBatchDialog
+      {batchOpen ? <PublishingBatchDialog
         open={batchOpen}
         drafts={drafts}
         onOpenChange={setBatchOpen}
@@ -1053,7 +1153,7 @@ export function PublishingWorkbench() {
           void queryClient.invalidateQueries({ queryKey: ["publishing", "drafts"] });
           void queryClient.invalidateQueries({ queryKey: ["publishing", "publications"] });
         }}
-      />
+      /> : null}
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent className="rounded-[24px] p-6">

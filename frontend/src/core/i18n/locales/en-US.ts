@@ -3564,9 +3564,13 @@ export const enUS: Translations = {
     inSiteCandidate: "Homepage candidate (posts only)",
     inSiteHome: "Featured on site home (posts only)",
     publicationRecords: "Publication history",
+    publicationHistoryDescription:
+      "Review each publish result, verification state, and failure reason in order. The timeline keeps all records for this account.",
     noPublicationsTitle: "No publications yet",
     noPublicationsDescription:
       "Published drafts keep their platform link, verification result, and failure reason here.",
+    loadMorePublications: "Load older publications",
+    loadingMorePublications: "Loading older records…",
     statusVerified: "Published and verified",
     statusPublished: "Published (not verified)",
     statusDraft: "Platform draft (not public)",

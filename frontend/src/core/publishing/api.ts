@@ -26,6 +26,7 @@ import type {
   PublishingMedia,
   PublishingPreflight,
   PublishingPlatform,
+  PublishingPublicationPage,
   PublishingReview,
   PublishingOperations,
   PublishingProfile,
@@ -164,17 +165,27 @@ export async function publishPublishingDraft(
 
 export async function fetchPublishingPublications(
   limit = 30,
-): Promise<Publication[]> {
+  offset = 0,
+): Promise<PublishingPublicationPage> {
   const response = await fetch(
     publishingUrl(
-      `/publications?${new URLSearchParams({ limit: String(limit) })}`,
+      `/publications?${new URLSearchParams({
+        limit: String(limit),
+        offset: String(offset),
+      })}`,
     ),
   );
-  const data = await parseOrThrow<{ publications: Publication[] }>(
+  const data = await parseOrThrow<Partial<PublishingPublicationPage>>(
     response,
     "加载发布记录失败",
   );
-  return data.publications;
+  const publications = data.publications ?? [];
+  return {
+    publications,
+    total: typeof data.total === "number" ? data.total : publications.length,
+    limit: typeof data.limit === "number" ? data.limit : limit,
+    offset: typeof data.offset === "number" ? data.offset : offset,
+  };
 }
 
 export async function verifyPublishingPublication(

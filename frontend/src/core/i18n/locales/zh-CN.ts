@@ -3363,9 +3363,13 @@ export const zhCN: Translations = {
     inSiteCandidate: "投稿首页候选区（仅随笔）",
     inSiteHome: "投稿原创精品（仅随笔）",
     publicationRecords: "发布记录",
+    publicationHistoryDescription:
+      "按时间查看每次发布的结果、复检状态与失败原因，时间线会保留当前账号的全部记录。",
     noPublicationsTitle: "还没有发布记录",
     noPublicationsDescription:
       "发布一篇稿件后，这里会保留平台链接、复检结果和失败原因。",
+    loadMorePublications: "加载更早的发布记录",
+    loadingMorePublications: "正在加载更早的记录…",
     statusVerified: "已发布并复检通过",
     statusPublished: "已发布（未复检）",
     statusDraft: "平台草稿（未公开）",

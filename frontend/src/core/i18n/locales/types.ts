@@ -3010,8 +3010,11 @@ export interface Translations {
     inSiteCandidate: string;
     inSiteHome: string;
     publicationRecords: string;
+    publicationHistoryDescription: string;
     noPublicationsTitle: string;
     noPublicationsDescription: string;
+    loadMorePublications: string;
+    loadingMorePublications: string;
     statusVerified: string;
     statusPublished: string;
     statusDraft: string;

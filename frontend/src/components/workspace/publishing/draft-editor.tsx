@@ -13,6 +13,7 @@ import {
   Sprout,
   Trash2,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -32,11 +33,15 @@ import type {
   PublishingPreflight,
 } from "@/core/publishing/types";
 
-import { PublishingAiWritingDialog } from "./ai-writing-dialog";
 import { Field, INPUT_CLASS, SELECT_CLASS, ToggleRow } from "./draft-editor-fields";
 import { splitList, toLocalDateTimeInput, type DraftEditorState } from "./draft-editor-model";
 import { PublishingPlatformSettings as PublishingPlatformSettingsPanel } from "./draft-platform-settings";
-import { PublishingFlow } from "./publishing-overview";
+import { PublishingFlow } from "./publishing-flow";
+
+const PublishingAiWritingDialog = dynamic(
+  () => import("./ai-writing-dialog").then((module) => module.PublishingAiWritingDialog),
+  { ssr: false, loading: () => null },
+);
 
 export type { DraftEditorState } from "./draft-editor-model";
 export { editorStateFromDraft, payloadFromEditorState } from "./draft-editor-model";
@@ -1003,7 +1008,7 @@ export function PublishingDraftEditor({
         </div>
       ) : null}
 
-      <PublishingAiWritingDialog
+      {aiOpen ? <PublishingAiWritingDialog
         open={aiOpen}
         onOpenChange={setAiOpen}
         platform={state.platform}
@@ -1021,7 +1026,7 @@ export function PublishingDraftEditor({
           if (patch.tags !== undefined) next.tagsText = patch.tags.join(", ");
           if (Object.keys(next).length > 0) onChange(next);
         }}
-      />
+      /> : null}
     </section>
   );
 }

@@ -167,6 +167,13 @@ export interface Publication {
   verified_at: string | null;
 }
 
+export interface PublishingPublicationPage {
+  publications: Publication[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export const EMPTY_DRAFT_FIELDS: PublishingDraftFields = {
   platform: "cnblogs",
   title: "",

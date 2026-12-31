@@ -64,18 +64,26 @@ function statusTone(status: PublicationStatus): {
 
 export function PublishingHistory({
   publications,
+  total,
   loading,
+  loadingMore,
+  hasMore,
   verifyingId,
   onVerify,
   onOpenDraft,
   onRetry,
+  onLoadMore,
 }: {
   publications: Publication[];
+  total: number;
   loading: boolean;
+  loadingMore?: boolean;
+  hasMore?: boolean;
   verifyingId: string | null;
   onVerify: (publicationId: string) => void;
   onOpenDraft?: (draftId: string) => void;
   onRetry?: (record: Publication) => void;
+  onLoadMore?: () => void;
 }) {
   const { t } = useI18n();
   const pt = t.publishing;
@@ -89,13 +97,15 @@ export function PublishingHistory({
           </h2>
           {publications.length > 0 ? (
             <p className="mt-1.5 text-[14px] leading-6 text-[var(--harbor-muted-fg)]">
-              {pt.noPublicationsDescription}
+              {pt.publicationHistoryDescription}
             </p>
           ) : null}
         </div>
-        {publications.length > 0 ? (
+        {total > 0 ? (
           <span className="rounded-full bg-[var(--harbor-accent-soft)] px-3 py-1.5 text-[13px] font-medium text-[var(--harbor-accent-strong)]">
-            {publications.length}
+            {publications.length < total
+              ? `${publications.length} / ${total}`
+              : total}
           </span>
         ) : null}
       </div>
@@ -258,6 +268,19 @@ export function PublishingHistory({
           })}
         </div>
       )}
+      {!loading && hasMore && onLoadMore ? (
+        <div className="mt-6 flex justify-center">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onLoadMore}
+            disabled={loadingMore}
+          >
+            {loadingMore ? pt.loadingMorePublications : pt.loadMorePublications}
+          </Button>
+        </div>
+      ) : null}
     </section>
   );
 }
