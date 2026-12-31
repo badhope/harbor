@@ -100,3 +100,19 @@
 - 线上真实接口：`GET /api/publishing/platforms` 四平台数据与 `capability_map`/`tool_groups` 正常；`GET /api/publishing/accounts` 三可用平台 `ok/stable`、MetaWeblog `needs_login`；工单/草稿列表等只读接口无回归；真实浏览器打开写稿台与运营复盘页确认平台设置面板、批量弹窗入口、运营卡片渲染正常且无横向溢出。
 - 浏览器复验发现工作台六页签在 1920 宽、侧栏展开时文字被截断；提交 `2fd7fbfb7` 与 `a648f2282` 两种尺寸收紧图标/间距/字号后三端推送并重新构建部署，刷新线上页面确认六个页签完整显示，截图 `screenshots/harbor-publishing-workbench-tabs-2026-12-31.png`；`git status` 复核发现拆包后旧 `backend/app/gateway/routers/publishing.py` 删除未入库，补提交 `a5beefb59` 移除（2722 行）并同步线上。
 
+
+
+## 第五波性能与分页优化（2026-12-31）
+
+| 编号 | 状态 | 处理与证据 |
+| --- | --- | --- |
+| C1 | 已关闭 | 发布记录接口与存储层支持 `offset/total`，前端发布记录无限分页与“加载更早的发布记录”，页签计数取真实总数并修正副标题文案；`test_publishing_router.py` 新增 35 条记录分页/越界/隔离/非法参数测试；线上 `total=26`，offset 0/10/20/30 切片 10/10/6/0。 |
+| C2 | 已关闭 | 拆出 `publishing-flow.tsx`；稿编辑器/账号卡/历史/收件箱/运营/概览/AI 弹窗/全部业务弹窗改为 `next/dynamic` 懒加载；发布页初始块 1771.5 KB → 1602.5 KB（-169 KB，约 -9.5%）；线上浏览器 chunk 数 35→36（平台账号）→37（发布记录）→38（批量弹窗）按需递增。 |
+| C3 | 已关闭 | `_PUBLISH_LOCKS` 改为 `WeakValueDictionary`，新增释放测试；发布域测试 `135 passed`。 |
+| C4 | 已关闭 | 媒体列表三次排序合并为一次；运营 `system_status` 改用全量发布记录统计（线上 `publications_total=26`）。 |
+| C5 | 已关闭 | 四个 `gap.md` 的旧“待做/未做”统一改为已收口/已完成；指南与参考文档补充第五波记录。 |
+
+### 线上验收
+
+- 提交 `9d6c0eb2c`、`ae75a57a3` 已三端推送并部署到 `1.15.52.23:/opt/harbor`，服务器 `pnpm build` exit 0，重启后 `/health` 200。
+- 浏览器：键盘右方向键从写稿台切到平台账号（焦点与面板同步），继续切到发布记录正常加载；`tabpanel` 的 `aria-labelledby` 与页签 `aria-controls` 对应；批量操作弹窗打开正常。截图 `screenshots/harbor-publishing-history-2026-12-31.png`。

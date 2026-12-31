@@ -13,18 +13,18 @@
   - 测试：`tests/test_publishing_content_policy.py`、发布域回归 66 passed。
 - **状态**：已做完（2026-12-30）。
 
-## P1（部分完成）
+## P1（已完成）
 
 1. **统一正文图片上传接口**（已完成）：`upload_content_image` 契约、通用管道、MetaWeblog `newMediaObject`、CSDN 签名直传、掘金 ImageX（AWS4 签名）真实上传与失败回退均已落地；正文仅上传本地图片，远程非平台链接保留原链。
 2. **适配器可选能力契约**（已完成基础版）：`PlatformAdapter` 增加 `get_drafts / update_post / delete_post / upload_content_image` 默认抛 `PlatformError`；`catalog_entry` 返回 `capability_map`，调用方按能力位判断。
 3. **API 快速草稿路径**（已完成）：`csdn_fast_draft` 默认关闭，打开后草稿模式优先走签名 `saveArticle`，失败自动回退编辑器；写稿台已有开关。
 4. **平台预处理差异补充**（已完成）：表格转文本开关、列表规范化、外链剥离开关、懒加载/`data-src` 图片修复。
 
-## P2（待做）
+## P2（已收口）
 
-- 多平台同一 `Article` 领域模型（标题/摘要/正文/图片/平台覆盖项）与 Harbor 多草稿分发矩阵统一映射。
-- 适配器能力目录展示到写稿台（提示该平台不支持 HTML/外链等）。
-- 文章草稿与发布状态的跨平台批量操作（仍保留独立预检与幂等保护）。
+- 已落地：多平台同一 `Article` 领域模型（标题/摘要/正文/图片/平台覆盖项）与 Harbor 多草稿分发矩阵统一映射。
+- 已落地：适配器能力目录展示到写稿台（提示该平台不支持 HTML/外链等）。
+- 已落地：文章草稿与发布状态的跨平台批量操作（保留独立预检与幂等保护）。
 
 ## 第六轮收口（2026-12-30）
 

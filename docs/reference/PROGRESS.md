@@ -130,3 +130,13 @@
 - 验证：发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py` → `133 passed`；`ruff check` 通过；前端 `tsc --noEmit`、改动文件 ESLint、`pnpm build` 通过。
 - 提交与部署：`be1b72802 refactor(publishing): split API router, editor and operations modules` 已推送三端并部署；文档提交 `8c8d6d422`；线上真实浏览器验收发现桌面侧栏展开时六页签文字被截断（如“平台账号 3/4”），先后提交 `2fd7fbfb7 fix(publishing): keep workbench tab labels readable at desktop width` 与 `a648f2282 fix(publishing): tighten workbench tab spacing for full labels`，三端推送并重新构建部署；`/health` 200，刷新线上页面确认六页签完整显示（写稿台 33 / 平台账号 3/4 / 发布记录 26 / 互动收件箱 / 运营复盘 / 概览），截图 `screenshots/harbor-publishing-workbench-tabs-2026-12-31.png`；另提交 `a5beefb59 chore(publishing): remove superseded monolithic router file` 删除仓库中残留的旧单文件（线上已确认移除并重启 `/health` 200）。
 
+
+
+## 第九轮性能、分页与无障碍优化（2026-12-31）
+
+- 发布记录分页：`store.py` 新增 `list_publications_page` / `list_all_publications`；`GET /api/publishing/publications` 增加 `offset` 并返回 `total/limit/offset`；前端改用 `useInfiniteQuery`，发布记录页显示加载进度与真实总数，有更多历史时显示“加载更早的发布记录”；修正该页误用空状态文案的问题；页签计数使用总数；运营系统状态改用全量统计。
+- 首屏性能：拆出 `publishing-flow.tsx`；工作台的稿编辑器、账号卡、发布记录、互动收件箱、运营复盘、概览、AI 写作弹窗、业务弹窗全部改为 `next/dynamic` 按需加载，仅激活/打开时挂载；补加载骨架与页签无障碍（`tabpanel`/`aria-controls`/roving tabindex/方向键与 Home/End）。
+- 资源清理：`_PUBLISH_LOCKS` 改为 `WeakValueDictionary` 避免长驻进程泄漏锁对象；媒体库排序去重为一次排序；四个参考项目 `gap.md` 陈旧“待做/未做”表述全部改为真实收口状态。
+- 测试与构建：后端 `ruff check` 通过，发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py -q` → **135 passed**；前端 `tsc --noEmit`、改动文件 ESLint、`pnpm build` 通过；发布页初始块 1771.5 KB → 1602.5 KB（-169 KB，约 -9.5%），生成 25 个异步入口。
+- 提交与部署：`9d6c0eb2c feat(publishing): paginate publication history and release publish locks`、`ae75a57a3 perf(publishing): lazy-load workbench panels and add history pagination UI` 已推送 GitHub / Gitee / GitCode 三端；服务器拉取、`pnpm build` exit 0、`systemctl restart harbor` 后 `/health` 200。
+- 线上验收：`GET /publications?limit=10&offset=0/10/20/30` 返回 `total=26`、切片 10/10/6/0；运营 `system_status.publications_total=26`；真实浏览器确认页签键盘切换、`aria-controls`/`tabpanel` 关联、懒加载 chunk 数 35→36→37→38、批量弹窗打开与发布记录页文案/总数正常。截图 `screenshots/harbor-publishing-history-2026-12-31.png`。

@@ -13,18 +13,18 @@
   - 测试：`tests/test_publishing_error_kinds.py`，发布域回归 66 passed。
 - **状态**：已做完（2026-12-30）。
 
-## P1（部分完成）
+## P1（已完成）
 
 1. **发布记录展示错误类型与建议**（已完成）：前端 `publication-history.tsx` 显示错误类型标签与处置建议，`collab-dialog.tsx` 分发列表显示错误分类提示；中英文 i18n 已补。
 2. **发布状态机显式化**（已完成基础版）：新增 `status_machine.publication_stage`，发布记录返回 `status_stage`（draft / published / verified / reviewing / failed，未知 post_id 失败归 reviewing），保留原状态字段兼容。
 3. **错误历史**（已完成记录层+运营聚合）：发布记录 `error_history`；前端展示历史失败次数；运营接口 `error_stats` 聚合失败类型并在运营页展示。
 4. **结果未知确认流**（已完成单稿入口+批量+daily）：单稿未带 `force=true` 409；批量自动跳过；`daily` 当天存在待复检/未知 post_id 结果时跳过自动重发。
 
-## P2（待做）
+## P2（已收口）
 
-- 按平台并发限制/速率感知的发布队列（参考 Postiz 的 provider 级并发与 rate-limit release，但保持轻量）。
-- 发布后 24h/72h 自动流量回访和标题候选评分。
-- 审批/协作流程与发布批次状态联动（现有协作审核与分发矩阵可继续整合）。
+- 已落地：按平台并发限制与速率感知的发布队列（文件锁共享槽位 + 持久化失败退避）。
+- 已落地：发布后 24h/72h 自动流量回访和标题候选评分。
+- 已落地：审批/协作流程与发布批次状态联动（单稿、分发、批量与 daily 自动发布均接入审核阻断）。
 
 ## 已落地（第二轮 P1，2026-12-30）
 

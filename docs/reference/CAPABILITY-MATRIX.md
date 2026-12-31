@@ -25,3 +25,10 @@
 - 文档：README 与 `docs/guide/publishing.md` 已更新为当前六页签与收口能力；详见 `AUDIT.md`「第四波代码治理审计」与 `PROGRESS.md` 第八轮。
 - 线上：代码提交 `be1b72802` 部署后 `/health` 200，平台目录、账号健康、发布相关只读接口与真实浏览器页面验收无回归；页签截断修复 `2fd7fbfb7` + `a648f2282` 重新部署后 `health` 200，线上浏览器确认六个页签完整显示。
 
+
+
+## 本轮验证记录（第五波性能与分页，2026-12-31）
+
+- 后端：发布记录接口支持 `offset/total`，存储层新增分页与全量读取函数；发布互斥锁改弱引用自动回收；媒体排序去重。`pytest tests/test_publishing_*.py tests/test_netease_music.py` → 135 passed，`ruff check` 通过。
+- 前端：`tsc --noEmit`、改动文件 ESLint、`pnpm build` 通过；发布页初始块 1771.5 KB → 1602.5 KB（-169 KB，约 -9.5%），25 个异步入口按需加载。
+- 线上：代码提交 `9d6c0eb2c`、`ae75a57a3` 部署后 `/health` 200；发布记录分页真实接口与运营总数通过；真实浏览器验证懒加载、键盘页签切换、发布记录文案/总数与批量弹窗。详见 `docs/audit/2026-12-31-performance-pagination.md`。

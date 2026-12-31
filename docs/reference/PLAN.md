@@ -69,3 +69,12 @@
 - [x] 旧代码复核：全仓扫描发布域未被引用模块与候选未引用函数，候选均有真实调用点（含同文件调用/测试调用），未删除仍被使用的代码；无未引用发布模块。
 - [x] 验证：发布域 `pytest tests/test_publishing_*.py tests/test_netease_music.py` → `133 passed`；`ruff check` 通过；前端 `tsc --noEmit`、改动文件 ESLint、`pnpm build` 通过；代码提交 `be1b72802`、`2fd7fbfb7`、`a648f2282`、`a5beefb59`（提交删除被拆包取代的 2722 行旧 `publishing.py` 并确认线上已移除；线上浏览器验收发现并修复工作台六页签在桌面侧栏展开时文字截断，收紧图标/间距/字号）。
 
+
+
+## 性能、分页与无障碍优化（2026-12-31 第五波）
+
+- [x] 发布记录接口增加 `offset` 与 `total/limit/offset` 响应字段，存储层提供 `list_publications_page` 与 `list_all_publications`；前端发布记录页改为无限分页、显示已加载/总数并提供“加载更早的发布记录”，页签计数使用真实总数；运营系统状态不再按 500 条截断。
+- [x] 工作台首屏性能：`publishing-overview.tsx` 拆出 `publishing-flow.tsx`；稿编辑器、账号卡、发布记录、互动收件箱、运营复盘、概览、AI 写作弹窗与全部业务弹窗改为 `next/dynamic` 按需懒加载，仅激活页签/打开弹窗时挂载。
+- [x] 页签无障碍：补齐 `role=tabpanel`、`aria-controls`、`aria-labelledby`、roving `tabIndex` 与方向键/Home/End 切换。
+- [x] 资源与旧逻辑清理：发布互斥锁改为弱引用字典自动回收；媒体库三连排序合并为一次排序；四个参考项目 `gap.md` 的陈旧“待做/未做”表述改为真实收口状态。
+- [x] 验证：后端 `135 passed`、`ruff check` 通过；前端 `tsc --noEmit`、改动文件 ESLint、`pnpm build` 通过；发布页初始块 1771.5 KB → 1602.5 KB（-169 KB，约 -9.5%），线上 API/浏览器真实复验通过。详见 `docs/audit/2026-12-31-performance-pagination.md`。
