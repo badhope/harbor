@@ -9,11 +9,13 @@ use Scheduled tasks, and browser work still uses the browser tools.
 ## Page layout and visual flow
 
 The page header keeps one line of description and two actions (publishing
-profile and new draft). The main workbench has four tabs — **Studio**,
-**Platform accounts**, **Publication history**, and **Overview** — each with a
-short label and count only. The overview tab holds the draft split, recent
-activity, read-back verification rate, and platform readiness visuals so the
-writing surface stays uncluttered.
+profile and new draft). The main workbench has six tabs — **Studio**,
+**Platform accounts**, **Publication history**, **Inbox**, **Operations**, and
+**Overview** — each with a short label and count only. The overview tab holds
+the draft split, recent activity, read-back verification rate, and platform
+readiness visuals; Operations adds traffic review, automation runs, scheduled
+tasks, resource packs, calendar, error statistics and report export; Inbox
+lists synced engagement items for manual follow-up.
 
 Studio is a single column: choose the current draft from the selector, then
 edit in three steps (**Write**, **Publishing settings**, **Check & publish**).
@@ -404,3 +406,11 @@ account no longer repeatedly triggers CSDN risk-control captcha.
 - 平台显示名从 `registry.PLATFORM_LABELS` 读取；账号/品牌从 `identity.py` 读取，可配置 `HARBOR_PUBLISHING_AUTHOR`、`HARBOR_PUBLISHING_CNBLOGS_ALIAS`、`HARBOR_PUBLISHING_CSDN_USERNAME`。
 - 用户可配置的 http(s) 地址必须过 `net_guard.validate_outbound_url`（内网放行开关 `HARBOR_PUBLISHING_ALLOW_PRIVATE_ENDPOINTS=1`）。
 - 同一稿件同一修订版本重复发布会返回 409，确认重发传 `force=true`。
+
+## 收口能力（2026-12-31）
+
+- **批量操作**：写稿台的「批量操作」弹窗支持多选稿件，批量预检、批量发布、批量删除，逐条显示结果；后端 `POST /api/publishing/drafts/batch` 会合并内容画像的 errors/warnings，并在发布前阻断画像错误。
+- **远端草稿管理**：博客园、CSDN、掘金、MetaWeblog 均支持 `get_drafts/update_post/delete_post`。在平台账号卡片点击「远端草稿」可查看、更新标题、删除平台上的草稿；对应接口为 `GET/POST/DELETE /api/publishing/accounts/{platform_id}/remote-drafts...`。
+- **页面结构健康**：账号检查会把平台页面结构签名写入 `publishing/structure_baselines/<platform>.json`，结构变化时账号卡显示告警并阻止误判为正常，可人工确认新基线（`POST /api/publishing/accounts/{platform_id}/structure/confirm`）。
+- **命令行与智能体工具**：`python -m app.publishing.cli platforms` 查看平台能力与工具组，`platform <id> account|options|preflight|publish|verify|remote-list|remote-update|remote-delete` 执行对应操作（变更命令需 `--confirm`）；`publishing_platform` 只读工具可在对话中查询平台能力目录。
+- **代码结构**：后端发布路由已按域拆为 `app/gateway/routers/publishing/` 包（`schemas/common/platforms/assist/operations/distribution/templates/drafts/media/publications`），日常发布主题数据拆为 `app/publishing/daily_topics.py`；前端稿编辑器拆出 `draft-editor-model.ts`、`draft-editor-fields.tsx`、`draft-platform-settings.tsx`，运营中心拆出 `operations-cards.tsx`。
