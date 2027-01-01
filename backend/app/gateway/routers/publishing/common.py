@@ -14,7 +14,7 @@ from fastapi import BackgroundTasks, HTTPException
 from PIL import Image, UnidentifiedImageError
 
 from app.gateway.persistent_writes import run_drained_write
-from app.publishing import account_state, collab, publish_queue, registry, structure_health
+from app.publishing import account_state, collab, publish_outcomes, registry, structure_health
 from app.publishing import results as publish_results
 from app.publishing.adapters import browser_support
 from app.publishing.adapters.base import PlatformError
@@ -272,22 +272,7 @@ async def _persist_publish_result(
         await asyncio.to_thread(publish_results.write_result_snapshot, _user_id(), saved)
     except Exception:  # noqa: BLE001 - snapshot is an auxiliary audit artifact
         logger.warning("Could not write publication result snapshot", exc_info=True)
-    try:
-        if saved.get("error_kind") == "rate_limit":
-            await asyncio.to_thread(
-                account_state.record_rate_limit,
-                _user_id(),
-                adapter.id,
-                reason=str(saved.get("error") or "平台触发限流")[:200],
-            )
-            publish_queue.record_failure(adapter.id)
-        elif saved.get("error_kind") == "transient" and saved.get("status") in {"failed", "verification_failed"}:
-            publish_queue.record_failure(adapter.id)
-        elif saved.get("status") in {"verified", "published"}:
-            await asyncio.to_thread(account_state.clear_pause, _user_id(), adapter.id)
-            publish_queue.clear_failures(adapter.id)
-    except Exception:  # noqa: BLE001
-        logger.warning("Could not update account rate-limit state", exc_info=True)
+    await asyncio.to_thread(publish_outcomes.apply_publish_outcome, _user_id(), adapter.id, saved)
     event = "publish_verified" if saved.get("status") == "verified" else "publish_failed" if saved.get("status") in {"failed", "verification_failed"} else "publish_completed"
     if background_tasks is not None:
         background_tasks.add_task(

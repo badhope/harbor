@@ -49,3 +49,20 @@
 
 - 提交 `92051ccb8` 已推送 GitHub / Gitee / GitCode 三端 main。
 - 服务器 `/opt/harbor` 拉取到 `92051cc`，`harbor.service` 重启后 `active`，Gateway 日志 `Application startup complete` 无异常；`https://harbor.badhope.top/health` 返回 200 `{"status":"healthy","service":"harbor-gateway"}`，首页 200 且标题为 `Harbor · 内容港`。
+
+## 五、第二轮深查：每日自动发布并发与发布治理（2027-01-01）
+
+### 1. 自动发布槽位可被并发重复执行
+
+- `publishing/daily.py` 的 `_STATE_LOCK` 只保护单次 JSON 读写，`_run_slot` 的“检查当日完成状态 → 选题 → 生成文章 → 创建草稿 → 发布”之间没有整槽互斥。调度器或手动触发与定时任务并发执行时，两边都可能看到未完成状态并各自生成、发布一篇。
+- 修复：为每个 `(user_id, platform, kind)` 增加跨进程槽位文件锁（POSIX `fcntl.flock`，文件固定在校验过为普通文件的 `automation/locks/*.lock`；Windows 回退进程内锁），`_run_slot` 在锁内执行完整流程；`to_thread` 获取与释放，避免阻塞事件循环。
+
+### 2. 自动发布绕过账号暂停、失败退避与平台并发槽
+
+- 自动发布只检查当日状态，不检查 `account_state` 的限流暂停与 `publish_queue` 的失败退避；生成前和发布前均未阻断，也不使用平台并发信号量。
+- 修复：生成前与发布前都检查 `_publish_block_reason`；发布包进 `publish_queue.platform_publish_slot(platform)`；新增 `publishing/publish_outcomes.py` 统一把发布结果映射为账号限流暂停、平台失败退避与成功清理，`common.py` 单稿/批量/分发发布与 `daily.py` 自动发布共用。
+
+### 3. 验证
+
+- 新增 `tests/test_publishing_daily.py` 用例：限流暂停跳过且不生成、失败退避跳过、并发两次自动发布只生成并发布一次（另一条 skip）、限流失败后账号暂停与退避生效。
+- 定向：`pytest -q tests/test_publishing_daily.py` → **18 passed**；发布域全量 `pytest -q tests/test_publishing_*.py` → **142 passed**；改动文件 `ruff check`、`py_compile`、`git diff --check` 通过。

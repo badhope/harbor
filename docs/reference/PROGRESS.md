@@ -158,3 +158,9 @@
 - 事件循环优化：运营汇总的暂停账号统计改为线程池批量读取；Article 投影并发读取分发子稿；平台结构确认写入改走 `to_thread`；失败退避查询统一走 `to_thread`。
 - 验证：新增定向测试 `7 passed`；发布域全量 `pytest -q tests/test_publishing_*.py` → **138 passed**；改动文件 `ruff check`、`py_compile`、`git diff --check` 通过。审计报告 `docs/audit/2027-01-01-deep-audit.md`。
 - 提交与部署：`92051ccb8 fix(publishing): close publish races and harden outbound image fetches` 已推送 GitHub / Gitee / GitCode 三端；服务器拉取到 `92051cc` 并重启 `harbor.service`，日志无异常，`https://harbor.badhope.top/health` 200、首页标题 `Harbor · 内容港` 200。
+
+## 第十二轮 每日自动发布并发与治理（2027-01-01）
+
+- 自动发布槽位增加跨进程文件锁，覆盖“检查状态→生成→预检→发布→落库”整段，避免调度器/手动触发并发重复发布。
+- 自动发布接入账号限流暂停、平台失败退避检查及 `platform_publish_slot`；新增 `publishing/publish_outcomes.py`，单稿/批量/分发发布与自动发布共用同一套发布结果状态更新。
+- 新增 4 个回归测试（暂停跳过、退避跳过、并发串行化、限流失败更新状态）；`tests/test_publishing_daily.py` **18 passed**，发布域全量 **142 passed**；`ruff check`、`py_compile`、`git diff --check` 通过。详见 `docs/audit/2027-01-01-deep-audit.md` 第五节。

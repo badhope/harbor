@@ -10,15 +10,19 @@ the platform adapter preflight, publishes once and records the result.
 from __future__ import annotations
 
 import asyncio
+import errno
 import logging
+import os
 import re
+import stat
 import threading
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from . import analytics, assist, automation_images, automation_style, collab, identity, revisit
+from . import account_state, analytics, assist, automation_images, automation_style, collab, identity, publish_outcomes, publish_queue, revisit
 from . import profile as publishing_profile
 from . import results as publish_results
 from .adapters.base import PlatformError
@@ -37,14 +41,77 @@ from .registry import get_adapter
 from .status_machine import append_error_history
 from .store import create_draft, create_publication, list_publications, publishing_user_root, update_publication
 
+try:  # POSIX (production Linux); Windows falls back to an in-process lock.
+    import fcntl
+except ImportError:  # pragma: no cover
+    fcntl = None  # type: ignore[assignment]
+
 logger = logging.getLogger(__name__)
 
 _CST = ZoneInfo("Asia/Shanghai")
 _STATE_LOCK = threading.RLock()
+_LOCAL_SLOT_LOCKS: dict[str, threading.Lock] = {}
+_LOCAL_SLOT_LOCKS_GUARD = threading.Lock()
 
 
 class DailyPublishError(RuntimeError):
     """Raised when a daily slot cannot produce or publish a qualifying article."""
+
+
+def _slot_lock_path(user_id: str, platform: str, kind: str) -> Path:
+    def clean(value: str) -> str:
+        return "".join(ch for ch in value.lower() if ch.isalnum() or ch in {"_", "-"}) or "unknown"
+
+    return publishing_user_root(user_id) / "automation" / "locks" / f"{clean(platform)}-{clean(kind)}.lock"
+
+
+def _acquire_slot_lock(path: Path) -> tuple[str, Any]:
+    if fcntl is not None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise OSError(errno.EINVAL, "Daily slot lock must be a regular file", path)
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        except BaseException:
+            os.close(fd)
+            raise
+        return ("fd", fd)
+    key = str(path)
+    with _LOCAL_SLOT_LOCKS_GUARD:
+        lock = _LOCAL_SLOT_LOCKS.setdefault(key, threading.Lock())
+    lock.acquire()
+    return ("local", lock)
+
+
+def _release_slot_lock(handle: tuple[str, Any]) -> None:
+    kind, value = handle
+    if kind == "fd":
+        try:
+            fcntl.flock(value, fcntl.LOCK_UN)
+        finally:
+            os.close(value)
+    else:
+        value.release()
+
+
+@asynccontextmanager
+async def _slot_run_lock(user_id: str, platform: str, kind: str):
+    handle = await asyncio.to_thread(_acquire_slot_lock, _slot_lock_path(user_id, platform, kind))
+    try:
+        yield
+    finally:
+        await asyncio.to_thread(_release_slot_lock, handle)
+
+
+def _publish_block_reason(user_id: str, platform: str) -> str | None:
+    pause = account_state.get_account_state(user_id, platform)
+    if pause.get("paused"):
+        return f"平台限流暂停中，暂停至 {pause.get('paused_until')}"
+    wait_seconds = publish_queue.retry_after_seconds(platform)
+    if wait_seconds > 0:
+        return f"平台失败退避中，请约 {int(wait_seconds) + 1} 秒后再试"
+    return None
 
 
 
@@ -739,7 +806,7 @@ def _publication_record(adapter: Any, draft: dict[str, Any], result: dict[str, A
     }
 
 
-async def _run_slot(
+async def _run_slot_unlocked(
     user_id: str,
     platform: str,
     kind: str,
@@ -760,6 +827,19 @@ async def _run_slot(
             "draft_id": existing.get("draft_id"),
             "publication_id": existing.get("publication_id"),
         }
+    if not dry_run:
+        blocked_reason = await asyncio.to_thread(_publish_block_reason, user_id, platform)
+        if blocked_reason:
+            return {
+                "platform": platform,
+                "kind": kind,
+                "status": "skipped",
+                "reason": blocked_reason,
+                "title": "",
+                "url": "",
+                "draft_id": None,
+                "publication_id": None,
+            }
     if not dry_run and not force:
         recent_publications = await asyncio.to_thread(list_publications, user_id, limit=40)
         uncertain = next(
@@ -908,42 +988,58 @@ async def _run_slot(
             "error": message,
         }
 
-    try:
-        result = await asyncio.to_thread(adapter.publish, draft, user_id, strict=True)
-    except PlatformError as exc:
-        result = {
-            "ok": False,
-            "status": "failed",
-            "post_id": None,
-            "post_type": draft.get("type") or "article",
-            "url": "",
-            "edit_url": "",
-            "draft": False,
-            "published": False,
-            "fields": {},
-            "uploaded_images": [],
-            "warnings": [],
-            "verification": None,
-            "error": str(exc),
+    blocked_reason = await asyncio.to_thread(_publish_block_reason, user_id, platform)
+    if blocked_reason:
+        state.update({"status": "blocked", "error": blocked_reason, "updated_at": _now()})
+        _state_write(user_id, date, platform, kind, state)
+        return {
+            "platform": platform,
+            "kind": kind,
+            "status": "blocked",
+            "stage": "rate_limit",
+            "draft_id": draft["id"],
+            "title": fields["title"],
+            "error": blocked_reason,
         }
-    except Exception as exc:  # noqa: BLE001
-        result = {
-            "ok": False,
-            "status": "failed",
-            "post_id": None,
-            "post_type": draft.get("type") or "article",
-            "url": "",
-            "edit_url": "",
-            "draft": False,
-            "published": False,
-            "fields": {},
-            "uploaded_images": [],
-            "warnings": [],
-            "verification": None,
-            "error": f"发布异常：{str(exc)[:200]}",
-        }
+
+    async with publish_queue.platform_publish_slot(platform):
+        try:
+            result = await asyncio.to_thread(adapter.publish, draft, user_id, strict=True)
+        except PlatformError as exc:
+            result = {
+                "ok": False,
+                "status": "failed",
+                "post_id": None,
+                "post_type": draft.get("type") or "article",
+                "url": "",
+                "edit_url": "",
+                "draft": False,
+                "published": False,
+                "fields": {},
+                "uploaded_images": [],
+                "warnings": [],
+                "verification": None,
+                "error": str(exc),
+            }
+        except Exception as exc:  # noqa: BLE001
+            result = {
+                "ok": False,
+                "status": "failed",
+                "post_id": None,
+                "post_type": draft.get("type") or "article",
+                "url": "",
+                "edit_url": "",
+                "draft": False,
+                "published": False,
+                "fields": {},
+                "uploaded_images": [],
+                "warnings": [],
+                "verification": None,
+                "error": f"发布异常：{str(exc)[:200]}",
+            }
     record = _publication_record(adapter, draft, result)
     saved = await asyncio.to_thread(create_publication, user_id, record)
+    await asyncio.to_thread(publish_outcomes.apply_publish_outcome, user_id, adapter.id, saved)
     try:
         await asyncio.to_thread(publish_results.write_result_snapshot, user_id, saved)
     except Exception:  # noqa: BLE001 - snapshot is an auxiliary audit artifact
@@ -984,6 +1080,19 @@ async def _run_slot(
     }
 
 
+async def _run_slot(
+    user_id: str,
+    platform: str,
+    kind: str,
+    *,
+    date: str,
+    dry_run: bool,
+    force: bool,
+) -> dict[str, Any]:
+    async with _slot_run_lock(user_id, platform, kind):
+        return await _run_slot_unlocked(
+            user_id, platform, kind, date=date, dry_run=dry_run, force=force
+        )
 
 
 async def recheck_recent_publications(

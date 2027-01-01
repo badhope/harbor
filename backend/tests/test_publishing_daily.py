@@ -399,3 +399,132 @@ def test_small_unit_count_is_not_treated_as_unsupported_numeric_claim():
 
     assert automation_style.unsupported_numeric_claims("正文只写 1 字也不算跑题。", "素材") == []
     assert automation_style.unsupported_numeric_claims("把参数从 1 改到 500 个并发。", "素材") == ["500 个"]
+
+
+@pytest.mark.asyncio
+async def test_daily_slot_respects_account_rate_limit_pause(monkeypatch: pytest.MonkeyPatch):
+    from app.publishing import account_state
+
+    _stub_images(monkeypatch)
+    adapter = _FakeAdapter()
+    monkeypatch.setattr(daily, "get_adapter", lambda platform: adapter)
+
+    async def fail_generate(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        raise AssertionError("暂停期间不应生成文章")
+
+    monkeypatch.setattr(assist, "generate_assist", fail_generate)
+    account_state.record_rate_limit("user-a", "cnblogs", reason="请求数限制", minutes=30)
+    result = await daily.run_daily_publishing(
+        "user-a", "cnblogs", kind="tutorial", date="2026-12-26", dry_run=False
+    )
+    row = result["results"][0]
+    assert row["status"] == "skipped"
+    assert "限流暂停中" in row["reason"]
+    assert adapter.publish_calls == []
+
+
+@pytest.mark.asyncio
+async def test_daily_slot_respects_failure_backoff(monkeypatch: pytest.MonkeyPatch):
+    from app.publishing import publish_queue
+
+    _stub_images(monkeypatch)
+    adapter = _FakeAdapter()
+    monkeypatch.setattr(daily, "get_adapter", lambda platform: adapter)
+    publish_queue.record_failure("cnblogs", base_seconds=120)
+    try:
+        result = await daily.run_daily_publishing(
+            "user-a", "cnblogs", kind="tutorial", date="2026-12-27", dry_run=False
+        )
+    finally:
+        publish_queue.clear_failures("cnblogs")
+    row = result["results"][0]
+    assert row["status"] == "skipped"
+    assert "退避中" in row["reason"]
+    assert adapter.publish_calls == []
+
+
+@pytest.mark.asyncio
+async def test_daily_slot_serializes_concurrent_runs(monkeypatch: pytest.MonkeyPatch):
+    import asyncio
+
+    _stub_images(monkeypatch)
+    adapter = _FakeAdapter()
+    monkeypatch.setattr(daily, "get_adapter", lambda platform: adapter)
+    draft_started = asyncio.Event()
+    release_draft = asyncio.Event()
+
+    async def fake_generate(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        if payload["action"] == "draft":
+            draft_started.set()
+            await release_draft.wait()
+            return {
+                "title": "模型降级实测：503 后自动切换的完整步骤",
+                "summary": "从一次模型 503 出发，记录三级降级链的实现、验证与限制，给出可复用检查项。",
+                "content_md": _long_content(),
+                "tags": ["模型降级", "AI 写作"],
+            }
+        return {"content_md": payload["content_md"]}
+
+    monkeypatch.setattr(assist, "generate_assist", fake_generate)
+    first_task = asyncio.create_task(
+        daily.run_daily_publishing("user-a", "cnblogs", kind="tutorial", date="2026-12-29", dry_run=False)
+    )
+    await asyncio.wait_for(draft_started.wait(), timeout=5)
+    second_task = asyncio.create_task(
+        daily.run_daily_publishing("user-a", "cnblogs", kind="tutorial", date="2026-12-29", dry_run=False)
+    )
+    await asyncio.sleep(0.05)
+    release_draft.set()
+    first, second = await asyncio.gather(first_task, second_task)
+    assert len(adapter.publish_calls) == 1
+    assert len(list_drafts("user-a")) == 1
+    assert sorted([first["results"][0]["status"], second["results"][0]["status"]]) == ["skipped", "verified"]
+
+
+@pytest.mark.asyncio
+async def test_daily_rate_limit_failure_updates_account_state(monkeypatch: pytest.MonkeyPatch):
+    from app.publishing import account_state, publish_queue
+
+    class _RateLimitAdapter(_FakeAdapter):
+        def publish(self, draft: dict[str, Any], user_id: str, *, strict: bool = True) -> dict[str, Any]:
+            self.publish_calls.append(draft)
+            return {
+                "ok": False,
+                "status": "failed",
+                "post_id": None,
+                "post_type": draft.get("type") or "article",
+                "url": "",
+                "edit_url": "",
+                "draft": False,
+                "published": False,
+                "fields": {},
+                "uploaded_images": [],
+                "warnings": [],
+                "verification": None,
+                "error": "请求数限制，请稍后再试",
+            }
+
+    _stub_images(monkeypatch)
+    adapter = _RateLimitAdapter()
+    monkeypatch.setattr(daily, "get_adapter", lambda platform: adapter)
+
+    async def fake_generate(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        if payload["action"] == "draft":
+            return {
+                "title": "模型降级实测：503 后自动切换的完整步骤",
+                "summary": "从一次模型 503 出发，记录三级降级链的实现、验证与限制，给出可复用检查项。",
+                "content_md": _long_content(),
+                "tags": ["模型降级", "AI 写作"],
+            }
+        return {"content_md": payload["content_md"]}
+
+    monkeypatch.setattr(assist, "generate_assist", fake_generate)
+    try:
+        result = await daily.run_daily_publishing(
+            "user-a", "cnblogs", kind="tutorial", date="2026-12-30", dry_run=False
+        )
+        assert result["results"][0]["status"] == "failed"
+        assert account_state.get_account_state("user-a", "cnblogs")["paused"] is True
+        assert publish_queue.retry_after_seconds("cnblogs") > 0
+    finally:
+        publish_queue.clear_failures("cnblogs")
