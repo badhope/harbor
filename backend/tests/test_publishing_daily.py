@@ -401,6 +401,22 @@ def test_small_unit_count_is_not_treated_as_unsupported_numeric_claim():
     assert automation_style.unsupported_numeric_claims("把参数从 1 改到 500 个并发。", "素材") == ["500 个"]
 
 
+def test_local_date_rejects_path_traversal_and_invalid_dates():
+    assert daily._local_date("2026-12-26") == "2026-12-26"
+    for bad in ("../../etc/passwd", "2026-2-3", "2026-02-30", "2026-12-26/../x"):
+        with pytest.raises(ValueError):
+            daily._local_date(bad)
+
+
+@pytest.mark.asyncio
+async def test_run_daily_rejects_invalid_date_before_any_io(monkeypatch: pytest.MonkeyPatch):
+    _stub_images(monkeypatch)
+    with pytest.raises(ValueError, match="YYYY-MM-DD"):
+        await daily.run_daily_publishing(
+            "user-a", "cnblogs", kind="tutorial", date="../../outside", dry_run=False
+        )
+
+
 @pytest.mark.asyncio
 async def test_daily_slot_respects_account_rate_limit_pause(monkeypatch: pytest.MonkeyPatch):
     from app.publishing import account_state

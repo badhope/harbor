@@ -121,7 +121,14 @@ def _now() -> str:
 
 def _local_date(date: str | None = None) -> str:
     if date:
-        return date
+        value = str(date).strip()
+        try:
+            parsed = datetime.strptime(value, "%Y-%m-%d")
+        except ValueError as exc:
+            raise ValueError("日期格式必须为 YYYY-MM-DD") from exc
+        if parsed.strftime("%Y-%m-%d") != value:
+            raise ValueError("日期格式必须为 YYYY-MM-DD")
+        return value
     return datetime.now(_CST).strftime("%Y-%m-%d")
 
 

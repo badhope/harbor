@@ -89,3 +89,25 @@
 
 - 提交 `ae116bc41` 已推送 GitHub / Gitee / GitCode 三端 main；服务器 `/opt/harbor` 拉取至 `ae116bc`，`systemctl restart harbor` 后 `active`。
 - 线上 `https://harbor.badhope.top/health` 返回 200 `{"status":"healthy","service":"harbor-gateway"}`，首页 200 标题 `Harbor · 内容港`。
+
+## 七、协作与调度状态竞态深查（2027-01-01）
+
+### 1. 分发矩阵创建可产生重复子稿并丢失矩阵条目
+
+- `collab.create_distribution()` 在 `_LOCK` 外读取分发矩阵、计算已有平台与 entries，只有写回阶段持锁。两个并发请求（双击、重试、多标签页）都会读到仅含根稿的旧矩阵，各自创建同一平台子稿并互相覆盖 `distributions/{root}.json`，留下一个孤儿稿件且矩阵只记录其中一个。
+- 修复：把矩阵读取、根稿检查、平台去重、子稿创建与矩阵写回全部放进 `_LOCK` 临界区；重复请求会在锁内看到已创建的平台并复用同一子稿。
+
+### 2. 批量发布运行状态与取消请求存在读改写竞态
+
+- `start_batch_run` / `update_batch_run` / `mark_batch_cancel` / `clear_batch_cancel` 对 `distributions/{root}.run.json` 与 `.cancel` 做无锁读改写。批量发布结束写回 `status=completed` 与用户点击取消写回 `cancel_requested=true` 并发时，后写者会用旧快照覆盖前者，导致运行状态回退为 `running` 或取消标记丢失。
+- 修复：统一在 `_LOCK` 内完成运行状态读改写与取消标记/取消文件操作，`finish_batch_run` 复用加锁后的 `update_batch_run`，保证取消标记与终态都保留。
+
+### 3. 每日自动发布日期参数未校验，可被路径穿越利用
+
+- `daily._local_date()` 对调用方传入的 `date` 原样返回，该值直接拼进 `automation/runs/{date}/`、`automation/assets/{date}/` 与槽位锁相关路径。传入 `../../...` 或非规范日期可越界写入或读错状态目录。
+- 修复：严格按 `YYYY-MM-DD` 解析并回写格式校验，拒绝路径分隔符、非补零日期、非法日历日期；`run_daily_publishing` 在任何状态读写前即抛 `ValueError`。
+
+### 4. 回归测试与验证
+
+- 新增 4 个用例：并发 `create_distribution` 只生成一个 CSDN 子稿；取消标记在 `finish_batch_run` 后保留；`_local_date` 拒绝路径穿越/非法日期；`run_daily_publishing` 非法日期在 I/O 前拒绝。
+- 发布域全量 `pytest -q tests/test_publishing_*.py` → **149 passed**；改动文件 `ruff check`、`py_compile`、`git diff --check` 通过。
