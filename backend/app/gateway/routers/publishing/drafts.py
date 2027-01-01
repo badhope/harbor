@@ -154,112 +154,113 @@ async def batch_manage_drafts(
             success += 1 if ok else 0
             failed += 0 if ok else 1
             continue
-        # publish
-        try:
-            draft_review = str((await asyncio.to_thread(collab.get_review, _user_id(), draft_id)).get("status") or "none")
-        except KeyError:
-            draft_review = "none"
-        if not payload.force and draft_review in {"submitted", "changes_requested"}:
-            failed += 1
-            entries.append(
-                DraftBatchEntry(
-                    draft_id=draft_id, platform=platform_id, title=title, action="publish",
-                    ok=False, status="skipped",
-                    error="审核中，待通过后再发布" if draft_review == "submitted" else "审核要求修改，未发布",
-                )
-            )
-            continue
-        previous = await asyncio.to_thread(list_publications, _user_id(), draft_id=draft_id, limit=20)
-        if not payload.force:
-            revision = int(draft.get("revision") or 1)
-            already = next(
-                (
-                    item
-                    for item in previous
-                    if item.get("status") in {"verified", "published"}
-                    and int(item.get("draft_revision") or 0) == revision
-                    and item.get("draft") is not True
-                ),
-                None,
-            )
-            if already is not None:
-                failed += 1
-                entries.append(
-                    DraftBatchEntry(
-                        draft_id=draft_id, platform=platform_id, title=title, action="publish",
-                        ok=False, status="skipped", error="当前版本已经发布过", publication_id=str(already.get("id") or ""),
-                        url=str(already.get("url") or ""),
-                    )
-                )
-                continue
-            uncertain = next(
-                (
-                    item
-                    for item in previous
-                    if item.get("status") == "verification_failed"
-                    or (item.get("status") == "failed" and item.get("post_id"))
-                ),
-                None,
-            )
-            if uncertain is not None:
-                failed += 1
-                entries.append(
-                    DraftBatchEntry(
-                        draft_id=draft_id, platform=platform_id, title=title, action="publish",
-                        ok=False, status="skipped", error="上次发布结果待复检，请先复检",
-                        publication_id=str(uncertain.get("id") or ""), url=str(uncertain.get("url") or ""),
-                    )
-                )
-                continue
-        pause = await asyncio.to_thread(account_state.get_account_state, _user_id(), platform_id)
-        if pause.get("paused"):
-            failed += 1
-            entries.append(
-                DraftBatchEntry(
-                    draft_id=draft_id, platform=platform_id, title=title, action="publish",
-                    ok=False, status="skipped", error=f"平台限流暂停中，暂停至 {pause.get('paused_until')}",
-                )
-            )
-            continue
-        wait_seconds = publish_queue.retry_after_seconds(platform_id)
-        if wait_seconds > 0 and not payload.force:
-            entries.append(
-                DraftBatchEntry(
-                    draft_id=draft_id, platform=platform_id, title=title, action="publish",
-                    ok=False, status="skipped", error=f"平台失败退避中，请约 {int(wait_seconds) + 1} 秒后再试",
-                )
-            )
-            continue
-        adapter = get_adapter_or_404(platform_id)
-        account_alias = _draft_account_alias(draft, strict=False)
-        with browser_support.use_account_alias(account_alias):
-            preflight = await asyncio.to_thread(adapter.preflight, draft, _user_id(), strict=True)
-        batch_profile = await asyncio.to_thread(publishing_profile.get_profile, _user_id())
-        profile_errors, profile_warnings = publishing_profile.check_content_against_profile(draft, batch_profile)
-        if not preflight.get("ok") or profile_errors:
-            failed += 1
-            entries.append(
-                DraftBatchEntry(
-                    draft_id=draft_id, platform=platform_id, title=title, action="publish",
-                    ok=False, status="failed",
-                    error=str(preflight.get("error") or "；".join([*(preflight.get("errors") or []), *profile_errors]) or "发布前检查未通过")[:300],
-                    warnings=profile_warnings,
-                )
-            )
-            continue
-        async with _publish_lock(_user_id(), draft_id), publish_queue.platform_publish_slot(platform_id):
+        async with _publish_lock(_user_id(), draft_id):
+            # publish
             try:
-                with browser_support.use_account_alias(account_alias):
-                    result = await asyncio.to_thread(adapter.publish, draft, _user_id(), strict=True)
-            except PlatformError as exc:
-                result = {
-                    "ok": False, "status": "failed", "post_id": None, "post_type": str(draft.get("type") or "article"),
-                    "url": "", "edit_url": "", "draft": False, "published": False, "fields": {},
-                    "uploaded_images": [], "warnings": [], "verification": None, "error": str(exc),
-                }
-            saved = await _persist_publish_result(
-                draft, result, adapter=adapter, strict=True, background_tasks=background_tasks, account_alias=account_alias
-            )
+                draft_review = str((await asyncio.to_thread(collab.get_review, _user_id(), draft_id)).get("status") or "none")
+            except KeyError:
+                draft_review = "none"
+            if not payload.force and draft_review in {"submitted", "changes_requested"}:
+                failed += 1
+                entries.append(
+                    DraftBatchEntry(
+                        draft_id=draft_id, platform=platform_id, title=title, action="publish",
+                        ok=False, status="skipped",
+                        error="审核中，待通过后再发布" if draft_review == "submitted" else "审核要求修改，未发布",
+                    )
+                )
+                continue
+            previous = await asyncio.to_thread(list_publications, _user_id(), draft_id=draft_id, limit=20)
+            if not payload.force:
+                revision = int(draft.get("revision") or 1)
+                already = next(
+                    (
+                        item
+                        for item in previous
+                        if item.get("status") in {"verified", "published"}
+                        and int(item.get("draft_revision") or 0) == revision
+                        and item.get("draft") is not True
+                    ),
+                    None,
+                )
+                if already is not None:
+                    failed += 1
+                    entries.append(
+                        DraftBatchEntry(
+                            draft_id=draft_id, platform=platform_id, title=title, action="publish",
+                            ok=False, status="skipped", error="当前版本已经发布过", publication_id=str(already.get("id") or ""),
+                            url=str(already.get("url") or ""),
+                        )
+                    )
+                    continue
+                uncertain = next(
+                    (
+                        item
+                        for item in previous
+                        if item.get("status") == "verification_failed"
+                        or (item.get("status") == "failed" and item.get("post_id"))
+                    ),
+                    None,
+                )
+                if uncertain is not None:
+                    failed += 1
+                    entries.append(
+                        DraftBatchEntry(
+                            draft_id=draft_id, platform=platform_id, title=title, action="publish",
+                            ok=False, status="skipped", error="上次发布结果待复检，请先复检",
+                            publication_id=str(uncertain.get("id") or ""), url=str(uncertain.get("url") or ""),
+                        )
+                    )
+                    continue
+            pause = await asyncio.to_thread(account_state.get_account_state, _user_id(), platform_id)
+            if pause.get("paused"):
+                failed += 1
+                entries.append(
+                    DraftBatchEntry(
+                        draft_id=draft_id, platform=platform_id, title=title, action="publish",
+                        ok=False, status="skipped", error=f"平台限流暂停中，暂停至 {pause.get('paused_until')}",
+                    )
+                )
+                continue
+            wait_seconds = await asyncio.to_thread(publish_queue.retry_after_seconds, platform_id)
+            if wait_seconds > 0 and not payload.force:
+                entries.append(
+                    DraftBatchEntry(
+                        draft_id=draft_id, platform=platform_id, title=title, action="publish",
+                        ok=False, status="skipped", error=f"平台失败退避中，请约 {int(wait_seconds) + 1} 秒后再试",
+                    )
+                )
+                continue
+            adapter = get_adapter_or_404(platform_id)
+            account_alias = _draft_account_alias(draft, strict=False)
+            with browser_support.use_account_alias(account_alias):
+                preflight = await asyncio.to_thread(adapter.preflight, draft, _user_id(), strict=True)
+            batch_profile = await asyncio.to_thread(publishing_profile.get_profile, _user_id())
+            profile_errors, profile_warnings = publishing_profile.check_content_against_profile(draft, batch_profile)
+            if not preflight.get("ok") or profile_errors:
+                failed += 1
+                entries.append(
+                    DraftBatchEntry(
+                        draft_id=draft_id, platform=platform_id, title=title, action="publish",
+                        ok=False, status="failed",
+                        error=str(preflight.get("error") or "；".join([*(preflight.get("errors") or []), *profile_errors]) or "发布前检查未通过")[:300],
+                        warnings=profile_warnings,
+                    )
+                )
+                continue
+            async with publish_queue.platform_publish_slot(platform_id):
+                try:
+                    with browser_support.use_account_alias(account_alias):
+                        result = await asyncio.to_thread(adapter.publish, draft, _user_id(), strict=True)
+                except PlatformError as exc:
+                    result = {
+                        "ok": False, "status": "failed", "post_id": None, "post_type": str(draft.get("type") or "article"),
+                        "url": "", "edit_url": "", "draft": False, "published": False, "fields": {},
+                        "uploaded_images": [], "warnings": [], "verification": None, "error": str(exc),
+                    }
+                saved = await _persist_publish_result(
+                    draft, result, adapter=adapter, strict=True, background_tasks=background_tasks, account_alias=account_alias
+                )
         ok = str(saved.get("status") or "") in {"verified", "published"}
         success += 1 if ok else 0
         failed += 0 if ok else 1
@@ -286,11 +287,15 @@ async def get_publishing_article_projection(request: Request, draft_id: str) -> 
         matrix = await asyncio.to_thread(collab.get_distribution, _user_id(), draft_id)
         root_id = str(matrix.get("root_draft_id") or draft_id)
         root = await asyncio.to_thread(get_draft, _user_id(), root_id) or draft
-        children = []
-        for entry in matrix.get("entries") or []:
-            child = await asyncio.to_thread(get_draft, _user_id(), str(entry.get("draft_id") or ""))
-            if child is not None:
-                children.append({**entry, **child})
+        entries = [entry for entry in (matrix.get("entries") or []) if isinstance(entry, dict)]
+        loaded_children = await asyncio.gather(
+            *(asyncio.to_thread(get_draft, _user_id(), str(entry.get("draft_id") or "")) for entry in entries)
+        )
+        children = [
+            {**entry, **child}
+            for entry, child in zip(entries, loaded_children, strict=True)
+            if child is not None
+        ]
         return publish_article.article_mapping(root, children)
     except KeyError:
         return publish_article.article_mapping(draft, [draft])
@@ -534,7 +539,9 @@ async def publish_draft_record(
                     status_code=429,
                     detail=f"平台限流暂停中，暂停至 {pause.get('paused_until')}；确认后可用 force=true 强制尝试",
                 )
-            wait_seconds = publish_queue.retry_after_seconds(str(draft.get("platform") or "cnblogs"))
+            wait_seconds = await asyncio.to_thread(
+                publish_queue.retry_after_seconds, str(draft.get("platform") or "cnblogs")
+            )
             if wait_seconds > 0:
                 raise HTTPException(
                     status_code=429,
@@ -552,28 +559,28 @@ async def publish_draft_record(
         platform_id = str(draft.get("platform") or "cnblogs")
         adapter = get_adapter_or_404(platform_id)
         account_alias = _draft_account_alias(draft, strict=True)
-        try:
-            async with publish_queue.platform_publish_slot(platform_id):
+        async with publish_queue.platform_publish_slot(platform_id):
+            try:
                 with browser_support.use_account_alias(account_alias):
                     result = await asyncio.to_thread(adapter.publish, draft, _user_id(), strict=strict)
-        except PlatformError as exc:
-            result = {
-                "ok": False,
-                "status": "failed",
-                "post_id": None,
-                "post_type": str(draft.get("type") or "article"),
-                "url": "",
-                "edit_url": "",
-                "draft": False,
-                "published": False,
-                "fields": {},
-                "uploaded_images": [],
-                "warnings": [],
-                "verification": None,
-                "error": str(exc),
-            }
-    saved = await _persist_publish_result(
-        draft, result, adapter=adapter, strict=strict, background_tasks=background_tasks, account_alias=account_alias
-    )
+            except PlatformError as exc:
+                result = {
+                    "ok": False,
+                    "status": "failed",
+                    "post_id": None,
+                    "post_type": str(draft.get("type") or "article"),
+                    "url": "",
+                    "edit_url": "",
+                    "draft": False,
+                    "published": False,
+                    "fields": {},
+                    "uploaded_images": [],
+                    "warnings": [],
+                    "verification": None,
+                    "error": str(exc),
+                }
+            saved = await _persist_publish_result(
+                draft, result, adapter=adapter, strict=strict, background_tasks=background_tasks, account_alias=account_alias
+            )
     return _publication_response(saved)
 

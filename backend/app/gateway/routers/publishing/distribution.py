@@ -133,110 +133,111 @@ async def publish_publishing_distribution(
                 )
             )
             continue
-        previous = await asyncio.to_thread(list_publications, _user_id(), draft_id=child_id, limit=1)
-        latest = previous[0] if previous else None
-        if payload.only_failed and (
-            latest is None
-            or str(latest.get("status") or "") != "failed"
-            or bool(latest.get("post_id"))
-        ):
-            skipped += 1
-            results.append(
-                DistributionPublishEntry(
-                    draft_id=child_id, platform=platform, platform_label=platform_label, title=title,
-                    action="skipped", status=str(latest.get("status") or "draft") if latest else "draft", ok=True,
-                    publication_id=str(latest.get("id") or "") if latest else None,
-                    url=str(latest.get("url") or "") if latest else "",
-                    error="仅重试失败批次：当前不是可安全重试的失败记录",
-                )
-            )
-            continue
-        if latest is not None:
-            latest_status = str(latest.get("status") or "failed")
-            if latest_status in {"verified", "published"}:
+        async with _publish_lock(_user_id(), child_id):
+            previous = await asyncio.to_thread(list_publications, _user_id(), draft_id=child_id, limit=1)
+            latest = previous[0] if previous else None
+            if payload.only_failed and (
+                latest is None
+                or str(latest.get("status") or "") != "failed"
+                or bool(latest.get("post_id"))
+            ):
                 skipped += 1
                 results.append(
                     DistributionPublishEntry(
                         draft_id=child_id, platform=platform, platform_label=platform_label, title=title,
-                        action="skipped", status=latest_status, ok=True,
-                        publication_id=str(latest.get("id") or "") or None, url=str(latest.get("url") or ""),
+                        action="skipped", status=str(latest.get("status") or "draft") if latest else "draft", ok=True,
+                        publication_id=str(latest.get("id") or "") if latest else None,
+                        url=str(latest.get("url") or "") if latest else "",
+                        error="仅重试失败批次：当前不是可安全重试的失败记录",
                     )
                 )
                 continue
-            if latest_status == "verification_failed" or (latest_status == "failed" and latest.get("post_id")):
+            if latest is not None:
+                latest_status = str(latest.get("status") or "failed")
+                if latest_status in {"verified", "published"}:
+                    skipped += 1
+                    results.append(
+                        DistributionPublishEntry(
+                            draft_id=child_id, platform=platform, platform_label=platform_label, title=title,
+                            action="skipped", status=latest_status, ok=True,
+                            publication_id=str(latest.get("id") or "") or None, url=str(latest.get("url") or ""),
+                        )
+                    )
+                    continue
+                if latest_status == "verification_failed" or (latest_status == "failed" and latest.get("post_id")):
+                    skipped += 1
+                    results.append(
+                        DistributionPublishEntry(
+                            draft_id=child_id, platform=platform, platform_label=platform_label, title=title,
+                            action="skipped", status=latest_status, ok=False,
+                            publication_id=str(latest.get("id") or "") or None, url=str(latest.get("url") or ""),
+                            error="上次结果待复检，先确认公开页再发布", error_kind="review",
+                        )
+                    )
+                    continue
+            pause = await asyncio.to_thread(account_state.get_account_state, _user_id(), platform)
+            if pause.get("paused"):
+                failed += 1
+                results.append(
+                    DistributionPublishEntry(
+                        draft_id=child_id, platform=platform, platform_label=platform_label, title=title,
+                        action="failed", status="failed", ok=False,
+                        error=f"平台限流暂停中，暂停至 {pause.get('paused_until')}", error_kind="rate_limit",
+                    )
+                )
+                continue
+            wait_seconds = await asyncio.to_thread(publish_queue.retry_after_seconds, platform)
+            if wait_seconds > 0 and not payload.only_failed:
                 skipped += 1
                 results.append(
                     DistributionPublishEntry(
                         draft_id=child_id, platform=platform, platform_label=platform_label, title=title,
-                        action="skipped", status=latest_status, ok=False,
-                        publication_id=str(latest.get("id") or "") or None, url=str(latest.get("url") or ""),
-                        error="上次结果待复检，先确认公开页再发布", error_kind="review",
+                        action="skipped", status="failed", ok=False,
+                        error=f"平台失败退避中，请约 {int(wait_seconds) + 1} 秒后再试", error_kind="transient",
                     )
                 )
                 continue
-        pause = await asyncio.to_thread(account_state.get_account_state, _user_id(), platform)
-        if pause.get("paused"):
-            failed += 1
-            results.append(
-                DistributionPublishEntry(
-                    draft_id=child_id, platform=platform, platform_label=platform_label, title=title,
-                    action="failed", status="failed", ok=False,
-                    error=f"平台限流暂停中，暂停至 {pause.get('paused_until')}", error_kind="rate_limit",
+            review_status = str(entry.get("review_status") or "none")
+            blocking_review = root_review_status if root_review_status in {"submitted", "changes_requested"} else review_status
+            if blocking_review in {"submitted", "changes_requested"}:
+                review_status = blocking_review
+                skipped += 1
+                results.append(
+                    DistributionPublishEntry(
+                        draft_id=child_id, platform=platform, platform_label=platform_label, title=title,
+                        action="skipped", status="review_blocked", ok=False,
+                        error="审核中，待通过后再发布" if review_status == "submitted" else "审核要求修改，未发布",
+                        error_kind="review",
+                    )
                 )
-            )
-            continue
-        wait_seconds = publish_queue.retry_after_seconds(platform)
-        if wait_seconds > 0 and not payload.only_failed:
-            skipped += 1
-            results.append(
-                DistributionPublishEntry(
-                    draft_id=child_id, platform=platform, platform_label=platform_label, title=title,
-                    action="skipped", status="failed", ok=False,
-                    error=f"平台失败退避中，请约 {int(wait_seconds) + 1} 秒后再试", error_kind="transient",
+                continue
+            adapter = get_adapter_or_404(platform)
+            account_alias = _draft_account_alias(child, strict=False)
+            with browser_support.use_account_alias(account_alias):
+                preflight = await asyncio.to_thread(adapter.preflight, child, _user_id(), strict=True)
+            if not preflight.get("ok"):
+                failed += 1
+                results.append(
+                    DistributionPublishEntry(
+                        draft_id=child_id, platform=platform, platform_label=platform_label, title=title,
+                        action="failed", status="failed", ok=False,
+                        error=str(preflight.get("error") or "发布前检查未通过")[:300], error_kind="validation",
+                    )
                 )
-            )
-            continue
-        review_status = str(entry.get("review_status") or "none")
-        blocking_review = root_review_status if root_review_status in {"submitted", "changes_requested"} else review_status
-        if blocking_review in {"submitted", "changes_requested"}:
-            review_status = blocking_review
-            skipped += 1
-            results.append(
-                DistributionPublishEntry(
-                    draft_id=child_id, platform=platform, platform_label=platform_label, title=title,
-                    action="skipped", status="review_blocked", ok=False,
-                    error="审核中，待通过后再发布" if review_status == "submitted" else "审核要求修改，未发布",
-                    error_kind="review",
+                continue
+            async with publish_queue.platform_publish_slot(platform):
+                try:
+                    with browser_support.use_account_alias(account_alias):
+                        result = await asyncio.to_thread(adapter.publish, child, _user_id(), strict=True)
+                except PlatformError as exc:
+                    result = {
+                        "ok": False, "status": "failed", "post_id": None, "post_type": str(child.get("type") or "article"),
+                        "url": "", "edit_url": "", "draft": False, "published": False, "fields": {},
+                        "uploaded_images": [], "warnings": [], "verification": None, "error": str(exc),
+                    }
+                saved = await _persist_publish_result(
+                    child, result, adapter=adapter, strict=True, background_tasks=background_tasks, account_alias=account_alias
                 )
-            )
-            continue
-        adapter = get_adapter_or_404(platform)
-        account_alias = _draft_account_alias(child, strict=False)
-        with browser_support.use_account_alias(account_alias):
-            preflight = await asyncio.to_thread(adapter.preflight, child, _user_id(), strict=True)
-        if not preflight.get("ok"):
-            failed += 1
-            results.append(
-                DistributionPublishEntry(
-                    draft_id=child_id, platform=platform, platform_label=platform_label, title=title,
-                    action="failed", status="failed", ok=False,
-                    error=str(preflight.get("error") or "发布前检查未通过")[:300], error_kind="validation",
-                )
-            )
-            continue
-        async with _publish_lock(_user_id(), child_id), publish_queue.platform_publish_slot(platform):
-            try:
-                with browser_support.use_account_alias(account_alias):
-                    result = await asyncio.to_thread(adapter.publish, child, _user_id(), strict=True)
-            except PlatformError as exc:
-                result = {
-                    "ok": False, "status": "failed", "post_id": None, "post_type": str(child.get("type") or "article"),
-                    "url": "", "edit_url": "", "draft": False, "published": False, "fields": {},
-                    "uploaded_images": [], "warnings": [], "verification": None, "error": str(exc),
-                }
-            saved = await _persist_publish_result(
-                child, result, adapter=adapter, strict=True, background_tasks=background_tasks, account_alias=account_alias
-            )
         status = str(saved.get("status") or "failed")
         ok = status in {"verified", "published"}
         if ok:

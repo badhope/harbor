@@ -1,0 +1,46 @@
+# 深度检查与优化（2027-01-01）
+
+范围：发布域路由与适配器的并发幂等、出站图片抓取安全边界、事件循环阻塞点；不重复上一轮已完成的全仓依赖与规则扫描。
+
+## 一、真实缺陷与修复
+
+### 1. 并发发布竞态可导致同一稿件重复发布
+
+- 单稿发布 `POST /drafts/{draft_id}/publish` 在释放 `_publish_lock` 之后才保存发布结果；第二个请求可在结果落库前再次通过“当前版本未发布”检查并调用平台发布。
+- 批量发布 `POST /drafts/batch` 与分发批次发布 `POST /distribution/{root_id}/publish` 的重复发布/待复检/暂停/退避检查都在取得单稿锁之前完成；即使后来取锁，也不会重新检查，和单稿发布并发时同样会重复发布。
+- 修复：
+  - 三条发布路径统一改为在同一个单稿锁内完成重复检查、审核检查、账号暂停/失败退避检查、预检、平台发布与结果持久化；
+  - 平台并发槽覆盖发布与持久化，异常分支同样在锁内落库失败结果；
+  - `retry_after_seconds` 文件读取改走 `asyncio.to_thread`，避免在事件循环里做同步 I/O。
+- 回归测试：新增 `backend/tests/test_publishing_publish_race.py`，用可控阻塞的持久化步骤构造并发请求，验证单稿并发只调用一次平台发布、第二次返回 409；单稿持久化期间并发批量发布会等待锁并重新命中“当前版本已经发布过”而跳过。
+
+### 2. 正文图片/封面抓取可被重定向绕过内网校验，且下载阶段无内存上限
+
+- MetaWeblog、CSDN、掘金正文图片与封面下载先用 `validate_outbound_url`/`_public_host` 校验初始 URL，再使用 `httpx` 的 `follow_redirects=True`。公网地址可 302 到 `127.0.0.1`、内网或云元数据地址，绕过初始校验形成 SSRF。
+- MetaWeblog/CSDN/掘金正文图片先整包读入内存，之后才判断 10MB 上限；大文件可造成非预期内存占用。
+- 修复：`app/publishing/net_guard.py` 新增 `fetch_outbound_bytes`：
+  - 关闭自动重定向，手动逐跳跟随（最多 5 跳），每一跳都重新执行 URL 与 DNS 内网/保留地址校验；
+  - 流式读取并按 `max_bytes` 提前截断，同时校验 `Content-Length`；
+  - 可选强制 `image/` 内容类型；
+  - `_looks_private` 改用 `not ip.is_global` 覆盖 CGNAT、文档地址等非全局地址。
+- 五个调用点全部切到安全抓取：`adapters/metaweblog.py` 的 `_upload_source_image`、`adapters/csdn/session.py`、`adapters/juejin/session.py` 的 `_upload_local_content_source`、`adapters/csdn/common.py` 与 `adapters/juejin/common.py` 的 `_download_cover`。
+- 封面本地后缀改为优先按响应 `Content-Type` 决定（新增 `adapters/utils.py` 的 `image_suffix`），避免重定向后 URL 无后缀时保存成错误后缀。
+- CSDN 本地封面临时补文件存在性检查，避免缺少封面文件时进入编辑器流程后才失败。
+- 回归测试：新增 `backend/tests/test_publishing_outbound.py`，覆盖内网重定向被拒绝且不发起第二次请求、公网重定向正常跟随、错误内容类型拒绝、超限截断、重定向次数上限与封面后缀选择。
+
+### 3. 发布域事件循环阻塞与小优化
+
+- `GET /operations` 汇总 `paused_accounts` 时逐个同步读取账号状态文件，改由 `asyncio.to_thread` 批量统计；
+- `GET /drafts/{draft_id}/article` 读取分发于稿原本串行 `to_thread`，改为 `asyncio.gather` 并发；
+- `POST /platforms/{platform_id}/structure/confirm` 的同步确认写入改走 `to_thread`。
+
+## 二、验证
+
+- 新增定向测试：`pytest -q tests/test_publishing_outbound.py tests/test_publishing_publish_race.py` → **7 passed**。
+- 发布域全量：`pytest -q tests/test_publishing_*.py` → **138 passed**。
+- 静态检查：改动文件 `ruff check` 全部通过，`python -m py_compile` 通过，`git diff --check` 通过。
+
+## 三、后续关注
+
+- `fetch_outbound_bytes` 仍受 DNS 重绑定理论窗口影响（校验与实际连接分两次解析）；当前优先封堵明确且可利用的重定向绕过，后续如需更强隔离可在出站代理层固定解析结果。
+- 本地图片路径读取仍是发布适配器的显式能力（用于工作区图片与自动生成封面）；若未来开放不可信多租户共用服务器，应把可读路径限制到每个用户自己的工作区根目录。

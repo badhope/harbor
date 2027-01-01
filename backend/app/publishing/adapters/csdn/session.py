@@ -77,14 +77,13 @@ class SessionMixin:
         def _upload_local_content_source(self, user_id: str, source: str) -> dict[str, Any]:
             parsed = urlparse(source)
             if parsed.scheme in {"http", "https"}:
-                validate_outbound_url(source, label="正文图片地址")
-                with httpx.Client(timeout=15, follow_redirects=True) as client:
-                    response = client.get(source)
-                    response.raise_for_status()
-                    content_type = str(response.headers.get("content-type") or "").split(";")[0].strip().lower()
-                    if not content_type.startswith("image/"):
-                        raise PlatformError("正文图片地址返回的不是图片")
-                    data = response.content
+                data, content_type = fetch_outbound_bytes(
+                    source,
+                    label="正文图片地址",
+                    timeout=15,
+                    max_bytes=10 * 1024 * 1024,
+                    allowed_content_types=("image/",),
+                )
                 name = Path(unquote(parsed.path)).name or "image.png"
                 suffix = Path(name).suffix.lower().lstrip(".") or mimetypes.guess_type(name)[0]
                 if not isinstance(suffix, str) or not suffix:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import ipaddress
 import re
 import socket
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -85,3 +86,27 @@ def public_host(url: str) -> bool:
         return True
     except Exception:  # noqa: BLE001
         return False
+
+
+_IMAGE_SUFFIXES = {
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/jpg": ".jpg",
+    "image/gif": ".gif",
+    "image/webp": ".webp",
+    "image/bmp": ".bmp",
+}
+
+
+def image_suffix(content_type: str, url: str = "") -> str:
+    """Pick a local suffix from the response content type, then the URL path."""
+    suffix = _IMAGE_SUFFIXES.get((content_type or "").split(";")[0].strip().lower())
+    if suffix:
+        return suffix
+    try:
+        suffix = Path(httpx.URL(url).path).suffix.lower()
+    except Exception:  # noqa: BLE001
+        suffix = ""
+    if suffix == ".jpeg":
+        return ".jpg"
+    return suffix if suffix in set(_IMAGE_SUFFIXES.values()) else ".png"

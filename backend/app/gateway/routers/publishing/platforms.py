@@ -154,7 +154,7 @@ async def confirm_account_structure(request: Request, platform_id: str) -> Accou
     status = await asyncio.to_thread(adapter.check_account, _user_id())
     signature = status.get("structure_signature")
     if isinstance(signature, dict) and signature.get("keys"):
-        structure_health.confirm_structure(_user_id(), platform_id, signature)
+        await asyncio.to_thread(structure_health.confirm_structure, _user_id(), platform_id, signature)
     return _account_status_response(status)
 
 

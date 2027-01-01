@@ -31,6 +31,14 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+def _count_paused_accounts(user_id: str) -> int:
+    return sum(
+        1
+        for adapter in registry.list_adapters()
+        if account_state.get_account_state(user_id, adapter.id).get("paused")
+    )
+
+
 async def _operations_payload(request: Request) -> dict[str, Any]:
     user_id = _user_id()
     data = await asyncio.to_thread(operations.load_operations, user_id)
@@ -91,11 +99,7 @@ async def _operations_payload(request: Request) -> dict[str, Any]:
             ),
             "scheduled_tasks_total": len(tasks),
             "failed_tasks": sum(1 for item in tasks if item.get("last_error")),
-            "paused_accounts": sum(
-                1
-                for adapter in registry.list_adapters()
-                if account_state.get_account_state(user_id, adapter.id).get("paused")
-            ),
+            "paused_accounts": await asyncio.to_thread(_count_paused_accounts, user_id),
             "last_run_at": (runs[0].get("updated_at") if runs and isinstance(runs[0], dict) else None),
         }
     except Exception:

@@ -230,6 +230,8 @@ class PublishMixin:
                             return _failure(draft, "封面远程地址下载失败，请改用本地图片")
                     elif cover:
                         cover_path = Path(cover)
+                        if not cover_path.is_file():
+                            return _failure(draft, "封面图片文件不存在")
                     elif mode != "draft":
                         return _failure(draft, "缺少封面图片")
                     with open_page(self.id) as page:

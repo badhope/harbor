@@ -17,14 +17,13 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
 
-import httpx
 from defusedxml.xmlrpc import DefusedExpatParser
 from markdown_it import MarkdownIt
 
 from .. import credentials
 from ..content_images import process_content_images
 from ..jsonio import now_iso as _now
-from ..net_guard import validate_outbound_url
+from ..net_guard import fetch_outbound_bytes, validate_outbound_url
 from .base import PlatformAdapter, PlatformError
 
 _TIMEOUT_SECONDS = 20
@@ -346,14 +345,15 @@ class MetaWeblogAdapter(PlatformAdapter):
         if parsed.scheme in {"http", "https"}:
             if blog_host and (parsed.hostname or "").lower() == blog_host.lower():
                 return {"url": source, "skipped": True}
-            validate_endpoint(source)
-            with httpx.Client(timeout=15, follow_redirects=True) as client:
-                response = client.get(source)
-                response.raise_for_status()
-                content_type = str(response.headers.get("content-type") or "").split(";")[0].strip()
-                if not content_type.startswith("image/"):
-                    raise PlatformError("正文图片地址返回的不是图片")
-                data = response.content
+            try:
+                data, content_type = fetch_outbound_bytes(
+                    source,
+                    label="正文图片地址",
+                    timeout=15,
+                    allowed_content_types=("image/",),
+                )
+            except ValueError as exc:
+                raise PlatformError(str(exc)) from None
             name = Path(unquote(parsed.path)).name or "content-image.png"
             mime = content_type
         else:

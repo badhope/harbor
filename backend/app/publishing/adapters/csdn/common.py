@@ -48,6 +48,9 @@ from app.publishing.adapters.utils import (
     failure_result as _failure,
 )
 from app.publishing.adapters.utils import (
+    image_suffix as _image_suffix,
+)
+from app.publishing.adapters.utils import (
     key_fragments as _key_fragments,
 )
 from app.publishing.adapters.utils import (
@@ -63,7 +66,7 @@ from app.publishing.adapters.utils import (
     text_list as _text_list,
 )
 from app.publishing.content_images import process_content_images
-from app.publishing.net_guard import validate_outbound_url
+from app.publishing.net_guard import fetch_outbound_bytes, validate_outbound_url
 
 _PLATFORM_ID = "csdn"
 
@@ -109,25 +112,17 @@ _TEMPLATE_LABELS = {
 _PUBLISH_MODES = {"publish": "立即发布", "draft": "保存为草稿", "scheduled": "定时发布"}
 
 def _download_cover(url: str, directory: Path) -> Path | None:
-    if not _public_host(url):
-        return None
     try:
-        with httpx.Client(timeout=20.0, follow_redirects=True) as client:
-            with client.stream("GET", url, headers={"User-Agent": DEFAULT_USER_AGENT}) as response:
-                if response.status_code != 200:
-                    return None
-                chunks: list[bytes] = []
-                size = 0
-                for chunk in response.iter_bytes():
-                    size += len(chunk)
-                    if size > 10 * 1024 * 1024:
-                        return None
-                    chunks.append(chunk)
-        suffix = Path(httpx.URL(url).path).suffix.lower()
-        if suffix not in {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}:
-            suffix = ".png"
+        data, content_type = fetch_outbound_bytes(
+            url,
+            label="封面地址",
+            timeout=20.0,
+            headers={"User-Agent": DEFAULT_USER_AGENT},
+            allowed_content_types=("image/",),
+        )
+        suffix = _image_suffix(content_type, url)
         path = directory / f"cover{suffix}"
-        path.write_bytes(b"".join(chunks))
+        path.write_bytes(data)
         return path
     except Exception:  # noqa: BLE001
         return None
@@ -175,12 +170,14 @@ __all__ = [
     '_CAPTCHA_HINTS',
     '_cookie_value',
     '_failure',
+    '_image_suffix',
     '_key_fragments',
     '_norm',
     '_now',
     '_public_host',
     '_text_list',
     'process_content_images',
+    'fetch_outbound_bytes',
     'validate_outbound_url',
     '_PLATFORM_ID',
     '_API_LIST',
