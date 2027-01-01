@@ -44,3 +44,8 @@
 
 - `fetch_outbound_bytes` 仍受 DNS 重绑定理论窗口影响（校验与实际连接分两次解析）；当前优先封堵明确且可利用的重定向绕过，后续如需更强隔离可在出站代理层固定解析结果。
 - 本地图片路径读取仍是发布适配器的显式能力（用于工作区图片与自动生成封面）；若未来开放不可信多租户共用服务器，应把可读路径限制到每个用户自己的工作区根目录。
+
+## 四、部署验证
+
+- 提交 `92051ccb8` 已推送 GitHub / Gitee / GitCode 三端 main。
+- 服务器 `/opt/harbor` 拉取到 `92051cc`，`harbor.service` 重启后 `active`，Gateway 日志 `Application startup complete` 无异常；`https://harbor.badhope.top/health` 返回 200 `{"status":"healthy","service":"harbor-gateway"}`，首页 200 且标题为 `Harbor · 内容港`。

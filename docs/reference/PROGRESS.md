@@ -150,3 +150,11 @@
 - 验证：改动后端定向测试 `575 passed, 12 skipped`（含 lark、publishing、loop_detection）；agent guidance `14 passed`；`uv lock --check` 通过；前端 tsc、改动文件 ESLint 与定向 Rstest（导航/i18n/来源/关于页/渠道图标/落地页/Streamdown）全部通过；`pnpm build` exit 0。全量测试因规模过大改用分片定向复跑，未跑完部分见审计报告后续待办。
 - 审计报告：`docs/audit/2026-12-31-full-repo-bug-scan.md`。
 - 部署与线上验收：服务器恢复后按 `--extra browser` 同步后端锁定依赖（orjson 3.13.0 / setuptools 84.2.1）；因 4GB 轻量机运行 `next build` 会触发 OOM 失联，前端改用本地已通过的 `.next` 生产构建产物同步到服务器，`harbor.service` 正常运行，`https://harbor.badhope.top/health` 200，首页标题 `Harbor · 内容港` 200，本地 Gateway 8001 / Next 3000 / Nginx 2026 全部就绪。
+
+## 第十一轮 深度并发与出站安全审计（2027-01-01）
+
+- 并发幂等：定位并修复单稿发布锁在持久化前释放、批量/分发发布在取锁前完成重复与待复检检查导致的重复发布竞态；三条路径改为锁内完成检查、预检、平台发布与结果落库，平台并发槽覆盖到持久化。新增 `tests/test_publishing_publish_race.py` 用可控阻塞持久化构造并发请求，验证单稿并发只发布一次、批量在锁后重新检查并跳过。
+- 出站安全：修复 MetaWeblog/CSDN/掘金正文图片与封面下载先校验初始 URL 再 `follow_redirects=True` 的重定向 SSRF 绕过，以及正文图片先整包读入内存再判断 10MB 上限的问题。新增 `fetch_outbound_bytes` 逐跳校验重定向目标（最多 5 跳）、流式截断超限响应、校验 `image/` 类型；五个调用点全部接入，封面后缀优先按响应 `Content-Type` 选择，CSDN 补本地封面文件存在性校验。
+- 事件循环优化：运营汇总的暂停账号统计改为线程池批量读取；Article 投影并发读取分发子稿；平台结构确认写入改走 `to_thread`；失败退避查询统一走 `to_thread`。
+- 验证：新增定向测试 `7 passed`；发布域全量 `pytest -q tests/test_publishing_*.py` → **138 passed**；改动文件 `ruff check`、`py_compile`、`git diff --check` 通过。审计报告 `docs/audit/2027-01-01-deep-audit.md`。
+- 提交与部署：`92051ccb8 fix(publishing): close publish races and harden outbound image fetches` 已推送 GitHub / Gitee / GitCode 三端；服务器拉取到 `92051cc` 并重启 `harbor.service`，日志无异常，`https://harbor.badhope.top/health` 200、首页标题 `Harbor · 内容港` 200。
