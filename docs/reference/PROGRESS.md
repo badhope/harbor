@@ -179,3 +179,4 @@
 - 批量发布运行状态/取消标记读改写统一加锁，避免完成状态与取消请求互相覆盖。
 - 每日自动发布日期参数收紧为严格 `YYYY-MM-DD` 校验，阻断路径穿越与非法日期。
 - 新增 4 个回归测试；发布域全量 **149 passed**；`ruff check`、`py_compile`、`git diff --check` 通过。详见 `docs/audit/2027-01-01-deep-audit.md` 第七节。
+- 提交 `a645b3f13` 已三端推送并部署，服务器 `/opt/harbor` HEAD `a645b3f`，`harbor.service` active，线上 `/health` 200、首页 200。

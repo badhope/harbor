@@ -111,3 +111,8 @@
 
 - 新增 4 个用例：并发 `create_distribution` 只生成一个 CSDN 子稿；取消标记在 `finish_batch_run` 后保留；`_local_date` 拒绝路径穿越/非法日期；`run_daily_publishing` 非法日期在 I/O 前拒绝。
 - 发布域全量 `pytest -q tests/test_publishing_*.py` → **149 passed**；改动文件 `ruff check`、`py_compile`、`git diff --check` 通过。
+
+### 5. 部署验证
+
+- 提交 `a645b3f13` 已推送 GitHub / Gitee / GitCode 三端 main；服务器 `/opt/harbor` 拉取至 `a645b3f`，`systemctl restart harbor` 后 `active`。
+- 线上 `https://harbor.badhope.top/health` 返回 200 `{"status":"healthy","service":"harbor-gateway"}`，首页 200 标题 `Harbor · 内容港`。
