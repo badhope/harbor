@@ -13,6 +13,7 @@ import asyncio
 import logging
 import re
 import threading
+import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -25,9 +26,11 @@ logger = logging.getLogger(__name__)
 
 MAX_BATCH_TOPICS = 4
 _TOPIC_MAX_LENGTH = 200
+_DISPATCH_GRACE_SECONDS = 60.0
 _BATCH_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 _LOCK = threading.RLock()
 _ACTIVE_IDS: set[str] = set()
+_PENDING_DISPATCH: dict[str, float] = {}
 _TASKS: dict[str, asyncio.Task[Any]] = {}
 
 
@@ -84,8 +87,15 @@ def _clean_topics(topics: list[str]) -> list[str]:
 
 
 def _mark_stale_failed(data: dict[str, Any]) -> dict[str, Any]:
-    if data.get("status") != "running" or str(data.get("id") or "") in _ACTIVE_IDS:
+    batch_id = str(data.get("id") or "")
+    if data.get("status") != "running" or batch_id in _ACTIVE_IDS:
         return data
+    # A freshly created batch may be read before the route schedules its task.
+    # Keep it alive briefly instead of falsely marking it as interrupted.
+    pending_since = _PENDING_DISPATCH.get(batch_id)
+    if pending_since is not None and time.monotonic() - pending_since < _DISPATCH_GRACE_SECONDS:
+        return data
+    _PENDING_DISPATCH.pop(batch_id, None)
     now = _now()
     data["status"] = "failed"
     data["error"] = "服务重启导致批量任务中断，请重新发起"
@@ -146,7 +156,12 @@ def create_batch(
             "updated_at": now,
             "error": "",
         }
-        _write_json(_batch_path(user_id, batch_id), batch)
+        _PENDING_DISPATCH[batch_id] = time.monotonic()
+        try:
+            _write_json(_batch_path(user_id, batch_id), batch)
+        except BaseException:
+            _PENDING_DISPATCH.pop(batch_id, None)
+            raise
         return batch
 
 
@@ -322,23 +337,37 @@ async def run_batch(user_id: str, batch_id: str) -> None:
                 lambda current: current.update({"status": status, "error": error}),
             )
     except asyncio.CancelledError:
-        _update_batch(
-            user_id,
-            batch_id,
-            lambda current: current.update({"status": "failed", "error": "服务关闭导致批量任务取消"}),
-        )
+        _update_batch(user_id, batch_id, _mark_batch_cancelled)
         raise
     finally:
         _ACTIVE_IDS.discard(batch_id)
 
 
+def _mark_batch_cancelled(current: dict[str, Any]) -> None:
+    now = _now()
+    message = "服务关闭导致批量任务取消"
+    current.update({"status": "failed", "error": message})
+    for item in current.get("items") or []:
+        if item.get("status") in {"pending", "running"}:
+            item.update({"status": "failed", "error": message, "finished_at": now})
+
+
 def start_batch_task(user_id: str, batch_id: str) -> None:
     """Schedule the in-process batch runner on the current event loop."""
-    if batch_id in _ACTIVE_IDS:
+    if batch_id in _TASKS:
         return
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        _PENDING_DISPATCH.pop(batch_id, None)
+        raise
+    _PENDING_DISPATCH.pop(batch_id, None)
     _ACTIVE_IDS.add(batch_id)
-    loop = asyncio.get_running_loop()
-    task = loop.create_task(run_batch(user_id, batch_id))
+    try:
+        task = loop.create_task(run_batch(user_id, batch_id))
+    except BaseException:
+        _ACTIVE_IDS.discard(batch_id)
+        raise
     _TASKS[batch_id] = task
 
     def _cleanup(_: asyncio.Task[Any]) -> None:

@@ -18,8 +18,10 @@ from harbor.config.paths import Paths
 def _isolated_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(paths_module, "_paths", Paths(base_dir=tmp_path))
     assist_batches._ACTIVE_IDS.clear()
+    assist_batches._PENDING_DISPATCH.clear()
     yield
     assist_batches._ACTIVE_IDS.clear()
+    assist_batches._PENDING_DISPATCH.clear()
 
 
 async def _wait_for_batch(user_id: str, batch_id: str) -> dict[str, Any]:
@@ -145,10 +147,64 @@ async def test_run_batch_all_failed_marks_failed_and_stale_recovery(monkeypatch:
     stale = assist_batches.create_batch(
         "user-b", platform="cnblogs", instructions="", topics=["重启前选题"]
     )
-    # Not started in this process => recovered as interrupted on next read.
+    # Simulate a process restart: in-memory dispatch/active markers are gone.
+    assist_batches._PENDING_DISPATCH.clear()
+    assist_batches._ACTIVE_IDS.clear()
     recovered = assist_batches.get_batch("user-b", stale["id"])
     assert recovered is not None
     assert recovered["status"] == "failed"
     assert "服务重启" in recovered["error"]
     assert recovered["items"][0]["status"] == "failed"
     assert assist_batches.get_batch("user-b", "not-a-batch-id") is None
+
+
+def test_new_batch_is_not_marked_stale_before_dispatch():
+    batch = assist_batches.create_batch(
+        "user-c", platform="cnblogs", instructions="", topics=["刚创建的选题"]
+    )
+    current = assist_batches.get_batch("user-c", batch["id"])
+    assert current is not None
+    assert current["status"] == "running"
+    assert assist_batches.get_latest_batch("user-c")["status"] == "running"
+    with pytest.raises(assist_batches.BatchConflictError):
+        assist_batches.create_batch(
+            "user-c", platform="cnblogs", instructions="", topics=["并发选题"]
+        )
+
+
+def test_undispatched_batch_expires_to_failed(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(assist_batches, "_DISPATCH_GRACE_SECONDS", 0.0)
+    batch = assist_batches.create_batch(
+        "user-d", platform="cnblogs", instructions="", topics=["未调度选题"]
+    )
+    current = assist_batches.get_batch("user-d", batch["id"])
+    assert current is not None
+    assert current["status"] == "failed"
+    assert "服务重启" in current["error"]
+
+
+@pytest.mark.asyncio
+async def test_cancelled_batch_fails_unfinished_items(monkeypatch: pytest.MonkeyPatch):
+    started = asyncio.Event()
+    never = asyncio.Event()
+
+    async def hang(user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        started.set()
+        await never.wait()
+        return {}
+
+    monkeypatch.setattr(assist, "generate_assist", hang)
+    batch = assist_batches.create_batch(
+        "user-e", platform="cnblogs", instructions="", topics=["被取消一", "被取消二"]
+    )
+    assist_batches.start_batch_task("user-e", batch["id"])
+    await asyncio.wait_for(started.wait(), timeout=2)
+    task = assist_batches._TASKS[batch["id"]]
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    current = assist_batches.get_batch("user-e", batch["id"])
+    assert current is not None
+    assert current["status"] == "failed"
+    assert "服务关闭" in current["error"]
+    assert [item["status"] for item in current["items"]] == ["failed", "failed"]
+    assert all("服务关闭" in item["error"] for item in current["items"])

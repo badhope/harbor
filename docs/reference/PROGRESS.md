@@ -165,3 +165,9 @@
 - 自动发布接入账号限流暂停、平台失败退避检查及 `platform_publish_slot`；新增 `publishing/publish_outcomes.py`，单稿/批量/分发发布与自动发布共用同一套发布结果状态更新。
 - 新增 4 个回归测试（暂停跳过、退避跳过、并发串行化、限流失败更新状态）；`tests/test_publishing_daily.py` **18 passed**，发布域全量 **142 passed**；`ruff check`、`py_compile`、`git diff --check` 通过。详见 `docs/audit/2027-01-01-deep-audit.md` 第五节。
 - 提交 `939a31172` 已三端推送并部署，服务器 `/opt/harbor` HEAD `939a311`，`harbor.service` active，线上 `/health` 200、首页 200。
+
+## 第十三轮 批量写稿任务启动竞态与取消清理（2027-01-01）
+
+- 修复 `assist_batches` 创建后到调度前的竞态：新增 60 秒调度宽限期，避免并发轮询/创建将刚写入的 running 任务误判为重启中断；调度失败或超期仍自动转 failed。
+- 修复批次取消时未完成条目停留在 pending/running 的问题，统一标记 failed 并记录原因与完成时间。
+- 新增 3 个回归测试；`tests/test_publishing_assist_batches.py` **7 passed**，发布域全量 **145 passed**；`ruff check`、`py_compile`、`git diff --check` 通过。详见 `docs/audit/2027-01-01-deep-audit.md` 第六节。

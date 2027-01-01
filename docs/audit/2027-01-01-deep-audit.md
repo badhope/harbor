@@ -71,3 +71,16 @@
 
 - 提交 `939a31172` 已推送 GitHub / Gitee / GitCode 三端 main。
 - 服务器 `/opt/harbor` 拉取至 `939a311`，`systemctl restart harbor` 后 `active`，Gateway 日志 `Application startup complete` 无异常；`https://harbor.badhope.top/health` 返回 200 `{"status":"healthy","service":"harbor-gateway"}`，首页 200 标题 `Harbor · 内容港`。
+
+## 六、批量写稿任务启动竞态与取消清理（2027-01-01）
+
+### 1. 刚创建的批量写稿任务会被误判为“服务重启中断”
+
+- `assist_batches.create_batch()` 先持久化 `status=running`，路由随后才调用 `start_batch_task()` 把任务登记进 `_ACTIVE_IDS`。在此期间任何并发读取（前端轮询 `GET /assist/batches/latest`、`GET /assist/batches/{id}` 或另一个创建请求的重复检查）都会看到“running 但不在 `_ACTIVE_IDS`”，被 `_mark_stale_failed()` 误判为重启遗留并标记失败；随后调度任务看到状态已失败直接退出，合法任务永久丢失，页面显示“服务重启导致批量任务中断”。
+- 修复：创建时在 `_LOCK` 内登记 60 秒调度宽限期 `_PENDING_DISPATCH`，`_mark_stale_failed()` 对宽限期内的新任务不做陈旧判定；`start_batch_task()` 在创建 asyncio 任务前清除待调度标记并登记 `_ACTIVE_IDS`，创建任务失败时回滚；超过宽限期仍未调度的任务（如进程重启或请求异常取消）仍会转为失败，不会永久阻塞新批次。
+- 顺带修复：`run_batch` 被取消时只把批次总状态改为 failed，未完成条目仍停留在 `pending/running`；现同步把全部未完成条目标记失败并写入完成时间与原因。
+
+### 2. 回归测试与验证
+
+- 新增 3 个用例：创建后立即读取/查询最新批次仍为 running 且重复创建返回冲突；超过调度宽限期后未调度批次转为失败；批次任务被取消后所有未完成条目同步失败。
+- 定向 `pytest -q tests/test_publishing_assist_batches.py` → **7 passed**；发布域全量 `pytest -q tests/test_publishing_*.py` → **145 passed**；`ruff check`、`py_compile`、`git diff --check` 通过。
