@@ -66,3 +66,8 @@
 
 - 新增 `tests/test_publishing_daily.py` 用例：限流暂停跳过且不生成、失败退避跳过、并发两次自动发布只生成并发布一次（另一条 skip）、限流失败后账号暂停与退避生效。
 - 定向：`pytest -q tests/test_publishing_daily.py` → **18 passed**；发布域全量 `pytest -q tests/test_publishing_*.py` → **142 passed**；改动文件 `ruff check`、`py_compile`、`git diff --check` 通过。
+
+### 4. 部署验证
+
+- 提交 `939a31172` 已推送 GitHub / Gitee / GitCode 三端 main。
+- 服务器 `/opt/harbor` 拉取至 `939a311`，`systemctl restart harbor` 后 `active`，Gateway 日志 `Application startup complete` 无异常；`https://harbor.badhope.top/health` 返回 200 `{"status":"healthy","service":"harbor-gateway"}`，首页 200 标题 `Harbor · 内容港`。

@@ -164,3 +164,4 @@
 - 自动发布槽位增加跨进程文件锁，覆盖“检查状态→生成→预检→发布→落库”整段，避免调度器/手动触发并发重复发布。
 - 自动发布接入账号限流暂停、平台失败退避检查及 `platform_publish_slot`；新增 `publishing/publish_outcomes.py`，单稿/批量/分发发布与自动发布共用同一套发布结果状态更新。
 - 新增 4 个回归测试（暂停跳过、退避跳过、并发串行化、限流失败更新状态）；`tests/test_publishing_daily.py` **18 passed**，发布域全量 **142 passed**；`ruff check`、`py_compile`、`git diff --check` 通过。详见 `docs/audit/2027-01-01-deep-audit.md` 第五节。
+- 提交 `939a31172` 已三端推送并部署，服务器 `/opt/harbor` HEAD `939a311`，`harbor.service` active，线上 `/health` 200、首页 200。
