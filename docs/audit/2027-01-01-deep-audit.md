@@ -84,3 +84,8 @@
 
 - 新增 3 个用例：创建后立即读取/查询最新批次仍为 running 且重复创建返回冲突；超过调度宽限期后未调度批次转为失败；批次任务被取消后所有未完成条目同步失败。
 - 定向 `pytest -q tests/test_publishing_assist_batches.py` → **7 passed**；发布域全量 `pytest -q tests/test_publishing_*.py` → **145 passed**；`ruff check`、`py_compile`、`git diff --check` 通过。
+
+### 3. 部署验证
+
+- 提交 `ae116bc41` 已推送 GitHub / Gitee / GitCode 三端 main；服务器 `/opt/harbor` 拉取至 `ae116bc`，`systemctl restart harbor` 后 `active`。
+- 线上 `https://harbor.badhope.top/health` 返回 200 `{"status":"healthy","service":"harbor-gateway"}`，首页 200 标题 `Harbor · 内容港`。
