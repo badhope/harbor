@@ -180,3 +180,10 @@
 - 每日自动发布日期参数收紧为严格 `YYYY-MM-DD` 校验，阻断路径穿越与非法日期。
 - 新增 4 个回归测试；发布域全量 **149 passed**；`ruff check`、`py_compile`、`git diff --check` 通过。详见 `docs/audit/2027-01-01-deep-audit.md` 第七节。
 - 提交 `a645b3f13` 已三端推送并部署，服务器 `/opt/harbor` HEAD `a645b3f`，`harbor.service` active，线上 `/health` 200、首页 200。
+
+## 第十五轮 定时发布 402 停摆修复与账号实查（2027-01-02）
+
+- 排查出 2026-12-31 13:10 后定时任务全败：默认模型 `xingji-deepseek-dl` 被 Astra 返回 402（密钥无权访问该模型），且中间件将 402 归为 `generic` 导致 fallback 链未触发。
+- 修复 `_classify_error`：HTTP 402 归为 `quota` 并允许 fallback；新增回归测试，`test_llm_error_handling_middleware.py` **369 passed**。提交 `fea410c` 三端推送并部署。
+- 服务器默认模型切到实测可用的 `xingji-free-deepseek`，重排 fallback 与 `HARBOR_PUBLISHING_MODELS`；重启后默认模型直调成功，只读周报任务真实 run `0a91c5ec-856c-4e92-bfc4-da0d6f5818e3` success、`last_error=null`。
+- 公开页实查：博客园/CSDN 最新更新停在 12-30，掘金停在 12-31；1 月 1 日、1 月 2 日无新文。已记录误报与文章内容瑕疵，详见 `docs/audit/2027-01-02-model-402-outage.md`。
