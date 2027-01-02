@@ -706,6 +706,12 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
             return False, "context_overflow"
         if status in {401, 403}:
             return False, "auth"
+        # 402 means the provider refused this model for billing/quota/entitlement
+        # reasons. Do not retry the same model, but allow the fallback chain to
+        # try a model the account can still use (free-model pools often return
+        # 402 authentication_error when one model is no longer entitled).
+        if status == 402:
+            return False, "quota"
         # Exact provider codes refine a rate-limit response, never override a
         # contradictory HTTP status. Prose is retained as diagnostic data only.
         if status in {None, 429}:

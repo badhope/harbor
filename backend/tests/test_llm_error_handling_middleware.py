@@ -4021,6 +4021,40 @@ def test_open_circuit_without_fallback_keeps_the_existing_error() -> None:
     assert result.additional_kwargs["error_type"] == "CircuitBreakerOpen"
 
 
+def test_status_402_authentication_error_switches_to_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A model-level 402 (key has no entitlement for this model) must fall back.
+
+    Astra free-model pools return HTTP 402 with ``type=authentication_error``
+    for a model the key cannot access; other models on the same key still work.
+    Treating it as a generic client error stopped the scheduled publishing
+    agent before it could call its tool.
+    """
+    middleware = _fallback_middleware("backup")
+    seen: list[str] = []
+
+    async def handler(request: _FallbackRequest) -> AIMessage:
+        name = request.model.model_name
+        seen.append(name)
+        if name == "primary":
+            exc = FakeError(
+                "密钥无效或无权访问该模型",
+                status_code=402,
+                body={"error": {"message": "密钥无效或无权访问该模型", "type": "authentication_error"}},
+            )
+            raise exc
+        return AIMessage(content="ok")
+
+    monkeypatch.setattr("langgraph.config.get_stream_writer", lambda: lambda _payload: None)
+    result = asyncio.run(middleware.awrap_model_call(_FallbackRequest(model=_FallbackModel("primary")), handler))
+
+    assert isinstance(result, AIMessage)
+    assert result.content == "ok"
+    assert seen == ["primary", "backup"]
+    assert middleware._classify_error(
+        FakeError("no entitlement", status_code=402, body={"error": {"type": "authentication_error"}})
+    ) == (False, "quota")
+
+
 def test_deterministic_failure_does_not_switch_models() -> None:
     middleware = _fallback_middleware("backup")
     seen: list[str] = []
